@@ -267,6 +267,8 @@ struct ReaderAppearanceSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// El alto de la hoja «Aa»: el de su contenido. Para cambiarlo animado se pasa
     /// de un alto al otro (como al arrastrarla); asignado directo, iOS lo cambia de golpe.
+    /// Abierta como panel en una página (`SidePanel`), no como hoja.
+    @Environment(\.closePanel) private var inPanel
     @State private var detent = PresentationDetent.height(Theme.Size.appearanceSheet)
     @State private var detents: Set<PresentationDetent> = [.height(Theme.Size.appearanceSheet)]
     @State private var measured = false
@@ -297,7 +299,11 @@ struct ReaderAppearanceSheet: View {
 
     @ViewBuilder
     private var sized: some View {
-        if typeSize.isAccessibilitySize {
+        if inPanel != nil {
+            // En una página (o en la mitad de abajo) el alto es el que hay: siempre se desplaza. Sin
+            // desplazarse, lo de abajo se cortaba en la mitad de abajo del Duo abierto de pie.
+            ScrollView { content }
+        } else if typeSize.isAccessibilitySize {
             // Con la letra más grande no cabe en una hoja a su medida: va a todo lo alto y se desplaza.
             ScrollView { content }
                 .presentationDetents([.large])
@@ -310,7 +316,7 @@ struct ReaderAppearanceSheet: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize(to: $0) }
                 // Pegado arriba, aunque la hoja aún no tenga su alto nuevo: lo de arriba nunca
                 // baja; al crecer, la hoja sube y lo nuevo aparece desde abajo.
-                .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+                .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
                 .presentationDetents(detents, selection: $detent)
         }
     }
@@ -386,7 +392,7 @@ struct ReaderAppearanceSheet: View {
                                     .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
                                 // Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(item.name).font(.subheadline.weight(.medium)).lineLimit(Theme.Size.labelLines)
+                                    Text(item.name).font(.subheadlineMedium).lineLimit(Theme.Size.labelLines)
                                     Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
                                 }
                                 .fixedSize(horizontal: false, vertical: true)
@@ -572,7 +578,7 @@ private struct TurnStylePicker: View {
                 .accessibilityAddTraits(item == selection ? .isSelected : [])
                 .opacity(appeared ? Theme.Emphasis.rest : 0)
                 .offset(y: appeared ? 0 : Theme.Space.s)
-                .animation(Theme.Motion.sheet.delay(Theme.Motion.enterDelay + Theme.Motion.stagger * Double(index)),
+                .animation(Theme.Motion.sheet.delay(Theme.Motion.cascade(index)),
                            value: appeared)
             }
         }

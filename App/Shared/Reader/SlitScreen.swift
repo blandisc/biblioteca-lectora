@@ -21,8 +21,9 @@ struct SlitScreen: View {
     let paper: Color
     let ink: Color
     /// La forma de la ventana: en un pliego, la ranura en la página izquierda y los controles en la
-    /// derecha. Antes la palabra que se lee caía justo en el pliegue (ronda 0).
-    var window = WindowLayout()
+    /// derecha. Antes la palabra que se lee caía justo en el pliegue (ronda 0). La lee de la ventana,
+    /// como todo lo demás: la misma cuenta de página que el libro (`page(_:even:)`, `halves(of:)`).
+    @Environment(\.windowLayout) private var window
     let close: () -> Void
 
     @AppStorage(ReaderKeys.slitUnit) private var unit: Slit.Unit = .phrase
@@ -42,7 +43,7 @@ struct SlitScreen: View {
 
     var body: some View {
         Group {
-            if let left = window.page(.leading) {
+            if let left = window.page(.leading, even: true) {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         closeRow
@@ -51,27 +52,31 @@ struct SlitScreen: View {
                         Spacer(minLength: 0)
                     }
                     .frame(width: left)
+                    .padding(.leading, window.evenInset(.leading))
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         controlBar
                     }
                 }
-            } else if window.fold?.axis == .horizontal {
+            } else if let halves = window.halves(of: CGRect(origin: .zero, size: window.size), minHalf: Theme.Window.minPage) {
                 // Abierto y de pie: la ranura al centro de la mitad de arriba y los controles en la de
                 // abajo, al pulgar. A media pantalla, la palabra que lees caía junto al pliegue (ronda 1).
-                VStack(spacing: 0) {
+                // La mitad de arriba llega justo al pliegue, contando desde donde empieza esta vista.
+                GeometryReader { geo in
                     VStack(spacing: 0) {
-                        closeRow
-                        Spacer(minLength: 0)
-                        slit
-                        Spacer(minLength: 0)
+                        VStack(spacing: 0) {
+                            closeRow
+                            Spacer(minLength: 0)
+                            slit
+                            Spacer(minLength: 0)
+                        }
+                        .frame(height: max(0, halves.top.height - geo.windowFrame.minY))
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            controlBar
+                        }
+                        .frame(maxHeight: .infinity)
                     }
-                    .frame(maxHeight: .infinity)
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        controlBar
-                    }
-                    .frame(maxHeight: .infinity)
                 }
             } else {
                 VStack(spacing: 0) {
@@ -137,7 +142,7 @@ struct SlitScreen: View {
                 .font(.prose)
                 .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
                 .multilineTextAlignment(.center)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(Theme.Reader.slitContextLines, reservesSpace: true)
             VStack(spacing: 0) {
                 Hairline()
                 Group {
@@ -160,7 +165,7 @@ struct SlitScreen: View {
                 .font(.prose)
                 .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
                 .multilineTextAlignment(.center)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(Theme.Reader.slitContextLines, reservesSpace: true)
         }
         .padding(.horizontal, Theme.Reader.textMargin)
         .accessibilityElement(children: .combine)
@@ -197,7 +202,7 @@ struct SlitScreen: View {
             .accessibilityLabel("Más despacio")
             VStack(spacing: 0) {
                 Text("\(pace)")
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadlineMedium)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Text("palabras/min")
@@ -221,9 +226,10 @@ struct SlitScreen: View {
 
     private func context(before: Bool) -> String {
         guard !chunks.isEmpty else { return "" }
+        let next = index + 1
         let range = before
             ? max(0, index - Theme.Reader.slitContext)..<index
-            : min(chunks.count, index + 1)..<min(chunks.count, index + 1 + Theme.Reader.slitContext)
+            : min(chunks.count, next)..<min(chunks.count, next + Theme.Reader.slitContext)
         return chunks[range].map(\.text).joined(separator: " ")
     }
 

@@ -315,6 +315,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         var trailing: CGFloat = 0
         var bottom: CGFloat = 0
         var columns = 1
+        /// El lomo entre las dos páginas (o el aire entre columnas): el del pliegue, `Space.fold`.
+        var spine: CGFloat = Theme.Space.fold
     }
     /// La pone el lector (`ReaderView.pageBox`) antes de cada `setScrolled`.
     var pageBox: PageBox?
@@ -330,7 +332,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         // renglón en letras. En un iPhone, una página con margen igual a los dos lados; en el Duo
         // abierto y acostado, dos páginas centradas en el pliegue.
         let box = pageBox ?? PageBox()
-        let measure = ", pageGap: \(Int(2 * Theme.Reader.textMargin)), measureEms: \(Theme.Reader.lineEms), "
+        let measure = ", pageGap: \(Int(box.spine)), measureEms: \(Theme.Reader.lineEms), "
             + "sideLeading: \(Int(box.leading)), sideTrailing: \(Int(box.trailing)), sideBottom: \(Int(box.bottom)), "
             + "columns: \(box.columns)"
         #else

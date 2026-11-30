@@ -76,7 +76,9 @@ struct LookupCard: View {
         .modifier(TranslateTerm(term: term, bookLanguage: bookLanguage, requested: wantsTranslation,
                                 offer: $offersTranslation, result: $translation))
         #if os(iOS)
-        .sheet(isPresented: $showsDictionary) {
+        // Como toda hoja: con el Duo abierto y acostado, en la página de la derecha, con el libro a la
+        // vista; como hoja al centro caía sobre el pliegue.
+        .sidePanel(isPresented: $showsDictionary, closeLabel: "Cerrar el diccionario", spansWindow: true) {
             DictionarySheet(term: term).ignoresSafeArea().duoBars()
         }
         #endif

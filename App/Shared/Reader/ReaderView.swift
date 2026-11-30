@@ -112,9 +112,9 @@ struct ReaderView: View {
         var bottom: CGFloat = 0
         // D2-F (para decidir): con el Duo abierto de pie, el libro solo arriba del pliegue.
         if Duo.bookAboveFold, flow == .paged, let fold = window.fold, fold.axis == .horizontal {
-            bottom = window.size.height - fold.position + fold.width / 2
+            bottom = window.size.height - fold.position + window.spineHalf
         }
-        return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, columns: spread.pages)
+        return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, columns: spread.pages, spine: spread.spine)
     }
 
     /// Tus subrayados del capítulo que lees, para la página de margen: los del mismo documento del
@@ -132,10 +132,9 @@ struct ReaderView: View {
     /// La página donde van las herramientas (la tarjeta, la barra de lo elegido, la del subrayado),
     /// en un pliego: la derecha con dos páginas, o la de margen con una. `nil`: todo el ancho.
     private var toolsPage: ToolsPage? {
-        guard let left = window.page(.leading), let right = window.page(.trailing) else { return nil }
         let marginOnRight = textPageOnly != nil && !Duo.marginOnLeft
-        if spread.pages == 2 || marginOnRight { return ToolsPage(edge: .trailing, width: right) }
-        if textPageOnly != nil { return ToolsPage(edge: .leading, width: left) }
+        if spread.pages == 2 || marginOnRight { return ToolsPage(.trailing, in: window) }
+        if textPageOnly != nil { return ToolsPage(.leading, in: window) }
         return nil
     }
 
@@ -163,7 +162,9 @@ struct ReaderView: View {
                     if let tools = toolsPage, textPageOnly != nil, controller.isSettled {
                         ReaderMarginPage(title: title, location: controller.folioLocation, ink: palette.textColor,
                                          notes: chapterNotes) { controller.goTo(target: $0) }
-                            .onToolsPage(tools)
+                            // Con el margen del texto, como la página del libro.
+                            .onToolsPage(ToolsPage(tools.edge == .leading ? .leading : .trailing, in: window,
+                                                   inset: Theme.Reader.textMargin))
                     }
                 }
                 .animation(Theme.Motion.standard, value: controller.guideBand == nil)
@@ -268,7 +269,7 @@ struct ReaderView: View {
         }
         .overlay {
             if slitting {
-                SlitScreen(controller: controller, paper: palette.background, ink: palette.textColor, window: window) {
+                SlitScreen(controller: controller, paper: palette.background, ink: palette.textColor) {
                     withAnimation(Theme.Motion.standard) { slitting = false }
                 }
                 .transition(.opacity)
@@ -301,7 +302,9 @@ extension ReaderView {
         content
         // «Aa»: en un pliego, en la página derecha; abierto y de pie, en la mitad de abajo. El libro
         // cambia a la vista mientras eliges.
-        .sidePanel(isPresented: $showsAppearance, closeLabel: "Volver al libro", lowerHalf: true) {
+        // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
+        .sidePanel(isPresented: $showsAppearance, closeLabel: "Volver al libro", lowerHalf: true,
+                   paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
             ReaderAppearanceSheet()
         }
         .overlay(alignment: .bottom) {
@@ -345,6 +348,8 @@ extension ReaderView {
                         .accessibilityHidden(true)
                     LookupCard(term: term, bookLanguage: controller.language) { controller.lookup = nil }
                         .id(term)
+                        // En un pliego, en la página de las herramientas: acostado cruzaba el pliegue.
+                        .onToolsPage(toolsPage)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -374,7 +379,7 @@ extension ReaderView {
             }
             .duoBars()
         }
-        .alert("Tu nota sobre el pasaje", isPresented: Binding(
+        .pageAlert("Tu nota sobre el pasaje", isPresented: Binding(
             get: { controller.noteTarget != nil },
             set: { if !$0 { controller.noteTarget = nil } }
         )) {
@@ -414,7 +419,7 @@ extension ReaderView {
                     withAnimation(Theme.Motion.standard) { chrome.wrappedValue.toggle() }
                 } else if x < Theme.Reader.edgeZone {
                     reader?.previous()
-                } else if x > 1 - Theme.Reader.edgeZone {
+                } else if x > Theme.Reader.nextZone {
                     reader?.next()
                 } else {
                     withAnimation(Theme.Motion.standard) { chrome.wrappedValue.toggle() }
@@ -551,9 +556,8 @@ extension ReaderView {
     /// Dónde va el pie del libro en un pliego: bajo la página del texto (una sola) o bajo la de la
     /// derecha (dos), nunca al centro, sobre el pliegue.
     private var folioPage: ToolsPage? {
-        guard let left = window.page(.leading), let right = window.page(.trailing) else { return nil }
         if textPageOnly != nil {
-            return Duo.marginOnLeft ? ToolsPage(edge: .trailing, width: right) : ToolsPage(edge: .leading, width: left)
+            return Duo.marginOnLeft ? ToolsPage(.trailing, in: window) : ToolsPage(.leading, in: window)
         }
         return toolsPage
     }
@@ -781,7 +785,7 @@ private struct TopControls: View {
             #if os(iOS)
             Button(action: onClose) {
                 Image(systemName: "chevron.down")
-                    .font(.body.weight(.semibold))
+                    .font(.bodyStrong)
                     .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
                     .glassCircle()
             }
@@ -916,7 +920,7 @@ private struct BottomPanel: View {
                     SectionLabel(text: heading.eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glassText))
                     Text(heading.title)
                         .font(.rowTitle)
-                        .lineLimit(2)
+                        .lineLimit(Theme.Size.labelLines)
                         .multilineTextAlignment(.leading)
                         .contentTransition(.opacity)
                 }
@@ -1176,9 +1180,9 @@ private struct ReadingFolio<Counter: View>: View {
                     choosing = true
                 }
                 #endif
-                .popover(isPresented: $choosing, arrowEdge: .bottom) {
+                // Con el Duo abierto y acostado, al centro de su página: colgado del pie cruzaba el pliegue.
+                .pagePopover(isPresented: $choosing, arrowEdge: .bottom) {
                     FooterPicker(options: options, selection: $footer, paper: pagePaper, ink: color) { choosing = false }
-                        .presentationCompactAdaptation(.popover)
                 }
                 .onToolsPage(footerPage)
                 HStack {
@@ -1192,7 +1196,7 @@ private struct ReadingFolio<Counter: View>: View {
         }
         // La hoja llega hasta abajo: el pie va en su margen, hasta la orilla.
         .ignoresSafeArea(.container, edges: .bottom)
-        .font(.caption.weight(.medium))
+        .font(.captionMedium)
         .foregroundStyle(color.opacity(Theme.Emphasis.folio))
     }
 
@@ -1287,21 +1291,40 @@ private struct ReaderWebView: NSViewRepresentable {
 
 // MARK: - El pliego del lector
 
-/// La página de un pliego donde va algo del lector: a la izquierda o a la derecha del pliegue y
-/// cuánto mide (sin lo que ocupa el sistema en su orilla).
+/// La página de un pliego donde va algo del lector: a la izquierda o a la derecha del pliegue, cuánto
+/// mide (las dos iguales, como el libro: `page(_:even:)`), lo que deja de más en su orilla de afuera
+/// para medir eso, y lo que deja junto al pliegue para no pisar el lomo.
 struct ToolsPage: Equatable {
     let edge: HorizontalEdge
     let width: CGFloat
+    /// En la orilla de afuera: la franja de la hora que la otra página sí tiene.
+    let outer: CGFloat
+    /// Junto al pliegue: la mitad del lomo (`Space.fold / 2`) menos el margen que ya trae lo de adentro
+    /// (el de las tarjetas de vidrio, `Reader.chromeInset`; la página de margen trae el del texto).
+    let clearance: CGFloat
+
+    /// `nil` sin pliegue de arriba abajo.
+    init?(_ side: WindowLayout.Side, in window: WindowLayout, inset: CGFloat = Theme.Reader.chromeInset) {
+        guard let width = window.page(side, even: true) else { return nil }
+        edge = side == .leading ? .leading : .trailing
+        self.width = width
+        outer = window.evenInset(side)
+        clearance = window.spineClearance(inset: inset)
+    }
 }
 
 extension View {
-    /// En un pliego, lo pone en su página (la tarjeta, el pie, la barra de lo elegido): nunca
-    /// centrado sobre el pliegue tapando el pie de las dos (ronda 0, R4). `nil`: como siempre.
+    /// En un pliego, lo pone en su página (la tarjeta, el pie, la barra de lo elegido, la consulta):
+    /// nunca centrado sobre el pliegue tapando el pie de las dos (ronda 0, R4), ni encima del lomo.
+    /// `nil`: como siempre.
     @ViewBuilder
     func onToolsPage(_ page: ToolsPage?) -> some View {
         if let page {
-            frame(width: page.width)
-                .frame(maxWidth: .infinity, alignment: page.edge == .leading ? .leading : .trailing)
+            let leading = page.edge == .leading
+            padding(leading ? .trailing : .leading, page.clearance)
+                .frame(width: page.width)
+                .padding(leading ? .leading : .trailing, page.outer)
+                .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
         } else {
             self
         }
