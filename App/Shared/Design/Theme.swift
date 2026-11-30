@@ -204,9 +204,13 @@ enum Theme {
         /// El lomo de un libro abierto (el iPhone Duo abierto): lo que se deja libre a los dos lados
         /// del pliegue, en total. Nada se dibuja ahí: ni texto, ni portadas, ni hojas.
         static let fold: CGFloat = 48
-        /// Entre las dos partes de un pliego (`Spread`) cuando van una bajo otra: el mismo aire en la
-        /// Mesa, la ficha, el Diario y la bienvenida (antes cada pantalla ponía el suyo).
-        static let spreadGap: CGFloat = 24
+        /// Entre las dos partes de un pliego (`Spread`) cuando van una bajo otra y se leen juntas: la
+        /// pregunta y su respuesta en la bienvenida, la gráfica y sus libros en el Diario, el libro y sus
+        /// datos en la ficha. Es el aire que tenían antes de ser pliego (ronda 3, C14: con 24 cambió el
+        /// iPhone de pie).
+        static let spreadGap: CGFloat = 16
+        /// En la Mesa, entre el libro que lees y tu semana: dos cosas distintas, con más aire.
+        static let deskGap: CGFloat = 32
         /// Margen lateral de toda pantalla. Igual a la izquierda y a la derecha, y el mismo
         /// del texto del libro (`Reader.textMargin`).
         static let gutter: CGFloat = 24

@@ -81,14 +81,21 @@ extension GeometryProxy {
 /// - **lado a lado** en una ventana baja (un iPhone acostado, el Duo cerrado acostado): la primera
 ///   con `Window.sideBySideShare` del ancho; con la letra más grande, una bajo otra;
 /// - **una bajo otra**, en un solo desplazamiento, en todo lo demás: el iPhone de pie no cambia.
-/// Entre las dos partes, siempre `Space.spreadGap`: el mismo aire en toda pantalla de dos partes.
+/// Entre las dos partes, una bajo otra, el aire que tenía cada pantalla antes de ser pliego:
+/// `Space.spreadGap` (16) en la bienvenida, el Diario y la ficha, y `Space.deskGap` (32) en la Mesa.
 /// Al girar o doblar, cada parte sigue donde ibas (`keepsScroll`) y el cambio se anima.
 /// Mesa, ficha, Diario y bienvenida la usan; lista | detalle es `FoldSplit`.
-struct Spread<Leading: View, Trailing: View>: View {
+/// `footer`: lo que se queda fijo al pie de la respuesta (`BottomBar`), siempre a la vista: al pie de la
+/// pantalla si van una bajo otra, al pie de la segunda parte si no (la bienvenida: su botón quedaba
+/// fuera de la vista bajo las tarjetas, ronda 3, A2).
+struct Spread<Leading: View, Trailing: View, Footer: View>: View {
     /// El renglón cómodo (`ReadingColumn`) cuando van una bajo otra; `false` donde mandan las portadas.
     var measured = true
+    /// El aire entre las dos partes cuando van una bajo otra: `Space.spreadGap`, o `Space.deskGap` en la Mesa.
+    var gap: CGFloat = Theme.Space.spreadGap
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
+    @ViewBuilder var footer: Footer
     @Environment(\.windowLayout) private var window
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var frame: CGRect = .zero
@@ -125,7 +132,7 @@ struct Spread<Leading: View, Trailing: View>: View {
             switch arrangement {
             case .stacked:
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Space.spreadGap) {
+                    VStack(alignment: .leading, spacing: gap) {
                         VStack(alignment: .leading, spacing: 0) { leading }
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measure($0) }
                         VStack(alignment: .leading, spacing: 0) { trailing }
@@ -133,22 +140,23 @@ struct Spread<Leading: View, Trailing: View>: View {
                     .screenContent(wide: !measured)
                 }
                 .keepsScroll("leading", in: scroll)
+                .modifier(SpreadFooter(footer: footer))
             case .pages(let left):
                 // Las dos páginas del mismo ancho, como el libro (D8-A): la izquierda deja también
                 // el ancho de la franja de la hora.
                 HStack(alignment: .top, spacing: 0) {
                     page("leading") { leading }.padding(.leading, evenInset).frame(width: left)
-                    page("trailing") { trailing }.frame(maxWidth: .infinity)
+                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxWidth: .infinity)
                 }
             case .halves(let top):
                 VStack(spacing: 0) {
                     page("leading", measuring: true) { leading }.frame(height: top)
-                    page("trailing") { trailing }.frame(maxHeight: .infinity)
+                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxHeight: .infinity)
                 }
             case .sideBySide(let first):
                 HStack(alignment: .top, spacing: 0) {
                     page("leading") { leading }.frame(width: first)
-                    page("trailing") { trailing }.frame(maxWidth: .infinity)
+                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxWidth: .infinity)
                 }
             }
         }
@@ -174,6 +182,26 @@ struct Spread<Leading: View, Trailing: View>: View {
     private func measure(_ height: CGFloat) {
         let total = height + Theme.Space.screenAir
         if abs(total - leadingHeight) > 1 { leadingHeight = total }
+    }
+}
+
+extension Spread where Footer == EmptyView {
+    init(measured: Bool = true, gap: CGFloat = Theme.Space.spreadGap,
+         @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
+        self.init(measured: measured, gap: gap, leading: leading, trailing: trailing, footer: { EmptyView() })
+    }
+}
+
+/// El pie fijo de un `Spread` (`BottomBar`), si lo tiene.
+private struct SpreadFooter<Footer: View>: ViewModifier {
+    let footer: Footer
+
+    func body(content: Content) -> some View {
+        if Footer.self == EmptyView.self {
+            content
+        } else {
+            content.safeAreaInset(edge: .bottom, spacing: 0) { BottomBar { footer } }
+        }
     }
 }
 

@@ -24,6 +24,7 @@ struct DiaryScreen: View {
     @State private var part: Part = Part(rawValue: LaunchOptions.part ?? "") ?? .week
     /// Cuántas semanas, meses o años hacia atrás.
     @State private var offset = 0
+    @Environment(\.windowLayout) private var window
 
     private let calendar: Calendar = {
         var calendar = Calendar.current
@@ -87,7 +88,8 @@ struct DiaryScreen: View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             PeriodStepper(title: weekTitle(interval), canGoForward: offset > 0,
                           back: { offset += 1 }, forward: { offset -= 1 })
-            PeriodTotal(period: period, days: calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 7, calendar: calendar)
+            PeriodTotal(period: period, days: calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 7, calendar: calendar,
+                        emptyTitle: offset == 0 ? "No leíste esta semana" : "No leíste esa semana")
             WeekBars(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
             StageLegend { period.seconds(in: $0) }
             if let line = comparison(period, previous) {
@@ -104,12 +106,37 @@ struct DiaryScreen: View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             booksSection(period)
             sessionsSection(period)
+            recentSection(period)
         }
     }
 
+    /// Un periodo sin lectura no deja la otra página en blanco: trae tus últimas sesiones (ronda 3, B8).
+    @ViewBuilder
+    private func recentSection(_ period: ReadingPeriod) -> some View {
+        if period.sessions.isEmpty, !store.sessions.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Tus últimas sesiones")
+                ForEach(store.sessions.suffix(Theme.Lists.detailSessions).reversed()) { session in
+                    NavigationLink(value: SessionRef(id: session.id)) {
+                        SessionRow(session: session, bookTitle: title(of: session.bookID))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    /// «23 – 29 de noviembre»; si cruza de mes, cada día con el suyo: «30 de noviembre – 6 de
+    /// diciembre» (antes «30 – 6 de diciembre», ronda 3, B25); si cruza de año, también el año.
     private func weekTitle(_ interval: DateInterval) -> String {
         let end = interval.end.addingTimeInterval(-1)
-        return "\(interval.start.es(.dateTime.day())) – \(end.es(.dateTime.day().month(.wide)))"
+        let last = end.es(.dateTime.day().month(.wide))
+        switch WeekSpan(start: interval.start, end: end, calendar: calendar) {
+        case .sameMonth: return "\(interval.start.es(.dateTime.day())) – \(last)"
+        case .crossMonth: return "\(interval.start.es(.dateTime.day().month(.wide))) – \(last)"
+        case .crossYear:
+            return "\(interval.start.es(.dateTime.day().month(.wide).year())) – \(end.es(.dateTime.day().month(.wide).year()))"
+        }
     }
 
     /// «Leíste 23 min más que la semana pasada, y casi la mitad del tiempo fue inmersa».
@@ -136,9 +163,16 @@ struct DiaryScreen: View {
             // «noviembre de 2026», en minúscula como se escribe en español (antes «Noviembre De 2026»).
             PeriodStepper(title: interval.start.es(.dateTime.month(.wide).year()),
                           canGoForward: offset > 0, back: { offset += 1 }, forward: { offset -= 1 })
-            PeriodTotal(period: period, days: calendar.range(of: .day, in: .month, for: interval.start)?.count ?? 30, calendar: calendar)
-            MonthCalendar(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
+            PeriodTotal(period: period, days: calendar.range(of: .day, in: .month, for: interval.start)?.count ?? 30, calendar: calendar,
+                        emptyTitle: offset == 0 ? "No leíste este mes" : "No leíste ese mes")
+            // En una ventana baja el calendario va en la otra columna, entero: abajo del total quedaba
+            // cortado a la mitad (ronda 3, A52).
+            if !window.isShort { calendarView(period, interval) }
         }
+    }
+
+    private func calendarView(_ period: ReadingPeriod, _ interval: DateInterval) -> some View {
+        MonthCalendar(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
     }
 
     /// Lo más largo y lo terminado del mes.
@@ -147,6 +181,7 @@ struct DiaryScreen: View {
         let interval = monthInterval
         let period = all.between(interval.start, interval.end)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
+            if window.isShort { calendarView(period, interval) }
             let longest = period.sessions.sorted { $0.readingSeconds > $1.readingSeconds }.prefix(Theme.Lists.longestSessions)
             if !longest.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -160,6 +195,7 @@ struct DiaryScreen: View {
                 }
             }
             finishedSection(period)
+            recentSection(period)
         }
     }
 
@@ -317,13 +353,29 @@ private struct PeriodTotal: View {
     let days: Int
     let calendar: Calendar
 
+    /// Qué dice si en el periodo no leíste: «No leíste esta semana», «No leíste ese mes».
+    let emptyTitle: String
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            Text(ReadingFormat.duration(period.readingSeconds))
-                .screenTitleFont()
-            Text("\(period.words.counted("palabra", "palabras", shown: ReadingFormat.words(period.words))) · \(period.sessions.count.counted("sesión", "sesiones")) · \(period.days(calendar: calendar).counted("día", "días")) de \(days)")
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryInk)
+            if period.sessions.isEmpty {
+                // Un periodo sin lectura lo dice en palabras: «0 min» y «0 palabras · 0 sesiones» solos
+                // parecían un error (ronda 3, B8).
+                Text(emptyTitle)
+                    .screenTitleFont()
+                Text("Lo que leas aparece aquí, con su tiempo y sus palabras.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+            } else {
+                Text(ReadingFormat.duration(period.readingSeconds))
+                    .screenTitleFont()
+                // Con `DotLine`: en una columna angosta el «·» quedaba colgando al final (ronda 3, A7).
+                DotLine(parts: [period.words.counted("palabra", "palabras", shown: ReadingFormat.words(period.words)),
+                                period.sessions.count.counted("sesión", "sesiones"),
+                                "\(period.days(calendar: calendar).counted("día", "días")) de \(days)"])
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
         }
     }
 }

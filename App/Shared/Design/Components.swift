@@ -387,11 +387,18 @@ struct DeskHeader: View {
         EmptyView()
         #else
         VStack(spacing: Theme.Space.s) {
-            // Con la letra más grande, la fecha baja bajo el nombre (antes «GABI / NETE»).
-            AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                BrandMark(alignment: .leading)
-                CapsText(text: dateLine)
-                    .layoutPriority(1)
+            // Con la letra más grande, la fecha baja bajo el nombre (antes «GABI / NETE»); y si en una
+            // columna angosta no caben los dos, también: la marca nunca se corta («GABINE…», ronda 3, A6).
+            ViewThatFits(in: .horizontal) {
+                AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                    BrandMark(alignment: .leading)
+                    CapsText(text: dateLine)
+                        .layoutPriority(1)
+                }
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    BrandMark(alignment: .leading)
+                    CapsText(text: dateLine)
+                }
             }
             Hairline()
                 .overlay(alignment: .trailing) {
@@ -3477,6 +3484,8 @@ struct StageLegend: View {
                         RoundedRectangle(cornerRadius: Theme.Radius.swatch)
                             .fill(Theme.stage(stage))
                             .frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
+                            // «Interrumpida» es del color de las pistas: sin su filo no se veía (ronda 3, A53).
+                            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.swatch).stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
                         Text("\(stage.title) \(ReadingFormat.duration(time))")
                     }
                 }
@@ -3974,6 +3983,7 @@ struct MonthCalendar: View {
                 Text("Menos")
                 ForEach([ReadingStage.skimming, .light, .active, .immersed], id: \.self) { stage in
                     Circle().fill(Theme.stage(stage)).frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
+                        .overlay { Circle().stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
                 }
                 Text("Más tiempo")
             }
@@ -3989,7 +3999,7 @@ struct MonthCalendar: View {
         return Text(day.date.es(.dateTime.day()))
             .font(.footnote)
             .monospacedDigit()
-            .foregroundStyle(future ? Theme.track : (day.level.map { $0 == .active || $0 == .immersed } == true ? Theme.paper : Theme.ink))
+            .foregroundStyle(future ? Theme.tertiaryInk : (day.level.map { $0 == .active || $0 == .immersed } == true ? Theme.paper : Theme.ink))
             .frame(width: Theme.Size.dayCell, height: Theme.Size.dayCell)
             .background(day.level.map(Theme.stage) ?? Color.clear, in: Circle())
             .overlay { if isToday { Circle().stroke(Theme.ink, lineWidth: Theme.Size.selection) } }
@@ -4134,15 +4144,23 @@ struct SessionRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.l) {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                HStack(spacing: Theme.Space.xs) {
-                    Text(session.start.es(.dateTime.weekday(.abbreviated).day().hour().minute()))
-                    if let bookTitle {
-                        WordTailText("· \(bookTitle.isolated)").font(.rowTitle)
-                    }
+                let when = session.start.es(.dateTime.weekday(.abbreviated).day().hour().minute())
+                if let bookTitle {
+                    // Cuándo, chico y en un renglón arriba, y el libro abajo: lado a lado, en una columna
+                    // angosta la fecha se partía en dos y el «·» quedaba pegado al título (ronda 3, A8).
+                    Text(when)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondaryInk)
+                    WordTailText(bookTitle.isolated)
+                        .font(.rowTitle)
+                        .foregroundStyle(Theme.ink)
+                } else {
+                    Text(when)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
                 }
-                .font(.subheadline)
-                .foregroundStyle(Theme.ink)
-                Text("\(session.words.counted("palabra", "palabras", shown: ReadingFormat.words(session.words))) · \(session.fromFraction.percentNumber) → \(session.toFraction.percentText)")
+                DotLine(parts: [session.words.counted("palabra", "palabras", shown: ReadingFormat.words(session.words)),
+                                "\(session.fromFraction.percentNumber) → \(session.toFraction.percentText)"])
                     .font(.footnote)
                     .foregroundStyle(Theme.tertiaryInk)
             }
@@ -4371,7 +4389,6 @@ struct OptionRow: View {
     var selected = false
     /// Apagada se ve apagada, como `LinkRow` (auditoría 5).
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.windowLayout) private var window
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.l) {
@@ -4381,12 +4398,10 @@ struct OptionRow: View {
                 .frame(width: Theme.Size.tapTarget)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(title).font(.rowTitle).foregroundStyle(isEnabled ? Theme.ink : Theme.secondaryInk)
-                // En una ventana baja, dos renglones y «…» tras una palabra: con todo, el botón del paso
-                // quedaba fuera de la vista (ronda 1, el Duo cerrado acostado).
-                Group {
-                    if window.isShort { WordTailText(detail, lines: Theme.Size.labelLines) } else { Text(detail) }
-                }
-                .font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                // Entera, en los renglones que necesite: cortada en dos perdía lo que decía
+                // («readwise.io/access_token», ronda 3, A1). El botón del paso ya no se va: queda fijo al pie.
+                Text(detail)
+                    .font(.subheadline).foregroundStyle(Theme.secondaryInk)
                     .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)

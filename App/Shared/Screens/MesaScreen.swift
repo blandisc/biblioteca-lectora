@@ -18,7 +18,7 @@ struct MesaScreen: View {
                 if let book = model.currentBook {
                     // El libro que lees y, de acompañante, tu semana y la mesa: una bajo otra en un
                     // iPhone; lado a lado acostado; en el Duo abierto, cada una en su página.
-                    Spread(measured: false) {
+                    Spread(measured: false, gap: Theme.Space.deskGap) {
                         DeskHeader()
                             .padding(.bottom, window.isShort ? Theme.Space.l : Theme.Space.xl)
                         reading(book)
@@ -48,8 +48,6 @@ struct MesaScreen: View {
             .navigationTitle("Mesa")
             #endif
             .screen()
-            // En el pliego, lo empujado (el Diario, una sesión) trae su «atrás» arriba a la izquierda (D13-B).
-            .environment(\.inFoldDetail, window.verticalFold != nil)
             #if DEBUG
             .task {
                 guard LaunchOptions.screen == "diary" else { return }
@@ -59,6 +57,10 @@ struct MesaScreen: View {
             }
             #endif
         }
+        // En el pliego, lo empujado (el Diario, una sesión) trae su «atrás» arriba a la izquierda (D13-B).
+        // Va en la pila y no en su raíz: lo empujado toma el ambiente de la pila, y puesto en la raíz el
+        // Diario no lo veía y su «atrás» flotaba junto a las pestañas (ronda 3, B9).
+        .environment(\.inFoldDetail, window.verticalFold != nil)
     }
 
     /// Tu semana y lo que espera en la mesa.
@@ -160,10 +162,13 @@ struct MesaScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) {
+                // Las palabras y los días con `DotLine`: en una columna angosta el «·» quedaba colgando al
+                // final del renglón, y con la letra más grande se partía «pala-/bras» (ronda 3, A7 y B11).
+                AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.l) {
                     Text(ReadingFormat.duration(week.period.readingSeconds))
                         .font(.bookTitle)
-                    Text("\(week.period.words.counted("palabra", "palabras", shown: ReadingFormat.words(week.period.words))) · \(week.period.days().counted("día", "días"))")
+                    DotLine(parts: [week.period.words.counted("palabra", "palabras", shown: ReadingFormat.words(week.period.words)),
+                                    week.period.days().counted("día", "días")])
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondaryInk)
                 }

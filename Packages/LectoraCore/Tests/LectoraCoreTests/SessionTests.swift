@@ -200,3 +200,16 @@ final class ReadingFractionTests: XCTestCase {
         XCTAssertTrue(MonthGrid(days: [], calendar: calendar).cells.isEmpty)
     }
 }
+
+extension SessionTests {
+    /// Ronda 3 del Duo (B25): una semana que cruza de mes dice el mes de cada día.
+    func testWeekAcrossMonthsNamesBothMonths() {
+        let calendar = Calendar.current
+        func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+        }
+        XCTAssertEqual(WeekSpan(start: day(2026, 11, 23), end: day(2026, 11, 29), calendar: calendar), .sameMonth)
+        XCTAssertEqual(WeekSpan(start: day(2026, 11, 30), end: day(2026, 12, 6), calendar: calendar), .crossMonth)
+        XCTAssertEqual(WeekSpan(start: day(2026, 12, 28), end: day(2027, 1, 3), calendar: calendar), .crossYear)
+    }
+}
