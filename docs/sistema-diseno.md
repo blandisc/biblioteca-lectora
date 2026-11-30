@@ -541,11 +541,12 @@ pruebas) y usa las mismas piezas, así un iPhone de pie no cambia y un iPhone ac
     llegar la derecha trae tu Diario: nunca una página en blanco. Con el Diario al lado, la Mesa no repite tu
     semana (ronda 6, B11), pero conserva «Esta semana · Diario ›» para volver a él después de abrir un libro de
     la mesa (ronda 7, C2).
-  - **Buscar cerrado** (R2-D6-B): el campo abajo, sobre las pestañas (`BottomBar`); abierto, bajo el título.
+  - **Buscar cerrado** (R2-D6-B): el campo abajo, sobre las pestañas (`BottomBar`); abierto, bajo el título. Buscar en el libro igual: cerrado, su campo va abajo (ronda 7, A18).
 - **Lo que se desplaza pasa bajo las pestañas**, como en todo iPhone: al abrir una pantalla, lo último de
   su lista (un botón al final, la fila de hoy del mes) puede asomar bajo la barra y se alcanza deslizando;
   lo fijo al pie (`BottomBar`, el pie de un `Spread`) nunca queda tras ella. Con una hoja abierta en el Duo
   cerrado, iOS pone la hora al costado sobre lo de atrás, que va atenuado (ronda 7, A1, A4 a A6, A8).
+- **Cerrar una hoja**: lo que solo cierra va a la derecha («Volver al libro», la ✕); lo que descarta lo que cambiaste, a la izquierda («Dejar como está»), con guardar a la derecha, como en iOS (ronda 7, A22).
 - **La pestaña elegida** va en verde, ícono y nombre, en la barra de iOS y en la de la app (`FoldRail`,
   acostado y abierto): lo que dice «aquí estás» no cambia al girar (ronda 7, A3).
 - **Al doblar o desdoblar** la app no se rearma: sigues en la misma pantalla y en la misma página (lo mismo

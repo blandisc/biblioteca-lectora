@@ -52,6 +52,9 @@ struct ReaderToolsSheet: View {
             }
             // Al deslizar la lista se esconde el teclado: caben más resultados.
             .scrollDismissesKeyboard(.immediately)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if part == .search && fieldBelow { BottomBar { searchField } }
+            }
             .pushedScreen(name: controller.title ?? "Libro")
             .inlineTitle(controller.title ?? "Libro")
             .toolbar {
@@ -129,23 +132,33 @@ struct ReaderToolsSheet: View {
         }
     }
 
-    /// El primer resultado que queda después de donde vas: ahí va «Aquí vas».
+    /// El primer resultado que queda después de donde vas: ahí va «Aquí vas». Nunca entre dos de la misma
+    /// página: «Aquí vas · pág. 1» entre dos resultados de la página 1 no decía nada (ronda 7, A19).
     private var nextAhead: Int? {
         guard let here = controller.location?.fraction else { return nil }
         let results = controller.searchResults
         guard let first = results.first, first.fraction <= here else { return nil }
-        return results.first { $0.fraction > here }?.id
+        let page = controller.location?.page
+        return results.first { $0.fraction > here && (page == nil || $0.page == nil || $0.page != page) }?.id
     }
 
     private var searchIsEmpty: Bool {
         !controller.searchedQuery.isEmpty && controller.searchProgress == nil && controller.searchResults.isEmpty
     }
 
+    /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, como en Buscar (R2-D6-B):
+    /// en el libro iba arriba y en Buscar abajo (ronda 7, A18).
+    private var fieldBelow: Bool { window.fold == nil }
+
+    private var searchField: some View {
+        SearchField(prompt: SearchWording.inBook, shortPrompt: SearchWording.title, text: $query, focused: $searchFocused,
+                    onSubmit: { controller.search(query); searchFocused = false },
+                    onClear: { controller.clearSearch() })
+    }
+
     private var search: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            SearchField(prompt: SearchWording.inBook, shortPrompt: SearchWording.title, text: $query, focused: $searchFocused,
-                        onSubmit: { controller.search(query); searchFocused = false },
-                        onClear: { controller.clearSearch() })
+            if !fieldBelow { searchField }
             if let progress = controller.searchProgress {
                 // Cuánto lleva: los resultados van apareciendo abajo mientras busca.
                 HStack(spacing: Theme.Space.s) {

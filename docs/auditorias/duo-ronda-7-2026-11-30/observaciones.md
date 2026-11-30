@@ -158,7 +158,11 @@ C14 Baja · `20 * 60` (la sesión larga) suelto en MesaScreen y repetido en Comp
 - A38: «Salir sin elegir».
 - Así a propósito: A39 (el estado y el autor bajo cada portada, y un nombre en dos renglones antes que cortado); A23 (el título de un libro en una ventana baja, hasta `Size.titleLinesShort` renglones).
 - A29, A30: Readwise con un enlace y Calibre con una flecha que entra, cada uno su dibujo.
-- Quedan para la ronda 8: A15, A17 a A20, A22, A25 a A27, A31, A33, A35, A36, A41 a A44.
+- A17: la búsqueda guardada de muestra decía 3 y encuentra 4 (datos de las capturas).
+- A18: cerrado, el campo de buscar en el libro va abajo, como en Buscar.
+- A19: «Aquí vas» nunca entre dos resultados de la misma página.
+- Así a propósito: A22 (lo que solo cierra va a la derecha, «Volver al libro», la ✕; lo que descarta cambios, «Dejar como está», a la izquierda, como en iOS); A27 (`SecondaryButton` es el único botón claro de la app).
+- Quedan para la ronda 8, a revisar en sus capturas: A15, A20, A25, A26, A31, A33, A35, A36, A41 a A44.
 
 ## Qué se hizo con B
 

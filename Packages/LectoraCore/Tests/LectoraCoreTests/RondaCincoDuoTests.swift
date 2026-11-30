@@ -576,6 +576,14 @@ final class RondaCincoDuoTests: XCTestCase {
             }
         }
     }
+    /// Buscar en el libro, cerrado, con el campo abajo como Buscar; «Aquí vas» nunca entre dos resultados
+    /// de la misma página (ronda 7, A18, A19).
+    func testBookSearchReadsLikeSearch() {
+        let tools = source("ReaderToolsSheet.swift")
+        XCTAssertTrue(tools.contains("if part == .search && fieldBelow { BottomBar { searchField } }"), "A18")
+        XCTAssertTrue(tools.contains("private var fieldBelow: Bool { window.fold == nil }"), "A18")
+        XCTAssertTrue(tools.contains("$0.page != page"), "A19")
+    }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
     /// de cifra se parte en dos (A3, A12, A28, A32, A40).

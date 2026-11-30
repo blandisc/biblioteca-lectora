@@ -63,7 +63,7 @@ enum LaunchOptions {
     /// El archivo que deja el lector, en modo congelado, cuando el libro ya está en su página.
     static var readyMarker: URL { URL.documentsDirectory.appendingPathComponent(".lector-listo") }
     /// Las búsquedas recientes fijas del estudio.
-    static let frozenSearches: [(text: String, count: Int)] = [("Cortázar", 3), ("Fundación", 3)]
+    static let frozenSearches: [(text: String, count: Int)] = [("Cortázar", 4), ("Fundación", 3)]
 }
 
 /// Las opciones que no se eligieron para el iPhone Duo y siguen a la mano para retratarlas (rondas 1
