@@ -71,9 +71,6 @@ enum LaunchOptions {
 /// retratarlas lado a lado. Al decidir, la que no se eligió se borra de aquí y nada más: el resto
 /// lo deciden las piezas comunes por el espacio que hay (`WindowLayout`), no estas banderas.
 enum Duo {
-    /// D1 · cerrado: la franja de la hora y las pestañas al costado, como la pone iOS (recomendado).
-    /// D1-B, las pestañas abajo y la hora arriba, como en cualquier iPhone (`-duo.bars below`).
-    static var barsBelow: Bool { chosen("duo.bars", "below") }
     /// D2 · abierto y acostado: dos páginas, una a cada lado del pliegue (recomendado). D2-B, una
     /// página con la otra de margen, como en continuo (`-duo.book page`).
     static var bookOnePage: Bool { chosen("duo.book", "page") }
@@ -107,10 +104,6 @@ enum Duo {
     /// D4 · abierto y de pie, las herramientas del libro («Aa», índice, buscar, marcas) en la mitad
     /// de abajo con el libro arriba (D4-B, recomendado). D4-A, la hoja alta de iOS (`-duo.half sheet`).
     static var toolsTallSheet: Bool { chosen("duo.half", "sheet") }
-    /// D8 · abierto y acostado, las dos páginas del mismo ancho, como el libro: la franja de la hora se
-    /// reserva también a la izquierda (D8-A, recomendado). D8-B, la izquierda llega a la orilla y la
-    /// derecha mide 84 pt menos (`-duo.sides strip`).
-    static var sidesAsStrip: Bool { chosen("duo.sides", "strip") }
     /// D13 · en la página derecha de un pliego, «atrás» arriba a la izquierda de su página (D13-B,
     /// recomendado). D13-A, el de iOS, en la franja de la hora (`-duo.back system`).
     static var systemBack: Bool { chosen("duo.back", "system") }

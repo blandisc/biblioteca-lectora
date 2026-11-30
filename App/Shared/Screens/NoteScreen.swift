@@ -60,7 +60,7 @@ struct NoteScreen: View {
                 ToolbarItem(placement: .primaryAction) {
                     if editing {
                         BarButton("Terminar la nota") { finishEditing() }
-                            .fontWeight(.semibold)
+                            .strongWeight()
                     } else {
                         BarMenu(title: "Editar") {
                             Button { startEditing() } label: { Label("Escribir", systemImage: "pencil") }
@@ -208,6 +208,9 @@ struct NoteScreen: View {
         guard loaded else { return }
         let name = file ?? (notes.openNote(ref.token)?.fileName ?? fileName)
         notes.keepOpen(.init(fileName: name, text: text, hidden: hidden, editing: editing), for: ref.token)
+        // La pila la olvida cuando se vacía (C16).
+        let token = ref.token, notes = notes
+        foldKeep?.forgetOnReset(token) { notes.closeNote(token) }
     }
 
     private func deleteNote() {

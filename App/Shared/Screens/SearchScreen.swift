@@ -16,6 +16,16 @@ struct SearchScreen: View {
     @State private var showsAllHighlights = false
     /// «Guardar como estante» con esta búsqueda (CB-1).
     @State private var savingShelf: String?
+    @Environment(\.windowLayout) private var window
+
+    /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, sobre las pestañas
+    /// (R2-D6-B, 30 nov 2026); con el Duo abierto, bajo el título de su página.
+    private var fieldBelow: Bool { window.fold == nil }
+
+    private var field: some View {
+        SearchField(prompt: SearchWording.prompt, shortPrompt: SearchWording.title, text: $query, focused: $focused,
+                    onSubmit: remember)
+    }
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
     private var parsed: LibraryQuery { LibraryQuery(term) }
@@ -58,11 +68,11 @@ struct SearchScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenHeading(title: SearchWording.title)
-                    // Campo propio bajo el título: el del sistema (`.searchable`) quedaba
-                    // escondido con la barra de navegación y no había dónde escribir.
-                    SearchField(prompt: SearchWording.prompt, shortPrompt: SearchWording.title, text: $query, focused: $focused,
-                                onSubmit: remember)
-                        .padding(.top, Theme.Space.l)
+                    // Campo propio: el del sistema (`.searchable`) quedaba escondido con la barra de
+                    // navegación y no había dónde escribir. Abierto, bajo el título; si no, abajo.
+                    if !fieldBelow {
+                        field.padding(.top, Theme.Space.l)
+                    }
                     if term.isEmpty {
                         start
                     } else {
@@ -79,6 +89,9 @@ struct SearchScreen: View {
             }
             // Al doblar o desdoblar, la lista sigue donde ibas.
             .keepsScroll()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if fieldBelow { BottomBar { field } }
+            }
             // Al deslizar se esconde el teclado; y no se abre solo (se ven tus recientes).
             .scrollDismissesKeyboard(.immediately)
             .saveShelfAlert(query: $savingShelf) { model.library.saveShelf($0) }
@@ -100,8 +113,7 @@ struct SearchScreen: View {
                 remember()
             }
         } placeholder: {
-            FoldPlaceholder(title: "Lo que encuentres",
-                            message: "Toca un libro, un subrayado o una nota a la izquierda y aquí lo ves, sin perder tu búsqueda.")
+            FoldPlaceholder(title: "Lo que encuentres") { "Toca un libro, un subrayado o una nota \($0) y aquí lo ves, sin perder tu búsqueda." }
         }
     }
 

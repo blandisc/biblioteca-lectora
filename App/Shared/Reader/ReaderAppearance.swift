@@ -178,9 +178,9 @@ struct ReaderPalette: Equatable {
     /// El color del texto para pintarlo en la app (muestras de «Aa»).
     var textColor: Color { Color(hex: UInt32(text.dropFirst(), radix: 16) ?? 0) } // ds-exception: paleta del lector
 
-    static let paper = ReaderPalette(background: Color(hex: 0xF8F7F4), text: "#1C1B19", link: Theme.Green.css(dark: false), scheme: .light) // ds-exception: paleta del lector
-    static let white = ReaderPalette(background: Color(hex: 0xFFFFFF), text: "#1C1B19", link: Theme.Green.css(dark: false), scheme: .light) // ds-exception: paleta del lector
-    static let darkPaper = ReaderPalette(background: Color(hex: 0x161514), text: "#DAD6CE", link: Theme.Green.css(dark: true), scheme: .dark) // ds-exception: paleta del lector
+    static let paper = ReaderPalette(background: Color(hex: Theme.Paper.light), text: Theme.Paper.css(Theme.Paper.inkLight), link: Theme.Green.css(dark: false), scheme: .light) // ds-exception: paleta del lector
+    static let white = ReaderPalette(background: Color(hex: 0xFFFFFF), text: Theme.Paper.css(Theme.Paper.inkLight), link: Theme.Green.css(dark: false), scheme: .light) // ds-exception: paleta del lector
+    static let darkPaper = ReaderPalette(background: Color(hex: Theme.Paper.dark), text: "#DAD6CE", link: Theme.Green.css(dark: true), scheme: .dark) // ds-exception: paleta del lector
     static let night = ReaderPalette(background: Color(hex: 0x2B2420), text: "#E8D9C4", link: Theme.Green.css(dark: true), scheme: .dark) // ds-exception: paleta del lector
     static let black = ReaderPalette(background: Color(hex: 0x000000), text: "#BDB8AE", link: Theme.Green.css(dark: true), scheme: .dark) // ds-exception: paleta del lector
 
@@ -541,10 +541,10 @@ struct ReaderAppearanceSheet: View {
             let day = ReaderPalette.paper, night = ReaderPalette.darkPaper
             ZStack {
                 Circle().fill(day.background)
-                Text("Aa").font(.rowTitle.weight(.medium)).foregroundStyle(day.textColor)
+                Text("Aa").font(.rowTitleMedium).foregroundStyle(day.textColor)
                 ZStack {
                     Circle().fill(night.background)
-                    Text("Aa").font(.rowTitle.weight(.medium)).foregroundStyle(night.textColor)
+                    Text("Aa").font(.rowTitleMedium).foregroundStyle(night.textColor)
                 }
                 .mask { HStack(spacing: 0) { Spacer(minLength: 0).frame(maxWidth: .infinity); Rectangle() } }
             }
@@ -552,7 +552,7 @@ struct ReaderAppearanceSheet: View {
             let palette = ReaderPalette.resolve(item, autoNight: false, appIsDark: false)
             Circle().fill(palette.background)
                 .overlay {
-                    Text("Aa").font(.rowTitle.weight(.medium))
+                    Text("Aa").font(.rowTitleMedium)
                         .foregroundStyle(palette.textColor)
                 }
         }

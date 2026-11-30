@@ -14,6 +14,11 @@ import CoreGraphics
 /// - **Franja al costado** (`strip`): el sistema ocupa más de un lado que del otro (en el Duo
 ///   cerrado iOS pone la hora y las pestañas en una franja): lo que va pegado a esa orilla le
 ///   deja su aire.
+/// - **Columna de pestañas** (`rail`): abierto y acostado, las pestañas van en una columna de la app a
+///   la izquierda (R2-D2-B, 30 nov 2026); la página izquierda empieza después de ella (`leading` la
+///   incluye) y la derecha llega hasta la orilla: las dos ya no miden lo mismo.
+/// - **A medio abrir** (`halfOpen`): la bisagra entre cerrada y plana (`UIHingeInteraction`). Con el
+///   pliegue de lado a lado es una mesa (`tabletop`): arriba lo que miras, abajo lo que tocas (R2-D4-B).
 public struct WindowLayout: Equatable, Sendable {
     public enum Side: Sendable { case leading, trailing }
 
@@ -39,16 +44,26 @@ public struct WindowLayout: Equatable, Sendable {
     public var fold: Fold?
     public var isShort: Bool
     public var strip: Side?
+    /// Lo que mide la columna de pestañas de la app a la izquierda (ya sumado en `leading`); 0 sin ella.
+    public var rail: CGFloat
+    /// La bisagra a medio abrir (ni cerrada ni plana).
+    public var halfOpen: Bool
 
     public init(size: CGSize = .zero, leading: CGFloat = 0, trailing: CGFloat = 0, fold: Fold? = nil,
-                isShort: Bool = false, strip: Side? = nil) {
+                isShort: Bool = false, strip: Side? = nil, rail: CGFloat = 0, halfOpen: Bool = false) {
         self.size = size
         self.leading = leading
         self.trailing = trailing
         self.fold = fold
         self.isShort = isShort
         self.strip = strip
+        self.rail = rail
+        self.halfOpen = halfOpen
     }
+
+    /// A medio abrir con el pliegue de lado a lado, sobre la mesa como una laptop: arriba se ve, abajo
+    /// se toca (R2-D4-B). El libro va solo en la mitad de arriba y sus controles abajo.
+    public var tabletop: Bool { halfOpen && fold?.axis == .horizontal }
 
     /// La forma de una ventana de `size` (completa, con lo del sistema) que ocupa `leading` y
     /// `trailing` a los lados. `foldMinSide`, `shortHeight`, `foldWidth` y `stripMin` vienen del tema.
@@ -60,7 +75,8 @@ public struct WindowLayout: Equatable, Sendable {
     /// él, la ventana ocupa la pantalla entera.
     public static func make(size: CGSize, leading: CGFloat, trailing: CGFloat,
                             foldMinSide: CGFloat, shortHeight: CGFloat, foldWidth: CGFloat,
-                            stripMin: CGFloat, screen: (window: CGRect, size: CGSize)? = nil) -> WindowLayout {
+                            stripMin: CGFloat, screen: (window: CGRect, size: CGSize)? = nil,
+                            rail: CGFloat = 0, halfOpen: Bool = false) -> WindowLayout {
         let screenSize = screen?.size ?? size
         let origin = screen?.window.origin ?? .zero
         var fold: Fold?
@@ -77,8 +93,12 @@ public struct WindowLayout: Equatable, Sendable {
         }
         var strip: Side?
         if trailing - leading >= stripMin { strip = .trailing } else if leading - trailing >= stripMin { strip = .leading }
-        return WindowLayout(size: size, leading: leading, trailing: trailing, fold: fold,
-                            isShort: size.height > 0 && size.height < shortHeight, strip: strip)
+        // La columna de pestañas solo con el pliegue de arriba abajo (abierto y acostado): de pie y
+        // cerrado, las pestañas van abajo (R2-D1-B, R2-D3-C).
+        let railWidth = fold?.axis == .vertical ? rail : 0
+        return WindowLayout(size: size, leading: leading + railWidth, trailing: trailing, fold: fold,
+                            isShort: size.height > 0 && size.height < shortHeight, strip: strip,
+                            rail: railWidth, halfOpen: halfOpen && fold != nil)
     }
 
     /// El pliegue de arriba abajo, si lo hay (el único que parte un renglón).

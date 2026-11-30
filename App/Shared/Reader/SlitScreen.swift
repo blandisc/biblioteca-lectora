@@ -73,7 +73,7 @@ struct SlitScreen: View {
                             slit
                             Spacer(minLength: 0)
                         }
-                        .frame(height: max(0, halves.top.height - geo.windowFrame.minY))
+                        .frame(height: max(Theme.Size.collapsed, halves.top.height - geo.windowFrame.minY))
                         VStack(spacing: 0) {
                             Spacer(minLength: 0)
                             controlBar

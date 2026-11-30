@@ -259,6 +259,12 @@ final class DesignRulesTests: XCTestCase {
                 guard let light = found["light"], let dark = found["dark"] else { return nil }
                 return (light, dark)
             }
+            // El papel y la tinta se escriben con sus cifras con nombre (`Theme.Paper`, C27).
+            var theme = theme
+            for (key, hex) in [("Paper.inkLight", "1C1B19"), ("Paper.inkDark", "ECE9E2"), ("Paper.light", "F8F7F4"), ("Paper.dark", "161514")]
+            where theme.contains("static let \(key.dropFirst(6)): UInt32 = 0x\(hex)") {
+                theme = theme.replacingOccurrences(of: key, with: "0x" + hex)
+            }
             let regex = try! NSRegularExpression(pattern: "static let \(name) = Color\\(light: 0x([0-9A-F]{6}), dark: 0x([0-9A-F]{6})\\)")
             guard let match = regex.firstMatch(in: theme, range: NSRange(theme.startIndex..., in: theme)),
                   let light = Range(match.range(at: 1), in: theme), let dark = Range(match.range(at: 2), in: theme)
@@ -1016,7 +1022,15 @@ final class DesignRulesTests: XCTestCase {
                     let start = file.lines[..<index].lastIndex { $0.contains("ScrollView {") } ?? index
                     block = file.lines[start...index]
                 }
-                if !block.contains(where: { $0.contains("CoverGrid") || $0.contains("grid(") || $0.contains("beside") }) {
+                // Una propiedad que el bloque usa (`beside`) cuenta solo si ella misma trae la cuadrícula:
+                // antes bastaba la palabra «beside» (ronda 3 del Duo, C21).
+                let joined = block.joined(separator: "\n")
+                let helpers = ["beside", "covers"].filter { joined.contains($0) && !joined.contains("\($0)(") }
+                let helperHasGrid = helpers.contains { name in
+                    guard let start = file.lines.firstIndex(where: { $0.contains("var \(name): some View") }) else { return false }
+                    return file.lines[start...].prefix(40).contains { $0.contains("CoverGrid") }
+                }
+                if !helperHasGrid && !block.contains(where: { $0.contains("CoverGrid") || $0.contains("grid(") }) {
                     duo.append("\(file.path):\(index + 1): a todo lo ancho sin portadas; usa .screenContent()")
                 }
             }
@@ -1049,8 +1063,8 @@ final class DesignRulesTests: XCTestCase {
         //     Con `NavigationSplitView`, iOS decidía el ancho de la lista: la topaba en un tercio (ronda 1)
         //     o la encogía a 190 pt (ronda 3) y la ficha cruzaba el pliegue. Son dos pilas lado a lado, la
         //     lista del ancho hasta el pliegue, y la lista es la misma pila al doblar (no se rehace).
-        if layout.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: split ? listPath : $path)")
-            || !layout.contains("fold.position - minX") {
+        if layout.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: paired ? listPath : $path)")
+            || !layout.contains("fold.position - origin.x") || !layout.contains("FoldPairLayout(arrangement:") {
             duo.append("FoldSplit: la lista no llega al pliegue o se rehace al doblar")
         }
         //     Lo que se lee de un vistazo va en dos partes (`Spread`): la pregunta y su respuesta en la

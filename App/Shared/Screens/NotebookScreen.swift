@@ -79,8 +79,7 @@ struct NotebookScreen: View {
             }
             .onAppear(perform: openForScreenshots)
         } placeholder: {
-            FoldPlaceholder(title: "Elige una nota",
-                            message: "Toca una nota o un subrayado a la izquierda y aquí lo lees o lo escribes, con tu lista a la vista.")
+            FoldPlaceholder(title: "Elige una nota") { "Toca una nota o un subrayado \($0) y aquí lo lees o lo escribes, con tu lista a la vista." }
         }
     }
 

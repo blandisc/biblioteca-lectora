@@ -125,8 +125,9 @@ struct RootView: View {
                 model.openBook = nil
             }
             #endif
-            // La forma de la ventana (pliegue, baja, franja), para todo lo de adentro y sus hojas.
-            .measuresWindow()
+            // La forma de la ventana (pliegue, baja, franja), para todo lo de adentro y sus hojas, con la
+            // columna de pestañas abierto y acostado (R2-D2-B).
+            .measuresWindow(rail: Theme.Window.rail)
             // Otra vez por fuera: el panel que sube a la raíz (`PanelHostLayer`) se pinta encima de
             // todo, fuera de lo de adentro, y Editar datos y Portada lo necesitan (sin él, la app se
             // cerraba al abrirlos desde la ficha con el Duo abierto, ronda 1).
@@ -139,32 +140,50 @@ struct RootView: View {
         // En la Mac, una app de Mac: barra lateral, tabla y ficha (MG-1).
         MacLibraryWindow()
         #else
-        if #available(iOS 18.0, macOS 15.0, *) {
-            TabView(selection: $place) {
-                Tab("Mesa", systemImage: "book", value: Place.desk) { MesaScreen().duoBars() }
-                Tab("Biblioteca", systemImage: "books.vertical", value: Place.library) { LibraryScreen().duoBars() }
-                Tab("Cuaderno", systemImage: "note.text", value: Place.notebook) { NotebookScreen().duoBars() }
-                Tab(value: Place.search, role: .search) { SearchScreen().duoBars() }
-            }
-        } else {
-            TabView(selection: $place) {
-                MesaScreen()
-                    .tabItem { Label("Mesa", systemImage: "book") }
-                    .tag(Place.desk)
-                LibraryScreen()
-                    .tabItem { Label("Biblioteca", systemImage: "books.vertical") }
-                    .tag(Place.library)
-                NotebookScreen()
-                    .tabItem { Label("Cuaderno", systemImage: "note.text") }
-                    .tag(Place.notebook)
-                SearchScreen()
-                    .tabItem { Label(SearchWording.title, systemImage: "magnifyingglass") }
-                    .tag(Place.search)
-            }
-        }
+        RootTabs(place: $place)
         #endif
     }
 }
+
+#if os(iOS)
+/// Las pestañas del iPhone. Con el Duo abierto y acostado van en la columna de la app a la izquierda
+/// (`FoldRail`, R2-D2-B): la página izquierda navega y la derecha lee; en lo demás, la barra de iOS
+/// abajo (R2-D1-B, R2-D3-C). La ventana dice cuál (`WindowLayout.rail`), nunca el aparato.
+private struct RootTabs: View {
+    @Binding var place: RootView.Place
+    @Environment(\.windowLayout) private var window
+
+    private static let items: [RailItem<RootView.Place>] = [
+        RailItem(title: "Mesa", systemImage: "book", value: .desk),
+        RailItem(title: "Biblioteca", systemImage: "books.vertical", value: .library),
+        RailItem(title: "Cuaderno", systemImage: "note.text", value: .notebook),
+        RailItem(title: SearchWording.title, systemImage: "magnifyingglass", value: .search),
+    ]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if window.rail > 0 {
+                FoldRail(items: Self.items, selection: $place).frame(width: window.rail)
+            }
+            if #available(iOS 18.0, *) {
+                TabView(selection: $place) {
+                    Tab("Mesa", systemImage: "book", value: RootView.Place.desk) { MesaScreen().tabPage() }
+                    Tab("Biblioteca", systemImage: "books.vertical", value: RootView.Place.library) { LibraryScreen().tabPage() }
+                    Tab("Cuaderno", systemImage: "note.text", value: RootView.Place.notebook) { NotebookScreen().tabPage() }
+                    Tab(value: RootView.Place.search, role: .search) { SearchScreen().tabPage() }
+                }
+            } else {
+                TabView(selection: $place) {
+                    MesaScreen().tabItem { Label("Mesa", systemImage: "book") }.tag(RootView.Place.desk)
+                    LibraryScreen().tabItem { Label("Biblioteca", systemImage: "books.vertical") }.tag(RootView.Place.library)
+                    NotebookScreen().tabItem { Label("Cuaderno", systemImage: "note.text") }.tag(RootView.Place.notebook)
+                    SearchScreen().tabItem { Label(SearchWording.title, systemImage: "magnifyingglass") }.tag(RootView.Place.search)
+                }
+            }
+        }
+    }
+}
+#endif
 
 /// Bienvenida a pantalla completa en el iPhone y como hoja en el Mac.
 private struct WelcomeCover: ViewModifier {

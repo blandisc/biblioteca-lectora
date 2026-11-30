@@ -32,7 +32,7 @@ struct MiniPlayer: View {
                 .frame(width: Theme.Size.coverMini)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 WholeWordsText(book.title)
-                    .font(.rowTitle.weight(.medium))
+                    .font(.rowTitleMedium)
                     .lineLimit(1)
                 HStack(spacing: Theme.Space.s) {
                     if playing { EqualizerBars() }
@@ -44,7 +44,7 @@ struct MiniPlayer: View {
             Spacer(minLength: 0)
             PlayRingButton(playing: playing, progress: chapterProgress) { playing.toggle() }
             Button {} label: {
-                Image(systemName: "goforward.30").font(.icon.weight(.medium))
+                Image(systemName: "goforward.30").font(.iconMedium)
                     .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
             }
             .accessibilityLabel("Adelantar 30 segundos")

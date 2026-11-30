@@ -9,12 +9,23 @@ import SwiftUI
 enum Theme {
     // MARK: Color — cada token tiene valor claro y oscuro
 
+    /// El papel y la tinta en cifras: los usa también la paleta del lector («Papel» es este papel con
+    /// esta tinta, ronda 3 del Duo, C27: estaban copiados a mano).
+    enum Paper {
+        static let light: UInt32 = 0xF8F7F4
+        static let dark: UInt32 = 0x161514
+        static let inkLight: UInt32 = 0x1C1B19
+        static let inkDark: UInt32 = 0xECE9E2
+        /// Un color de aquí como color CSS, para lo que se dibuja dentro del libro.
+        static func css(_ hex: UInt32) -> String { String(format: "#%06X", hex) }
+    }
+
     /// Fondo de todas las pantallas: un solo papel.
-    static let paper = Color(light: 0xF8F7F4, dark: 0x161514)
+    static let paper = Color(light: Paper.light, dark: Paper.dark)
     /// Campos, filtro activo y botones secundarios.
     static let field = Color(light: 0xEFEDE8, dark: 0x242320)
     /// Texto principal.
-    static let ink = Color(light: 0x1C1B19, dark: 0xECE9E2)
+    static let ink = Color(light: Paper.inkLight, dark: Paper.inkDark)
     /// Texto sobre tinta.
     static let onInk = Color(light: 0xFFFFFF, dark: 0x141413)
     /// Texto secundario.
@@ -170,6 +181,9 @@ enum Theme {
         /// el aire entre ellos). Si no cabe, iOS esconde el segundo en su «•••»: entonces baja al pie
         /// (`.sheetActions`). Medido: en un iPhone 17 Pro sobran 114 y caben; en el Duo cerrado, 94 y no.
         static let barTextSlack: CGFloat = 104
+        /// Lo que mide la columna de pestañas de la app con el Duo abierto y acostado (`FoldRail`,
+        /// R2-D2-B): el ancho de la franja que iOS dejaba vacía a la izquierda para emparejar las páginas.
+        static let rail: CGFloat = 84
     }
 
     enum Space {
@@ -851,6 +865,23 @@ extension Font {
     static let footnoteMedium = Font.footnote.weight(.medium)
     static let captionStrong = Font.caption.weight(.semibold)
     static let captionMedium = Font.caption.weight(.medium)
+    /// La letra de un título de fila (New York) con peso: el primero de una lista que manda, un valor.
+    static let rowTitleMedium = rowTitle.weight(.medium)
+    static let rowTitleStrong = rowTitle.weight(.semibold)
+    /// Un ícono de control con un poco más de trazo (saltar 30 s en el reproductor).
+    static let iconMedium = icon.weight(.medium)
+}
+
+extension View {
+    /// Peso dentro de un texto que se arma de piezas («1 248» en verde y seminegrita + « palabras») o de
+    /// un botón que hereda su letra: con nombre, como las fuentes; nunca `.fontWeight(…)` a mano.
+    func strongWeight() -> some View { fontWeight(.semibold) }
+    func mediumWeight() -> some View { fontWeight(.medium) }
+}
+
+extension Text {
+    func strongWeight() -> Text { fontWeight(.semibold) }
+    func mediumWeight() -> Text { fontWeight(.medium) }
 }
 
 #if os(iOS)

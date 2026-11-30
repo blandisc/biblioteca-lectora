@@ -164,7 +164,7 @@ final class RondaCuatroDuoTests: XCTestCase {
     func testFoldingKeepsWhatIsOpen() {
         let layout = source("Layout.swift")
         XCTAssertFalse(layout.contains("NavigationSplitView("), "Con NavigationSplitView iOS decide el ancho de la lista")
-        XCTAssertTrue(layout.contains("NavigationStack(path: split ? listPath : $path)"), "La lista es la misma pila al doblar")
+        XCTAssertTrue(layout.contains("NavigationStack(path: paired ? listPath : $path)"), "La lista es la misma pila al doblar")
         for (file, keys) in [("BookDetailScreen.swift", ["editing", "choosingCover"]), ("ReviewScreen.swift", ["editing", "searchingOther"])] {
             let text = source(file)
             for key in keys {

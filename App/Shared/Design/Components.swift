@@ -37,16 +37,16 @@ extension View {
         padding(.horizontal, Theme.Space.gutter)
     }
 
-    /// DUO-1 · las barras en el iPhone Duo: en la pantalla de afuera iOS pone las pestañas y la
-    /// hora en una franja al costado. Con DUO-1B (`Duo.barsBelow`, falta decidirlo) vuelven abajo
-    /// y arriba, como en cualquier iPhone. iOS le pregunta a lo que se ve en cada presentación:
-    /// cada pestaña (puesto en la `TabView` misma no lo lee), el lector, la bienvenida y cada hoja
-    /// lo declaran. iOS 27.2 no lo respeta siempre: al abrir el libro regresa la franja y se queda
-    /// (27 nov 2026). En los demás iPhone no hace nada.
+    /// Las barras en el iPhone Duo (R2-D1-B y R2-D2-B, 30 nov 2026): iOS pone las pestañas y la hora
+    /// en una columna al costado que la app no elige de qué lado va (`UIVerticalBarEdge` solo se lee).
+    /// Gabinete la apaga siempre: cerrado, las pestañas van abajo y la hora arriba, como en cualquier
+    /// iPhone; abierto y acostado, la columna de pestañas es la de la app, a la izquierda (`FoldRail`).
+    /// iOS le pregunta a lo que se ve en cada presentación: cada pestaña (puesto en la `TabView` misma
+    /// no lo lee), el lector, la bienvenida y cada hoja lo declaran. En los demás iPhone no hace nada.
     @ViewBuilder
     func duoBars() -> some View {
         #if os(iOS) && compiler(>=6.4)
-        if Duo.barsBelow, #available(iOS 27.1, *) { toolbarVerticalBehavior(.disabled) } else { self }
+        if #available(iOS 27.1, *) { toolbarVerticalBehavior(.disabled) } else { self }
         #else
         self // El Xcode de GitHub todavía no conoce el Duo: ahí no hay franja que quitar.
         #endif
@@ -339,6 +339,77 @@ struct IconButton: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Columna de pestañas
+
+/// Una pestaña de la app: su nombre, su dibujo y el lugar al que lleva.
+struct RailItem<Value: Hashable>: Identifiable {
+    let title: String
+    let systemImage: String
+    let value: Value
+    var id: Value { value }
+}
+
+/// Las pestañas en una columna a la izquierda, con el Duo abierto y acostado (R2-D2-B, 30 nov 2026):
+/// en la franja que iOS dejaba vacía, al pulgar izquierdo, como pasar de capítulo con la mano que
+/// sostiene el libro. Al centro de lo alto, como la columna de iOS; la elegida en tinta con su raya
+/// verde (`Size.tabMark`), las demás en gris; cada una se toca en 44. La pone la raíz de las
+/// pestañas cuando la ventana tiene `rail` y entonces esconde la barra de iOS (`.tabPage()`).
+struct FoldRail<Value: Hashable>: View {
+    let items: [RailItem<Value>]
+    @Binding var selection: Value
+
+    var body: some View {
+        VStack(spacing: Theme.Space.l) {
+            ForEach(items) { item in
+                let chosen = item.value == selection
+                Button { selection = item.value } label: {
+                    VStack(spacing: Theme.Space.xs) {
+                        Image(systemName: item.systemImage)
+                            .font(.icon)
+                            .symbolVariant(chosen ? .fill : .none)
+                        Text(item.title)
+                            .font(chosen ? .captionStrong : .captionMedium)
+                            .lineLimit(1)
+                            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+                        Capsule()
+                            .fill(chosen ? Theme.accent : Color.clear)
+                            .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
+                    }
+                    .foregroundStyle(chosen ? Theme.ink : Theme.secondaryInk)
+                    .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
+                    .frame(maxWidth: .infinity)
+                    .sizeTarget()
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .background(Theme.paper.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pestañas")
+    }
+}
+
+extension View {
+    /// Lo de adentro de una pestaña del iPhone: declara las barras del Duo (`duoBars()`) y, cuando la
+    /// raíz pone su columna de pestañas (`FoldRail`), esconde la barra de iOS, que si no saldría abajo.
+    func tabPage() -> some View { modifier(TabPage()) }
+}
+
+private struct TabPage: ViewModifier {
+    @Environment(\.windowLayout) private var window
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.duoBars().toolbar(window.rail > 0 ? .hidden : .automatic, for: .tabBar)
+        #else
+        content
+        #endif
     }
 }
 
@@ -1560,7 +1631,7 @@ struct LetterIndex: View {
                 VStack(spacing: Theme.Space.hair) {
                     ForEach(Array(stride(from: 0, to: letters.count, by: step)), id: \.self) { index in
                         Text(letters[index])
-                            .font(.caption2.weight(.semibold)) // ds-exception: índice A–Z
+                            .font(.badge) // ds-exception: índice A–Z
                             .foregroundStyle(Theme.ink)
                     }
                 }
@@ -2226,7 +2297,7 @@ struct ReadingArt: View {
                     .frame(height: Theme.Size.ghostLine)
                 }
                 Spacer(minLength: 0)
-                (Text("1 248").foregroundStyle(Theme.accent).fontWeight(.semibold) + Text(" palabras"))
+                (Text("1 248").foregroundStyle(Theme.accent).strongWeight() + Text(" palabras"))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondaryInk)
@@ -2895,7 +2966,7 @@ struct NoteBody: View {
                 switch block {
                 case .heading(let title):
                     WholeWordsText(title)
-                        .font(index == 0 ? Font.bookTitle : Font.rowTitle.weight(.semibold))
+                        .font(index == 0 ? Font.bookTitle : Font.rowTitleStrong)
                         .padding(.bottom, index == 0 ? Theme.Space.xs : 0)
                 case .paragraph(let paragraph):
                     Text(inline(paragraph))
@@ -3734,16 +3805,16 @@ struct GuideShade: View {
             let across = (page.lowerBound + Theme.Reader.textMargin)...max(page.lowerBound + Theme.Reader.textMargin,
                                                                              page.upperBound - Theme.Reader.textMargin)
             VStack(spacing: 0) {
-                paper.frame(height: max(0, rows.lowerBound))
+                paper.frame(height: max(Theme.Size.collapsed, rows.lowerBound))
                 // Solo el renglón se aclara: las orillas siguen en penumbra, para que la
                 // sombra de la página en la orilla no asome como una franja gris (auditoría 8).
                 HStack(spacing: 0) {
-                    paper.frame(width: max(0, across.lowerBound))
-                    Color.clear.frame(width: max(0, across.upperBound - across.lowerBound))
-                    paper.frame(width: max(0, proxy.size.width - across.upperBound))
+                    paper.frame(width: max(Theme.Size.collapsed, across.lowerBound))
+                    Color.clear.frame(width: max(Theme.Size.collapsed, across.upperBound - across.lowerBound))
+                    paper.frame(width: max(Theme.Size.collapsed, proxy.size.width - across.upperBound))
                 }
                 .frame(height: rows.upperBound - rows.lowerBound)
-                paper.frame(height: max(0, proxy.size.height - rows.upperBound))
+                paper.frame(height: max(Theme.Size.collapsed, proxy.size.height - rows.upperBound))
             }
             .opacity(Theme.Reader.guideShade)
         }
@@ -4244,7 +4315,7 @@ struct ShareCard: View {
                 .font(.sectionLabel)
                 .spaced(Theme.Tracking.sectionLabel, "GABINETE")
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(title).font(.rowTitle.weight(.medium))
+                Text(title).font(.rowTitleMedium)
                 Text(author).font(.footnote).opacity(Theme.Emphasis.secondary)
             }
             .padding(.top, Theme.Space.xl)
@@ -4273,7 +4344,7 @@ struct ShareCard: View {
 
     private func cardNumber(_ value: String, _ label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-            Text(value).font(.rowTitle.weight(.medium)).monospacedDigit()
+            Text(value).font(.rowTitleMedium).monospacedDigit()
             if !label.isEmpty { Text(label).font(.caption).opacity(Theme.Emphasis.secondary) }
         }
     }

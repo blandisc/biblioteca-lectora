@@ -174,8 +174,7 @@ struct LibraryScreen: View {
                 if !options.contains(filter) { filter = .all }
             }
         } placeholder: {
-            FoldPlaceholder(title: "Elige un libro",
-                            message: "Toca un libro a la izquierda y aquí ves su ficha, sin dejar tu biblioteca.")
+            FoldPlaceholder(title: "Elige un libro") { "Toca un libro \($0) y aquí ves su ficha, sin dejar tu biblioteca." }
         }
     }
 

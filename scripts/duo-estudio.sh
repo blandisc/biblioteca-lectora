@@ -53,6 +53,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 OUT="$ROOT/ronda-$ROUND${SUB:+/$SUB}"
+# Un Python con Pillow para la hoja y la revisión del pliegue (el de Homebrew no la trae).
+PY=python3; $PY -c 'import PIL' 2>/dev/null || PY=/usr/bin/python3
 SNAPSHOT="$ROOT/semilla.tgz"
 mkdir -p "$OUT"
 
@@ -121,14 +123,14 @@ title_of() { # nombre de archivo → título
 }
 
 sheet() {
-  python3 scripts/duo/hoja.py "$OUT" "$SCREENS" "$DARK" "$BIG"
+  $PY scripts/duo/hoja.py "$OUT" "$SCREENS" "$DARK" "$BIG"
 }
 
 # Nada sobre el pliegue: con el Duo abierto y acostado, la franja de en medio (el lomo, `Space.fold`)
 # debe quedar en papel. Cuenta, por captura, las columnas de la franja con tinta (lo que se aparta
 # del papel); la del lector y las hojas son las que importan. Sale la lista de las que tienen.
 fold_check() {
-  python3 - "$OUT/abierto-horizontal" <<'PY'
+  $PY - "$OUT/abierto-horizontal" <<'PY'
 import glob, os, sys
 from PIL import Image
 folder = sys.argv[1]

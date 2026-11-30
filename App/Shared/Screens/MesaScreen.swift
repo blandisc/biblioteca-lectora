@@ -13,7 +13,10 @@ struct MesaScreen: View {
     @Environment(\.windowLayout) private var window
 
     var body: some View {
-        NavigationStack(path: $path) {
+        // Con el Duo abierto y acostado, la Mesa es lista | detalle como Biblioteca y Cuaderno: la Mesa
+        // en la página izquierda y lo que abres (el Diario, una sesión, un libro de la mesa) en la
+        // derecha; al llegar, la derecha trae tu Diario, nunca una página en blanco (R2-D5-B).
+        FoldSplit(path: $path, opens: { $0.append(DiaryRef()) }, halves: false) {
             Group {
                 if let book = model.currentBook {
                     // El libro que lees y, de acompañante, tu semana y la mesa: una bajo otra en un
@@ -56,11 +59,9 @@ struct MesaScreen: View {
                 if path.isEmpty { path.append(DiaryRef()) }
             }
             #endif
+        } placeholder: {
+            FoldPlaceholder(title: "Tu Diario") { "Toca tu semana, una sesión o un libro de la mesa \($0) y aquí lo ves." }
         }
-        // En el pliego, lo empujado (el Diario, una sesión) trae su «atrás» arriba a la izquierda (D13-B).
-        // Va en la pila y no en su raíz: lo empujado toma el ambiente de la pila, y puesto en la raíz el
-        // Diario no lo veía y su «atrás» flotaba junto a las pestañas (ronda 3, B9).
-        .environment(\.inFoldDetail, window.verticalFold != nil)
     }
 
     /// Tu semana y lo que espera en la mesa.

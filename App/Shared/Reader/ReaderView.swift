@@ -123,8 +123,10 @@ struct ReaderView: View {
     private var pageBox: ReaderController.PageBox {
         let sides = textPageOnly ?? (spread.leading, spread.trailing)
         var bottom: CGFloat = 0
-        // D2-F (para decidir): con el Duo abierto de pie, el libro solo arriba del pliegue.
-        if Duo.bookAboveFold, flow == .paged, let fold = window.fold, fold.axis == .horizontal {
+        // A medio abrir sobre la mesa, el libro solo arriba del pliegue, de frente, y sus controles abajo,
+        // donde se apoya la mano: nada cae en la arista (R2-D4-B). Abierto y plano de pie, el libro es una
+        // página alta (D2-F, `-duo.tall top` lo pone solo arriba también ahí).
+        if window.tabletop || (Duo.bookAboveFold && flow == .paged), let fold = window.fold, fold.axis == .horizontal {
             bottom = window.size.height - fold.position + window.spineHalf
         }
         return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, columns: spread.pages, spine: spread.spine)
