@@ -305,8 +305,10 @@ struct ReaderAppearanceSheet: View {
     private var sized: some View {
         if inPanel != nil {
             // En una página (o en la mitad de abajo) el alto es el que hay: siempre se desplaza. Sin
-            // desplazarse, lo de abajo se cortaba en la mitad de abajo del Duo abierto de pie.
+            // desplazarse, lo de abajo se cortaba en la mitad de abajo del Duo abierto de pie. Con aire al
+            // final: la última fila tocaba la orilla y la raya de inicio pasaba encima (ronda 5, B28).
             ScrollView { content }
+                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
         } else if typeSize.isAccessibilitySize {
             // Con la letra más grande no cabe en una hoja a su medida: va a todo lo alto y se desplaza.
             ScrollView { content }

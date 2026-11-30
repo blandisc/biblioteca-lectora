@@ -338,6 +338,19 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(rail.contains(".padding(.horizontal, Theme.Space.xs)"))
     }
 
+    /// Con el Duo abierto de pie, el libro que lees va en su forma corta y cabe arriba del pliegue
+    /// (ronda 5, B8, B18).
+    func testDeskBookFitsAboveTheFold() {
+        let mesa = source("MesaScreen.swift")
+        XCTAssertTrue(mesa.contains("private var compact: Bool { window.isShort || window.fold?.axis == .horizontal }"))
+        XCTAssertTrue(mesa.contains("if compact {\n                HStack(alignment: .top, spacing: Theme.Space.l) {"))
+    }
+
+    /// «Aa» en una página o en la mitad de abajo deja aire bajo su última fila (ronda 5, B28).
+    func testAppearancePanelEndsWithAir() {
+        XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
+    }
+
     /// Las herramientas del libro: su título siempre a la izquierda y sin los círculos del lector
     /// asomando tras la hoja (ronda 5, A18).
     func testReaderToolsKeepOneTitleAndNoPeekingButtons() {

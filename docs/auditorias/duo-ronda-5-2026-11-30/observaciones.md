@@ -116,3 +116,20 @@ B27 Baja · Abierto acostado, resumen de sesión: «PALABRAS POR MINUTO» en dos
 B28 Baja · Abierto de pie, «Aa»: la última fila toca el borde inferior.
 B29 Baja · Abierto acostado, lector: el pie dice cosas distintas según la postura.
 B30 Baja · Abierto acostado, Cuaderno: la nota a la derecha trae un «atrás» aunque la lista se ve.
+
+### Qué se hizo con B
+
+- B1, B2: el teclado no cuenta para saber si caben las dos mitades: escribir en la nota de arriba ya no deshace el pliego a media escritura (`testKeyboardDoesNotUndoTheFold`).
+- B6, B13 (la ✕): la ✕ de Ajustes va en el renglón del título de la página derecha, a su orilla: no cae bajo la hora y las dos páginas empiezan a la misma altura.
+- B7: con la letra más grande, el dibujo del estante se quita y el nombre no se parte (`testShelfNameNeverSplitsAtLargestText`).
+- B8, B18: abierto de pie, el libro que lees va en su forma corta y cabe arriba del pliegue; tu semana y la mesa, abajo (`testDeskBookFitsAboveTheFold`).
+- B13, B14, B15: con el pliegue de lado a lado, todas las pantallas llegan a la misma orilla derecha (`columnCap`).
+- B20, B21: la columna de pestañas no sube con el teclado y sus nombres tienen aire a los lados (`testRailStaysPutAndKeepsItsAir`).
+- B28: «Aa» en la mitad de abajo deja aire bajo su última fila.
+- B19: ya corregido en a3b6dbc (título de la ficha con tope); la captura de la ronda 5 era de antes.
+- B3, B4, B5, B24: a medio abrir, dónde van los botones de lo que abres arriba: decisión R2-D7 para Fernando.
+- B11, B23: el libro con el Duo abierto de pie (una página alta que cruza el pliegue): decisión R2-D8 para Fernando.
+- B9: decisión R2-D9 para Fernando (los controles del libro flotan sobre la página, como en Libros de Apple, o la página se acorta mientras se ven).
+- B29: de los datos: «285 palabras» es lo que se leyó en esa sesión; sin sesión no se dice.
+- B30: no se cambia: el «atrás» de la página derecha dice a dónde vuelve (D13-B, decisión de Fernando).
+- B10, B12, B16, B17, B22, B25, B26, B27: se revisan en las capturas de la ronda 6 con todo lo anterior.
