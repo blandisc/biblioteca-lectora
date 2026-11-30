@@ -298,6 +298,46 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(DesignRulesTests.piece("FormButton").contains(".alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }"))
     }
 
+    /// Un formulario tiene dos márgenes, no tres: el rótulo y la nota de cada sección van a la orilla de
+    /// su tarjeta, con el título (ronda 5, A16). Toda sección con rótulo o nota en una pantalla del iPhone
+    /// con `.formScreen()` lleva `.formEdge()`.
+    func testFormLabelsLineUpWithTheTitle() {
+        let forms = DesignRulesTests.sources("App/Shared/Screens").filter { $0.text.contains(".formScreen()") }
+        XCTAssertFalse(forms.isEmpty)
+        for form in forms {
+            let parts = form.text.components(separatedBy: "header: {").count + form.text.components(separatedBy: "footer: {").count - 2
+            let edges = form.text.components(separatedBy: ".formEdge()").count - 1
+            XCTAssertEqual(parts, edges, "\(form.path): cada rótulo o nota de sección lleva .formEdge()")
+        }
+    }
+
+    /// La tarjeta de la portada no queda con media fila vacía: sus dos acciones son renglones que llegan
+    /// a la orilla, con su raya (ronda 5, A23).
+    func testCoverCardRowsReachTheEdge() {
+        let editor = source("MetadataEditorView.swift")
+        XCTAssertEqual(editor.components(separatedBy: ".frame(maxWidth: .infinity, alignment: .leading)").count - 1, 2)
+        XCTAssertTrue(editor.contains("}\n                            Hairline()\n                            Button {"))
+    }
+
+    /// Escribir no deshace el pliego: el teclado no cuenta para saber si caben las dos mitades
+    /// (ronda 5, B1 y B2).
+    func testKeyboardDoesNotUndoTheFold() {
+        XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(.keyboard)\n                .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }"))
+    }
+
+
+    /// Con la letra más grande un estante no parte su nombre: su dibujo se quita (ronda 5, B7).
+    func testShelfNameNeverSplitsAtLargestText() {
+        XCTAssertTrue(DesignRulesTests.piece("LinkRow").contains("if let symbol, !typeSize.isAccessibilitySize {"))
+    }
+
+    /// La columna de pestañas no se mueve con el teclado y sus nombres no tocan la orilla (ronda 5, B20 y B21).
+    func testRailStaysPutAndKeepsItsAir() {
+        let rail = DesignRulesTests.piece("FoldRail")
+        XCTAssertTrue(rail.contains(".ignoresSafeArea(.keyboard, edges: axis == .vertical ? .bottom : [])"))
+        XCTAssertTrue(rail.contains(".padding(.horizontal, Theme.Space.xs)"))
+    }
+
     /// Las herramientas del libro: su título siempre a la izquierda y sin los círculos del lector
     /// asomando tras la hoja (ronda 5, A18).
     func testReaderToolsKeepOneTitleAndNoPeekingButtons() {
@@ -342,7 +382,8 @@ final class RondaCincoDuoTests: XCTestCase {
     func testTextColumnHasACap() {
         XCTAssertEqual(window(678, 466).columnCap(measure: 552, shortMeasure: 680), 680, "El Duo cerrado acostado, de orilla a orilla")
         XCTAssertEqual(window(956, 440).columnCap(measure: 552, shortMeasure: 680), 680, "Un iPhone grande acostado no corre 800 pt")
-        XCTAssertEqual(window(669, 951).columnCap(measure: 552, shortMeasure: 680), 552, "Abierto de pie, el renglón cómodo")
+        XCTAssertEqual(window(669, 951).columnCap(measure: 552, shortMeasure: 680), 680, "Abierto de pie, cada mitad de orilla a orilla, como Biblioteca (ronda 5, B14)")
+        XCTAssertEqual(window(951, 669).columnCap(measure: 552, shortMeasure: 680), 552, "Abierto acostado, el renglón cómodo en su página")
         XCTAssertEqual(window(678, 466).columnCap(measure: 720, shortMeasure: 680), 720, "Con letra grande crece el renglón")
         XCTAssertTrue(source("Layout.swift").contains("window.columnCap(measure: measure, shortMeasure: Theme.Window.shortMeasure)"))
     }

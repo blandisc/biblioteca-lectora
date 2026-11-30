@@ -78,4 +78,41 @@ A23 Baja · Editar datos acostado: la tarjeta de portada con ~350 pt vacíos a l
 - A18: las herramientas del libro llevan su título a la izquierda (`.leadingBarTitle`) y el lector esconde sus círculos mientras están abiertas.
 - A19: la raya de la fila de `FormButton` empieza donde las demás.
 - A20: la tarjetita del dibujo de Lectura lleva su aire abajo y cabe entera.
-- A16, A17, A21, A22, A23: se revisan en las capturas de la ronda 6 con todo lo anterior.
+- A16: un formulario tiene dos márgenes: el rótulo y la nota de cada sección van a la orilla de su tarjeta, con el título (`.formEdge()`, `testFormLabelsLineUpWithTheTitle`); solo lo de dentro de la tarjeta lleva sangría.
+- A23: las dos acciones de la portada son renglones que llegan a la orilla de la tarjeta, con su raya (`testCoverCardRowsReachTheEdge`).
+- A17: falsa: el círculo es la cámara de la pantalla de fuera, que dibuja el simulador; nada de la app queda debajo (la hora y «Guardar la nota» la libran).
+- A21: no se cambia: el índice A–Z va en el margen derecho, fuera de las filas, como en Contactos; las rayas de las filas terminan antes de él.
+- A22: del sistema: la barra de pestañas de vidrio de iOS 26 deja ver lo que pasa debajo, borroso, a propósito.
+
+## B · Duo abierto (de pie y acostado) y a medio abrir
+
+B1 Alta · Abierto de pie, nota en edición: la mitad de abajo rota (rectángulo blanco, la lista del Cuaderno cortada a media palabra, un «atrás» huérfano).
+B2 Alta · A medio abrir, nota en edición: el mismo destrozo; un engrane partido sobre un bloque blanco.
+B3 Alta · A medio abrir, ficha: igual que abierta; «Editar», «Empezar a leer» y «Nota nueva» en la mitad que solo se mira.
+B4 Alta · A medio abrir, Ajustes: la hoja ocupa todo; tema, interruptores y la ✕ arriba.
+B5 Alta · A medio abrir, Cuaderno: «atrás» y «Editar» de la nota en la mitad de arriba.
+B6 Alta · Abierto acostado, Ajustes: no se ve cómo cerrar; un círculo fantasma tras el wifi.
+B7 Alta · Abierto acostado AX5: «Cortáz / ar» partido por el número y la flecha.
+B8 Alta · Abierto de pie y a medio abrir, Mesa: «~15 h 36 min de lectura · Listo para leer» sobre el pliegue.
+B9 Alta · Abierto acostado y a medio abrir, lector: la barra flotante tapa el final de la página derecha.
+B10 Alta · Abierto de pie, Por revisar: la lista de arriba se corta en seco a media fila.
+B11 Media · Abierto de pie, lector: el texto corre por encima del pliegue horizontal.
+B12 Media · Abierto de pie, Diario semana: el eje de la gráfica sobre el pliegue y un hueco muerto arriba.
+B13 Media · Abierto de pie, Ajustes: el dibujo de Lectura partido por el pliegue; tarjetas cortas dentro de la hoja; la ✕ fuera de la esquina.
+B14 Media · Abierto de pie: la columna termina en distintos márgenes derechos según la pantalla.
+B15 Media · Abierto de pie, índice del libro: tres márgenes derechos (título centrado, «Volver al libro», lista).
+B16 Media · Abierto de pie: la barra de pestañas flotante tapa la única fila que asoma abajo.
+B17 Media · Abierto de pie, Mesa AX5: la barra tapa «ESTA SEMANA» y «Diario ›».
+B18 Media · Abierto de pie, Mesa: no es lista | detalle; «EN LA MESA» empujada al fondo.
+B19 Media · Abierto de pie, ficha larga: el título en 10 renglones en ~260 pt.
+B20 Media · Abierto acostado AX5: la columna de pestañas toca la orilla izquierda.
+B21 Media · Abierto acostado, nota en edición: la columna de pestañas sube con el teclado.
+B22 Media · Abierto acostado: los títulos de las dos mitades a alturas distintas.
+B23 Media · A medio abrir, lector: la página de arriba con párrafo y medio y huecos muertos.
+B24 Media · A medio abrir, bienvenida 2: «Volver al paso anterior» arriba, sin forma de botón.
+B25 Media · Abierto de pie, bienvenida 1: título arriba, párrafo pegado al pliegue abajo, dos huecos.
+B26 Baja · Abierto de pie, resumen de sesión: ~440 px vacíos bajo los botones.
+B27 Baja · Abierto acostado, resumen de sesión: «PALABRAS POR MINUTO» en dos renglones; las cifras desalineadas.
+B28 Baja · Abierto de pie, «Aa»: la última fila toca el borde inferior.
+B29 Baja · Abierto acostado, lector: el pie dice cosas distintas según la postura.
+B30 Baja · Abierto acostado, Cuaderno: la nota a la derecha trae un «atrás» aunque la lista se ve.

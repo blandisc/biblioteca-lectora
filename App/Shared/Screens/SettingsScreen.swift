@@ -216,6 +216,10 @@ extension SettingsScreen {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
+                        // La ✕ en el renglón del título, a la orilla de su página: así las dos páginas
+                        // empiezan a la misma altura y la ✕ no cae bajo la hora y el wifi (ronda 5, B6,
+                        // B13); junto al título de la izquierda quedaba pegada al pliegue (ronda 3, B5).
+                        ScreenHeading(title: "") { closesSettings }
                         cabinetSection
                         Colophon(version: Self.version)
                             .padding(.top, Theme.Space.xl)
@@ -232,11 +236,6 @@ extension SettingsScreen {
             }
             .background(Theme.sunken.ignoresSafeArea())
             .settingsPages()
-        }
-        // En el pliego, la ✕ a la orilla de la página derecha, dentro del área segura (sobre la hora se
-        // encimaba, B5), con la misma receta que la de un panel (`PanelCloseBar`).
-        .overlay(alignment: .top) {
-            if split { PanelCloseBar(label: "Cerrar Ajustes") { dismiss() } }
         }
         #endif
     }

@@ -37,8 +37,10 @@ struct RulesScreen: View {
                 if let missing { ReasonLine(missing) }
             } header: {
                 CapsText(text: "Nueva regla")
+                    .formEdge()
             } footer: {
                 Text("Sin importar acentos ni mayúsculas. Las aplico a los libros que importes y a los datos de internet.")
+                    .formEdge()
             }
 
             if !rules.authors.isEmpty {
@@ -47,6 +49,7 @@ struct RulesScreen: View {
                         .onDelete { remove(at: $0, kind: .author) }
                 } header: {
                     CapsText(text: "Autores")
+                        .formEdge()
                 }
             }
             if !rules.tags.isEmpty {
@@ -55,6 +58,7 @@ struct RulesScreen: View {
                         .onDelete { remove(at: $0, kind: .tag) }
                 } header: {
                     CapsText(text: "Etiquetas")
+                        .formEdge()
                 }
             }
             if !rules.isEmpty {

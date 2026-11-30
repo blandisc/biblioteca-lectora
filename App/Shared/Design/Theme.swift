@@ -241,6 +241,10 @@ enum Theme {
         /// Dos partes pegadas, sin aire entre ellas: las dos páginas de un pliego sin pliegue que las
         /// separe (ronda 4, C17: se usaba `Size.collapsed`, que es un tamaño, como espaciado).
         static let joined: CGFloat = 0
+        /// El rótulo y la nota de una sección de formulario, desde la orilla de su tarjeta: a la orilla,
+        /// como el título y los rótulos de toda la app; solo lo de dentro de la tarjeta lleva sangría
+        /// (ronda 5 del Duo, A16: título, rótulo y contenido iban en tres márgenes).
+        static let formEdge: CGFloat = 0
         /// El lomo de un libro abierto (el iPhone Duo abierto): lo que se deja libre a los dos lados
         /// del pliegue, en total. Nada se dibuja ahí: ni texto, ni portadas, ni hojas.
         static let fold: CGFloat = 48

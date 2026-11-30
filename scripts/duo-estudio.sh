@@ -182,7 +182,7 @@ pose() { # closed|open, orientación
   for target in "$other" "$1"; do
     tries=0
     # Con tope: una vez se quedó esperando la bisagra diez minutos sin moverla (ronda 5).
-    until timeout 60 xcrun simctl spawn "$DEVICE" "$POSE" -position="$target" -deviceOrientation="$2" -duration=0 -wait; do
+    until limit 60 xcrun simctl spawn "$DEVICE" "$POSE" -position="$target" -deviceOrientation="$2" -duration=0 -wait; do
       tries=$((tries + 1)); [ $tries -ge 6 ] && return 1; sleep 5
     done
   done
@@ -205,7 +205,7 @@ use_device() {
   # Recién prendido, SpringBoard sigue acomodando sus pantallas: doblarlo enseguida lo dejaba con «a
   # display swap is already in flight» para siempre (ronda 5).
   sleep 20
-  timeout 30 xcrun simctl ui "$DEVICE" content_size large || true
+  limit 30 xcrun simctl ui "$DEVICE" content_size large || true
   sleep 3  # que la letra normal llegue antes de la primera captura (otra sesión pudo dejar AX5)
   xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState discharging --batteryLevel 100 \
     --cellularMode active --cellularBars 4 --wifiBars 3 >/dev/null 2>&1 || true
@@ -262,6 +262,13 @@ seed() {
   stat -f%m "$SNAPSHOT" > "$DATA/Documents/.duo-estudio"
 }
 
+# Un tope de tiempo a un comando. `timeout` no viene con macOS (sale de Homebrew): sin él, perl, que sí
+# viene (ronda 5, C14).
+limit() { # segundos, comando…
+  local seconds=$1; shift
+  if command -v timeout >/dev/null 2>&1; then timeout "$seconds" "$@"; else perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"; fi
+}
+
 # ¿La captura sirve? Sale «ok» o por qué no: casi en blanco (la app no pintó), la pantalla de inicio
 # de iOS (la app se cerró) o con el tema equivocado. Ronda 4, A2: cuatro capturas inútiles pasaron.
 check_shot() { # archivo, claro|oscuro
@@ -272,12 +279,15 @@ im = Image.open(sys.argv[1]).convert("RGB")
 small = im.resize((60, 90))
 colors = len(set(small.getdata()))
 lum = ImageStat.Stat(im.convert("L")).mean[0]
-# El papel de Gabinete es tibio (F8F7F4 / 161514); la pantalla de inicio de iOS es un fondo de color.
-r, g, b = ImageStat.Stat(small).mean
+# La pantalla de inicio de iOS no tiene el papel de Gabinete (F8F7F4 / 161514) en ningún lado; una
+# pantalla con muchas portadas de color sí lo tiene en sus márgenes (antes se tomaba por inicio, C14).
+paper = [(248, 247, 244), (22, 21, 20), (247, 246, 243)]
+near = sum(1 for px in small.getdata() if any(sum(abs(a - b) for a, b in zip(px, c)) < 24 for c in paper))
+share = near / (small.width * small.height)
 if colors < 40: print("en blanco")
+elif share < 0.05: print("pantalla de inicio")
 elif sys.argv[2] == "oscuro" and lum > 128: print("salió en claro")
 elif sys.argv[2] == "claro" and lum < 100: print("salió en oscuro")
-elif max(r, g, b) - min(r, g, b) > 40: print("pantalla de inicio")
 else: print("ok")
 PY
 }
@@ -356,20 +366,20 @@ for mode in "${MODES[@]}"; do
     fi
   done <<< "$SCREENS"
   # Letra más grande (AX5) para unas cuantas.
-  timeout 30 xcrun simctl ui "$DEVICE" content_size accessibility-extra-extra-extra-large || true
+  limit 30 xcrun simctl ui "$DEVICE" content_size accessibility-extra-extra-extra-large || true
   while IFS='|' read -r name title wait args; do
     [[ " $BIG " == *" $name "* ]] || continue
     set -- ${args//%20/@@}
     local_args=(); for a in "$@"; do local_args+=("${a//@@/ }"); done
     shoot "$dir" "$name-ax5" "$display" "$wait" -appearance.mode light ${turn[@]+"${turn[@]}"} ${local_args[@]+"${local_args[@]}"}
   done <<< "$SCREENS"
-  timeout 30 xcrun simctl ui "$DEVICE" content_size large || true
+  limit 30 xcrun simctl ui "$DEVICE" content_size large || true
   xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
 done
 
 # Al terminar: la app fuera, la letra normal y el simulador apagado (KEEP=1 lo deja como está).
 if [ -n "$DEVICE" ] && [ -z "${KEEP:-}" ]; then
-  timeout 30 xcrun simctl ui "$DEVICE" content_size large || true
+  limit 30 xcrun simctl ui "$DEVICE" content_size large || true
   xcrun simctl shutdown "$DEVICE" 2>/dev/null || true
 fi
 sheet

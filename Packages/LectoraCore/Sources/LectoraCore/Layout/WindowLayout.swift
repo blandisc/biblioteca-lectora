@@ -122,9 +122,11 @@ public struct WindowLayout: Equatable, Sendable {
 
     /// Lo más ancha que es una pantalla de texto: el renglón cómodo (`measure`) o, en una ventana baja sin
     /// pliegue, hasta `shortMeasure` (el Duo cerrado acostado de orilla a orilla, ronda 4, A18; la prosa de
-    /// un iPhone grande acostado sin correr 800 pt, ronda 5, C2).
+    /// un iPhone grande acostado sin correr 800 pt, ronda 5, C2). Con el pliegue de lado a lado (el Duo
+    /// abierto de pie o a medio abrir) también: cada mitad es una pantalla ancha y baja, y con el renglón
+    /// cómodo unas pantallas llegaban a la orilla y otras dejaban 140 pt vacíos (ronda 5, B14).
     public func columnCap(measure: CGFloat, shortMeasure: CGFloat) -> CGFloat {
-        isShort && fold == nil ? max(measure, shortMeasure) : measure
+        (isShort && fold == nil) || fold?.axis == .horizontal ? max(measure, shortMeasure) : measure
     }
 
     /// El alto de una hoja que deja ver lo de atrás («Aa» sobre el libro): el de su contenido, a lo más

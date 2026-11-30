@@ -64,8 +64,10 @@ struct ConnectorScreen: View {
             }
         } header: {
             CapsText(text: "Tu llave")
+                .formEdge()
         } footer: {
             Text(connector.keyHelp + " La guardo en tu Llavero de iCloud: la pones una vez y sirve en tu iPhone y tu Mac.")
+                .formEdge()
         }
     }
 
@@ -87,6 +89,7 @@ struct ConnectorScreen: View {
                 .disabled(store.status[connector] == .syncing)
         } header: {
             CapsText(text: "Estado")
+                .formEdge()
         }
         switch connector {
         case .readwise:
@@ -95,8 +98,10 @@ struct ConnectorScreen: View {
                 Toggle("Traer los de otras fuentes", isOn: $readwiseReceive)
             } header: {
                 CapsText(text: "Qué viaja")
+                    .formEdge()
             } footer: {
                 Text("Lo que llega de Readwise (Kindle, Apple Books…) aparece en tu Cuaderno; si el libro está en tu biblioteca, con él. Lo que nació en Gabinete no vuelve duplicado.")
+                    .formEdge()
             }
             Section {
                 Button("Exportar todos mis subrayados (CSV)") {
@@ -107,14 +112,17 @@ struct ConnectorScreen: View {
                 }
             } footer: {
                 Text("Salida libre: puedes importar el CSV en Readwise o en cualquier hoja de cálculo.")
+                    .formEdge()
             }
         case .hardcover:
             Section {
                 Toggle("Marcar «Leído» al terminar", isOn: $hardcoverFinish)
             } header: {
                 CapsText(text: "Qué viaja")
+                    .formEdge()
             } footer: {
                 Text("Tu calificación (las estrellas de la ficha) también viaja. Busco cada libro en Hardcover una vez (por ISBN o título y autor) y guardo su número de Hardcover en los datos del libro, también en los que lee Calibre.")
+                    .formEdge()
             }
         }
         Section {

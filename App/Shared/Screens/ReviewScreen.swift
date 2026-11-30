@@ -627,6 +627,7 @@ struct OtherSearchSheet: View {
                         #endif
                 } footer: {
                     Text("Con el ISBN de la página legal del libro la búsqueda es exacta.")
+                        .formEdge()
                 }
             }
             .formScreen()

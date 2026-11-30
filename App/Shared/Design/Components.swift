@@ -71,6 +71,17 @@ extension View {
             .modifier(FoldBack())
     }
 
+    /// El rótulo (`header:`) o la nota (`footer:`) de una sección de `formScreen()`, a la orilla de su
+    /// tarjeta, alineado con el título de la pantalla (ronda 5 del Duo, A16).
+    @ViewBuilder
+    func formEdge() -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { listRowInsets(.horizontal, Theme.Space.formEdge) } else { self }
+        #else
+        self
+        #endif
+    }
+
     /// Receta de pantalla empujada u hoja (ficha, serie, nota, Lector › herramientas…):
     /// papel de fondo, título en línea y controles del contenido en tinta (los interruptores,
     /// en verde: `AccentSwitchStyle`). Los botones
@@ -424,6 +435,9 @@ struct FoldRail<Value: Hashable>: View {
             }
         }
         .frame(maxHeight: axis == .vertical ? .infinity : nil)
+        // La columna se queda donde está con el teclado arriba: subía con él y las pestañas cambiaban de
+        // sitio al escribir una nota (ronda 5, B21).
+        .ignoresSafeArea(.keyboard, edges: axis == .vertical ? .bottom : [])
         .background {
             Theme.paper.ignoresSafeArea()
                 .overlay(alignment: .top) { if axis == .horizontal { Hairline() } }
@@ -446,6 +460,9 @@ struct FoldRail<Value: Hashable>: View {
                         .font(chosen ? .captionStrong : .captionMedium)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+                        // El nombre con aire a los lados: con la letra más grande
+                        // «Biblioteca» tocaba la orilla de la pantalla (ronda 5, B20).
+                        .padding(.horizontal, Theme.Space.xs)
                 }
                 Capsule()
                     .fill(chosen ? Theme.accent : Color.clear)
@@ -1913,7 +1930,9 @@ struct LinkRow: View {
                     .overlay { StatusDot(on: true, size: markSize) }
                     .accessibilityHidden(true)
             }
-            if let symbol {
+            // Con la letra más grande el dibujo se quita: le comía al nombre el ancho de una palabra y
+            // «Cortázar» se partía en «Cortáz / ar» (ronda 5, B7). El nombre dice qué es.
+            if let symbol, !typeSize.isAccessibilitySize {
                 Image(systemName: symbol)
                     .foregroundStyle(Theme.secondaryInk)
                     .accessibilityHidden(true)

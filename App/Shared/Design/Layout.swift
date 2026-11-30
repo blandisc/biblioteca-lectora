@@ -1332,7 +1332,15 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         .environment(\.foldTrail, trail)
         .environment(\.foldKeep, keep)
         .environment(\.scrollMemory, inherited ?? scroll)
-        .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
+        // Dónde empieza y acaba el pliego, sin el teclado: con el Duo abierto de pie, escribir en la nota
+        // de arriba subía el teclado, la mitad de abajo dejaba de caber, el pliego se deshacía a media
+        // escritura y la lista empujaba la nota sobre la mitad de abajo (ronda 5, B1 y B2). El teclado
+        // tapa la lista; el pliego se queda.
+        .background {
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
+        }
         // Sin animar el cambio: dos pilas atadas a la misma ruta, animadas, empujaban de más (C11).
         .onChange(of: pair.isPaired, initial: true) { _, isPaired in arrive(split: isPaired) }
         // Lo que tocas tú deja de ser de cortesía.

@@ -43,14 +43,19 @@ struct MetadataEditorView: View {
                         coverPreview
                             .frame(width: Theme.Size.coverEditor)
                             .aspectRatio(Theme.Size.coverAspect, contentMode: .fit)
+                        // Dos renglones que llegan a la orilla de la tarjeta, con su raya: acostado, la tarjeta
+                        // no queda con media fila vacía a la derecha (ronda 5 del Duo, A23).
                         VStack(alignment: .leading, spacing: Theme.Space.l) {
                             PhotosPicker(selection: $photo, matching: .images) {
                                 Text("\(Image(systemName: "photo"))  Elegir de Fotos").multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
+                            Hairline()
                             Button {
                                 choosingCoverFile = true
                             } label: {
                                 Text("\(Image(systemName: "folder"))  Elegir archivo").multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                         .buttonStyle(.borderless)
@@ -59,6 +64,7 @@ struct MetadataEditorView: View {
                     .padding(.vertical, Theme.Space.xs)
                 } header: {
                     CapsText(text: "Portada")
+                        .formEdge()
                 }
 
                 // Cada dato con su nombre arriba, también ya escrito: el campo del sistema solo
@@ -83,6 +89,7 @@ struct MetadataEditorView: View {
                     }
                 } header: {
                     CapsText(text: BookSection.book.rawValue)
+                        .formEdge()
                 }
 
                 Section {
@@ -95,6 +102,7 @@ struct MetadataEditorView: View {
                     ))
                 } header: {
                     CapsText(text: BookSection.edition.rawValue)
+                        .formEdge()
                 }
 
                 Section {
@@ -107,6 +115,7 @@ struct MetadataEditorView: View {
                     LabeledField(label: "Etiquetas", prompt: "Sepáralas con comas", text: $tags)
                 } header: {
                     CapsText(text: BookSection.reading.rawValue)
+                        .formEdge()
                 }
 
                 Section {
@@ -114,6 +123,7 @@ struct MetadataEditorView: View {
                         .frame(minHeight: Theme.Size.textEditor)
                 } header: {
                     CapsText(text: BookSection.summary.rawValue)
+                        .formEdge()
                 }
             }
             .formScreen()
