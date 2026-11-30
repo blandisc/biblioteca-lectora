@@ -80,7 +80,8 @@ final class AuditoriaSeisTests: XCTestCase {
         // Auditoría 8: tampoco con la biblioteca vacía de verdad («0 LIBROS» junto a «Todavía no hay…»).
         XCTAssertEqual(library.components(separatedBy: "if !model.shelf.isEmpty {").count - 1, 2, "La vista y los filtros")
         XCTAssertTrue(library.contains("if !model.shelf.isEmpty || (model.library.progressLine != nil && !cloudEmpty) {"), "La cuenta")
-        XCTAssertTrue(store.contains("if simulated == \"gaveUp\" { giveUpOnCloud() }"), "La captura enseña el aviso de verdad")
+        // Ronda 1 del Duo: después de leer los libros (con la lista aún vacía el aviso no salía).
+        XCTAssertTrue(store.contains("if simulated == \"gaveUp\" { Task { @MainActor [weak self] in self?.giveUpOnCloud() } }"), "La captura enseña el aviso de verdad")
         XCTAssertFalse(store.contains("\"Tu biblioteca no ha bajado de iCloud\""), "El título dice lo mismo que el aviso: algo sí llegó")
     }
 
