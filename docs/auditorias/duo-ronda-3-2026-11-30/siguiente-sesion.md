@@ -27,11 +27,11 @@ La meta se cumple solo cuando **3 agentes críticos distintos**, extremadamente 
   - Fijar la fecha de las capturas para que todas las posturas muestren los mismos datos (A40/B39).
 - **Falso, no se corrige:** A25 (cámara del Duo) y A30 (idioma del teclado).
 
-## Decisiones de Fernando pendientes
+## Decisiones de Fernando (dictadas el 30 nov 2026)
 
 Están en el Canvas https://claude.ai/artifact/HTcTXf6Ez8rWm7YMSvf7wX y la copia en `docs/propuestas/duo-rediseno-2026-11-29/canvas.html`.
 
-| Código | Qué decide | Recomendación |
+| Código | Qué decide | Elegida |
 |---|---|---|
 | R2-D1 | Barra con el Duo cerrado | B: abajo |
 | R2-D2 | Barra con el Duo abierto | B: columna izquierda, en la franja vacía de 84 pt |
@@ -40,8 +40,7 @@ Están en el Canvas https://claude.ai/artifact/HTcTXf6Ez8rWm7YMSvf7wX y la copia
 | R2-D5 | Mesa | B: lista \| detalle |
 | R2-D6 | Buscar con el Duo cerrado | B: campo abajo |
 
-- **No las decidas tú.** Si Fernando no las ha dictado al arrancar, pídeselas una vez, con el Canvas. Mientras contesta, avanza con todo lo demás.
-- **Cuando las dicte,** impleméntalas. Son el corazón del rediseño, sobre todo la barra.
+- Fernando aceptó todas las recomendaciones: **R2-D1-B · R2-D2-B · R2-D3-C · R2-D4-B · R2-D5-B · R2-D6-B**. Se construyen como parte de este ciclo y son el corazón del rediseño, sobre todo la barra (abajo cerrado, columna izquierda abierto). Los críticos ya no las discuten: revisan que estén bien hechas.
 - **Decisiones nuevas:** van en el mismo Canvas como R2-D7, R2-D8…, cada una con opciones lado a lado y una recomendación (regla 12).
 
 ## El ciclo
@@ -53,21 +52,22 @@ Están en el Canvas https://claude.ai/artifact/HTcTXf6Ez8rWm7YMSvf7wX y la copia
 2. **Probar.**
    - `swift test --package-path Packages/LectoraCore`, una vez normal y otra con `TZ=America/Mexico_City`.
    - `scripts/lint-design.sh` limpio.
-3. **Capturar.**
+3. **Construir R2-D1..D6** (en la primera ronda, antes de capturar).
+4. **Capturar.**
    - Corre `scripts/duo-estudio.sh todos intermedios --ronda N`: 6 posturas por 60 pantallas, más o menos 1 hora. Córrelo en segundo plano.
    - Salida: `/tmp/gabinete-duo-estudio/ronda-N/<modo>/` con su hoja de contacto.
    - Simulador: «Gabinete Duo» (`DC313F4E-7347-43E4-A6FE-EEFFC77925C0`). La bisagra se mueve con `scripts/duo/duopose.m`.
    - Si se traba (dice «a display swap is already in flight» o `simctl launch` no responde): apaga solo ese simulador con `xcrun simctl shutdown DC313F4E-7347-43E4-A6FE-EEFFC77925C0` y reintenta.
    - Si la carga de la Mac pasa de ~30 (`uptime`), espera.
-4. **Criticar.** Lanza 3 agentes en paralelo, solo de lectura, extremadamente duros:
+5. **Criticar.** Lanza 3 agentes en paralelo, solo de lectura, extremadamente duros:
    - **A:** el Duo cerrado, de pie y acostado.
    - **B:** abierto de pie y acostado, más las posturas intermedias (`entreabierto-libro`, `entreabierto-medio`).
    - **C:** el código contra el sistema de diseño: valores fuera de Theme, Space, Size, Font o Components; `ds-exception` injustificados; reglas Duo sin prueba.
    - Que miren cada captura. Si pesa mucho, que la conviertan a jpg con `sips`.
-   - Que exijan rediseño, no solo que quepa, y que no repitan R2-D1..D6.
+   - Que exijan rediseño, no solo que quepa, y que revisen que R2-D1..D6 estén bien construidas.
    - Guarda sus listas numeradas en `docs/auditorias/duo-ronda-N-<fecha>/observaciones.md`.
-5. **Corregir** todo y volver al paso 1. La regla 16 aplica: lo que se repite se corrige en todo el repo, con su regla en `docs/sistema-diseno.md` y una prueba que falle si se rompe.
-6. **Terminar** solo cuando A, B y C digan «0 observaciones» en la misma ronda.
+6. **Corregir** todo y volver al paso 1. La regla 16 aplica: lo que se repite se corrige en todo el repo, con su regla en `docs/sistema-diseno.md` y una prueba que falle si se rompe.
+7. **Terminar** solo cuando A, B y C digan «0 observaciones» en la misma ronda.
 
 ## Reglas de la casa
 
