@@ -6,10 +6,18 @@ struct BookDetailScreen: View {
     let book: ShelfBook
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var sessionStore = SessionStore.shared
-    @State private var editing = false
+    /// Abiertos en el pliego, fuera de la ficha: al doblar, la ficha pasa de una página a la pila y se
+    /// rehace; «Editar datos» seguía abierto solo si vivía afuera (ronda 3 del Duo, C1).
+    @Kept private var editing: Bool
     @State private var searching = false
-    @State private var choosingCover = false
+    @Kept private var choosingCover: Bool
     @Environment(\.windowLayout) private var window
+
+    init(book: ShelfBook) {
+        self.book = book
+        _editing = Kept("ficha-editar-\(book.id)")
+        _choosingCover = Kept("ficha-portada-\(book.id)")
+    }
 
     /// Datos al día: después de editar, la ficha se actualiza sola.
     private var live: ShelfBook { model.shelfBook(id: book.id) ?? book }
@@ -102,10 +110,10 @@ struct BookDetailScreen: View {
         }
         // En un pliego, en una página: la ficha sigue a la vista o, si la ficha es la página
         // derecha (lista | detalle), en esa misma.
-        .sidePanel(isPresented: $editing) {
+        .sidePanel(isPresented: $editing, keep: "ficha-editar-\(book.id)") {
             if let record { MetadataEditorView(book: record) }
         }
-        .sidePanel(isPresented: $choosingCover) {
+        .sidePanel(isPresented: $choosingCover, keep: "ficha-portada-\(book.id)") {
             if let id = live.bookID { CoverPickerSheet(bookID: id) }
         }
     }

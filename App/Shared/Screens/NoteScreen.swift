@@ -33,6 +33,8 @@ struct NoteScreen: View {
     @State private var hidden: [String] = []
     @State private var fileName: String?
     @State private var editing = false
+    /// Empezar a escribir en la nota que abrió sola la página derecha la vuelve tuya: al doblar ya no se quita (C2).
+    @Environment(\.foldKeep) private var foldKeep
     @State private var loaded = false
     @State private var linkedBook: ShelfBook?
     @State private var errorMessage: String?
@@ -86,7 +88,10 @@ struct NoteScreen: View {
             .onAppear(perform: load)
             .onDisappear { if editing { save() } }
             .onChange(of: text) { _, _ in remember() }
-            .onChange(of: editing) { _, _ in remember() }
+            .onChange(of: editing) { _, now in
+                remember()
+                if now { foldKeep?.adopt() }
+            }
     }
 
     @ViewBuilder

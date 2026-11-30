@@ -4434,6 +4434,18 @@ struct SearchField: View {
     }
 }
 
+/// Un campo suelto (el de un aviso que pide un nombre): en el gris de los campos de la app, como el
+/// buscador, con la pista en el gris que se lee. El `.roundedBorder` del sistema era otro campo (C30).
+struct PaperFieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.Space.l)
+            .frame(minHeight: Theme.Size.control)
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+    }
+}
+
 // MARK: - Bienvenida
 
 /// Una opción para elegir entre varias: ícono, título, explicación y, si es la

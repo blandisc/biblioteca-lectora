@@ -368,10 +368,12 @@ final class DesignRulesTests: XCTestCase {
 
     // MARK: Catálogo y documento
 
-    /// Toda pieza pública de Components.swift está en el catálogo de docs/sistema-diseno.md.
+    /// Toda pieza que no es privada de `App/Shared/Design` (Components, Layout, CoverView…) está en el
+    /// catálogo de docs/sistema-diseno.md: solo se miraba Components.swift y `PanelPaper`, `FoldTrail`
+    /// o `Ribbon` no estaban (ronda 3 del Duo, C22).
     func testEveryPieceIsInTheCatalog() {
-        let components = Self.sources("App/Shared/Design").filter { $0.path.hasSuffix("Components.swift") }
-        let regex = try! NSRegularExpression(pattern: #"^struct (\w+)"#)
+        let components = Self.sources("App/Shared/Design").filter { !$0.path.hasSuffix("Theme.swift") }
+        let regex = try! NSRegularExpression(pattern: #"^(?:struct|enum|final class) (\w+)"#)
         var problems: [String] = []
         for file in components {
             for line in file.lines {
@@ -1044,12 +1046,12 @@ final class DesignRulesTests: XCTestCase {
         if !layout.contains("@Environment(\\.isPresented) private var pushed") || !layout.contains("PanelHostLayer(host: host)") {
             duo.append("SidePanel: el panel de una pantalla empujada no sube a la raíz")
         }
-        //     Con eso solo, UIKit la topaba en un tercio de la ventana y la ficha cruzaba el pliegue
-        //     (ronda 1, medido en las capturas): el ancho se fija también en su columna de UIKit.
-        if !layout.contains("navigationSplitViewColumnWidth(min: sidebar, ideal: sidebar, max: sidebar)")
-            || !layout.contains(".background(PrimaryColumnWidth(width: sidebar))")
-            || !layout.contains("split.maximumPrimaryColumnWidth = width") {
-            duo.append("FoldSplit: la lista no llega al pliegue")
+        //     Con `NavigationSplitView`, iOS decidía el ancho de la lista: la topaba en un tercio (ronda 1)
+        //     o la encogía a 190 pt (ronda 3) y la ficha cruzaba el pliegue. Son dos pilas lado a lado, la
+        //     lista del ancho hasta el pliegue, y la lista es la misma pila al doblar (no se rehace).
+        if layout.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: split ? listPath : $path)")
+            || !layout.contains("fold.position - minX") {
+            duo.append("FoldSplit: la lista no llega al pliegue o se rehace al doblar")
         }
         //     Lo que se lee de un vistazo va en dos partes (`Spread`): la pregunta y su respuesta en la
         //     bienvenida, la gráfica y sus libros en el Diario; así, acostado se ve el botón y con el Duo
@@ -1144,12 +1146,14 @@ final class DesignRulesTests: XCTestCase {
         for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift", "SettingsScreen.swift"] where !source(screen).contains(".keepsScroll(") {
             duo.append("\(screen): al doblar la lista vuelve arriba; usa .keepsScroll()")
         }
-        if !layout.contains("Theme.Motion.standard, value: split") || !layout.contains("Theme.Motion.standard, value: arrangement") {
-            duo.append("Spread/FoldSplit: el cambio al doblar salta sin animar")
+        //     El pliego (`Spread`) anima su cambio; las dos pilas de `FoldSplit`, no: atadas a la misma
+        //     ruta, animadas, empujaban de más (ronda 3 del Duo, C11).
+        if !layout.contains("Theme.Motion.standard, value: arrangement") || layout.contains("Theme.Motion.standard, value: split") {
+            duo.append("Spread anima su cambio; FoldSplit no (empujes de más)")
         }
         //     Lo que sube a la raíz (`PanelHost`) se queda a la vista si la pantalla vuelve a aparecer,
         //     lleva el ambiente de quien lo abrió y se actualiza (antes iba con el de la raíz y congelado).
-        if !layout.contains("environment(\\.self, environment)") || !layout.contains("struct PanelFeed") || !layout.contains("if isPresented && inPage && lifts && !lifted { lift() }") {
+        if !layout.contains("CarriesEnvironment(carried:") || layout.contains("environment(\\.self,") || !layout.contains("struct PanelFeed") || !layout.contains("if isPresented && inPage && lifts && !lifted { lift() }") {
             duo.append("sidePanel: lo que sube a la raíz pierde su ambiente, se congela o se cierra solo")
         }
         //     Un panel es modal para VoiceOver, toma el foco y se cierra con el gesto de escape; el velo
@@ -1166,13 +1170,14 @@ final class DesignRulesTests: XCTestCase {
         //     La página derecha de lista | detalle: lo que se abre de cortesía se quita al dejar el
         //     pliegue; su raíz no trae «atrás» y el «atrás» dice a dónde vuelve; los títulos de las dos
         //     páginas a la misma altura (la lista lleva barra en el pliego, como la derecha).
-        if !layout.contains("path.removeLast(courtesy)") { duo.append("FoldSplit: lo abierto de cortesía se queda en la pila del iPhone") }
+        if !layout.contains("keep.courtesy.leave(path)") { duo.append("FoldSplit: lo abierto de cortesía se queda en la pila del iPhone") }
         if !layout.contains("trail == nil || place > 1") || !layout.contains("Volver a «") {
             duo.append("FoldBack: «atrás» en la raíz de la página derecha o sin decir a dónde")
         }
         if !recipes.contains("inFoldList ? .visible : .hidden") { duo.append("ScreenBar: la lista y la ficha no empiezan a la misma altura") }
-        //     Lo que ocupa la ventana entera (Ajustes en su pliego) se cierra arriba a la derecha de la ventana.
-        if !source("SettingsScreen.swift").contains(".overlay(alignment: .topTrailing)") {
+        //     Lo que ocupa la ventana entera (Ajustes en su pliego) se cierra a la orilla de su página
+        //     derecha, con la receta del panel (sobre la hora se encimaba, ronda 3 del Duo, B5).
+        if !source("SettingsScreen.swift").contains("PanelCloseBar(label: \"Cerrar Ajustes\")") {
             duo.append("SettingsScreen: la ✕ queda a media hoja, junto al pliegue")
         }
         //     El índice A–Z no cae en el lomo; la hendidura usa la misma cuenta de página que el libro.

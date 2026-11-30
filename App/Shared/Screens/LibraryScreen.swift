@@ -69,7 +69,7 @@ struct LibraryScreen: View {
         let indexed = showsLetterIndex(books)
         // Con el Duo abierto y acostado, la biblioteca a la izquierda y el libro que tocas a la derecha.
         // Al llegar, la derecha ya trae la ficha del libro que lees (D2-B).
-        return FoldSplit(path: $path, opens: { path in if let book = model.currentBook { path.append(book) } }) {
+        return FoldSplit(path: $path, opens: { path in if let book = model.currentBook { path.append(book) } }, listing: filter) {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {

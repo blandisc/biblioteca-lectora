@@ -315,8 +315,9 @@ struct CandidatesScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var previewing: MetadataCandidate?
-    @State private var editing = false
-    @State private var searchingOther = false
+    /// Abiertos en el pliego, fuera de esta pantalla (que se rehace al doblar, C1).
+    @Kept private var editing: Bool
+    @Kept private var searchingOther: Bool
     @State private var unreachable = false
     /// Lo encontré pero no lo pude guardar: otro trabajo corre (mover el Gabinete). No es «sin conexión».
     @State private var busyReason: String?
@@ -326,6 +327,13 @@ struct CandidatesScreen: View {
     @State private var waits = 0
     /// Ya lo estaba buscando (la vuelta de lo pendiente o el lote): espero ese resultado (auditoría 8, B2).
     @State private var alreadySearching = false
+
+    init(bookID: UUID, searchesFirst: Bool = false) {
+        self.bookID = bookID
+        self.searchesFirst = searchesFirst
+        _editing = Kept("candidatos-editar-\(bookID)")
+        _searchingOther = Kept("candidatos-otros-\(bookID)")
+    }
 
     private var book: ShelfBook? { model.shelfBook(id: bookID.uuidString) }
     private var candidates: [MetadataCandidate] { model.library.reviews[bookID] ?? [] }
@@ -399,7 +407,7 @@ struct CandidatesScreen: View {
         .sidePanel(item: $previewing) { candidate in
             CandidatePreview(bookID: bookID, candidate: candidate) { dismiss() }.duoBars()
         }
-        .sidePanel(isPresented: $searchingOther) {
+        .sidePanel(isPresented: $searchingOther, keep: "candidatos-otros-\(bookID)") {
             if let record = model.library.book(id: bookID) {
                 OtherSearchSheet(book: record) { title, author, isbn in
                     Task {
@@ -410,7 +418,7 @@ struct CandidatesScreen: View {
                 .duoBars()
             }
         }
-        .sidePanel(isPresented: $editing) {
+        .sidePanel(isPresented: $editing, keep: "candidatos-editar-\(bookID)") {
             if let record = model.library.book(id: bookID) { MetadataEditorView(book: record).duoBars() }
         }
     }

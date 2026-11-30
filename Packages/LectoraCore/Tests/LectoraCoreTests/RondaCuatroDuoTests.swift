@@ -158,4 +158,34 @@ final class RondaCuatroDuoTests: XCTestCase {
         let heading = source("Components.swift").components(separatedBy: "struct ScreenHeading").dropFirst().first ?? ""
         XCTAssertTrue(heading.contains("minHeight: Theme.Size.tapTarget"), "El título mide lo que una acción, la tenga o no")
     }
+
+    // MARK: C1, B1, B3, B4 · Doblar no cierra ni rehace nada; lo de Ajustes se abre en su página
+
+    func testFoldingKeepsWhatIsOpen() {
+        let layout = source("Layout.swift")
+        XCTAssertFalse(layout.contains("NavigationSplitView("), "Con NavigationSplitView iOS decide el ancho de la lista")
+        XCTAssertTrue(layout.contains("NavigationStack(path: split ? listPath : $path)"), "La lista es la misma pila al doblar")
+        for (file, keys) in [("BookDetailScreen.swift", ["editing", "choosingCover"]), ("ReviewScreen.swift", ["editing", "searchingOther"])] {
+            let text = source(file)
+            for key in keys {
+                XCTAssertTrue(text.contains("@Kept private var \(key): Bool"), "\(file): «\(key)» se cierra al doblar")
+                XCTAssertTrue(text.contains(".sidePanel(isPresented: $\(key), keep:"), "\(file): lo escrito en «\(key)» se pierde al doblar")
+            }
+        }
+        let settings = source("SettingsScreen.swift")
+        XCTAssertFalse(settings.contains("NavigationLink { RulesScreen() }") || settings.contains("NavigationLink { ConnectorScreen"),
+                       "Un enlace a una vista se empuja en la lista y deja la derecha en blanco")
+        XCTAssertTrue(settings.contains("NavigationLink(value: SettingsPage.rules)"))
+    }
+
+    // MARK: C5, C7, C8, C30 · El aviso de una página
+
+    func testPageAlertsReadLikeTheApp() {
+        let layout = source("Layout.swift")
+        let card = layout.components(separatedBy: "private struct AlertCard").dropFirst().first ?? ""
+        XCTAssertTrue(card.contains("ScrollView { words }"), "Con la letra más grande el texto se desplaza y los botones quedan")
+        XCTAssertTrue(card.contains(".background(Theme.card") && card.contains("Theme.track"), "Tarjeta con su filo, no papel sobre papel")
+        XCTAssertTrue(card.contains("cancel.run?()"), "Escapar hace lo del botón para quedarse")
+        XCTAssertFalse(layout.contains(".roundedBorder"), "El campo de un aviso es el de la app")
+    }
 }

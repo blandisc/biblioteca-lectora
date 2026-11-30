@@ -35,7 +35,7 @@ struct NotebookScreen: View {
     var body: some View {
         // Con el Duo abierto y acostado, la lista a la izquierda y la nota abierta a la derecha.
         // Al llegar, la derecha ya trae tu nota más reciente (D2-B).
-        FoldSplit(path: $path, opens: { path in if let note = notes.first { path.append(NoteRef(fileName: note.fileName)) } }) {
+        FoldSplit(path: $path, opens: { path in if let note = notes.first { path.append(NoteRef(fileName: note.fileName)) } }, listing: part) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenHeading(title: "Cuaderno") {
@@ -65,8 +65,8 @@ struct NotebookScreen: View {
                 }
                 .screenContent()
             }
-            // Al doblar o desdoblar, la lista sigue donde ibas.
-            .keepsScroll()
+            // Al doblar o desdoblar, la lista sigue donde ibas: Notas y Subrayados cada una en lo suyo (C15).
+            .keepsScroll(part.rawValue)
             .screen()
             #if os(iOS)
             // Con el Duo abierto, Ajustes es su propio pliego: los ajustes a la izquierda y Tu Gabinete o

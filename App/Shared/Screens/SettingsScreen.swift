@@ -72,8 +72,6 @@ struct SettingsScreen: View {
     #elseif DEBUG
     /// Capturas en el iPhone: `-screenshot.demo settingsRules` entra a Reglas y `settingsConnection`,
     /// a la primera conexión (`settingsCalibre` abre «Traer mi biblioteca de Calibre»).
-    @State private var opensRules = false
-    @State private var opensConnector = false
     #endif
     #if os(iOS)
     @Environment(\.windowLayout) private var window
@@ -201,20 +199,15 @@ extension SettingsScreen {
                 if demo == "settingsCabinet" || demo == "settingsTidy" { scroller.scrollTo(Self.cabinet, anchor: .center) }
                 // `settingsTidy` pide confirmar «Ordenar la biblioteca».
                 if demo == "settingsTidy" { confirmingTidy = true }
-                if demo == "settingsRules" { opensRules = true }
-                if demo == "settingsConnection" { opensConnector = true }
+                if demo == "settingsRules" { path.append(SettingsPage.rules) }
+                if demo == "settingsConnection", let first = Connector.allCases.first { path.append(SettingsPage.connector(first)) }
                 if demo == "settingsCalibre" { migratingCalibre = true }
             }
             #endif
             }
             // Las tarjetas sobre un papel un poco más hondo que el de la app (AJ-8).
             .background(Theme.sunken.ignoresSafeArea())
-            #if DEBUG
-            .navigationDestination(isPresented: $opensRules) { RulesScreen() }
-            .navigationDestination(isPresented: $opensConnector) {
-                if let first = Connector.allCases.first { ConnectorScreen(connector: first) }
-            }
-            #endif
+            .settingsPages()
             .pushedScreen(bar: false)
         } placeholder: {
             // La página derecha del pliego: Tu Gabinete y el colofón, nunca un aviso vacío.
@@ -236,11 +229,12 @@ extension SettingsScreen {
                 #endif
             }
             .background(Theme.sunken.ignoresSafeArea())
+            .settingsPages()
         }
-        .overlay(alignment: .topTrailing) {
-            if split {
-                closesSettings.padding(.horizontal, Theme.Space.gutter)
-            }
+        // En el pliego, la ✕ a la orilla de la página derecha, dentro del área segura (sobre la hora se
+        // encimaba, B5), con la misma receta que la de un panel (`PanelCloseBar`).
+        .overlay(alignment: .top) {
+            if split { PanelCloseBar(label: "Cerrar Ajustes") { dismiss() } }
         }
         #endif
     }
@@ -297,7 +291,7 @@ extension SettingsScreen {
             Button { macPage = .rules } label: { rules }
                 .buttonStyle(.plain)
             #else
-            NavigationLink { RulesScreen() } label: { rules }
+            NavigationLink(value: SettingsPage.rules) { rules }
                 .buttonStyle(.plain)
             #endif
         }
@@ -318,7 +312,7 @@ extension SettingsScreen {
                 Button { macPage = .connector(connector) } label: { row }
                     .buttonStyle(.plain)
                 #else
-                NavigationLink { ConnectorScreen(connector: connector) } label: { row }
+                NavigationLink(value: SettingsPage.connector(connector)) { row }
                     .buttonStyle(.plain)
                 #endif
             }
@@ -462,6 +456,28 @@ enum MacSettingsPage: Identifiable {
         switch self {
         case .rules: "reglas"
         case .connector(let connector): connector.rawValue
+        }
+    }
+}
+#endif
+
+#if os(iOS)
+/// Lo que se abre desde Ajustes (Reglas, una conexión) como valor de la pila: en el pliego va a la
+/// página derecha, como Traer de Calibre. Con un enlace a una vista se empujaba en la lista, y la
+/// derecha se quedaba en blanco (ronda 3 del Duo, B3 y B4).
+enum SettingsPage: Hashable {
+    case rules
+    case connector(Connector)
+}
+
+extension View {
+    /// Dónde se arma cada `SettingsPage`: en la lista y en la página derecha.
+    func settingsPages() -> some View {
+        navigationDestination(for: SettingsPage.self) { page in
+            switch page {
+            case .rules: RulesScreen()
+            case .connector(let connector): ConnectorScreen(connector: connector)
+            }
         }
     }
 }
