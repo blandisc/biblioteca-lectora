@@ -73,7 +73,7 @@ struct ReaderToolsSheet: View {
                 // En una ventana baja el teclado tapaba todos los resultados (ronda 1, el Duo cerrado
                 // acostado; ronda 5, A4, también de pie): al terminar de buscar se baja solo; tocar el
                 // campo lo vuelve a abrir.
-                if done, window.size.height < Theme.Window.keyboardRoomHeight, !controller.searchResults.isEmpty { searchFocused = false }
+                if done, window.size.height < Theme.Window.roomyHeight, !controller.searchResults.isEmpty { searchFocused = false }
             }
         }
         .presentationDetents([.large])

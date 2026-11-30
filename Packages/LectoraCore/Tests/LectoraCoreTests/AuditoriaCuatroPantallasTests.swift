@@ -64,6 +64,6 @@ final class AuditoriaCuatroPantallasTests: XCTestCase {
     func testSessionSummaryButtonsFitOneRow() {
         let sheet = source("SessionSheet.swift")
         XCTAssertFalse(sheet.contains("\"Cerrar el resumen\""), "No cabía en medio ancho y los botones iban uno bajo otro")
-        XCTAssertTrue(sheet.contains("PrimaryButton(title: \"Cerrar resumen\", fillsWidth: true)"))
+        XCTAssertTrue(sheet.contains("SecondaryButton(title: \"Cerrar resumen\")"), "Cerrar no es el botón oscuro (ronda 6, A8)")
     }
 }

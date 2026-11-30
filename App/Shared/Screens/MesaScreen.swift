@@ -100,9 +100,11 @@ struct MesaScreen: View {
                     titleBlock(book, top: Theme.Space.joined)
                 }
             } else if typeSize.isAccessibilitySize {
-                // Con la letra más grande, el título y su botón primero: la portada empujaba «Seguir
-                // leyendo» fuera de la vista y no se veía ningún libro entero (ronda 5, A5).
+                // Con la letra más grande, el título y su botón primero, y la portada al final: antes de
+                // ellos empujaba «Seguir leyendo» fuera de la vista (ronda 5, A5), y tras el avance el botón
+                // aún quedaba bajo las pestañas (ronda 6, A2).
                 titleBlock(book, top: Theme.Space.joined)
+                actions(book).padding(.top, Theme.Space.l)
             } else {
                 cover(book)
                 titleBlock(book, top: Theme.Space.xl)
@@ -126,24 +128,36 @@ struct MesaScreen: View {
             .foregroundStyle(Theme.secondaryInk)
             .padding(.top, Theme.Space.s)
 
-            HStack(spacing: Theme.Space.l) {
-                PrimaryButton(title: book.state.openAction, action: model.continueReading)
-                if Features.audiobook {
-                    RoundIconButton(systemImage: "headphones", label: "Escuchar como audiolibro") {
-                        withAnimation(Theme.Motion.standard) { model.listening = model.listening == nil ? book : nil }
-                    }
-                }
+            if !largeAlone {
+                actions(book).padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
             }
-            .padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
 
             if compact || typeSize.isAccessibilitySize { quote(book) }
+            if largeAlone {
+                // La portada sigue aquí, más chica: de ella sale el libro al abrirse.
+                cover(book).padding(.top, Theme.Space.xl)
+            }
+        }
+    }
+
+    /// Con la letra más grande y sin la forma corta: título, botón, avance, cita y al final la portada.
+    private var largeAlone: Bool { !compact && typeSize.isAccessibilitySize }
+
+    private func actions(_ book: ShelfBook) -> some View {
+        HStack(spacing: Theme.Space.l) {
+            PrimaryButton(title: book.state.openAction, action: model.continueReading)
+            if Features.audiobook {
+                RoundIconButton(systemImage: "headphones", label: "Escuchar como audiolibro") {
+                    withAnimation(Theme.Motion.standard) { model.listening = model.listening == nil ? book : nil }
+                }
+            }
         }
     }
 
     private func cover(_ book: ShelfBook) -> some View {
         Button(action: model.continueReading) {
             // En una ventana baja, más chica: la portada no empuja «Seguir leyendo» fuera de la vista.
-            ShelfCover(book: book).frame(width: compact ? Theme.Size.coverHeroShort : Theme.Size.coverHero)
+            ShelfCover(book: book).frame(width: compact || largeAlone ? Theme.Size.coverHeroShort : Theme.Size.coverHero)
         }
         .buttonStyle(PressableStyle())
         .bookOpeningSource(in: opening)
@@ -153,7 +167,7 @@ struct MesaScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             WholeWordsText(book.title)
                 .font(.bookTitle)
-                // En una ventana baja, a lo más tres renglones, como en la ficha.
+                // En la forma corta y con la letra más grande, a lo más `titleLinesShort` renglones, como en la ficha.
                 .lineLimit(compact || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
             Text(book.author)
                 .font(.subheadline)
@@ -201,7 +215,7 @@ struct MesaScreen: View {
                 // Una semana sin lectura lo dice en un renglón: «0 min · 0 palabras · 0 días» sobre siete
                 // rayitas dejaba un hueco de 130 pt (ronda 5, A10). Tus sesiones siguen en el Diario.
                 if week.period.sessions.isEmpty {
-                    Text("No leíste esta semana.")
+                    Text("No leíste esta semana")
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondaryInk)
                 } else {

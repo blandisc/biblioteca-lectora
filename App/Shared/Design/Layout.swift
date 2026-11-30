@@ -625,6 +625,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         AnyView(inside
             .environment(\.closePanel, PanelClose(action: close))
             .environment(\.inFoldDetail, false)
+            .environment(\.bridgeBelow, nil)
             .environment(\.panelHost, nil)
             .modifier(CarriesEnvironment(carried: CarriedEnvironment(typeSize: typeSize, locale: locale))))
     }
@@ -638,6 +639,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
                 // Una hoja es otra ventana: sus avisos van en ella, no en la raíz de atrás (C3).
                 // Y su propia forma: sin el pliegue ni la mitad de quien la abrió (ronda 4, C1 y C3).
                 inside.duoBars().sheetWindow().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
+                    // Ni la franja bajo el pliegue ni el título en la barra de quien la abrió (ronda 6, C1).
+                    .environment(\.bridgeBelow, nil).environment(\.headingInBar, false)
             }
             .overlay {
                 if isPresented && inPage && !lifts {
@@ -1307,17 +1310,19 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         // A medio abrir sobre la mesa, lo que abres arriba baja sus botones («atrás», «Editar», «Empezar a
         // leer») a una franja bajo el pliegue, al pulgar: arriba se ve, abajo se toca (R2-D7-B).
         let bridge = window.tabletop && pair.isStacked
+        // Cada pila mide lo que de verdad ocupa: con la franja, la lista tiene `bridgeBar` menos (ronda 6, C2).
+        let placed = bridge ? pair.bridged(Theme.Size.bridgeBar) : pair
         let paired = pair.isPaired
         let split = pair.isSideBySide
         let listWindow: WindowLayout, detailWindow: WindowLayout
-        if case .stacked(let top, _, let bottom) = pair {
+        if case .stacked(let top, _, let bottom) = placed {
             (listWindow, detailWindow) = (half(bottom), half(top))
         } else {
             (listWindow, detailWindow) = (window, window)
         }
         // Las dos pilas siempre en el mismo orden (la lista primero): al doblar o girar no se rehace la
         // lista; la pieza solo cambia dónde va cada una (`FoldPairLayout`).
-        return FoldPairLayout(pair: bridge ? pair.bridged(Theme.Size.bridgeBar) : pair) {
+        return FoldPairLayout(pair: placed) {
             // La misma pila en las tres formas: al doblar no se rehace la lista.
             NavigationStack(path: paired ? listPath : $path) {
                 root
@@ -1330,6 +1335,10 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
             }
             .environment(\.foldDepth, paired ? 0 : path.count)
             .environment(\.windowLayout, listWindow)
+            // Al armarse el pliego, lo que estaba empujado en la lista pasa a su página sin animar: con una
+            // nota escribiéndose, la lista se quedaba a medio regresar, corrida y con un hueco blanco
+            // (ronda 6, B1).
+            .transaction(value: paired) { $0.disablesAnimations = true }
             if paired {
                 NavigationStack(path: $path) { placeholder.screen() }
                     .environment(\.inFoldDetail, true)

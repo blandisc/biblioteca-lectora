@@ -114,22 +114,15 @@ extension View {
 
     /// Título de una hoja con un botón de texto a la derecha («Volver al libro»): siempre a la izquierda.
     /// Con el título de iOS iba al centro acostado y a la izquierda de pie, donde no cabía centrado
-    /// (ronda 5, A18).
+    /// (ronda 5, A18). Es el título grande en el renglón de la barra de iOS (`inlineLarge`), no un botón:
+    /// en un `ToolbarItem` iOS 26 lo metía en una cápsula de vidrio y lo cortaba en «Do…» (ronda 6, A5,
+    /// B7, C10, C18).
     @ViewBuilder
     func leadingBarTitle(_ title: String) -> some View {
         #if os(iOS)
         self
             .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Text(title).font(.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
-                }
-                // El título del sistema se aparta: el de la izquierda dice lo mismo.
-                ToolbarItem(placement: .principal) {
-                    Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).accessibilityHidden(true)
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inlineLarge)
         #else
         navigationTitle(title)
         #endif
@@ -261,7 +254,7 @@ struct ScreenHeading<Trailing: View>: View {
 
     var body: some View {
         #if os(iOS)
-        if headingInBar && window.usableHeight < Theme.Window.slimFooterHeight {
+        if headingInBar && window.usableHeight < Theme.Window.roomyHeight {
             // En una ventana baja (acostado, el Duo cerrado de pie), una pantalla empujada lleva su nombre en
             // la barra, junto al «atrás»: el «atrás» solo en su renglón y el título en otro se comían un
             // tercio del alto; al elegir en Por revisar quedaba una sola fila a la vista y el mes del Diario
@@ -602,12 +595,19 @@ struct SectionLabel: View {
     }
 
     /// Las letras en romanas y las cifras en la letra de la interfaz: en Cinzel «Nº 1» se leía «Nº I».
+    /// Las cifras y el «Nº» van juntos, sin el espaciado de las letras: «Nº 11» se leía «N º 1 1»
+    /// (ronda 6, A10). Lo que dice el texto manda sobre `.spaced`.
     private var lettered: AttributedString {
-        FigureRuns.split(text.uppercased()).reduce(into: AttributedString()) { whole, run in
+        var whole = FigureRuns.split(text.uppercased()).reduce(into: AttributedString()) { whole, run in
             var part = AttributedString(run.text)
-            if run.isFigure { part.font = .sectionFigures }
+            if run.isFigure {
+                part.font = .sectionFigures
+                part.tracking = Theme.Tracking.none
+            }
             whole += part
         }
+        if let number = whole.range(of: "Nº") { whole[number].tracking = Theme.Tracking.none }
+        return whole
     }
 }
 

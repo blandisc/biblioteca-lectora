@@ -368,7 +368,7 @@ final class DesignRulesTests: XCTestCase {
     /// bienvenida y pesaban más que añadir libros o conectar Readwise. Saltar o no
     /// hacer nada nunca es la acción principal: va en `QuietButton`.
     func testSkippingIsNeverTheMainAction() {
-        check(hits(#"PrimaryButton\(title:[^\n]*"(Ahora no|Saltar|Omitir|Cancelar|Más tarde|Después|Empezar sin[^"]*)""#,
+        check(hits(#"PrimaryButton\(title:[^\n]*"(Ahora no|Saltar|Omitir|Cancelar|Más tarde|Después|Cerrar[^"]*|Empezar sin[^"]*)""#,
                    in: Self.screens),
               "Saltar o no hacer nada como PrimaryButton: usa QuietButton")
     }

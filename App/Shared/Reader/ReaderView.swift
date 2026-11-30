@@ -552,7 +552,7 @@ extension ReaderView {
                 }
                 if showsChrome {
                     BottomPanel(title: title, location: controller.location,
-                                compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.slimFooterHeight)) && !Duo.footerCard,
+                                compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.roomyHeight)) && !Duo.footerCard,
                                 session: showsCounter ? controller.session : nil,
                                 onSession: openSession,
                                 onContents: { tools = .contents },

@@ -281,7 +281,8 @@ colors = len(set(small.getdata()))
 lum = ImageStat.Stat(im.convert("L")).mean[0]
 # La pantalla de inicio de iOS no tiene el papel de Gabinete (F8F7F4 / 161514) en ningún lado; una
 # pantalla con muchas portadas de color sí lo tiene en sus márgenes (antes se tomaba por inicio, C14).
-paper = [(248, 247, 244), (22, 21, 20), (247, 246, 243)]
+# Con un aviso encima, el papel se atenúa (ronda 6: el de iCloud se tomaba por la pantalla de inicio).
+paper = [(248, 247, 244), (22, 21, 20), (247, 246, 243), (201, 200, 196), (13, 12, 12)]
 near = sum(1 for px in small.getdata() if any(sum(abs(a - b) for a, b in zip(px, c)) < 24 for c in paper))
 share = near / (small.width * small.height)
 if colors < 40: print("en blanco")

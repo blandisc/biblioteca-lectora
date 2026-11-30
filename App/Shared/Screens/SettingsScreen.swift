@@ -235,7 +235,9 @@ extension SettingsScreen {
                 #endif
             }
             .background(Theme.sunken.ignoresSafeArea())
-            .settingsPages()
+            // Reglas o una conexión abiertas aquí siguen con la ✕ de Ajustes: son la primera pantalla de la
+            // derecha, sin «atrás», y Ajustes se quedaba sin salida (ronda 6, B6).
+            .settingsPages(closing: { dismiss() })
         }
         #endif
     }
@@ -472,12 +474,22 @@ enum SettingsPage: Hashable {
 }
 
 extension View {
-    /// Dónde se arma cada `SettingsPage`: en la lista y en la página derecha.
-    func settingsPages() -> some View {
+    /// Dónde se arma cada `SettingsPage`: en la lista y en la página derecha. En la derecha (`closing`)
+    /// cada página lleva la ✕ que cierra Ajustes, a la orilla de su barra.
+    func settingsPages(closing: (() -> Void)? = nil) -> some View {
         navigationDestination(for: SettingsPage.self) { page in
-            switch page {
-            case .rules: RulesScreen()
-            case .connector(let connector): ConnectorScreen(connector: connector)
+            Group {
+                switch page {
+                case .rules: RulesScreen()
+                case .connector(let connector): ConnectorScreen(connector: connector)
+                }
+            }
+            .toolbar {
+                if let closing {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        CloseButton(label: "Cerrar Ajustes", style: .bar) { closing() }
+                    }
+                }
             }
         }
     }

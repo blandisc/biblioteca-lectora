@@ -164,10 +164,11 @@ enum Theme {
         /// Menos alto que esto, la ventana es baja (un iPhone acostado: 402 a 440; el Duo cerrado
         /// acostado: 466): encabezado de un renglón, el pie del libro delgado, portadas por alto.
         static let shortHeight: CGFloat = 500
-        /// Con la letra más grande, una ventana más baja que esto (el Duo cerrado de pie) también lleva el
-        /// pie delgado del libro: la tarjeta tapaba un tercio de la página (ronda 1). Y una pantalla
-        /// empujada lleva su título en la barra, junto al «atrás» (`ScreenHeading`, ronda 5, A14).
-        static let slimFooterHeight: CGFloat = 700
+        /// Una ventana más baja que esto no tiene alto de sobra (el Duo cerrado de pie, 678; un iPhone
+        /// chico de pie, como el SE de 667, también): con la letra más grande el libro lleva el pie
+        /// delgado (ronda 1), una pantalla empujada lleva su título en la barra (`ScreenHeading`, ronda 5,
+        /// A14) y el teclado se baja solo al terminar de buscar en el libro (ronda 5, A4).
+        static let roomyHeight: CGFloat = 700
         /// Lo que el sistema ocupa de un lado más que del otro para que sea una franja al costado
         /// (la hora y las pestañas del Duo cerrado, unos 84): las muescas de un iPhone acostado, iguales
         /// a los dos lados, no cuentan.
@@ -197,9 +198,6 @@ enum Theme {
         /// Lo más ancha que es una pantalla de texto en una ventana baja sin pliegue: el Duo cerrado y
         /// acostado (678) la llena; un iPhone grande acostado (956) no corre la prosa de orilla a orilla.
         static let shortMeasure: CGFloat = 680
-        /// Más baja que esto, el teclado tapa los resultados de buscar en el libro: al terminar de buscar
-        /// se baja solo (el Duo cerrado de pie, 678, y acostado; ronda 5, A4). Un iPhone de pie mide más.
-        static let keyboardRoomHeight: CGFloat = 700
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
         /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15).
@@ -320,7 +318,8 @@ enum Theme {
         /// una fila de libro, el libro sobre la tarjeta del lector).
         static let labelLines = 2
         /// El título de un libro en una ventana baja (ficha, Mesa): a lo más tres renglones y luego
-        /// «…» tras una palabra entera, para que su botón se vea sin desplazar.
+        /// «…» tras una palabra entera, para que su botón se vea sin desplazar. Sin tope, uno de doce
+        /// palabras corría ocho renglones y sacaba «Empezar a leer» de la vista (ronda 5, A3).
         static let titleLinesShort = 3
         /// Hasta cuántas letras mide una cifra que se queda junto a su nombre con la letra más
         /// grande (`LinkRow`: «Por revisar 4 ›», nunca «4 ›» solo en su renglón).
@@ -493,10 +492,6 @@ enum Theme {
         static let summaryLines = 2
         /// Renglones del pasaje de un resultado de buscar en el libro.
         static let resultLines = 3
-        /// Lo más que ocupa el título de la ficha junto a su portada en una ventana baja: más largo,
-        /// termina en «…» tras una palabra entera. Sin tope, uno de doce palabras corría ocho renglones y
-        /// sacaba «Empezar a leer» de la vista (ronda 5, A3).
-        static let shortTitleLines = 4
         /// Renglones de la cita en la tarjeta para compartir.
         static let shareQuoteLines = 4
         /// Proporción de toda portada: ancho entre alto (2 : 3).
@@ -966,6 +961,8 @@ extension Theme {
         static let sectionLabel: CGFloat = 2.9
         /// Versalitas de texto (la fecha de la Mesa, «DONDE LO DEJASTE»).
         static let caps: CGFloat = 1.6
+        /// Sin espaciar: las cifras y el «Nº» de un rótulo («Nº 11», nunca «N º 1 1»).
+        static let none: CGFloat = 0
     }
 }
 

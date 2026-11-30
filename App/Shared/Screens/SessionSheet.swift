@@ -169,14 +169,15 @@ struct SessionSummarySheet: View {
                 .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "palabras por minuto"),
             ])
             // Del mismo ancho y en un renglón, o uno bajo otro. «Cerrar resumen» y no «Cerrar el resumen»: no
-            // cabía en medio ancho y con la letra de siempre iban uno bajo otro (auditoría 4).
+            // cabía en medio ancho y con la letra de siempre iban uno bajo otro (auditoría 4). Cerrar no hace
+            // nada: va en el botón claro, y escribir en el oscuro (ronda 6, A8).
             ButtonPair {
-                SecondaryButton(title: "Escribir sobre ella") {
+                PrimaryButton(title: "Escribir sobre ella", fillsWidth: true) {
                     do { writing = try SessionNote.open(session, bookTitle: book?.title ?? MetadataCleaner.untitled) } catch {
                         notice = error.localizedDescription
                     }
                 }
-                PrimaryButton(title: "Cerrar resumen", fillsWidth: true) { dismiss() }
+                SecondaryButton(title: "Cerrar resumen") { dismiss() }
             }
         }
     }

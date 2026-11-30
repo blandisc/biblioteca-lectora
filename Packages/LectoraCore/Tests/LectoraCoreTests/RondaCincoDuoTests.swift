@@ -273,7 +273,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// A12) y Buscar con el campo al pie no repite «Buscar» arriba (ronda 5, A11).
     func testShortScreensSpendNoRowOnTheTitle() {
         let heading = DesignRulesTests.piece("ScreenHeading")
-        XCTAssertTrue(heading.contains("if headingInBar && window.usableHeight < Theme.Window.slimFooterHeight {"),
+        XCTAssertTrue(heading.contains("if headingInBar && window.usableHeight < Theme.Window.roomyHeight {"),
                       "Acostado y con el Duo cerrado de pie (678): el mes del Diario dejaba hoy bajo las pestañas (A14)")
         XCTAssertTrue(heading.contains(".navigationBarTitleDisplayMode(.inline)"))
         XCTAssertTrue(source("Components.swift").contains("if bar { screen.environment(\\.headingInBar, title.isEmpty) }"))
@@ -380,14 +380,14 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).
     func testShortDetailTitleHasACap() {
-        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort ? Theme.Size.shortTitleLines : nil)"))
+        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)"))
     }
 
     /// El teclado no tapa los resultados de buscar en el libro (ronda 5, A4).
     func testKeyboardLeavesBookResultsInSight() {
         let tools = source("ReaderToolsSheet.swift")
         XCTAssertTrue(tools.contains("if part == .search, query.isEmpty { searchFocused = true }"))
-        XCTAssertTrue(tools.contains("window.size.height < Theme.Window.keyboardRoomHeight"))
+        XCTAssertTrue(tools.contains("window.size.height < Theme.Window.roomyHeight"))
     }
 
     /// «Aa» deja ver el libro: abre a lo más `peekSheetShare` de la ventana que la abrió (ronda 4, A15).
@@ -432,5 +432,22 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertEqual(ReaderSpread.textColumn(width: 466, leading: closed.leading, trailing: closed.trailing,
                                                pages: closed.pages, spine: closed.spine, textMargin: 24), 418,
                        "Cerrado de pie, el renglón llega a su margen de cada lado")
+    }
+
+    /// Ronda 6: lo que se abre desde Ajustes a la derecha del pliego conserva la ✕ de Ajustes (B6); el
+    /// título de las herramientas del libro no va dentro de un botón (A5); cerrar el resumen no es el
+    /// botón oscuro (A8); «Nº 11» sin espaciar (A10); con letra grande, el botón de la Mesa antes del avance (A2).
+    func testRoundSixKeepsExitsAndNames() {
+        let settings = source("SettingsScreen.swift")
+        XCTAssertTrue(settings.contains(".settingsPages(closing: { dismiss() })"))
+        XCTAssertTrue(settings.contains("CloseButton(label: \"Cerrar Ajustes\", style: .bar) { closing() }"))
+        let components = source("Components.swift")
+        XCTAssertTrue(components.contains(".toolbarTitleDisplayMode(.inlineLarge)"))
+        XCTAssertFalse(components.contains("ToolbarItem(placement: .topBarLeading) {\n                    Text(title)"))
+        XCTAssertTrue(source("SessionSheet.swift").contains("SecondaryButton(title: \"Cerrar resumen\")"))
+        XCTAssertTrue(components.contains("part.tracking = Theme.Tracking.none"))
+        XCTAssertTrue(source("MesaScreen.swift").contains("actions(book).padding(.top, Theme.Space.l)"))
+        XCTAssertTrue(source("Layout.swift").contains(".transaction(value: paired) { $0.disablesAnimations = true }"),
+                      "Al armarse el pliego, la lista no se queda a medio regresar (B1)")
     }
 }
