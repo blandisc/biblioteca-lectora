@@ -77,6 +77,8 @@ struct SearchScreen: View {
                 }
                 .screenContent()
             }
+            // Al doblar o desdoblar, la lista sigue donde ibas.
+            .keepsScroll()
             // Al deslizar se esconde el teclado; y no se abre solo (se ven tus recientes).
             .scrollDismissesKeyboard(.immediately)
             .saveShelfAlert(query: $savingShelf) { model.library.saveShelf($0) }

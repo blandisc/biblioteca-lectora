@@ -73,7 +73,7 @@ struct WelcomeScreen: View {
     /// botón se ve sin desplazar; con el Duo abierto, cada una en su página (`Spread`).
     @ViewBuilder private var content: some View {
         #if os(iOS)
-        Spread(spacing: Theme.Space.l) {
+        Spread {
             stepView(.question)
         } trailing: {
             stepView(.answer)

@@ -168,9 +168,11 @@ extension SettingsScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     // La ✕ va junto al título y se va con él al deslizar (UX-6b): en la barra, la
-                    // cápsula «Cerrar Ajustes» flotaba sobre las tarjetas y apretaba el título.
+                    // cápsula «Cerrar Ajustes» flotaba sobre las tarjetas y apretaba el título. En el
+                    // pliego va arriba a la derecha de la ventana, donde se cierra todo lo que la ocupa
+                    // entera: junto al título quedaba a media hoja, pegada al pliegue.
                     ScreenHeading(title: "Ajustes") {
-                        CloseButton(label: "Cerrar Ajustes", style: .glass) { dismiss() }
+                        if !split { closesSettings }
                     }
                     // AJ-D: cada grupo en su tarjeta, con el dibujo de lo que controla.
                     appearanceCard
@@ -186,6 +188,8 @@ extension SettingsScreen {
                 }
                 .screenContent()
             }
+            // Al doblar o desdoblar, los ajustes siguen donde ibas.
+            .keepsScroll()
             #if DEBUG
             // Capturas: `-screenshot.demo settingsEnd` abre Ajustes ya al final; `settingsMiddle`, a media hoja;
             // `settingsCabinet`, en Tu Gabinete.
@@ -233,7 +237,16 @@ extension SettingsScreen {
             }
             .background(Theme.sunken.ignoresSafeArea())
         }
+        .overlay(alignment: .topTrailing) {
+            if split {
+                closesSettings.padding(.horizontal, Theme.Space.gutter)
+            }
+        }
         #endif
+    }
+
+    private var closesSettings: some View {
+        CloseButton(label: "Cerrar Ajustes", style: .glass) { dismiss() }
     }
 
     #if os(macOS)

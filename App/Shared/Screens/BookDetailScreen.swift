@@ -19,7 +19,7 @@ struct BookDetailScreen: View {
         // La ficha como pliego: el libro (portada, título y «Empezar a leer») y sus datos. Una bajo
         // otra en un iPhone; acostado, lado a lado (el botón ya no queda fuera de la vista); en el
         // Duo abierto, cada una en su página, nunca la portada sobre el pliegue.
-        Spread(spacing: Theme.Space.xl) {
+        Spread {
             VStack(spacing: Theme.Space.l) {
                 ShelfCover(book: live)
                     .frame(width: window.isShort ? Theme.Size.coverHeroShort : Theme.Size.coverDetail)
@@ -74,7 +74,8 @@ struct BookDetailScreen: View {
                 highlightsSection
             }
         }
-        .pushedScreen()
+        // Lo que se abra encima en la página derecha de un pliego vuelve «a «Rayuela»».
+        .pushedScreen(name: book.title)
         .toolbar {
             if record != nil {
                 ToolbarItem(placement: .primaryAction) {

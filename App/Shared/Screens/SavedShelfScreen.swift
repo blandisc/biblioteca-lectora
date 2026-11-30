@@ -42,7 +42,7 @@ struct SavedShelfScreen: View {
             }
             .screenContent()
         }
-        .pushedScreen()
+        .pushedScreen(name: shelf?.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 BarMenu(title: "Editar") {

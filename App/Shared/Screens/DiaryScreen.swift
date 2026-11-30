@@ -40,7 +40,7 @@ struct DiaryScreen: View {
     /// En dos partes (`Spread`): el periodo con su gráfica, y sus libros y sesiones. De pie, una bajo
     /// otra como siempre; acostado, lado a lado; con el Duo abierto, cada una en su página.
     var body: some View {
-        Spread(spacing: Theme.Space.l) {
+        Spread {
             ScreenHeading(title: "Diario")
             FilterBar(items: Part.allCases, selection: $part) { $0.rawValue }
                 .padding(.top, Theme.Space.l)

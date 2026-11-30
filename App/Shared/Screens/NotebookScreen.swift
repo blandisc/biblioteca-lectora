@@ -65,6 +65,8 @@ struct NotebookScreen: View {
                 }
                 .screenContent()
             }
+            // Al doblar o desdoblar, la lista sigue donde ibas.
+            .keepsScroll()
             .screen()
             #if os(iOS)
             // Con el Duo abierto, Ajustes es su propio pliego: los ajustes a la izquierda y Tu Gabinete o

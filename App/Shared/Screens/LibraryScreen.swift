@@ -16,7 +16,12 @@ struct LibraryScreen: View {
     /// Dónde termina el renglón del conteo y el orden: el índice A–Z empieza debajo.
     @State private var letterIndexTop: CGFloat = 0
     @Environment(\.windowLayout) private var window
-    private var stripAir: CGFloat { window.strip == .trailing ? Theme.Space.s : 0 }
+    /// Lo que el índice A–Z se aparta de su orilla: en la lista de un pliego, la mitad del lomo (ahí
+    /// quedaba sobre el lomo, junto al pliegue); junto a la franja de la hora, su aire; si no, nada.
+    private var indexEdge: CGFloat {
+        if FoldSplit<EmptyView, EmptyView>.splits(window, wholePanel: false) { return window.spineHalf }
+        return window.strip == .trailing ? Theme.Space.stripAir : 0
+    }
     private static let contentSpace = "biblioteca"
 
     private var books: [ShelfBook] {
@@ -150,19 +155,20 @@ struct LibraryScreen: View {
                                 }
                             }
                         }
-                        .padding(.trailing, indexed ? Theme.Space.letterIndex : 0)
-                        .padding(.trailing, indexed ? stripAir : 0)
+                        .padding(.trailing, indexed ? Theme.Space.letterIndexRows(beside: indexEdge) : 0)
                     }
                     .screenContent(wide: true)
                     .coordinateSpace(.named(Self.contentSpace))
                 }
+                // Al doblar o desdoblar, la lista sigue donde ibas.
+                .keepsScroll()
                 .overlay(alignment: .trailing) {
                     if indexed {
                         LetterIndex { letter in jump(to: letter, in: books, scroller) }
                         .frame(maxHeight: .infinity)
                         .padding(.top, letterIndexTop)
-                        // Junto a la franja de la hora (Duo cerrado), su aire: las letras iban pegadas a ella.
-                        .padding(.trailing, stripAir)
+                        // Junto a la franja de la hora o al lomo, su aire: las letras iban pegadas a ellos.
+                        .padding(.trailing, indexEdge)
                     }
                 }
             }

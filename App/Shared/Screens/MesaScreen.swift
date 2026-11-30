@@ -36,7 +36,8 @@ struct MesaScreen: View {
                                                                      cloudGaveUp: model.library.cloudGaveUp),
                                               add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
                         }
-                        .screenContent(wide: true)
+                        // Sin portadas, el renglón cómodo: a todo lo ancho el vacío cruzaba el pliegue.
+                        .screenContent()
                     }
                 }
             }

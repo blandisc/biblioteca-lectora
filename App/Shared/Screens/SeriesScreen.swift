@@ -28,6 +28,6 @@ struct SeriesScreen: View {
             }
             .screenContent()
         }
-        .pushedScreen()
+        .pushedScreen(name: series.name)
     }
 }
