@@ -51,7 +51,13 @@ private struct SheetWindow: ViewModifier {
             .trimsDeadBottom()
             .environment(\.windowLayout, window.ownWindow(size: size, shortHeight: Theme.Window.shortHeight))
             .environment(\.openerHeight, window.size.height)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            // Con sus márgenes seguros, como mide la ventana `measuresWindow`: sin ellos, una hoja media de un
+            // iPhone de pie quedaba «baja» y se armaba como un iPhone acostado (ronda 5, C6).
+            .onGeometryChange(for: CGSize.self) { proxy in
+                let insets = proxy.safeAreaInsets
+                return CGSize(width: proxy.size.width + insets.leading + insets.trailing,
+                              height: proxy.size.height + insets.top + insets.bottom)
+            } action: { size = $0 }
     }
 }
 
@@ -119,7 +125,7 @@ private struct DeadBottom: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         content
-            .safeAreaPadding(.bottom, excess > 0 ? Theme.Window.homeBar : Theme.Space.joined)
+            .safeAreaPadding(.bottom, excess > 0 ? Theme.Window.homeBar : 0)
             .ignoresSafeArea(.container, edges: excess > 0 ? .bottom : [])
             .background { BottomProbe { excess = $0 }.accessibilityHidden(true) }
         #else
@@ -163,7 +169,7 @@ private struct BottomProbe: UIViewRepresentable {
 
         private func send() {
             guard let window else { return }
-            let excess = max(Theme.Space.joined, window.safeAreaInsets.bottom - Theme.Window.homeBar)
+            let excess = max(0, window.safeAreaInsets.bottom - Theme.Window.homeBar)
             guard excess != last else { return }
             last = excess
             let report = report
@@ -477,10 +483,11 @@ struct ReadingColumn: ViewModifier {
         let beforeFold = window.widthBeforeFold(from: span.lowerBound, to: span.upperBound, minPage: Theme.Window.minPage)
         // Pegado al margen de la izquierda, nunca centrado: centrada, una pantalla de texto ponía su
         // título a 45 pt y la de portadas a 24, y cambiaba al pasar de pestaña (ronda 3 del Duo, A9, A10).
-        // En una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado) va de orilla a orilla:
-        // ahí son listas, no prosa, y con el renglón cómodo quedaba una franja vacía a la derecha y las
-        // acciones del encabezado a media pantalla, unas en la columna y otras en la orilla (ronda 4, A18).
-        let cap = window.isShort && window.fold == nil ? CGFloat.infinity : measure
+        // En una ventana baja sin pliegue, un poco más ancha (`Window.shortMeasure`): con el renglón cómodo
+        // el Duo cerrado acostado dejaba una franja vacía a la derecha y las acciones del encabezado a
+        // media pantalla (ronda 4, A18); de orilla a orilla, la prosa de un iPhone grande acostado corría
+        // 800 pt (ronda 5, C2).
+        let cap = window.columnCap(measure: measure, shortMeasure: Theme.Window.shortMeasure)
         content
             .frame(maxWidth: min(cap, beforeFold ?? .infinity))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1248,7 +1255,11 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     /// Ajustes, que cambia lo que pone a cada lado).
     static func pair(_ window: WindowLayout, in frame: CGRect, wholePanel: Bool, halves: Bool = true) -> FoldPair {
         #if os(iOS)
-        let frame = frame.isEmpty ? CGRect(origin: .zero, size: window.size) : frame
+        // Sin su lugar medido, el de una pestaña: después de la columna de pestañas, como el `FoldSplit`
+        // que sí se mide; desde el origen eran dos cuentas que no coincidían (ronda 5, C10).
+        let frame = frame.isEmpty
+            ? CGRect(x: window.rail, y: 0, width: window.size.width - window.rail, height: window.size.height)
+            : frame
         return window.pair(in: frame, minPage: Theme.Window.minPage,
                            sideBySide: !(wholePanel && Duo.wholePanelsInPage), halves: halves)
         #else

@@ -85,7 +85,7 @@ A37 Baja · icloud-bajando: «Posibles duplicados» solo en su renglón parece s
 ### Qué se hizo con A
 
 - A1, A2: el estudio fija la letra en cada arranque (`-UIPreferredContentSizeCategoryName`), espera a que la app de antes se cierre de verdad y revisa cada captura: casi en blanco, la pantalla de inicio o el tema equivocado se repiten y, si siguen mal, quedan en `avisos.txt`. Además, tope a la bisagra y una pausa tras prender el simulador (se quedaba en «a display swap is already in flight»).
-- A3: `DuoBars.install()` apaga la franja de la hora también en las subclases que la piden por su cuenta.
+- A3: `DuoBars.install()` apaga la franja de la hora en toda presentación que no diga otra cosa.
 - A4, A8, A5: el Duo cerrado y acostado reserva 82 pt al pie sin pintar nada; `.trimsDeadBottom()` (raíz de cada ventana y cada hoja) los devuelve a la app. Las pestañas van en la barra de la app pegada al pie, la tarjeta del libro abajo y «Empezar a leer» siempre a la vista (`Spread(footer:)`).
 - A7, A18: con el pie recuperado y las columnas sin tope en una ventana baja, se ven filas y las acciones llegan a la orilla.
 - A10: el libro usa el aire de los lados de ahora (se quedaba con 76 pt de una franja que ya no estaba): el renglón llega a su margen.

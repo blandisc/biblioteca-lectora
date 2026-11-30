@@ -168,14 +168,14 @@ struct ReviewScreen: View {
         }
     }
 
-    /// Lo de arriba dice lo que pasó con estos libros: los que encontré con dudas, los que no
-    /// encontré o los dos (decía «Encontré estos libros» sobre filas «No lo encontré»).
-    /// La primera frase y lo demás («Más»).
+    /// La primera frase y lo demás («Más»): con la letra grande la explicación llenaba la pantalla (ronda 4, A24).
     static func split(_ text: String) -> (first: String, rest: String?) {
         guard let end = text.range(of: ". ") else { return (text, nil) }
         return (String(text[..<end.lowerBound]) + ".", String(text[end.upperBound...]))
     }
 
+    /// Lo de arriba dice lo que pasó con estos libros: los que encontré con dudas, los que no
+    /// encontré o los dos (decía «Encontré estos libros» sobre filas «No lo encontré»).
     private var intro: String {
         let ids = pending.compactMap(\.bookID)
         let found = ids.filter { !(model.library.reviews[$0] ?? []).isEmpty }.count

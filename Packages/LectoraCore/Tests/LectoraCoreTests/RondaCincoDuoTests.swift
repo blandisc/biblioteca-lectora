@@ -152,8 +152,14 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("LectoraApp.swift").contains("DuoBars.install()"),
                       "Los avisos y hojas del sistema traían de vuelta la franja al costado (ronda 4, A3)")
         let root = source("RootView.swift")
-        XCTAssertTrue(root.contains("window.isShort && window.fold == nil") && root.contains("axis: .horizontal"),
-                      "Cerrado y acostado, la barra pegada al pie y no la de iOS flotando (ronda 4, A4)")
+        XCTAssertTrue(window(678, 466).tabsAtFoot, "Cerrado y acostado, la barra pegada al pie y no la de iOS flotando (ronda 4, A4)")
+        XCTAssertTrue(window(874, 402).tabsAtFoot, "Un iPhone acostado, igual")
+        XCTAssertFalse(window(466, 678).tabsAtFoot, "Cerrado de pie, la de iOS abajo")
+        XCTAssertFalse(window(951, 669).tabsAtFoot, "Abierto acostado, la columna (R2-D2-B)")
+        XCTAssertFalse(window(669, 951).tabsAtFoot, "Abierto de pie, la de iOS abajo (R2-D3-C)")
+        XCTAssertTrue(root.contains("window.tabsAtFoot") && root.contains("axis: .horizontal"))
+        XCTAssertTrue(root.contains("if strip && !typing") && root.contains("keyboardWillShowNotification"),
+                      "Con el teclado arriba, la barra del pie se esconde (ronda 5, C3)")
         XCTAssertTrue(source("DiaryScreen.swift").contains("func glued("), "Una fecha nunca se parte (ronda 4, A27)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("footer: { action }"), "De pie, «Empezar a leer» siempre a la vista (A5)")
     }
@@ -175,12 +181,55 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("ReaderToolsSheet.swift").contains("var id: String { \"capítulo \\(results.first?.id ?? 0)\" }"))
     }
 
+    /// Una hoja se mide como la ventana, con sus márgenes seguros (ronda 5, C6); y la franja de la hora se
+    /// apaga sin recorrer todas las clases al arrancar (ronda 5, C5).
+    func testSheetsMeasureLikeWindows() {
+        let layout = source("Layout.swift")
+        let sheet = layout.components(separatedBy: "private struct SheetWindow").dropFirst().first?.components(separatedBy: "\n}\n").first ?? ""
+        XCTAssertTrue(sheet.contains("proxy.size.height + insets.top + insets.bottom"))
+        XCTAssertFalse(source("Components.swift").contains("objc_getClassList"))
+    }
+
+    /// El pie del lector, si el capítulo no cabe, dice cuál es y no «Capítulo» (ronda 5, C8).
+    func testChapterShortNameSaysWhichOne() {
+        XCTAssertEqual("Capítulo primero".droppingFirstWord, "primero")
+        XCTAssertEqual("Capítulo 12".droppingFirstWord, "12")
+        XCTAssertEqual("Prólogo".droppingFirstWord, "Prólogo")
+        XCTAssertTrue(source("ReaderView.swift").contains("Text(heading.title.droppingFirstWord)"))
+    }
+
+    /// Las etiquetas de orden y de salto de letra no tienen ancho fijo (ronda 5, C9); sin lugar medido,
+    /// el pliego se cuenta después de la columna de pestañas (ronda 5, C10).
+    func testMenusShrinkAndPairsCountTheRail() {
+        for piece in ["SortMenu", "LetterJumpMenu"] {
+            XCTAssertFalse(DesignRulesTests.piece(piece).contains(".fixedSize("), "\(piece) con ancho fijo se sale de la orilla")
+        }
+        XCTAssertTrue(source("Layout.swift").contains("CGRect(x: window.rail, y: 0, width: window.size.width - window.rail"))
+    }
+
     /// «Aa» deja ver el libro: abre a lo más `peekSheetShare` de la ventana que la abrió (ronda 4, A15).
     func testLetterSheetLeavesTheBookInSight() {
         XCTAssertTrue(source("Layout.swift").contains(".environment(\\.openerHeight, window.size.height)"))
+        let closed = WindowLayout.peekSheet(content: 620, opener: 678, share: 0.6)
+        XCTAssertEqual(closed.height, 678 * 0.6, accuracy: 0.5, "Con el Duo cerrado, a lo más 0,6 de la pantalla")
+        XCTAssertTrue(closed.tall, "Y se desplaza")
+        let roomy = WindowLayout.peekSheet(content: 480, opener: 951, share: 0.6)
+        XCTAssertEqual(roomy.height, 480, "Si cabe, mide su contenido")
+        XCTAssertFalse(roomy.tall)
+        XCTAssertEqual(WindowLayout.peekSheet(content: 500, opener: 0, share: 0.6).height, 500, "Sin ventana conocida, su contenido")
         let sheet = source("ReaderAppearance.swift")
-        XCTAssertTrue(sheet.contains("openerHeight * Theme.Window.peekSheetShare"))
+        XCTAssertTrue(sheet.contains("WindowLayout.peekSheet(content: height, opener: openerHeight, share: Theme.Window.peekSheetShare)"))
         XCTAssertTrue(sheet.contains("tall ? [target, .large] : [target]"), "Más alta que su tope se puede subir")
+    }
+
+    /// Una pantalla de texto: el renglón cómodo; en una ventana baja sin pliegue, hasta `shortMeasure`
+    /// (ronda 4, A18; ronda 5, C2).
+    func testTextColumnHasACap() {
+        XCTAssertEqual(window(678, 466).columnCap(measure: 552, shortMeasure: 680), 680, "El Duo cerrado acostado, de orilla a orilla")
+        XCTAssertEqual(window(956, 440).columnCap(measure: 552, shortMeasure: 680), 680, "Un iPhone grande acostado no corre 800 pt")
+        XCTAssertEqual(window(669, 951).columnCap(measure: 552, shortMeasure: 680), 552, "Abierto de pie, el renglón cómodo")
+        XCTAssertEqual(window(678, 466).columnCap(measure: 720, shortMeasure: 680), 720, "Con letra grande crece el renglón")
+        XCTAssertTrue(source("Layout.swift").contains("window.columnCap(measure: measure, shortMeasure: Theme.Window.shortMeasure)"))
     }
 
     /// El libro usa el aire de los lados de ahora, no el más grande que vio: con el Duo cerrado se quedaba

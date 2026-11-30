@@ -167,7 +167,11 @@ private struct RootTabs: View {
 
     /// En una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado), la barra de la app pegada
     /// al pie: la de iOS flotaba a media pantalla sobre el contenido (ronda 4, A4).
-    private var strip: Bool { window.isShort && window.fold == nil && window.rail == 0 }
+    private var strip: Bool { window.tabsAtFoot }
+    /// El teclado arriba: la barra del pie se esconde debajo de él, como la de iOS. En un
+    /// `safeAreaInset` subía con el teclado y en Buscar acostado se apilaban teclado, pestañas y campo
+    /// (ronda 5, C3).
+    @State private var typing = false
 
     var body: some View {
         let own = window.rail > 0 || strip
@@ -179,11 +183,15 @@ private struct RootTabs: View {
             tabView
                 .environment(\.ownTabs, own)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if strip {
+                    if strip && !typing {
                         FoldRail(items: Self.items, selection: $place, axis: .horizontal) { returns[$0, default: 0] += 1 }
                     }
                 }
         }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        #endif
     }
 
     @ViewBuilder

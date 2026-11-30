@@ -190,6 +190,9 @@ enum Theme {
         /// acostado reserva 82 sin pintar nada ahí: lo que pase de esto lo recupera la app
         /// (`.trimsDeadBottom()`, ronda 4, A4 y A8).
         static let homeBar: CGFloat = 34
+        /// Lo más ancha que es una pantalla de texto en una ventana baja sin pliegue: el Duo cerrado y
+        /// acostado (678) la llena; un iPhone grande acostado (956) no corre la prosa de orilla a orilla.
+        static let shortMeasure: CGFloat = 680
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
         /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15).

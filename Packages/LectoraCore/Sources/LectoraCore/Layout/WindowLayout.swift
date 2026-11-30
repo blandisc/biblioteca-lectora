@@ -109,6 +109,25 @@ public struct WindowLayout: Equatable, Sendable {
     /// se toca (R2-D4-B). El libro va solo en la mitad de arriba y sus controles abajo.
     public var tabletop: Bool { halfOpen && fold?.axis == .horizontal }
 
+    /// Las pestañas son la barra de la app pegada al pie: en una ventana baja sin pliegue ni columna de
+    /// pestañas (el Duo cerrado acostado, un iPhone acostado). La de iOS flotaba a media pantalla (ronda 4, A4).
+    public var tabsAtFoot: Bool { isShort && fold == nil && rail == 0 }
+
+    /// Lo más ancha que es una pantalla de texto: el renglón cómodo (`measure`) o, en una ventana baja sin
+    /// pliegue, hasta `shortMeasure` (el Duo cerrado acostado de orilla a orilla, ronda 4, A18; la prosa de
+    /// un iPhone grande acostado sin correr 800 pt, ronda 5, C2).
+    public func columnCap(measure: CGFloat, shortMeasure: CGFloat) -> CGFloat {
+        isShort && fold == nil ? max(measure, shortMeasure) : measure
+    }
+
+    /// El alto de una hoja que deja ver lo de atrás («Aa» sobre el libro): el de su contenido, a lo más
+    /// `share` de la ventana que la abrió; `tall` si no cabe (entonces se desplaza). Sin ventana conocida
+    /// (`opener` cero), el de su contenido (ronda 4, A15).
+    public static func peekSheet(content: CGFloat, opener: CGFloat, share: CGFloat) -> (height: CGFloat, tall: Bool) {
+        let cap = opener > 0 ? opener * share : content
+        return (min(content, cap), content > cap)
+    }
+
     /// La forma de una ventana de `size` (completa, con lo del sistema) que ocupa `leading` y
     /// `trailing` a los lados. `foldMinSide`, `shortHeight`, `foldWidth` y `stripMin` vienen del tema.
     /// El pliegue cae en un punto entero (951 / 2 daba 475,5): cada página mide puntos enteros, como
@@ -272,8 +291,8 @@ public struct ReaderSpread: Equatable, Sendable {
     public var spine: CGFloat
 
     /// - `window`: la forma de la ventana; `safeLeading`/`safeTrailing`: lo que ocupa el sistema
-    ///   ahora a cada lado (lo más que se ha visto, para no reacomodar el libro cuando aparece o se
-    ///   va la franja de la hora).
+    ///   ahora a cada lado (el de ahora, no el más grande que se vio: se quedaba con una franja que ya
+    ///   no estaba, ronda 4, A10).
     /// - `textMargin`: el margen del texto a cada orilla de una página.
     /// - `minColumn`: lo más angosta que puede quedar una columna de texto (unas 35 letras): si
     ///   con márgenes iguales no cabe, el margen del lado del sistema se queda solo de ese lado.

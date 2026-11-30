@@ -47,6 +47,14 @@ extension String {
 }
 
 extension String {
+    /// Lo que distingue un título cuando no cabe entero: sin su primera palabra («Capítulo primero» →
+    /// «primero», «Capítulo 12» → «12»), que suele ser igual en todos (ronda 5 del Duo, C8). Con una
+    /// sola palabra, el título.
+    public var droppingFirstWord: String {
+        let words = split(whereSeparator: \.isWhitespace)
+        return words.count > 1 ? words.dropFirst().joined(separator: " ") : self
+    }
+
     /// Unas `reach` letras antes y después de la primera vez que aparece alguno de `terms` (sin
     /// distinguir mayúsculas ni acentos), en un renglón y cortado entre palabras, con «…» donde
     /// falta texto (ronda 3 del Duo, A13: el pasaje terminaba en «Fi…» a media palabra). `nil` si

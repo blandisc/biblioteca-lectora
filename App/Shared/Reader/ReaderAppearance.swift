@@ -1,3 +1,4 @@
+import LectoraCore
 import SwiftUI
 
 /// Preferencias de lectura de la hoja «Aa».
@@ -330,9 +331,9 @@ struct ReaderAppearanceSheet: View {
     }
 
     private func resize(to height: CGFloat) {
-        let cap = openerHeight > 0 ? openerHeight * Theme.Window.peekSheetShare : height
-        tall = height > cap
-        let target = PresentationDetent.height(min(height, cap))
+        let peek = WindowLayout.peekSheet(content: height, opener: openerHeight, share: Theme.Window.peekSheetShare)
+        tall = peek.tall
+        let target = PresentationDetent.height(peek.height)
         // Más alta que su tope, también se puede subir a todo lo alto.
         let settled: Set<PresentationDetent> = tall ? [target, .large] : [target]
         // Ya la subiste a todo lo alto: se queda ahí.

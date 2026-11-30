@@ -1083,8 +1083,10 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
                     .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
-            // Entero, nunca partido con guion (ronda 4, A11).
-            .fixedSize(horizontal: true, vertical: false)
+            // Entero, nunca partido con guion (ronda 4, A11): en un renglón y, si no cabe, un poco más
+            // chico; con ancho fijo se salía de la orilla con la letra más grande (ronda 5, C9).
+            .lineLimit(1)
+            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
@@ -1685,8 +1687,10 @@ struct LetterJumpMenu: View {
                     .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
-            // Entero, nunca partido con guion (ronda 4, A11).
-            .fixedSize(horizontal: true, vertical: false)
+            // Entero, nunca partido con guion (ronda 4, A11): en un renglón y, si no cabe, un poco más
+            // chico; con ancho fijo se salía de la orilla con la letra más grande (ronda 5, C9).
+            .lineLimit(1)
+            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
@@ -1761,7 +1765,8 @@ struct BottomBar<Content: View>: View {
     }
 }
 
-/// La acción de un formulario (Reglas, una conexión): su dibujo y su nombre en verde. Apagada sigue
+/// La acción de un formulario (Reglas, una conexión): su dibujo y su nombre en tinta, como toda acción
+/// (regla 1; en verde volvía lo que la auditoría de medios quitó, ronda 5, C1). Apagada sigue
 /// viéndose botón, con su dibujo en gris; sin él, «Agregar regla» apagado se leía igual que la pista
 /// de un campo vacío (ronda 4, A28). Debajo, `ReasonLine` dice qué falta.
 struct FormButton<Label: View>: View {
@@ -1779,7 +1784,7 @@ struct FormButton<Label: View>: View {
                 label
                     .font(.bodyStrong)
             }
-            .foregroundStyle(isEnabled ? Theme.accent : Theme.secondaryInk)
+            .foregroundStyle(isEnabled ? Theme.ink : Theme.secondaryInk)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
@@ -2361,7 +2366,7 @@ struct ReadingArt: View {
                 }
                 // Entera dentro del dibujo y a un lado del contador: se metía bajo los interruptores y pisaba las
                 // palabras (ronda 4, A31).
-                .offset(x: Theme.Size.artSummaryShift, y: summary ? Theme.Space.joined : Theme.Size.artPage.height)
+                .offset(x: Theme.Size.artSummaryShift, y: summary ? 0 : Theme.Size.artPage.height)
                 .opacity(summary ? Theme.Emphasis.rest : 0)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -4772,7 +4777,8 @@ enum Found {
 /// apaga en lo que pinta Gabinete; los avisos y las hojas del sistema son otra presentación y iOS se la
 /// pregunta a ellos: la franja volvía, la hora tapaba el «+» y la fecha, y el aviso salía corrido a un
 /// lado (ronda 4, A3, A19). Aquí todo controlador que no diga otra cosa la pide apagada; los de
-/// SwiftUI siguen diciendo lo suyo (`.duoBars()`).
+/// SwiftUI siguen diciendo lo suyo (`.duoBars()`). No se recorren sus subclases: obliga a cargar cada
+/// clase de cada librería al arrancar y no alcanza a las que se cargan después (ronda 5, C4 y C5).
 enum DuoBars {
     static func install() {
         #if compiler(>=6.4)
@@ -4780,26 +4786,7 @@ enum DuoBars {
         let getter = #selector(getter: UIViewController.preferredVerticalBarBehavior)
         guard let base = class_getInstanceMethod(UIViewController.self, getter) else { return }
         let disabled: @convention(block) (UIViewController) -> Int = { _ in UIVerticalBarBehavior.disabled.rawValue }
-        let block = imp_implementationWithBlock(disabled)
-        method_setImplementation(base, block)
-        // Y en cada subclase que diga lo suyo: las hojas de SwiftUI lo responden por su cuenta y, con
-        // «Aa» abierta, la hora volvía al costado (ronda 5). Se recorre la cadena de superclases sin
-        // mandar mensajes ni convertir tipos en Swift (convertir una clase que no es de NSObject cerraba la
-        // app al arrancar): se comparan direcciones.
-        let total = objc_getClassList(nil, 0)
-        guard total > 0 else { return }
-        let buffer = UnsafeMutablePointer<UnsafeRawPointer?>.allocate(capacity: Int(total))
-        defer { buffer.deallocate() }
-        let filled = objc_getClassList(AutoreleasingUnsafeMutablePointer(OpaquePointer(buffer)), total)
-        let root = unsafeBitCast(UIViewController.self as AnyClass, to: UnsafeRawPointer.self)
-        for index in 0..<Int(min(filled, total)) {
-            guard let raw = buffer[index] else { continue }
-            let type = unsafeBitCast(raw, to: AnyClass.self)
-            var parent = class_getSuperclass(type)
-            while let next = parent, unsafeBitCast(next, to: UnsafeRawPointer.self) != root { parent = class_getSuperclass(next) }
-            guard parent != nil, let own = class_getInstanceMethod(type, getter), own != base else { continue }
-            method_setImplementation(own, block)
-        }
+        method_setImplementation(base, imp_implementationWithBlock(disabled))
         #endif
     }
 }

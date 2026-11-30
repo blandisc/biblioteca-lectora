@@ -910,11 +910,12 @@ private struct BottomPanel: View {
     private var slim: some View {
         HStack(spacing: Theme.Space.l) {
             Button(action: onContents) {
-                // El capítulo entero; si no cabe, su primera palabra; si ni esa, el dibujo del índice:
-                // nunca «Capítulo pr…» (ronda 1) ni «C…», que no dice nada (ronda 4, A33).
+                // El capítulo entero; si no cabe, lo que lo distingue («primero», «12»: sin «Capítulo», que
+                // es igual en todos, ronda 5, C8); si ni eso, el dibujo del índice: nunca «Capítulo pr…»
+                // (ronda 1) ni «C…», que no dice nada (ronda 4, A33).
                 ViewThatFits(in: .horizontal) {
                     Text(heading.title).lineLimit(1)
-                    Text(heading.title.split(separator: " ").first.map(String.init) ?? heading.title).lineLimit(1)
+                    Text(heading.title.droppingFirstWord).lineLimit(1)
                     Image(systemName: "list.bullet").font(.icon)
                 }
                 .font(.rowTitle)

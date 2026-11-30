@@ -596,6 +596,10 @@ final class DesignRulesTests: XCTestCase {
         // prendidos, en verde, por su pieza (`AccentSwitchStyle`).
         let components = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Components.swift") }!.text
         var recipes: [String] = []
+        // Las piezas de acción también van en tinta: `FormButton` salió en verde (ronda 5 del Duo, C1).
+        for piece in ["FormButton", "TextAction"] where Self.piece(piece).contains("Theme.accent") {
+            recipes.append("\(piece): una acción en verde (las acciones van en tinta)")
+        }
         for name in ["func screen()", "func formScreen", "func pushedScreen"] {
             let body = components.components(separatedBy: name).dropFirst().first?.components(separatedBy: "\n    }").first ?? ""
             if body.contains("tint(Theme.accent)") || !body.contains("tint(Theme.ink)") || !body.contains("AccentSwitchStyle()") {
