@@ -297,6 +297,9 @@ struct ScreenHeading<Trailing: View>: View {
                     .screenTitleFont()
                     .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
+                    // Sin título (la página derecha de Ajustes, que solo lleva su ✕) no hay encabezado que
+                    // anunciar: VoiceOver decía «encabezado» vacío (ronda 6, C11).
+                    .accessibilityHidden(title.isEmpty)
                 // Cada acción ya mide 44 (`IconButton`, `AccentIconButton`): van juntas, sin aire de más.
                 HStack(spacing: 0) { trailing }
                     .font(.icon)
@@ -1843,7 +1846,9 @@ struct BottomBar<Content: View>: View {
             .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity)
             .background(Theme.paper.ignoresSafeArea(edges: .bottom))
-            .overlay(alignment: .top) { Hairline().padding(.leading, inPage ? Theme.Space.gutter : 0) }
+            .overlay(alignment: .top) {
+                if inPage { Hairline().padding(.leading, Theme.Space.gutter) } else { Hairline() }
+            }
     }
 }
 
@@ -2082,8 +2087,6 @@ extension Text {
     }
 }
 
-/// Un botón de texto de la barra («Dejar como está», «Guardar cambios», «Volver al libro»), en
-/// tinta: iOS los pintaba con el verde de la app aunque la pantalla fuera en tinta (regla 1).
 /// La acción de una pantalla en su barra («Editar», «Guardar la nota», compartir). En el Duo cerrado
 /// de pie iOS pone la hora y la cámara en el mismo renglón que la barra, a la derecha: la acción quedaba
 /// a media barra, pegada a la hora (ronda 5, A7). Ahí va junto al «atrás», a la izquierda; en los demás
@@ -2104,6 +2107,8 @@ struct ScreenAction<Label: View>: ToolbarContent {
     }
 }
 
+/// Un botón de texto de la barra («Dejar como está», «Guardar cambios», «Volver al libro»), en
+/// tinta: iOS los pintaba con el verde de la app aunque la pantalla fuera en tinta (regla 1).
 struct BarButton: View {
     let title: String
     let action: () -> Void
@@ -4920,7 +4925,7 @@ enum DuoBars {
     /// La respuesta «apagada», hecha una vez al arrancar y compartida por cada clase que se corrige.
     nonisolated(unsafe) private static var disabled: IMP?
 
-    /// La clase de `controller` (y la de quien lo presenta) pide la franja apagada aunque la suya diga otra cosa.
+    /// La clase de `controller` (y la de lo que presenta encima, si lo hay) pide la franja apagada aunque la suya diga otra cosa.
     @available(iOS 27.1, *)
     private static func settle(_ controller: UIViewController) {
         guard let disabled else { return }

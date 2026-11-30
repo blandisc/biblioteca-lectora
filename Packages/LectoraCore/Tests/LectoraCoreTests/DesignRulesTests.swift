@@ -1205,7 +1205,9 @@ final class DesignRulesTests: XCTestCase {
         if !recipes.contains("inFoldList ? .visible : .hidden") { duo.append("ScreenBar: la lista y la ficha no empiezan a la misma altura") }
         //     Lo que ocupa la ventana entera (Ajustes en su pliego) se cierra a la orilla de su página
         //     derecha, en el renglón del título (sobre la hora se encimaba, ronda 3 del Duo, B5; ronda 5, B6).
-        if !source("SettingsScreen.swift").contains("ScreenHeading(title: \"\") { closesSettings }\n                        cabinetSection") {
+        //     Sin depender de la sangría: lo que importa es que la ✕ va en el título de la página derecha,
+        //     justo antes de Tu Gabinete (ronda 6, C23).
+        if source("SettingsScreen.swift").range(of: #"ScreenHeading\(title: ""\) \{ closesSettings \}\s*cabinetSection"#, options: .regularExpression) == nil {
             duo.append("SettingsScreen: la ✕ queda a media hoja, junto al pliegue")
         }
         //     El índice A–Z no cae en el lomo; la hendidura usa la misma cuenta de página que el libro.

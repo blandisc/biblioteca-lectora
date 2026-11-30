@@ -393,9 +393,18 @@ private struct SpreadFooter<Footer: View>: ViewModifier {
         if Footer.self == EmptyView.self {
             content
         } else if bridgeBelow != nil {
-            // A medio abrir, lo principal («Empezar a leer») baja a la franja bajo el pliegue (R2-D7-B).
+            // A medio abrir, lo principal («Empezar a leer») baja a la franja bajo el pliegue (R2-D7-B), con
+            // el mismo tope de letra que `BottomBar` y sin la cápsula de vidrio de iOS: es el botón de la
+            // pantalla, no uno de la barra (ronda 6, C9).
             #if os(iOS)
-            content.toolbar { ToolbarItem(placement: .bottomBar) { footer } }
+            content.toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .bottomBar) { cappedFooter }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .bottomBar) { cappedFooter }
+                }
+            }
             #else
             content
             #endif
@@ -403,6 +412,8 @@ private struct SpreadFooter<Footer: View>: ViewModifier {
             content.safeAreaInset(edge: .bottom, spacing: 0) { BottomBar(inPage: inPage) { footer } }
         }
     }
+
+    private var cappedFooter: some View { footer.dynamicTypeSize(...Theme.Letter.readerChromeLargest) }
 }
 
 // MARK: - Dónde ibas: el desplazamiento que sobrevive a girar o doblar

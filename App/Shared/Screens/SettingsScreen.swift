@@ -169,8 +169,8 @@ extension SettingsScreen {
                 VStack(alignment: .leading, spacing: 0) {
                     // La ✕ va junto al título y se va con él al deslizar (UX-6b): en la barra, la
                     // cápsula «Cerrar Ajustes» flotaba sobre las tarjetas y apretaba el título. En el
-                    // pliego va arriba a la derecha de la ventana, donde se cierra todo lo que la ocupa
-                    // entera: junto al título quedaba a media hoja, pegada al pliegue.
+                    // pliego va en el renglón del título de la página derecha (y en Reglas o una conexión
+                    // abiertas ahí): junto a este título quedaba a media hoja, pegada al pliegue.
                     ScreenHeading(title: "Ajustes") {
                         if !split { closesSettings }
                     }

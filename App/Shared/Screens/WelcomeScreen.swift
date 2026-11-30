@@ -124,10 +124,15 @@ struct WelcomeScreen: View {
             if step != .hello, part != .answer {
                 // Volver y el paso en un renglón si caben: uno bajo otro, la tarjeta de abajo quedaba
                 // cortada por la raya del pie con el Duo cerrado (ronda 5, A8).
+                #if os(iOS)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) { stepBack; Spacer(minLength: 0); stepCount }
                     VStack(alignment: .leading, spacing: 0) { stepBack; stepCount }
                 }
+                #else
+                // En la Mac «Volver» va al pie: el paso se queda a la izquierda, donde estaba (ronda 6, C15).
+                stepCount
+                #endif
             }
             switch step {
             case .hello: HelloStep(part: part)

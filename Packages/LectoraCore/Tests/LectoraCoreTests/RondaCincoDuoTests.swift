@@ -217,7 +217,8 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(window(678, 466).clockInBar(phoneWidth: 450), "Acostado no hay hora en la barra")
         XCTAssertFalse(window(669, 951).clockInBar(phoneWidth: 450), "Abierto, con pliegue, tampoco")
         for file in DesignRulesTests.sources("App/Shared/Screens") + DesignRulesTests.sources("App/Shared/Reader") {
-            XCTAssertFalse(file.text.contains("placement: .primaryAction"), "\(file.path): la acción va en ScreenAction")
+            // Cualquier forma de pedir la derecha de la barra (`placement:` o sin nombre), no solo un texto (ronda 6, C22).
+            XCTAssertFalse(file.text.contains(".primaryAction"), "\(file.path): la acción va en ScreenAction")
         }
         let components = source("Components.swift")
         let bars = components.components(separatedBy: "enum DuoBars").last ?? ""
@@ -257,7 +258,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// página junto a otra empieza en su columna (ronda 5, A9).
     func testWelcomeFooterAndStepFit() {
         XCTAssertTrue(source("WelcomeScreen.swift").contains("HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) { stepBack; Spacer(minLength: 0); stepCount }"))
-        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains("Hairline().padding(.leading, inPage ? Theme.Space.gutter : 0)"))
+        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains("if inPage { Hairline().padding(.leading, Theme.Space.gutter) } else { Hairline() }"))
         XCTAssertEqual(source("Layout.swift").components(separatedBy: "SpreadFooter(footer: footer, inPage: true)").count - 1, 2,
                        "Las páginas lado a lado y las del pliegue")
     }
@@ -289,8 +290,11 @@ final class RondaCincoDuoTests: XCTestCase {
             return Double(theme[range.upperBound...].prefix { "0123456789.".contains($0) })
         }
         let drop = value("folioFadeDrop") ?? .infinity, margin = value("pageMarginBottom") ?? 0
-        // El pie (un renglón y su raya, unos 30 pt) centrado en el margen: su orilla de arriba.
-        XCTAssertLessThan(drop, (margin - 30) / 2, "El sólido empieza debajo del primer renglón del pie")
+        // El pie centrado en el margen: su orilla de arriba. Lo más alto que mide (un renglón de `.caption`
+        // con su raya) es menos de la mitad del margen; con esa cota la cuenta no depende de un alto
+        // inventado (ronda 6, C21).
+        let footer = margin / 2
+        XCTAssertLessThan(drop, (margin - footer) / 2, "El sólido empieza debajo del primer renglón del pie")
     }
 
     /// La raya bajo una acción de formulario empieza donde las de las otras filas (ronda 5, A19).
@@ -304,10 +308,22 @@ final class RondaCincoDuoTests: XCTestCase {
     func testFormLabelsLineUpWithTheTitle() {
         let forms = DesignRulesTests.sources("App/Shared/Screens").filter { $0.text.contains(".formScreen()") }
         XCTAssertFalse(forms.isEmpty)
+        // Cada rótulo o nota por su cuenta, no un conteo de todo el archivo: uno de más en una sección no
+        // tapa uno de menos en otra (ronda 6, C20).
         for form in forms {
-            let parts = form.text.components(separatedBy: "header: {").count + form.text.components(separatedBy: "footer: {").count - 2
-            let edges = form.text.components(separatedBy: ".formEdge()").count - 1
-            XCTAssertEqual(parts, edges, "\(form.path): cada rótulo o nota de sección lleva .formEdge()")
+            for (index, part) in form.text.components(separatedBy: "\n").enumerated()
+            where part.hasSuffix("header: {") || part.hasSuffix("footer: {") {
+                let block = form.text.components(separatedBy: "\n").dropFirst(index + 1)
+                let indent = part.prefix { $0 == " " }.count
+                let body = block.prefix { line in !(line.prefix { $0 == " " }.count <= indent && line.trimmingCharacters(in: .whitespaces).hasPrefix("}")) }
+                let texts = body.filter { line in
+                    let text = line.trimmingCharacters(in: .whitespaces)
+                    return ["Text(", "CapsText(", "SectionHeader(", "ReasonLine("].contains { text.hasPrefix($0) }
+                }.count
+                let edges = body.filter { $0.contains(".formEdge()") }.count
+                XCTAssertTrue(texts > 0 && edges >= texts,
+                              "\(form.path):\(index + 1): cada texto del rótulo o la nota lleva .formEdge()")
+            }
         }
     }
 
