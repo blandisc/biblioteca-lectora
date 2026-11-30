@@ -112,6 +112,8 @@ struct NoteScreen: View {
                     .scrollContentBackground(.hidden)
                     .focused($focused)
                     .foregroundStyle(Theme.ink)
+                    // Lo escrito en la orilla de «Hoy»: el editor dejaba 5 pt de más (ronda 6, A28).
+                    .padding(.horizontal, -Theme.Size.editorInset)
             }
             .gutter()
             .readingColumn()

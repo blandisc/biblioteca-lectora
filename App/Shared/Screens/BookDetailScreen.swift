@@ -60,7 +60,13 @@ struct BookDetailScreen: View {
                 .font(.body)
                 .foregroundStyle(Theme.secondaryInk)
             if let series = live.series {
-                DotLine(parts: [series.isolated] + (live.seriesIndex.flatMap(ShelfBook.number).map { ["libro \($0)"] } ?? []),
+                // Una serie que se llama como el libro («Fundación», libro 1) no repite el nombre que ya va
+                // arriba: «Libro 1 de la serie» (ronda 6, A40).
+                let number = live.seriesIndex.flatMap(ShelfBook.number)
+                let sameName = series.compare(live.title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                DotLine(parts: sameName
+                            ? [number.map { "Libro \($0) de la serie" } ?? "De la serie del mismo nombre"]
+                            : [series.isolated] + (number.map { ["libro \($0)"] } ?? []),
                         alignment: alignment)
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryInk)

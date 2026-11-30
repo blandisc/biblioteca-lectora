@@ -149,7 +149,9 @@ struct SessionSummarySheet: View {
                 }
                 Text("\(ReadingFormat.duration(session.readingSeconds)) de lectura")
                     .font(.bookTitle)
-                Text(progressLine)
+                // El libro y su avance como datos aparte: en un solo texto, acostado se cortaba en
+                // «de 31 % a 36…» (ronda 6, A9).
+                DotLine(parts: progressParts)
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryInk)
             }
@@ -182,11 +184,11 @@ struct SessionSummarySheet: View {
         }
     }
 
-    private var progressLine: String {
+    private var progressParts: [String] {
         let title = book?.title ?? "Tu libro"
         let from = session.fromFraction.percentText
         let to = session.toFraction.percentText
-        return from == to ? "\(title.isolated) · \(to)" : "\(title.isolated) · de \(from) a \(to)"
+        return [title.isolated, from == to ? to : "de \(from) a \(to)"]
     }
 }
 

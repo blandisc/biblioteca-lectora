@@ -103,28 +103,29 @@ struct LibraryScreen: View {
                                 .padding(.top, Theme.Space.s)
                         }
 
-                        // Del conteo para abajo, todo deja libre la columna del índice A–Z.
-                        VStack(alignment: .leading, spacing: 0) {
-                            // Mientras bajo tu biblioteca de iCloud no digo «0 libros» (auditoría 5): el vacío dice qué pasa.
-                            // Ni «0 libros» si dejé de esperar: el vacío dice que no ha bajado (auditoría 6).
-                            // Ni «0 libros» junto a «Todavía no hay libros» (auditoría 8); mientras añado, sí digo cómo voy.
-                            // Ni «0 libros» sobre un filtro vacío: lo dice el vacío (ronda 3 del Duo, A37).
-                            if (!model.shelf.isEmpty && !books.isEmpty) || (model.library.progressLine != nil && !cloudEmpty) {
-                                CountLine(text: summary(books)) {
-                                    // Sin libros a la vista no hay nada que ordenar (auditoría 4).
-                                    if !books.isEmpty {
-                                        SortMenu(options: LibrarySort.allCases, selection: $sort) { $0.rawValue }
-                                    }
-                                    // Con la letra más grande no hay índice A–Z: un menú salta a la letra.
-                                    if jumpsByLetter(books) {
-                                        LetterJumpMenu(letters: LetterIndex.letters.filter { letter in books.contains { $0.sortTitle.firstLetter == letter } }) { letter in
-                                            jump(to: letter, in: books, scroller)
-                                        }
+                        // Mientras bajo tu biblioteca de iCloud no digo «0 libros» (auditoría 5): el vacío dice qué pasa.
+                        // Ni «0 libros» si dejé de esperar: el vacío dice que no ha bajado (auditoría 6).
+                        // Ni «0 libros» junto a «Todavía no hay libros» (auditoría 8); mientras añado, sí digo cómo voy.
+                        // Ni «0 libros» sobre un filtro vacío: lo dice el vacío (ronda 3 del Duo, A37).
+                        if (!model.shelf.isEmpty && !books.isEmpty) || (model.library.progressLine != nil && !cloudEmpty) {
+                            CountLine(text: summary(books)) {
+                                // Sin libros a la vista no hay nada que ordenar (auditoría 4).
+                                if !books.isEmpty {
+                                    SortMenu(options: LibrarySort.allCases, selection: $sort) { $0.rawValue }
+                                }
+                                // Con la letra más grande no hay índice A–Z: un menú salta a la letra.
+                                if jumpsByLetter(books) {
+                                    LetterJumpMenu(letters: LetterIndex.letters.filter { letter in books.contains { $0.sortTitle.firstLetter == letter } }) { letter in
+                                        jump(to: letter, in: books, scroller)
                                     }
                                 }
-                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { letterIndexTop = $0 }
                             }
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { letterIndexTop = $0 }
+                        }
 
+                        // Bajo el conteo, todo deja libre la columna del índice A–Z, que empieza ahí: el conteo y
+                        // su orden van a la orilla de las acciones de arriba (ronda 6, A14).
+                        VStack(alignment: .leading, spacing: 0) {
                             // Solo en «Todos»: con un filtro, sus libros no son los que se ven (auditoría 3).
                             // En una ventana baja, «Por revisar» y los estantes lado a lado: uno bajo otro
                             // se comían más de la mitad del alto antes del primer libro (ronda 3 del Duo, A33).
@@ -139,7 +140,9 @@ struct LibraryScreen: View {
                                         VStack(spacing: 0) { links }
                                     }
                                 }
-                                .padding(.top, Theme.Space.l)
+                                // En una ventana baja, pegados al conteo: con todo el aire, el encabezado
+                                // pasaba de la mitad del alto antes de la primera portada (ronda 6, A11, A13).
+                                .padding(.top, window.isShort ? Theme.Space.xs : Theme.Space.l)
                             }
 
                             if model.shelf.isEmpty {
@@ -151,7 +154,7 @@ struct LibraryScreen: View {
                                            actionTitle: EmptyCopy.showAll) { filter = .all }
                             } else {
                                 switch layout {
-                                case .covers: grid(coverItems(books)).padding(.top, Theme.Space.l)
+                                case .covers: grid(coverItems(books)).padding(.top, window.isShort ? Theme.Space.s : Theme.Space.l)
                                 case .list: list(books).padding(.top, Theme.Space.s)
                                 }
                             }

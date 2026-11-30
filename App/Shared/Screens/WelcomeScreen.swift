@@ -205,6 +205,11 @@ private enum WelcomePart { case question, answer, whole }
 /// «Gabinete»: qué es, en dos frases.
 private struct HelloStep: View {
     var part: WelcomePart = .whole
+    @Environment(\.windowLayout) private var window
+
+    /// Con el pliegue de lado a lado (el Duo abierto de pie), las dos frases van con su título en la mitad
+    /// de arriba: solas abajo, arriba quedaba un título con 200 pt vacíos (ronda 6, B17).
+    private var textWithTitle: Bool { window.fold?.axis == .horizontal }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -217,7 +222,7 @@ private struct HelloStep: View {
                 Text("Para leer y pensar")
                     .screenTitleFont()
             }
-            if part != .question {
+            if part == .whole || (part == .question) == textWithTitle {
                 Text("Tus libros, tus subrayados y tus notas, juntos en una carpeta tuya. Sin servidor: lo que guardas se queda en tus dispositivos y lo abres también con Calibre y Obsidian.")
                     .font(.body)
                     .foregroundStyle(Theme.secondaryInk)

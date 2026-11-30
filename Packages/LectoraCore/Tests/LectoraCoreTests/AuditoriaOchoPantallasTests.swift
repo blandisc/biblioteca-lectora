@@ -17,7 +17,8 @@ final class AuditoriaOchoPantallasTests: XCTestCase {
         XCTAssertEqual("שלום עליכם".isolated, "\u{2068}שלום עליכם\u{2069}")
         let line = "\("שלום עליכם".isolated) · de 31 % a 36 %"
         XCTAssertTrue(line.hasPrefix("\u{2068}"), "El renglón empieza aislado: su dirección no cambia la del renglón")
-        XCTAssertTrue(source("SessionSheet.swift", in: "App/Shared/Screens").contains("\"\\(title.isolated) · de \\(from) a \\(to)\""))
+        // El resumen lleva el título aislado como su propio dato (`DotLine`, ronda 6, A9).
+        XCTAssertTrue(source("SessionSheet.swift", in: "App/Shared/Screens").contains("return [title.isolated, from == to ? to : \"de \\(from) a \\(to)\"]"))
         XCTAssertTrue(source("ShelfBook.swift", in: "App/Shared/Model").contains("\"Nuevo · \\(author.isolated)\""))
     }
 

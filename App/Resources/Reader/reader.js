@@ -134,6 +134,13 @@ const getCSS = ({ lineHeight, justify, hyphenate, fontFamily, fontScale, flow, s
         hanging-punctuation: allow-end last;
         widows: 2;
     }
+    /* Un título que abre el archivo sin ser el de capítulo (ese lleva su propio aire) empieza en el
+       margen, como la página de al lado: con el margen de WebKit la izquierda empezaba 20 pt más abajo
+       (ronda 6, B16). */
+    body > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter]),
+    body > :first-child > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter]) {
+        margin-top: 0 !important;
+    }
     [align="left"] { text-align: left; }
     [align="right"] { text-align: right; }
     [align="center"] { text-align: center; }

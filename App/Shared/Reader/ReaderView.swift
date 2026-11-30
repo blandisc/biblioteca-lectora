@@ -784,7 +784,9 @@ extension ReaderView {
         // Con la letra de accesibilidad, a la izquierda: justificado dejaba huecos enormes entre
         // palabras en un renglón de tres o cuatro (auditoría 8). Y en una columna angosta, también
         // (el Duo cerrado de pie, ronda 3, A16).
-        controller.setFont(family: font.css, scale: scale * Self.systemTextScale,
+        // En una página baja, con tope: el libro sigue teniendo renglones que leer (ronda 6, B3).
+        let system = window.tabletop || window.isShort ? min(Self.systemTextScale, Theme.Reader.shortTextScale) : Self.systemTextScale
+        controller.setFont(family: font.css, scale: scale * system,
                            justify: !dynamicTypeSize.isAccessibilitySize && justifies)
         controller.setScrolled(flow == .scrolled)
         #if os(iOS)

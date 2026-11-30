@@ -276,7 +276,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let heading = DesignRulesTests.piece("ScreenHeading")
         XCTAssertTrue(heading.contains("if headingInBar && window.usableHeight < Theme.Window.roomyHeight {"),
                       "Acostado y con el Duo cerrado de pie (678): el mes del Diario dejaba hoy bajo las pestañas (A14)")
-        XCTAssertTrue(heading.contains(".navigationBarTitleDisplayMode(.inline)"))
+        XCTAssertTrue(heading.contains(".toolbarTitleDisplayMode(.inlineLarge)"), "El título en la barra, a la izquierda como en toda pantalla (ronda 6, A21)")
         XCTAssertTrue(source("Components.swift").contains("if bar { screen.environment(\\.headingInBar, title.isEmpty) }"))
         XCTAssertTrue(source("SearchScreen.swift").contains("if !(window.isShort && fieldBelow) {"))
     }
@@ -385,7 +385,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Las herramientas del libro: su título siempre a la izquierda y sin los círculos del lector
     /// asomando tras la hoja (ronda 5, A18).
     func testReaderToolsKeepOneTitleAndNoPeekingButtons() {
-        XCTAssertTrue(source("ReaderToolsSheet.swift").contains(".leadingBarTitle(controller.title ?? \"Libro\")"))
+        XCTAssertTrue(source("ReaderToolsSheet.swift").contains(".inlineTitle(controller.title ?? \"Libro\")"))
         XCTAssertTrue(source("ReaderView.swift").contains(".onChange(of: showsAppearance || tools != nil)"))
     }
 
@@ -462,14 +462,47 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(settings.contains("CloseButton(label: \"Cerrar Ajustes\", style: .bar) { closing() }"))
         let components = source("Components.swift")
         XCTAssertTrue(components.contains(".toolbarTitleDisplayMode(.inlineLarge)"))
+        XCTAssertTrue(source("ReaderView.swift").contains("min(Self.systemTextScale, Theme.Reader.shortTextScale)"),
+                      "En una página baja, la letra del libro deja renglones que leer (B3)")
+        XCTAssertTrue(source("WelcomeScreen.swift").contains("if part == .whole || (part == .question) == textWithTitle {"),
+                      "Abierto de pie, la bienvenida no deja un título solo arriba (B17)")
+        XCTAssertTrue(DesignRulesTests.readerScript.contains("body > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter])"),
+                      "Las dos páginas empiezan a la misma altura (B16)")
+        XCTAssertTrue(DesignRulesTests.piece("FieldRow").contains(".background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control"),
+                      "Un campo se ve campo, no valor (A49)")
+        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains(".strongWeight(!quiet)"),
+                      "Lo que confirma una hoja pesa más que salir (A42)")
+        // Todo editor de texto del iPhone empieza en la orilla de lo de arriba (A28).
+        for file in DesignRulesTests.sources("App/Shared/Screens") where file.text.contains("TextEditor(") {
+            XCTAssertEqual(file.text.components(separatedBy: "TextEditor(").count,
+                           file.text.components(separatedBy: ".padding(.horizontal, -Theme.Size.editorInset)").count,
+                           "\(file.path): cada TextEditor devuelve su margen de más")
+        }
+        XCTAssertFalse(components.contains(".navigationBarTitleDisplayMode(.large)"),
+                       "El título grande de una hoja es el de la app, en su margen: el de iOS iba en otra orilla (A25, A27)")
+        // Ningún título en la barra centrado: unos iban al centro y otros a la izquierda (A21, B13).
+        for file in DesignRulesTests.sources("App/Shared") where !file.path.hasSuffix("Components.swift") {
+            XCTAssertFalse(file.text.contains("navigationBarTitleDisplayMode(.inline)"), "\(file.path): el título va con .inlineTitle")
+        }
         XCTAssertFalse(components.contains("ToolbarItem(placement: .topBarLeading) {\n                    Text(title)"))
         XCTAssertTrue(source("SessionSheet.swift").contains("SecondaryButton(title: \"Cerrar resumen\")"))
+        XCTAssertTrue(source("SessionSheet.swift").contains("DotLine(parts: progressParts)"), "El avance del resumen no se corta (A9)")
         XCTAssertTrue(components.contains("part.tracking = Theme.Tracking.none"))
         XCTAssertTrue(source("MesaScreen.swift").contains("actions(book).padding(.top, Theme.Space.l)"))
         XCTAssertTrue(source("Layout.swift").contains(".transaction(value: paired) { $0.disablesAnimations = true }"),
                       "Al armarse el pliego, la lista no se queda a medio regresar (B1)")
         XCTAssertTrue(source("SlitScreen.swift").contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)"),
                       "La hendidura en el pliego tapa el libro de orilla a orilla y no cruza el pliegue (B2)")
+        XCTAssertTrue(source("BookDetailScreen.swift").contains("\"Libro \\($0) de la serie\""),
+                      "Una serie con el nombre del libro no se lee dos veces (A40)")
+        XCTAssertTrue(source("MesaScreen.swift").contains("if !diaryBeside { weekSection }"),
+                      "Con el Diario al lado, la Mesa no repite tu semana (B11)")
+        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("room -= Theme.Window.barClock"),
+                      "Con la hora en el renglón de la barra, «Guardar cambios» baja al pie en vez de esconderse (B9)")
+        let library = source("LibraryScreen.swift")
+        let count = library.range(of: "CountLine(text: summary(books))")!.lowerBound
+        let indexStack = library.range(of: "// Bajo el conteo, todo deja libre la columna del índice A–Z")!.lowerBound
+        XCTAssertLessThan(count, indexStack, "El orden va a la orilla de las acciones, fuera del margen del índice (A14)")
         let appearance = source("ReaderAppearance.swift")
         XCTAssertTrue(appearance.contains("fontGrid(stacked: false)\n                    fontGrid(stacked: true)"),
                       "En el panel angosto, los nombres de las letras enteros, la muestra arriba (A39)")

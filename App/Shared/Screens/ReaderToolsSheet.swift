@@ -53,7 +53,7 @@ struct ReaderToolsSheet: View {
             // Al deslizar la lista se esconde el teclado: caben más resultados.
             .scrollDismissesKeyboard(.immediately)
             .pushedScreen(name: controller.title ?? "Libro")
-            .leadingBarTitle(controller.title ?? "Libro")
+            .inlineTitle(controller.title ?? "Libro")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     BarButton("Volver al libro") { dismiss() }

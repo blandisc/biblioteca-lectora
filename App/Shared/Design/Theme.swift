@@ -188,6 +188,10 @@ enum Theme {
         /// el aire entre ellos). Si no cabe, iOS esconde el segundo en su «•••»: entonces baja al pie
         /// (`.sheetActions`). Medido: en un iPhone 17 Pro sobran 114 y caben; en el Duo cerrado, 94 y no.
         static let barTextSlack: CGFloat = 104
+        /// Lo que ocupan la hora y el wifi cuando van en el mismo renglón que la barra (el Duo, sin isla):
+        /// un panel en la página derecha o una hoja con el Duo cerrado de pie. Sin contarlo, iOS escondía
+        /// «Guardar cambios» en su «•••» (ronda 6, B9).
+        static let barClock: CGFloat = 120
         /// Lo que mide la columna de pestañas de la app con el Duo abierto y acostado (`FoldRail`,
         /// R2-D2-B): el ancho de la franja que iOS dejaba vacía a la izquierda para emparejar las páginas.
         static let rail: CGFloat = 84
@@ -321,6 +325,9 @@ enum Theme {
         /// «…» tras una palabra entera, para que su botón se vea sin desplazar. Sin tope, uno de doce
         /// palabras corría ocho renglones y sacaba «Empezar a leer» de la vista (ronda 5, A3).
         static let titleLinesShort = 3
+        /// Lo que el editor de texto del sistema deja antes de la primera letra (su `lineFragmentPadding`):
+        /// se le devuelve para que lo escrito empiece en el margen, con la fecha de arriba (ronda 6, A28).
+        static let editorInset: CGFloat = 5
         /// Hasta cuántas letras mide una cifra que se queda junto a su nombre con la letra más
         /// grande (`LinkRow`: «Por revisar 4 ›», nunca «4 ›» solo en su renglón).
         static let figureLetters = 3
@@ -639,6 +646,9 @@ enum Theme {
         /// El texto normal de iOS con el tamaño de siempre: lo que crezca sobre esto
         /// (Ajustes › Pantalla › Tamaño del texto) crece también la letra del libro.
         static let textBase: CGFloat = 17
+        /// En una página baja (a medio abrir, acostado) la letra del libro crece con la de iOS hasta esto:
+        /// con la más grande (unas 3 veces) arriba del pliegue cabía solo «Capítulo primero» (ronda 6, B3).
+        static let shortTextScale = 1.6
         /// Al abrir, el libro se da por acomodado cuando lleva esto sin cambiar de página.
         static let openSettle: TimeInterval = 0.25
         /// La tarjeta de un subrayado muestra hasta estas líneas de la cita.
@@ -934,6 +944,8 @@ extension View {
     /// Peso dentro de un texto que se arma de piezas («1 248» en verde y seminegrita + « palabras») o de
     /// un botón que hereda su letra: con nombre, como las fuentes; nunca `.fontWeight(…)` a mano.
     func strongWeight() -> some View { fontWeight(.semibold) }
+    /// Seminegrita solo si `strong` (lo que confirma en una hoja; lo callado no).
+    func strongWeight(_ strong: Bool) -> some View { fontWeight(strong ? .semibold : nil) }
     func mediumWeight() -> some View { fontWeight(.medium) }
 }
 

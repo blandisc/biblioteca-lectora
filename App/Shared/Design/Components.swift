@@ -112,23 +112,9 @@ extension View {
         #endif
     }
 
-    /// Título de una hoja con un botón de texto a la derecha («Volver al libro»): siempre a la izquierda.
-    /// Con el título de iOS iba al centro acostado y a la izquierda de pie, donde no cabía centrado
-    /// (ronda 5, A18). Es el título grande en el renglón de la barra de iOS (`inlineLarge`), no un botón:
-    /// en un `ToolbarItem` iOS 26 lo metía en una cápsula de vidrio y lo cortaba en «Do…» (ronda 6, A5,
-    /// B7, C10, C18).
-    @ViewBuilder
-    func leadingBarTitle(_ title: String) -> some View {
-        #if os(iOS)
-        self
-            .navigationTitle(title)
-            .toolbarTitleDisplayMode(.inlineLarge)
-        #else
-        navigationTitle(title)
-        #endif
-    }
-
-    /// Título pequeño, centrado en la barra (pantallas empujadas, hojas y formularios).
+    /// Título en el renglón de la barra, siempre a la izquierda y en la serif de los títulos (pantallas
+    /// empujadas, hojas y formularios). Centrado, iOS lo ponía al centro acostado y a la izquierda de pie
+    /// (ronda 5, A18; ronda 6, A21 y B13); dentro de un botón de la barra lo cortaba en «Do…» (ronda 6, A5).
     /// En la Mac, sin título no se pone uno vacío: el de `ScreenHeading` ya va en la barra (MX-B).
     func inlineTitle(_ title: String) -> some View { barTitle(title, large: false) }
 
@@ -145,7 +131,7 @@ extension View {
         } else {
             self
                 .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbarTitleDisplayMode(.inlineLarge)
         }
         #else
         if title.isEmpty { self } else { self.navigationTitle(title) }
@@ -199,34 +185,29 @@ private struct ScreenContent: ViewModifier {
 }
 
 #if os(iOS)
-/// El título grande de una hoja con dos botones de texto (`sheetTitle`). Con una franja del sistema
-/// al costado (el Duo cerrado), iOS no dibuja el título grande: la hoja se quedaba sin nombre
-/// («Editar datos», «Portada», ronda 0). Ahí el título va arriba del contenido, en la misma letra.
+/// El título grande de una hoja con dos botones de texto (`sheetTitle`): va bajo la barra, en el margen
+/// de la app y en la letra de los títulos. Con una franja del sistema al costado (el Duo cerrado), iOS no
+/// dibujaba su título grande y la hoja se quedaba sin nombre («Editar datos», «Portada», ronda 0); y donde
+/// sí lo dibujaba, lo ponía en su margen, unos puntos antes que el contenido: dos orillas (ronda 6, A25,
+/// A27). Siempre el mismo, en todas las ventanas.
 private struct LargeSheetTitle: ViewModifier {
     let title: String
-    @Environment(\.windowLayout) private var window
 
     func body(content: Content) -> some View {
-        if window.strip != nil {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).accessibilityHidden(true) } }
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    Text(title)
-                        .screenTitleFont()
-                        .foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .gutter()
-                        .padding(.bottom, Theme.Space.s)
-                        .background(Theme.paper)
-                        .accessibilityAddTraits(.isHeader)
-                }
-        } else {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.large)
-        }
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).accessibilityHidden(true) } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(title)
+                    .screenTitleFont()
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .gutter()
+                    .padding(.bottom, Theme.Space.s)
+                    .background(Theme.paper)
+                    .accessibilityAddTraits(.isHeader)
+            }
     }
 }
 #endif
@@ -267,7 +248,7 @@ struct ScreenHeading<Trailing: View>: View {
                     .buttonStyle(.plain)
             }
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inlineLarge)
         } else {
             heading
         }
@@ -2031,14 +2012,19 @@ struct FieldRow: View {
         AdaptiveStack(spacing: Theme.Space.l) {
             Text(title).foregroundStyle(Theme.ink).layoutPriority(1)
             // La pista en el gris que se lee (`tertiaryInk`): la del sistema casi no se veía (A46).
+            // Con su fondo de campo: sin él, la pista («Pega tu clave») se leía como el valor de la fila de
+            // al lado («Open Library», ronda 6, A49). Lo escrito, en tinta, como en toda ficha.
             TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
                 .labelsHidden()
                 .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-                .foregroundStyle(Theme.secondaryInk)
+                .foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+                .padding(.horizontal, Theme.Space.s)
+                .padding(.vertical, Theme.Space.xs)
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
         }
         .font(.body)
         .frame(minHeight: Theme.Size.row)
@@ -2142,6 +2128,9 @@ struct SheetActions: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// El ancho de la hoja: en una angosta (el Duo cerrado, con su franja) no caben los dos.
     @State private var width: CGFloat = 0
+    /// En un panel de una página o una hoja del Duo cerrado de pie, la hora va en el renglón de la barra.
+    @Environment(\.closePanel) private var panel
+    @Environment(\.windowLayout) private var window
 
     #if os(iOS)
     /// Si los dos botones caben en la barra con el aire que iOS les deja (`Window.barTextSlack`):
@@ -2151,7 +2140,9 @@ struct SheetActions: ViewModifier {
         guard let leave, let confirm, width > 0 else { return true }
         let font = UIFont.preferredFont(forTextStyle: .body)
         let titles = [leave.title, confirm.title].map { ($0 as NSString).size(withAttributes: [.font: font]).width }
-        return titles.reduce(0, +) + Theme.Window.barTextSlack <= width
+        var room = width - Theme.Window.barTextSlack
+        if panel != nil || window.clockInBar(phoneWidth: Theme.Window.phoneWidth) { room -= Theme.Window.barClock }
+        return titles.reduce(0, +) <= room
     }
     #endif
 
@@ -2166,7 +2157,10 @@ struct SheetActions: ViewModifier {
                 }
                 if let confirm, !below {
                     ToolbarItem(placement: quiet ? .primaryAction : .confirmationAction) {
+                        // Lo que confirma pesa más que salir, como en iOS: «Guardar cambios» se leía igual
+                        // que «Dejar como está» (ronda 6, A42).
                         BarButton(confirm.title, action: confirm.action)
+                            .strongWeight(!quiet)
                             .foregroundStyle(quiet ? Theme.secondaryInk : Theme.ink)
                             .disabled(confirm.disabled)
                     }

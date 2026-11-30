@@ -121,6 +121,8 @@ struct MetadataEditorView: View {
                 Section {
                     TextEditor(text: optional(\.summary))
                         .frame(minHeight: Theme.Size.textEditor)
+                        // En la orilla de los demás campos (ronda 6, A28).
+                        .padding(.horizontal, -Theme.Size.editorInset)
                 } header: {
                     CapsText(text: BookSection.summary.rawValue)
                         .formEdge()

@@ -65,19 +65,25 @@ struct MesaScreen: View {
         }
     }
 
-    /// Tu semana y lo que espera en la mesa.
+    /// Con el Duo abierto y acostado tu Diario va en la página derecha, con tu semana: aquí se repetía
+    /// («No leíste esta semana» dos veces lado a lado) y «Diario ›» llevaba a lo que ya estaba abierto
+    /// (ronda 6, B11).
+    @Environment(\.inFoldList) private var diaryBeside
+
+    /// Tu semana y lo que espera en la mesa, con su aire entre las dos solo si van las dos.
     private var beside: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            weekSection
+        VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+            if !diaryBeside { weekSection }
 
             if !model.desk.isEmpty {
-                SectionHeader("En la mesa")
-                    .padding(.top, sessions.sessions.isEmpty ? 0 : Theme.Space.xxl)
-                    .padding(.bottom, Theme.Space.l)
-                CoverGrid {
-                    ForEach(model.desk.prefix(Theme.Size.gridColumns)) { item in
-                        NavigationLink(value: item) { CoverCell(book: item, caption: item.caption) }
-                            .buttonStyle(PressableStyle())
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionHeader("En la mesa")
+                        .padding(.bottom, Theme.Space.l)
+                    CoverGrid {
+                        ForEach(model.desk.prefix(Theme.Size.gridColumns)) { item in
+                            NavigationLink(value: item) { CoverCell(book: item, caption: item.caption) }
+                                .buttonStyle(PressableStyle())
+                        }
                     }
                 }
             }
