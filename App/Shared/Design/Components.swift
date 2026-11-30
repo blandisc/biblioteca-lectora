@@ -552,7 +552,8 @@ struct IconTile<Icon: View>: View {
         }
         .foregroundStyle(prominent ? Theme.onInk : Theme.ink)
         .frame(maxWidth: .infinity, alignment: large ? .leading : .center)
-        .padding(.horizontal, large ? Theme.Space.l : 0)
+        // Su nombre nunca toca la orilla del mosaico («Sin animación», ronda 3, A23).
+        .padding(.horizontal, large ? Theme.Space.l : Theme.Space.s)
         .padding(.vertical, Theme.Space.l)
         .background(prominent ? Theme.ink : Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
         .overlay {
@@ -3688,8 +3689,12 @@ struct GuideShade: View {
     var body: some View {
         GeometryReader { proxy in
             let rows = band.rows
-            let across = band.across
-                ?? Theme.Reader.textMargin...max(Theme.Reader.textMargin, proxy.size.width - Theme.Reader.textMargin)
+            // La página del renglón llega de orilla a orilla: se aclara solo su texto, sin los márgenes
+            // de la página. Con la página entera, la sombra del lomo asomaba como una franja gris a la
+            // izquierda del renglón (ronda 3, A22).
+            let page = band.across ?? 0...proxy.size.width
+            let across = (page.lowerBound + Theme.Reader.textMargin)...max(page.lowerBound + Theme.Reader.textMargin,
+                                                                             page.upperBound - Theme.Reader.textMargin)
             VStack(spacing: 0) {
                 paper.frame(height: max(0, rows.lowerBound))
                 // Solo el renglón se aclara: las orillas siguen en penumbra, para que la

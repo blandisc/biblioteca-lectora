@@ -179,13 +179,35 @@ private struct TranslationRunner: ViewModifier {
 
 #if os(iOS)
 /// El diccionario del sistema (los que tengas descargados en Ajustes › General › Diccionario).
+/// Trae su propio «Listo», hecho para cuando iOS lo presenta solo: en la página (`.sidePanel`) no
+/// hacía nada o cerraba el libro entero (ronda 3, C4). Aquí ese «Listo» cierra solo el diccionario,
+/// lo mismo que la ✕ del panel.
 private struct DictionarySheet: UIViewControllerRepresentable {
     let term: String
+    private let close = SheetDismiss()
 
-    func makeUIViewController(context: Context) -> UIReferenceLibraryViewController {
-        UIReferenceLibraryViewController(term: term)
+    func makeUIViewController(context: Context) -> DictionaryController {
+        let controller = DictionaryController(term: term)
+        controller.close = { close() }
+        return controller
     }
 
-    func updateUIViewController(_ controller: UIReferenceLibraryViewController, context: Context) {}
+    func updateUIViewController(_ controller: DictionaryController, context: Context) {
+        controller.close = { close() }
+    }
+
+    final class DictionaryController: UIReferenceLibraryViewController {
+        var close: (() -> Void)?
+
+        /// El «Listo» del diccionario se cierra a sí mismo: eso cierra el panel y nada más.
+        override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+            if presentedViewController != nil {
+                super.dismiss(animated: flag, completion: completion)
+            } else {
+                close?()
+                completion?()
+            }
+        }
+    }
 }
 #endif

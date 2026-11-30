@@ -118,12 +118,29 @@ final class WindowLayoutTests: XCTestCase {
         // Con la opción de una sola página, una.
         XCTAssertEqual(ReaderSpread.make(window: window(951, 669), safeLeading: 0, safeTrailing: 0,
                                          textMargin: margin, minColumn: column, twoPages: false).pages, 1)
-        // Duo cerrado de pie con su franja: la columna no se angosta, cada lado el suyo.
+        // Duo cerrado de pie con su franja: la franja se queda con lo suyo y el lado libre crece hacia
+        // ella hasta donde la columna sigue cómoda (ronda 3, A15: 24 pt de un lado y 108 del otro).
         let closed = ReaderSpread.make(window: window(466, 678, trailing: 84), safeLeading: 0, safeTrailing: 84,
                                        textMargin: margin, minColumn: column, twoPages: true)
         XCTAssertEqual(closed.pages, 1)
-        XCTAssertEqual(closed.leading, 0)
         XCTAssertEqual(closed.trailing, 84)
+        XCTAssertEqual(closed.leading, 54)
+        XCTAssertEqual(ReaderSpread.textColumn(width: 466, leading: closed.leading, trailing: closed.trailing,
+                                               pages: 1, spine: closed.spine, textMargin: margin), column,
+                       "la columna no queda más angosta que la cómoda")
+        // Con la letra de siempre (columna de 256) los dos lados quedan a 6 pt uno del otro.
+        let usual = ReaderSpread.make(window: window(466, 678, trailing: 84), safeLeading: 0, safeTrailing: 84,
+                                      textMargin: margin, minColumn: 256, twoPages: true)
+        XCTAssertLessThanOrEqual(usual.trailing - usual.leading, 8)
+        // Con la franja a la izquierda, igual pero al revés.
+        let mirrored = ReaderSpread.make(window: window(466, 678, leading: 84), safeLeading: 84, safeTrailing: 0,
+                                         textMargin: margin, minColumn: column, twoPages: true)
+        XCTAssertEqual(mirrored.leading, 84)
+        XCTAssertEqual(mirrored.trailing, 54)
+        // Una columna mucho más angosta que la de una página no deja crecer nada: el lado libre, su margen.
+        let tight = ReaderSpread.make(window: window(466, 678, trailing: 84), safeLeading: 0, safeTrailing: 84,
+                                      textMargin: margin, minColumn: 400, twoPages: true)
+        XCTAssertEqual(tight.leading, 0)
         // iPhone acostado con la isla: márgenes iguales (el libro centrado), una página (no hay pliegue).
         let phone = ReaderSpread.make(window: window(874, 402, leading: 62, trailing: 62), safeLeading: 62, safeTrailing: 0,
                                       textMargin: margin, minColumn: column, twoPages: true)
@@ -135,5 +152,23 @@ final class WindowLayoutTests: XCTestCase {
         let box = one.onePage(in: window(951, 669), textOnRight: false)
         XCTAssertEqual(box?.trailing, 475)
         XCTAssertNil(open.onePage(in: window(951, 669), textOnRight: false))
+    }
+
+    /// Ronda 3 (A16): justificado solo con renglones de unas 42 letras o más (un iPhone de pie sigue igual); en una columna angosta,
+    /// a la izquierda (el Duo cerrado de pie abría ríos blancos entre palabras).
+    func testNarrowColumnsAreNotJustified() {
+        let em: CGFloat = 16
+        let narrow = ReaderSpread.textColumn(width: 466, leading: 54, trailing: 84, pages: 1, spine: 48, textMargin: 24)
+        XCTAssertFalse(ReaderSpread.justifies(column: narrow, em: em, minEms: 20))
+        let phone = ReaderSpread.textColumn(width: 874, leading: 62, trailing: 62, pages: 1, spine: 48, textMargin: 24)
+        XCTAssertTrue(ReaderSpread.justifies(column: phone, em: em, minEms: 20))
+        // Con dos páginas cada una cuenta sola: la mitad sin el margen de afuera ni medio lomo.
+        XCTAssertEqual(ReaderSpread.textColumn(width: 951, leading: 0, trailing: 0, pages: 2, spine: 48, textMargin: 24), 427.5)
+        // Un iPhone de pie sigue justificado, como siempre (unas 45 letras).
+        let portrait = ReaderSpread.textColumn(width: 402, leading: 0, trailing: 0, pages: 1, spine: 48, textMargin: 24)
+        XCTAssertTrue(ReaderSpread.justifies(column: portrait, em: em, minEms: 20))
+        // Una letra mucho más grande angosta el renglón en letras: deja de justificarse.
+        XCTAssertFalse(ReaderSpread.justifies(column: phone, em: em * 2.5, minEms: 20))
+        XCTAssertFalse(ReaderSpread.justifies(column: phone, em: 0, minEms: 20))
     }
 }

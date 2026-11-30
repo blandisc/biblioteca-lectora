@@ -101,6 +101,19 @@ struct ReaderView: View {
                                  twoPages: flow == .paged && !Duo.bookOnePage)
     }
 
+    /// Si el renglón del libro es lo bastante largo para justificarlo (`ReaderSpread.justifies`).
+    private var justifies: Bool {
+        #if os(iOS)
+        let box = pageBox
+        let column = ReaderSpread.textColumn(width: window.size.width, leading: box.leading, trailing: box.trailing,
+                                             pages: box.columns, spine: box.spine, textMargin: Theme.Reader.textMargin)
+        return ReaderSpread.justifies(column: column, em: Theme.Reader.pageEm * scale * Self.systemTextScale,
+                                      minEms: Theme.Reader.justifyMinEms)
+        #else
+        return true
+        #endif
+    }
+
     /// Con el pliegue de arriba abajo y una sola página, el texto va en una y la otra es su margen.
     private var textPageOnly: (leading: CGFloat, trailing: CGFloat)? {
         spread.onePage(in: window, textOnRight: Duo.marginOnLeft)
@@ -269,7 +282,7 @@ struct ReaderView: View {
         }
         .overlay {
             if slitting {
-                SlitScreen(controller: controller, paper: palette.background, ink: palette.textColor) {
+                SlitScreen(controller: controller, paper: palette.background, ink: palette.textColor, chromeTop: chromeTop) {
                     withAnimation(Theme.Motion.standard) { slitting = false }
                 }
                 .transition(.opacity)
@@ -762,8 +775,10 @@ extension ReaderView {
         #endif
         controller.setColors(text: palette.text, link: palette.link)
         // Con la letra de accesibilidad, a la izquierda: justificado dejaba huecos enormes entre
-        // palabras en un renglón de tres o cuatro (auditoría 8).
-        controller.setFont(family: font.css, scale: scale * Self.systemTextScale, justify: !dynamicTypeSize.isAccessibilitySize)
+        // palabras en un renglón de tres o cuatro (auditoría 8). Y en una columna angosta, también
+        // (el Duo cerrado de pie, ronda 3, A16).
+        controller.setFont(family: font.css, scale: scale * Self.systemTextScale,
+                           justify: !dynamicTypeSize.isAccessibilitySize && justifies)
         controller.setScrolled(flow == .scrolled)
         #if os(iOS)
         controller.pageBackground = UIColor(palette.background)
@@ -966,7 +981,9 @@ private struct BottomPanel: View {
                         Button { onGuide(.slit(.phrase)) } label: { Label("Hendidura por frase", systemImage: "text.word.spacing") }
                         Button { onGuide(.slit(.word)) } label: { Label("Hendidura por palabra", systemImage: "character.cursor.ibeam") }
                     } label: {
-                        Image(systemName: "text.viewfinder").roundInGlass()
+                        // El dibujo del renglón que avanza: el de antes era el de Texto en vivo de iOS
+                        // (ronda 3, A20), que en el iPhone quiere decir otra cosa.
+                        Image(systemName: "text.line.first.and.arrowtriangle.forward").roundInGlass()
                     }
                     .menuStyle(.button)
                     .accessibilityLabel("Lectura guiada")

@@ -24,6 +24,9 @@ struct SlitScreen: View {
     /// derecha. Antes la palabra que se lee caía justo en el pliegue (ronda 0). La lee de la ventana,
     /// como todo lo demás: la misma cuenta de página que el libro (`page(_:even:)`, `halves(of:)`).
     @Environment(\.windowLayout) private var window
+    /// Dónde va su ✕, a la misma altura que la del libro (`ReaderView.chromeTop`): sin isla ni hora
+    /// arriba (el Duo cerrado) tocaba la orilla (ronda 3, A21).
+    var chromeTop: CGFloat = 0
     let close: () -> Void
 
     @AppStorage(ReaderKeys.slitUnit) private var unit: Slit.Unit = .phrase
@@ -121,6 +124,7 @@ struct SlitScreen: View {
             Spacer()
         }
         .padding(.horizontal, Theme.Reader.chromeInset)
+        .padding(.top, chromeTop)
         .opacity(showsControls ? Theme.Emphasis.rest : 0)
         .allowsHitTesting(showsControls)
         .accessibilityHidden(!showsControls)

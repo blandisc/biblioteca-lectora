@@ -93,4 +93,28 @@ extension RondaTresLectorTests {
         let glued = codeLines().filter { $0.code.contains("label: \"") && $0.code.contains("/") && $0.code.contains(".init(value:") }
         XCTAssertEqual(glued.map { "\($0.path):\($0.line)" }, [])
     }
+
+    // MARK: A16, A20, A23 · El libro: columna angosta sin ríos, íconos que no se repiten
+
+    /// El lector decide si justifica con `ReaderSpread.justifies` (probado en WindowLayoutTests): en
+    /// una columna angosta, justificado abre ríos blancos entre palabras.
+    func testReaderJustifiesOnlyWideColumns() {
+        let reader = source("Reader/ReaderView.swift")
+        XCTAssertTrue(reader.contains("ReaderSpread.justifies("), "El lector debe preguntar si su columna es ancha antes de justificar")
+        XCTAssertTrue(reader.contains("isAccessibilitySize && justifies"), "Justificar sin mirar el ancho de la columna")
+    }
+
+    /// «Ir a» y «Renglón guía» no comparten ícono: con el mismo cuadro con flecha, el menú tenía dos
+    /// renglones que se veían iguales.
+    func testGuideAndGoToDoNotShareAnIcon() {
+        let reader = source("Reader/ReaderView.swift")
+        XCTAssertFalse(reader.contains("\"text.viewfinder\""), "El renglón guía volvió al ícono de otro renglón del menú")
+    }
+
+    /// Ningún mosaico pega su nombre a la orilla; los de «Letra» miden lo mismo en su renglón.
+    func testTilesKeepTheirNamesOffTheEdge() {
+        XCTAssertFalse(source("Design/Components.swift").contains("large ? Theme.Space.l : 0"))
+        let look = source("Reader/ReaderAppearance.swift")
+        XCTAssertFalse(look.contains("LazyVGrid"), "Los mosaicos de «Letra» en LazyVGrid no igualan su alto")
+    }
 }

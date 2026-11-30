@@ -11,3 +11,4 @@ Medida cero a mano: usa Theme.Size.collapsed	\.frame\([^)]*\b(width|height|minWi
 Animación sin token: usa Theme.Motion	withAnimation\s*\{|withAnimation\((?!Theme\.Motion)|(?<!TimelineView\()\.animation\((?!Theme\.Motion|nil)
 Curva a mano: usa Theme.Motion	\.easeInOut\(duration|\.spring\(|\.snappy\(|\.(easeIn|easeOut|linear|smooth|bouncy)\(duration|\.interactiveSpring\(
 Espera a mano: nómbrala en Theme	Task\.sleep\((for: \.(seconds|milliseconds)\([0-9]|nanoseconds: [0-9])|asyncAfter\(deadline: \.now\(\) \+ [0-9]
+Rango de medidas a mano («0.8...1.6»): nómbralo en Theme	[0-9]\.[0-9]+\.\.[.<][0-9]

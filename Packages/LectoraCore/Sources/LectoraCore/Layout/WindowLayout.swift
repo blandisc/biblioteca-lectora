@@ -186,10 +186,14 @@ public struct ReaderSpread: Equatable, Sendable {
         let width = window.size.width
         let reserve = max(safeLeading, safeTrailing)
         // Márgenes iguales a los dos lados (el libro centrado en la ventana, y su lomo en el pliegue)
-        // si la columna sigue siendo cómoda; si no (el Duo cerrado de pie con su franja), cada lado el suyo.
+        // si la columna sigue siendo cómoda. Si no (el Duo cerrado de pie con su franja), el lado del
+        // sistema deja su franja y el otro crece hacia ella hasta donde la columna siga en `minColumn`:
+        // con el lado libre en su margen solo, el texto quedaba a 24 pt de una orilla y a 108 de la otra
+        // (ronda 3, A15); así quedan casi iguales y la columna, cómoda.
         let even = width - 2 * (reserve + textMargin) >= minColumn
-        let leading = even ? reserve : safeLeading
-        let trailing = even ? reserve : safeTrailing
+        let room = max(min(safeLeading, safeTrailing), min(reserve, width - 2 * textMargin - reserve - minColumn))
+        let leading = even ? reserve : (safeLeading >= safeTrailing ? reserve : room)
+        let trailing = even ? reserve : (safeLeading >= safeTrailing ? room : reserve)
         // El lomo del libro es el del pliegue (`Space.fold`), el mismo que deja toda pantalla; sin
         // pliegue, el espacio entre dos columnas es un margen de cada lado.
         let spine = window.verticalFold?.width ?? 2 * textMargin
@@ -200,6 +204,22 @@ public struct ReaderSpread: Equatable, Sendable {
             if page >= minColumn { pages = 2 }
         }
         return ReaderSpread(leading: leading, trailing: trailing, pages: pages, spine: spine)
+    }
+
+    /// Lo que mide a lo ancho el texto de una página del libro en una ventana de `width`: la caja del
+    /// libro sin el aire de los lados, partida en sus páginas, sin el margen de afuera y, con dos, sin
+    /// la mitad del lomo de adentro.
+    public static func textColumn(width: CGFloat, leading: CGFloat, trailing: CGFloat, pages: Int,
+                                  spine: CGFloat, textMargin: CGFloat) -> CGFloat {
+        let box = width - leading - trailing
+        return pages >= 2 ? box / 2 - textMargin - spine / 2 : box - 2 * textMargin
+    }
+
+    /// Si un renglón de `column` puntos con letra de `em` se justifica: solo si caben unas 42 letras
+    /// (`minEms` veces el alto de la letra; un iPhone de pie sigue justificado). Más angosto, justificado abre ríos blancos entre palabras
+    /// (ronda 3, A16): va a la izquierda, con sus guiones.
+    public static func justifies(column: CGFloat, em: CGFloat, minEms: Double) -> Bool {
+        em > 0 && Double(column / em) >= minEms
     }
 
     /// Con pliegue de arriba abajo y una sola página (el modo continuo, la letra más grande): el

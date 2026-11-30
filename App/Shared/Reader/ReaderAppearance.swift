@@ -369,9 +369,45 @@ struct ReaderAppearanceSheet: View {
     }
 
 
-    /// Dos columnas de letras; con la letra más grande, una sola («Ne…», «Sa…» se cortaban).
-    private var fontColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: Theme.Space.s), count: typeSize.isAccessibilitySize ? 1 : Theme.Size.fontColumns)
+    /// Dos columnas de letras; con la letra más grande, una sola («Ne…», «Sa…» se cortaban). En
+    /// renglones de una `Grid`: los dos mosaicos de un renglón miden lo mismo aunque uno diga más
+    /// (Iowan y San Francisco salían de alto distinto, ronda 3, A23).
+    private var fontRows: [[ReaderFont]] {
+        let count = typeSize.isAccessibilitySize ? 1 : Theme.Size.fontColumns
+        let fonts = ReaderFont.allCases
+        return stride(from: 0, to: fonts.count, by: count).map { Array(fonts[$0..<min($0 + count, fonts.count)]) }
+    }
+
+    /// Un mosaico de «Letra»: su muestra, su nombre y qué la hace distinta. Llena el alto de su
+    /// renglón, así los dos de un renglón miden lo mismo.
+    private func fontTile(_ item: ReaderFont) -> some View {
+        Button { font = item } label: {
+            HStack(spacing: Theme.Space.s) {
+                // La muestra mide lo mismo en los cuatro mosaicos: el mismo tamaño
+                // en la misma caja, crezca o no el nombre de al lado.
+                Text("Aa")
+                    .font(item.preview(size: Theme.Space.xl))
+                    .lineLimit(1)
+                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                // Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.name).font(.subheadlineMedium).lineLimit(Theme.Size.labelLines)
+                    Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
+                    .strokeBorder(item == font ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.name)
+        .accessibilityAddTraits(item == font ? .isSelected : [])
     }
 
     private var content: some View {
@@ -380,39 +416,16 @@ struct ReaderAppearanceSheet: View {
             // Letra: cuatro mosaicos 2×2 con su «Aa», su nombre y qué la hace distinta.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionHeader("Letra")
-                LazyVGrid(columns: fontColumns, spacing: Theme.Space.s) {
-                    ForEach(ReaderFont.allCases) { item in
-                        Button { font = item } label: {
-                            HStack(spacing: Theme.Space.s) {
-                                // La muestra mide lo mismo en los cuatro mosaicos: el mismo tamaño
-                                // en la misma caja, crezca o no el nombre de al lado.
-                                Text("Aa")
-                                    .font(item.preview(size: Theme.Space.xl))
-                                    .lineLimit(1)
-                                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                                // Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(item.name).font(.subheadlineMedium).lineLimit(Theme.Size.labelLines)
-                                    Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
-                                }
-                                .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Theme.Space.l)
-                            .padding(.vertical, Theme.Space.s)
-                            .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-                                    .strokeBorder(item == font ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
-                            }
+                Grid(horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.s) {
+                    ForEach(fontRows, id: \.self) { row in
+                        GridRow {
+                            ForEach(row) { item in fontTile(item) }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.name)
-                        .accessibilityAddTraits(item == font ? .isSelected : [])
                     }
                 }
                 sizeRow
             }
+
 
             // Página: páginas o continuo y, en páginas, cómo se pasa la hoja. La
             // hoja «Aa» cambia de alto con la misma curva que se abre o cierra el
@@ -500,9 +513,9 @@ struct ReaderAppearanceSheet: View {
             .buttonStyle(.plain)
     }
 
-    /// Los tamaños de letra: nueve niveles, cada uno con su marca en la barra.
-    private static let scales = 0.8...1.6
-    private static let scaleStep = 0.1
+    /// Los tamaños de letra: nueve niveles, cada uno con su marca en la barra (`Theme.Reader`).
+    private static let scales = Theme.Reader.fontScales
+    private static let scaleStep = Theme.Reader.fontScaleStep
 
     /// La barra del tamaño, con una marca por nivel (iOS 26 las dibuja en la
     /// raya; antes, la barra sola).

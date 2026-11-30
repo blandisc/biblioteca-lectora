@@ -553,6 +553,13 @@ enum Theme {
         /// Lo más angosta que queda una columna del libro (unas 35 letras): si dos páginas no caben
         /// así (la letra más grande), el libro va en una sola página.
         static let minLineEms = 16.0
+        /// Desde qué ancho se justifica el texto del libro, en veces el alto de su letra (unas 42
+        /// letras): más angosto, justificado abría ríos blancos (el Duo cerrado de pie, ronda 3, A16).
+        static let justifyMinEms = 20.0
+        /// Los tamaños de la letra del libro en «Aa»: de 0,8 a 1,6 de la de siempre, en nueve niveles
+        /// de `fontScaleStep` (estaban sueltos en «Aa», ronda 3, C24).
+        static let fontScales = 0.8...1.6
+        static let fontScaleStep = 0.1
         /// La letra del libro antes de tu tamaño: la de la página web (16 px), que «Aa» escala.
         static let pageEm: CGFloat = 16
         /// Lo de adentro de la tarjeta de abajo, a esto del vidrio: así su contenido empieza

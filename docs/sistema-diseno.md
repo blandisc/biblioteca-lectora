@@ -148,7 +148,7 @@ Lo que el iPhone Duo pide tiene nombre, como todo (auditoría del Duo, 29 nov 20
 - `Window.minPage` 280: lo más angosta que queda una página de un pliego (o una columna junto al pliegue); con menos, todo va en una sola página; `Window.minSideBySide` (`2 × minPage`): lo que necesita un `Spread` para ir lado a lado. `Window.barTextSlack` 104: lo que iOS deja alrededor de dos botones de texto en una barra; si no caben, el segundo baja al pie (`.sheetActions`).
 - `Size.screenMeasure`: el renglón cómodo con sus márgenes (`readingLine + 2 × gutter`), lo más ancho que va una pantalla de texto. `Size.pageCard` 320: el aviso de una página. `Size.collapsed` 0: lo que no ocupa lugar (nunca un `0` suelto en un `frame`). `Size.coverHeroShort` 88: la portada de la Mesa en una ventana baja. Renglones con nombre: `summaryLines` 2, `resultLines` 3, `shareQuoteLines` 4, `coverCaptionLines` 2, `CoverArt.titleLines` 4, `Reader.slitContextLines` 2.
 - `Emphasis.panelShade` (0,12): el velo de la otra página cuando un panel ocupa una, siempre sobre `Theme.shade`.
-- `Reader.minLineEms` 16: lo más angosta que queda una columna del libro (unas 35 letras); `Reader.pageEm` 16: la letra del libro antes de tu tamaño (16 px de la página web), que «Aa» escala; `Reader.followAttempts` 3: cuántas veces sigo al libro que cambió de carpeta mientras bajaba de iCloud, antes de abrirlo; `Reader.nextZone` (`1 − edgeZone`): desde dónde tocar pasa la hoja.
+- `Reader.minLineEms` 16: lo más angosta que queda una columna del libro (unas 35 letras); `Reader.pageEm` 16: la letra del libro antes de tu tamaño (16 px de la página web), que «Aa» escala; `Reader.justifyMinEms` 20: desde qué ancho de columna se justifica el libro; `Reader.fontScales` 0,8…1,6 y `Reader.fontScaleStep` 0,1: los tamaños de la letra en «Aa»; `Reader.followAttempts` 3: cuántas veces sigo al libro que cambió de carpeta mientras bajaba de iCloud, antes de abrirlo; `Reader.nextZone` (`1 − edgeZone`): desde dónde tocar pasa la hoja.
 - `Lists.coverDownloads` 24: cuántas portadas se bajan como mucho para llegar a `coverOptions` distintas.
 - `Motion.cascade(_:)`: el retraso de la fila `n` al entrar (`enterDelay + stagger × n`), la única cuenta de una cascada.
 - Pesos de letra con nombre (`.bodyStrong`, `.bodyMedium`, `.subheadlineStrong`, `.footnoteStrong`, `.captionStrong`… y sus `Medium`): nunca `.footnote.weight(…)` en una pantalla.
@@ -279,7 +279,7 @@ se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada 
 | `SlitText` | La hendidura: el pedazo que se lee en `.bookTitle`; palabra por palabra (HE-A) con su letra de enfoque en `highlight`, fija al centro; por frase (HE-B), centrado. El título del capítulo pasa solo, con su respiro, antes de la primera frase (UX-8b) | Hendidura |
 | `ChapterLine` | En continuo, bajo el pie: rayita corta (`Reader.chapterLine` 64) con la tinta del libro que se llena con lo leído del capítulo; quieta (SC-C) | Pie del lector |
 | `FooterPreview` | Muestra del pie: recorte chico de la parte de abajo de la página (papel, dos renglones fantasma y el pie tal cual, con su letra), sin nombre debajo (lo lee VoiceOver); filo de tinta y palomita si está elegido | Tarjeta del lector |
-| `IconTile` | Mosaico chico: ícono arriba, nombre abajo; borde si está elegido; en tinta si es la acción principal | Estilo de la hoja, tarjeta de un subrayado, barra de selección |
+| `IconTile` | Mosaico chico: ícono arriba, nombre abajo (nunca pegado a la orilla: `Space.s` de cada lado); borde si está elegido; en tinta si es la acción principal | Estilo de la hoja, tarjeta de un subrayado, barra de selección |
 | `FactRow` | Etiqueta / valor con línea fina y cifras exactas | Ficha del libro |
 | `EmptyState` | `SectionHeader` con lo que falta, explicación y acción opcional con su ícono; los textos que se repiten salen de `EmptyCopy`. El vacío de un filtro dice que nada coincide (no que no hay libros) y ofrece «Ver todos los libros» (`testScreensUseCatalogPieces`) | Toda lista vacía |
 | `LibraryEmptyState`, `LibraryEmptyKind` | El vacío de una biblioteca sin libros, que sigue a iCloud (auditoría 4): «Bajando tu biblioteca» sin botón mientras bajo la tuya; «Tu biblioteca no ha bajado» con «Añadir libros» y «Volver a la bienvenida» si dejé de esperar; «Todavía no hay libros» con «Añadir libros» si de verdad está vacía. En la Mac, `MacEmptyState(library:)` con la misma regla | Mesa, Biblioteca y la tabla de la Mac |
@@ -484,7 +484,10 @@ pruebas) y usa las mismas piezas, así un iPhone de pie no cambia y un iPhone ac
   lector, `ReaderSpread` (cuántas páginas, sus márgenes y el lomo) y el pie delgado de un renglón.
 - **El libro:** acostado y abierto, dos páginas centradas en el pliegue, con lomo de verdad (`2 × Reader.textMargin`)
   aunque haya franja; cerrado de pie, los márgenes de cada lado son los suyos (con márgenes iguales la columna
-  quedaba angosta). En continuo con pliegue, el texto va en la página izquierda y la derecha es su margen (el
+  quedaba angosta), y el lado sin cámara solo guarda lo que el libro necesita: los dos márgenes casi iguales y
+  la columna centrada (ronda 3). Una columna de menos de `Reader.justifyMinEms` (20 veces su letra, unas 42
+  letras) va alineada a la izquierda, no justificada: justificado abría ríos blancos entre palabras
+  (`ReaderSpread.justifies`). En continuo con pliegue, el texto va en la página izquierda y la derecha es su margen (el
   título, el capítulo y, como en un libro anotado, tus subrayados de ese capítulo: tocar uno te lleva a él); de pie y abierto, el renglón cómodo del libro (`Reader.lineEms`: 32 veces el alto de la letra, unas 68 letras,
   como `ReadingColumn`) que cruza el pliegue de lado a lado, que ahí no corta renglones. La lectura guiada sombrea por página.
   Las herramientas y «Aa» se abren en la página derecha y el libro sigue a la vista. En una ventana baja (y, con la letra más grande, en una de menos de `Window.slimFooterHeight`), el

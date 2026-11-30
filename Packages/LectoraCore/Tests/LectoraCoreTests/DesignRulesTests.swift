@@ -1236,8 +1236,9 @@ final class DesignRulesTests: XCTestCase {
             XCTFail("BottomBar: con AX5 la barra fija llena media lista")
         }
         // 16. Auditoría 8: con la guía de renglón asomaba una franja gris en la orilla izquierda,
-        //     a la altura del renglón. Solo se aclara el texto; las orillas siguen en penumbra.
-        if !Self.piece("GuideShade").contains("?? Theme.Reader.textMargin...") {
+        //     a la altura del renglón. Solo se aclara el texto; las orillas siguen en penumbra,
+        //     también cuando la página llega medida (el Duo, ronda 3, A22).
+        if !Self.piece("GuideShade").contains("page.lowerBound + Theme.Reader.textMargin") {
             XCTFail("GuideShade: el renglón se aclara de orilla a orilla y asoma la sombra de la página")
         }
     }
