@@ -22,9 +22,9 @@ extension View {
             .navigationDestination(for: NoteRef.self) { NoteScreen(ref: $0) }
             .navigationDestination(for: DiaryRef.self) { _ in DiaryScreen() }
             .navigationDestination(for: SessionRef.self) { SessionScreen(ref: $0) }
-            #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            #endif
+            // Sin barra; en la lista de un pliego, con la barra vacía que trae la página derecha, así los
+            // títulos de las dos páginas quedan a la misma altura (`inFoldList`).
+            .modifier(ScreenBar())
             // Todo lo que se abre desde aquí (sus barras, sus hojas) lleva sus acciones en tinta:
             // el «Editar» de la ficha y del estante salía en verde (regla 1). La pestaña elegida
             // sigue en verde: la pinta el dock, que está afuera.
@@ -79,15 +79,17 @@ extension View {
     /// `sheet: true` en una hoja con dos botones de texto en la barra (ver `sheetTitle`).
     /// `bar: false` en una hoja que se cierra con la ✕ de su encabezado (Ajustes, UX-6b): sin
     /// barra, nada flota sobre el contenido al deslizar.
+    /// `name`: cómo se llama esta pantalla para el «atrás» de la que se abra encima en la página derecha
+    /// de un pliego («Volver a «Rayuela»»); sin él, su título.
     @ViewBuilder
-    func pushedScreen(_ title: String = "", sheet: Bool = false, bar: Bool = true) -> some View {
+    func pushedScreen(_ title: String = "", sheet: Bool = false, bar: Bool = true, name: String? = nil) -> some View {
         let screen = self
             .background(Theme.paper.ignoresSafeArea())
             .barTitle(title, large: sheet)
             .tint(Theme.ink)
             .toggleStyle(AccentSwitchStyle())
             // En la página derecha de un pliego, su «atrás» arriba a la izquierda de su página (D13-B).
-            .modifier(FoldBack(bar: bar))
+            .modifier(FoldBack(bar: bar, name: name ?? title))
         #if os(iOS)
         if bar { screen } else { screen.toolbar(.hidden, for: .navigationBar) }
         #else
@@ -135,6 +137,21 @@ extension View {
     }
 }
 
+/// La barra de una pantalla raíz (`.screen()`): escondida; en la lista de un pliego (`FoldSplit`),
+/// visible y vacía, como la de lo empujado a la derecha: sin ella, el título de la izquierda quedaba más
+/// arriba que el de la derecha.
+private struct ScreenBar: ViewModifier {
+    @Environment(\.inFoldList) private var inFoldList
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.toolbar(inFoldList ? .visible : .hidden, for: .navigationBar)
+        #else
+        content
+        #endif
+    }
+}
+
 private struct ScreenContent: ViewModifier {
     let wide: Bool
     @Environment(\.windowLayout) private var window
@@ -163,7 +180,7 @@ private struct LargeSheetTitle: ViewModifier {
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) } }
+                .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).accessibilityHidden(true) } }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     Text(title)
                         .screenTitleFont()
@@ -208,7 +225,7 @@ struct ScreenHeading<Trailing: View>: View {
         // En la Mac el nombre de la pantalla va una sola vez, en la barra de la ventana, y sus
         // acciones suben a ella, como en toda app de Mac (MX-B, 26 nov 2026).
         Color.clear
-            .frame(maxWidth: .infinity, maxHeight: 0)
+            .frame(maxWidth: .infinity, maxHeight: Theme.Size.collapsed)
             .accessibilityHidden(true)
             .navigationTitle(title)
             .toolbar { ToolbarItemGroup(placement: .primaryAction) { trailing } }
@@ -426,7 +443,7 @@ struct CapsText: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(.caption.weight(.medium))
+            .font(.captionMedium)
             .spaced(Theme.Tracking.caps, text)
             .monospacedDigit()
             .foregroundStyle(tone)
@@ -454,7 +471,7 @@ struct SectionHeader<Trailing: View>: View {
             HStack(spacing: Theme.Space.l) {
                 heading
                 // Aparta su ancho; se dibuja encima, centrada en el renglón.
-                trailing.fixedSize(horizontal: true, vertical: false).hidden().frame(height: 0)
+                trailing.fixedSize(horizontal: true, vertical: false).hidden().frame(height: Theme.Size.collapsed)
             }
             .overlay(alignment: .trailing) { trailing.fixedSize(horizontal: true, vertical: false) }
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -513,7 +530,7 @@ struct IconTile<Icon: View>: View {
         layout {
             icon.frame(height: Theme.Space.xl)
             Text(title)
-                .font(.caption.weight(.medium))
+                .font(.captionMedium)
                 .lineLimit(large ? Theme.Size.labelLines : 1)
                 .minimumScaleFactor(large ? Theme.Emphasis.rest : Theme.Emphasis.labelMinScale)
         }
@@ -709,7 +726,7 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
             ForEach(options) { option in
                 Button { selection = option } label: {
                     label(option)
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadlineMedium)
                         .foregroundStyle(option == selection ? Theme.ink : Theme.secondaryInk)
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
                         .background {
@@ -759,7 +776,7 @@ struct PrimaryButton: View {
                     Text(title)
                 }
             }
-            .font(.body.weight(.medium))
+            .font(.bodyMedium)
             .foregroundStyle(isEnabled ? Theme.onAction : Theme.secondaryInk)
             .padding(.horizontal, Theme.Space.buttonX)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: Theme.Size.control)
@@ -782,7 +799,7 @@ struct AccentIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
+                .font(.bodyStrong)
                 .foregroundStyle(Theme.accent)
                 // Mide 44: el dibujo crece hasta donde cabe en él.
                 .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
@@ -823,7 +840,7 @@ struct TextAction: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.medium))
+                .font(.subheadlineMedium)
                 .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
                 .frame(minHeight: Theme.Size.tapTarget)
                 .contentShape(Rectangle())
@@ -937,7 +954,7 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
             HStack(spacing: Theme.Space.xs) {
                 CapsText(text: title(selection), tone: Theme.ink)
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.caption.weight(.medium))
+                    .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
             .frame(minHeight: Theme.Size.tapTarget)
@@ -980,10 +997,10 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         } label: {
             HStack(spacing: Theme.Space.s) {
                 Text(title(selection))
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadlineMedium)
                     .foregroundStyle(Theme.ink)
                 Image(systemName: "chevron.down")
-                    .font(.footnote.weight(.semibold))
+                    .font(.footnoteStrong)
                     .foregroundStyle(Theme.secondaryInk)
             }
             .frame(minHeight: Theme.Size.tapTarget)
@@ -1005,7 +1022,7 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
                 let selected = item == selection
                 Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
                     Text(title(item))
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadlineMedium)
                         .foregroundStyle(selected ? Theme.ink : Theme.secondaryInk)
                         .frame(minHeight: Theme.Size.tapTarget)
                         .overlay(alignment: .bottomLeading) {
@@ -1144,7 +1161,7 @@ struct CoverCell: View {
                     WholeWordsText(book.seriesCount != nil ? (book.series ?? book.title) : book.title)
                         .font(.caption)
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.coverCaptionLinesLarge : 2)
+                        .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.coverCaptionLinesLarge : Theme.Size.coverCaptionLines)
                         .multilineTextAlignment(.leading)
                 }
                 if let count = book.seriesCount, count > 1 {
@@ -1562,7 +1579,7 @@ struct LetterJumpMenu: View {
                 // «Letra», no «A–Z»: junto a «TÍTULO ⇅» se leía como otro orden (auditoría 4).
                 CapsText(text: "Letra", tone: Theme.ink)
                 Image(systemName: "chevron.down")
-                    .font(.caption.weight(.medium))
+                    .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
             .frame(minHeight: Theme.Size.tapTarget)
@@ -1604,7 +1621,7 @@ struct SecondaryButton: View {
             Group {
                 if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
             }
-            .font(.body.weight(.medium))
+            .font(.bodyMedium)
             .foregroundStyle(isEnabled ? Theme.ink : Theme.secondaryInk)
             .multilineTextAlignment(.center)
             // Su aire a los lados, como el principal: un texto largo llenaba el botón de orilla a orilla.
@@ -1712,7 +1729,7 @@ struct LinkRow: View {
 extension LinkRow {
     fileprivate var chevronMark: some View {
         Image(systemName: "chevron.right")
-            .font(.footnote.weight(.semibold))
+            .font(.footnoteStrong)
             .foregroundStyle(Theme.tertiaryInk)
     }
 }
@@ -2010,7 +2027,7 @@ struct PageSwatchPicker<Option: Hashable & Identifiable>: View {
                                                   lineWidth: selected ? Theme.Size.selection : Theme.Size.hairline)
                             }
                         Text(title(option))
-                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .font(selected ? .subheadlineStrong : .subheadline)
                             .foregroundStyle(selected ? Theme.ink : Theme.secondaryInk)
                             // Entera: lado a lado, las hojitas cedían su ancho y salía «Sis-/tema» (Duo
                             // cerrado y acostado con AX5, ronda 1); si no caben enteras, van una bajo otra.
@@ -2394,7 +2411,7 @@ struct CabinetArt: View {
             Spacer(minLength: Theme.Space.s)
             if let figure {
                 Text(figure)
-                    .font(.footnote.weight(.medium))
+                    .font(.footnoteMedium)
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
                     .fixedSize()
@@ -2406,7 +2423,7 @@ struct CabinetArt: View {
 private extension CabinetArt {
     func nodeTitle(_ title: String) -> some View {
         Text(title)
-            .font(.subheadline.weight(.medium))
+            .font(.subheadlineMedium)
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
             .truncationMode(.middle)
@@ -2470,7 +2487,7 @@ struct BookmarkGlyph: View {
 
     var body: some View {
         Image(systemName: on ? "bookmark.fill" : "bookmark")
-            .font(.body.weight(.semibold))
+            .font(.bodyStrong)
             .foregroundStyle(on ? Theme.highlight : Theme.ink)
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
             .contentTransition(.symbolEffect(.replace))
@@ -2554,15 +2571,15 @@ struct CandidateRow: View {
                 WholeWordsText(candidate.title)
                     .font(.rowTitle)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(2)
+                    .lineLimit(Theme.Size.labelLines)
                 if !detail.isEmpty {
-                    Text(detail).font(.footnote).foregroundStyle(Theme.secondaryInk).lineLimit(2)
+                    Text(detail).font(.footnote).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.summaryLines)
                 }
                 verdictLine.font(.caption)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
+                .font(.footnoteStrong)
                 .foregroundStyle(Theme.tertiaryInk)
         }
         .padding(.vertical, Theme.Space.rowY)
@@ -2648,7 +2665,7 @@ struct CompareRow: View {
                 }
                 if let undo {
                     Button("Deshacer", action: undo)
-                        .font(.caption.weight(.medium))
+                        .font(.captionMedium)
                         .foregroundStyle(Theme.accent)
                         .buttonStyle(.plain)
                         .frame(minHeight: Theme.Size.tapTarget)
@@ -2776,10 +2793,10 @@ struct NoteRow: View {
                 Text(Found.marked(preview, match))
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryInk)
-                    .lineLimit(2)
+                    .lineLimit(Theme.Size.summaryLines)
             }
             meta
-                .font(.caption.weight(.medium))
+                .font(.captionMedium)
                 .spaced(Theme.Tracking.caps, note.bookLinks.joined())
                 .monospacedDigit()
                 .lineLimit(lines)
@@ -2914,50 +2931,34 @@ struct LoadingLine: View {
     }
 }
 
-/// La ✕ para cerrar algo, en 44 pt y diciendo qué cierra («Cerrar la consulta»): en una
-/// tarjeta, gris y sin fondo; sobre la página, en su círculo de vidrio.
+/// La ✕ para cerrar algo (o la flecha para volver), en 44 pt y diciendo qué hace («Cerrar la
+/// consulta», «Volver a «Rayuela»»): en una tarjeta, gris y sin fondo; sobre la página, en su círculo
+/// de vidrio; en una barra, sin círculo, porque la barra de iOS 26 ya le pone su vidrio (con el suyo
+/// quedaba vidrio sobre vidrio). Una sola pieza: el «atrás» de un pliego (`FoldBack`) es esta.
 struct CloseButton: View {
-    enum Style { case plain, glass }
+    enum Style { case plain, glass, bar }
+    enum Mark { case close, back }
     let label: String
     var style: Style = .plain
+    var mark: Mark = .close
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            if style == .glass {
-                mark.font(.body.weight(.semibold)).foregroundStyle(Theme.ink).glassCircle()
-            } else {
-                mark.font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryInk)
+            switch style {
+            case .glass: glyph.font(.bodyStrong).foregroundStyle(Theme.ink).glassCircle()
+            case .bar: glyph.font(.bodyStrong).foregroundStyle(Theme.ink)
+            case .plain: glyph.font(.footnoteStrong).foregroundStyle(Theme.secondaryInk)
             }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 
-    private var mark: some View {
-        Image(systemName: "xmark")
+    private var glyph: some View {
+        Image(systemName: mark == .close ? "xmark" : "chevron.backward")
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
             .contentShape(Rectangle())
-    }
-}
-
-/// «Atrás» en un círculo de vidrio, del tamaño de `CloseButton`: el de la página derecha de un
-/// pliego (`FoldBack`, D13-B), donde el de iOS se iba a la franja de la hora.
-struct BackButton: View {
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.backward")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                .contentShape(Rectangle())
-                .glassCircle()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }
 
@@ -3201,19 +3202,20 @@ extension View {
         oneButtonAlert(title, message: message, back: back, onBack: onBack)
     }
 
-    /// Una pregunta antes de hacer algo («¿Borrar la nota?»): un aviso al centro con su botón
+    /// Una pregunta antes de hacer algo («¿Borrar la nota?»): un aviso al centro de la página de quien
+    /// pregunta (`pageAlert`: con el Duo abierto, en su página, nunca sobre el pliegue) con su botón
     /// para quedarse siempre a la vista (regla 7). Como `confirmationDialog`, en iOS 26 salía como
     /// globo colgado de lo que la abrió, escondía el botón para quedarse y en «Por revisar» apuntaba
     /// a un párrafo (auditoría 8).
     func question<A: View, M: View>(_ title: String, isPresented: Binding<Bool>,
-                                    @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View {
-        alert(title, isPresented: isPresented, actions: actions, message: message)
+                                    @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
+        pageAlert(title, isPresented: isPresented, actions: actions, message: message)
     }
 
     /// La pregunta sobre algo en particular (el lote de «Por revisar»).
     func question<T, A: View, M: View>(_ title: String, isPresented: Binding<Bool>, presenting data: T?,
-                                       @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View {
-        alert(title, isPresented: isPresented, presenting: data, actions: actions, message: message)
+                                       @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
+        pageAlert(title, isPresented: isPresented, presenting: data, actions: actions, message: message)
     }
 
     /// Algo que conviene saber (salió bien, o salió a medias): título que dice qué pasó
@@ -3223,7 +3225,7 @@ extension View {
     }
 
     private func oneButtonAlert(_ title: String, message: Binding<String?>, back: String, onBack: @escaping () -> Void) -> some View {
-        alert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+        pageAlert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
             Button(back, role: .cancel, action: onBack)
         } message: {
             Text(message.wrappedValue ?? "")
@@ -3245,7 +3247,7 @@ struct SaveShelfAlert: ViewModifier {
     func body(content: Content) -> some View {
         let suggested = SavedShelf.suggestedName(for: query ?? "")
         content
-            .alert("Guardar como estante", isPresented: Binding(
+            .pageAlert("Guardar como estante", isPresented: Binding(
                 get: { query != nil }, set: { if !$0 { query = nil } }
             )) {
                 TextField(suggested, text: $name)
@@ -3274,7 +3276,7 @@ struct RenameShelfAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Renombrar el estante", isPresented: Binding(
+            .pageAlert("Renombrar el estante", isPresented: Binding(
                 get: { shelf != nil }, set: { if !$0 { shelf = nil } }
             )) {
                 TextField(shelf?.name ?? "", text: $name)
@@ -3541,7 +3543,7 @@ struct WordCounter: View {
                 Text(ReadingFormat.words(words))
                     .monospacedDigit()
             }
-            .font(.caption.weight(.semibold))
+            .font(.captionStrong)
             .foregroundStyle(Theme.accent)
             .padding(.horizontal, Theme.Space.rowY)
             .frame(minHeight: Theme.Size.tapTarget)
@@ -3577,9 +3579,9 @@ struct SessionLine: View {
                     .monospacedDigit()
                     .lineLimit(1)
                 if !compact { Spacer(minLength: 0) }
-                Image(systemName: "chevron.right").font(.caption.weight(.medium))
+                Image(systemName: "chevron.right").font(.captionMedium)
             }
-            .font(compact ? .footnote : .footnote.weight(.medium))
+            .font(compact ? .footnote : .footnoteMedium)
             .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
@@ -3611,7 +3613,7 @@ struct FooterPreview: View {
             ghost.padding(.trailing, Theme.Space.xxl)
             Spacer(minLength: 0)
             Text(text)
-                .font(.caption.weight(.medium))
+                .font(.captionMedium)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Emphasis.labelMinScale)
@@ -3813,7 +3815,7 @@ struct ReaderPillButton: View {
                 .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
                 .background(prominent ? Theme.ink : Theme.field, in: Capsule())
         }
-        .font(.subheadline.weight(.medium))
+        .font(.subheadlineMedium)
         .buttonStyle(.plain)
     }
 }
@@ -3832,7 +3834,7 @@ struct PlayRingButton: View {
                     .stroke(Theme.accent, style: StrokeStyle(lineWidth: Theme.Size.quoteRule, lineCap: .round))
                     .rotationEffect(Theme.Size.ringStart)
                 Image(systemName: playing ? "pause.fill" : "play.fill")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.subheadlineStrong)
             }
             .frame(width: Theme.Size.playRing, height: Theme.Size.playRing)
             // El anillo mide 38; se toca en 44.
@@ -3927,7 +3929,7 @@ struct WeekBars: View {
                 ForEach(days) { day in
                     let isToday = Calendar.current.isDate(day.date, inSameDayAs: today)
                     Text(day.date.es(.dateTime.weekday(.narrow)).uppercased())
-                        .font(.caption.weight(isToday ? .semibold : .regular))
+                        .font(isToday ? .captionStrong : .caption)
                         .foregroundStyle(isToday ? Theme.ink : Theme.tertiaryInk)
                         .frame(maxWidth: .infinity)
                 }
@@ -4019,7 +4021,7 @@ struct YearBars: View {
             HStack(spacing: Theme.Space.s) {
                 ForEach(Array(Self.initials.enumerated()), id: \.offset) { index, letter in
                     Text(letter)
-                        .font(.caption.weight(index == current ? .semibold : .regular))
+                        .font(index == current ? .captionStrong : .caption)
                         .foregroundStyle(index == current ? Theme.ink : Theme.tertiaryInk)
                         .frame(maxWidth: .infinity)
                 }
@@ -4177,7 +4179,7 @@ struct ShareCard: View {
             if let quote {
                 Text("«\(quote.isolated)»")
                     .font(.quote)
-                    .lineLimit(4)
+                    .lineLimit(Theme.Size.shareQuoteLines)
                     .padding(.top, Theme.Space.l)
             }
             Spacer(minLength: Theme.Space.l)
@@ -4273,7 +4275,7 @@ struct SearchResultRow: View {
             Text(Found.marked(Self.lead(before) + match + Self.tail(after), match))
                 .font(.prose)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(3)
+                .lineLimit(Theme.Size.resultLines)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(place)
                 .font(.caption)
@@ -4389,7 +4391,7 @@ struct OptionRow: View {
             }
             Spacer(minLength: 0)
             if selected {
-                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
+                Image(systemName: "checkmark").font(.bodyStrong).foregroundStyle(Theme.accent)
             }
         }
         .padding(Theme.Space.l)
@@ -4414,9 +4416,9 @@ struct SearchChapterHeading: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) {
             Text(title.isEmpty ? "Sección sin título" : title)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadlineStrong)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(2)
+                .lineLimit(Theme.Size.labelLines)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(count)")
                 .font(.footnote)
@@ -4438,7 +4440,7 @@ struct HereMark: View {
     var body: some View {
         HStack(spacing: Theme.Space.s) {
             Text(text)
-                .font(.caption.weight(.medium))
+                .font(.captionMedium)
                 .foregroundStyle(Theme.accent)
                 .layoutPriority(1)
             Capsule().fill(Theme.accent).frame(height: Theme.Size.quoteRule)
@@ -4497,7 +4499,7 @@ struct SearchStepper: View {
             Button(action: onList) {
                 VStack(spacing: 0) {
                     Text("\(position) · «\(query.isolated)»")
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadlineMedium)
                         .monospacedDigit()
                         .lineLimit(1)
                     Text("Toca para ver la lista")
@@ -4520,7 +4522,7 @@ struct SearchStepper: View {
     private func arrow(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body.weight(.medium))
+                .font(.bodyMedium)
                 .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
                 .contentShape(Rectangle())
         }

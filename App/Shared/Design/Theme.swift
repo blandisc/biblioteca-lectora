@@ -160,6 +160,9 @@ enum Theme {
         static let minPage: CGFloat = 280
         /// En una ventana baja (sin pliegue), lo que se lleva la primera de dos columnas lado a lado.
         static let sideBySideShare: CGFloat = 0.45
+        /// Lo más angosta que es una ventana baja para poner dos partes lado a lado (`Spread`): dos
+        /// páginas de `minPage`.
+        static let minSideBySide: CGFloat = 2 * minPage
         /// Lo más alta que es una portada de cuadrícula, como parte del alto de la ventana: en una
         /// pantalla baja caben más columnas en vez de portadas que se comen la pantalla.
         static let coverHeightShare: CGFloat = 0.4
@@ -192,9 +195,18 @@ enum Theme {
         /// del índice (44) menos el margen (24), y aire. Sin esto las letras pisaban el orden y la
         /// orilla de las filas (auditoría 1, 27 nov 2026).
         static let letterIndex: CGFloat = 24
+        /// Lo que algo pegado a la franja de la hora (el Duo cerrado) le deja de aire: el índice A–Z
+        /// iba pegado a ella.
+        static let stripAir: CGFloat = 8
+        /// Lo que las filas dejan libre a su derecha para el índice A–Z cuando el índice se aparta
+        /// `edge` de su orilla (la franja de la hora, el lomo de un pliego): su columna y ese aire.
+        static func letterIndexRows(beside edge: CGFloat) -> CGFloat { letterIndex + edge }
         /// El lomo de un libro abierto (el iPhone Duo abierto): lo que se deja libre a los dos lados
         /// del pliegue, en total. Nada se dibuja ahí: ni texto, ni portadas, ni hojas.
         static let fold: CGFloat = 48
+        /// Entre las dos partes de un pliego (`Spread`) cuando van una bajo otra: el mismo aire en la
+        /// Mesa, la ficha, el Diario y la bienvenida (antes cada pantalla ponía el suyo).
+        static let spreadGap: CGFloat = 24
         /// Margen lateral de toda pantalla. Igual a la izquierda y a la derecha, y el mismo
         /// del texto del libro (`Reader.textMargin`).
         static let gutter: CGFloat = 24
@@ -324,6 +336,8 @@ enum Theme {
                                       heightShare: Window.coverHeightShare, aspect: coverAspect)
             #endif
         }
+        /// Renglones del pie de una portada (título y autor); con la letra más grande, tres.
+        static let coverCaptionLines = 2
         static let coverCaptionLinesLarge = 3
         /// Columnas de las letras en «Aa» (una sola con la letra más grande).
         static let fontColumns = 2
@@ -400,6 +414,21 @@ enum Theme {
         /// siempre); crece con el tamaño de texto de iOS (`ReadingColumn`). En el Duo abierto de pie el
         /// renglón ya no corre 100 letras; ningún iPhone de pie llega a esta medida.
         static let readingLine: CGFloat = 504
+        /// Lo más ancha que es una pantalla de texto en el iPhone (`ReadingColumn`): el renglón cómodo
+        /// con el margen de pantalla a cada lado, centrado; crece con la letra. Solo la alcanzan el Duo
+        /// abierto y un iPhone acostado.
+        static let screenMeasure: CGFloat = readingLine + 2 * Space.gutter
+        /// Lo más ancho que es un aviso en la página de un pliego (`pageAlert`): como el del sistema.
+        static let pageCard: CGFloat = 320
+        /// Lo que mide algo que está pero no se ve (el título del centro de una hoja que lo pone abajo).
+        static let collapsed: CGFloat = 0
+        /// Renglones de un resumen bajo un título (la vista previa de una nota, el detalle de un libro
+        /// encontrado).
+        static let summaryLines = 2
+        /// Renglones del pasaje de un resultado de buscar en el libro.
+        static let resultLines = 3
+        /// Renglones de la cita en la tarjeta para compartir.
+        static let shareQuoteLines = 4
         /// Proporción de toda portada: ancho entre alto (2 : 3).
         static let coverAspect: CGFloat = 2.0 / 3.0
         /// Niveles de sangría del índice del libro; más hondo ya no se mete.
@@ -418,6 +447,8 @@ enum Theme {
         static let authorTop: CGFloat = 0.06
         static let authorTracking: CGFloat = 0.6
         static let titleMinScale: CGFloat = 0.7
+        /// Renglones del título dibujado en la portada.
+        static let titleLines = 4
         /// Los pasos de la letra del título dibujado cuando su palabra más ancha no cabe (`WholeWordsText`).
         static let titleScales: [CGFloat] = [1, 0.9, 0.8, 0.7]
         /// Lomo: sombra del borde izquierdo, nunca menor que `spineMin` puntos.
@@ -470,6 +501,8 @@ enum Theme {
         /// Toques en la página: izquierda (atrás) y derecha (adelante) son
         /// franjas iguales; el centro muestra los controles.
         static let edgeZone = 0.28
+        /// Desde dónde un toque pasa a la página siguiente: la franja de la derecha, igual a la de la izquierda.
+        static let nextZone = 1 - edgeZone
         /// Cuántas veces sigo al libro que cambió de carpeta mientras bajaba de iCloud, antes de abrirlo.
         static let followAttempts = 3
         /// Margen de los controles de vidrio, igual arriba y abajo, izquierda y derecha.
@@ -624,6 +657,8 @@ enum Theme {
         /// Alto de lo que se lee en la hendidura: dos renglones de `.bookTitle`, por frase o por palabra.
         static let slitHeight: CGFloat = 72
         static let slitContext = 4
+        /// Renglones de lo que se asoma antes y después de la hendidura.
+        static let slitContextLines = 2
         /// Lo que hay que deslizar el dedo para regresar o adelantar un pedazo.
         static let slitSwipe: CGFloat = 24
         /// El lomo del libro: sombra en la orilla izquierda de la hoja, su ancho y
@@ -725,6 +760,8 @@ enum Theme {
         /// (lo que sigue, como la muestra de la hoja, empieza a moverse después).
         static let enterDelay: Double = 0.1
         static let enterSettle: Double = 0.55
+        /// Cuándo entra el elemento `index` de una cascada: después de abrirse su lugar, uno tras otro.
+        static func cascade(_ index: Int) -> Double { Motion.enterDelay + Motion.stagger * Double(index) }
         /// Barras de audio sonando: cada una a su ritmo según su alto.
         static func equalizer(_ height: Double) -> Animation {
             .easeInOut(duration: 0.45 + height * 0.2)
@@ -784,6 +821,17 @@ extension Font {
     /// Íconos chicos sobre otra cosa (la nube de iCloud, la palomita, la flecha de un orden).
     /// Mide 11: nunca para texto (SB-3).
     static let badge = Font.caption2.weight(.semibold)
+    /// La letra de la interfaz con peso: seminegrita (`…Strong`) para lo que manda en su renglón (un
+    /// botón, un título chico, la acción para quedarse) y medio (`…Medium`) para lo que se distingue
+    /// sin mandar (el pie del libro, una cifra al lado). Ninguna pantalla le pone peso a mano.
+    static let bodyStrong = Font.body.weight(.semibold)
+    static let bodyMedium = Font.body.weight(.medium)
+    static let subheadlineStrong = Font.subheadline.weight(.semibold)
+    static let subheadlineMedium = Font.subheadline.weight(.medium)
+    static let footnoteStrong = Font.footnote.weight(.semibold)
+    static let footnoteMedium = Font.footnote.weight(.medium)
+    static let captionStrong = Font.caption.weight(.semibold)
+    static let captionMedium = Font.caption.weight(.medium)
 }
 
 #if os(iOS)

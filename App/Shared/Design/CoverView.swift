@@ -56,7 +56,7 @@ struct CoverView: View {
                     }
                         .italic(style.illustration == .windmill)
                         .multilineTextAlignment(style.illustration == .windmill ? .center : .leading)
-                        .lineLimit(4)
+                        .lineLimit(Theme.CoverArt.titleLines)
                         .minimumScaleFactor(Theme.CoverArt.titleMinScale)
                     Spacer(minLength: 0)
                     illustration(width: width)

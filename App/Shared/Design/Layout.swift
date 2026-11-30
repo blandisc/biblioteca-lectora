@@ -81,10 +81,10 @@ extension GeometryProxy {
 /// - **lado a lado** en una ventana baja (un iPhone acostado, el Duo cerrado acostado): la primera
 ///   con `Window.sideBySideShare` del ancho; con la letra más grande, una bajo otra;
 /// - **una bajo otra**, en un solo desplazamiento, en todo lo demás: el iPhone de pie no cambia.
+/// Entre las dos partes, siempre `Space.spreadGap`: el mismo aire en toda pantalla de dos partes.
+/// Al girar o doblar, cada parte sigue donde ibas (`keepsScroll`) y el cambio se anima.
 /// Mesa, ficha, Diario y bienvenida la usan; lista | detalle es `FoldSplit`.
 struct Spread<Leading: View, Trailing: View>: View {
-    /// Entre las dos partes cuando van una bajo otra.
-    var spacing: CGFloat = Theme.Space.xxl
     /// El renglón cómodo (`ReadingColumn`) cuando van una bajo otra; `false` donde mandan las portadas.
     var measured = true
     @ViewBuilder var leading: Leading
@@ -94,6 +94,8 @@ struct Spread<Leading: View, Trailing: View>: View {
     @State private var frame: CGRect = .zero
     /// Lo que mide lo principal (con su aire), para saber si cabe arriba del pliegue.
     @State private var leadingHeight: CGFloat = 0
+    /// Dónde iba cada parte, para seguir ahí cuando la pieza se rearma al girar o doblar.
+    @State private var scroll = ScrollMemory()
 
     private enum Arrangement: Equatable {
         case stacked
@@ -111,7 +113,7 @@ struct Spread<Leading: View, Trailing: View>: View {
            leadingHeight > 0, leadingHeight <= halves.top.height {
             return .halves(top: halves.top.height)
         }
-        if window.isShort, !typeSize.isAccessibilitySize, frame.width >= 2 * Theme.Window.minPage {
+        if window.isShort, !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
             return .sideBySide(first: (frame.width * Theme.Window.sideBySideShare).rounded())
         }
         #endif
@@ -123,51 +125,109 @@ struct Spread<Leading: View, Trailing: View>: View {
             switch arrangement {
             case .stacked:
                 ScrollView {
-                    VStack(alignment: .leading, spacing: spacing) {
+                    VStack(alignment: .leading, spacing: Theme.Space.spreadGap) {
                         VStack(alignment: .leading, spacing: 0) { leading }
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measure($0) }
                         VStack(alignment: .leading, spacing: 0) { trailing }
                     }
                     .screenContent(wide: !measured)
                 }
+                .keepsScroll("leading", in: scroll)
             case .pages(let left):
                 // Las dos páginas del mismo ancho, como el libro (D8-A): la izquierda deja también
                 // el ancho de la franja de la hora.
                 HStack(alignment: .top, spacing: 0) {
-                    page { leading }.padding(.leading, evenInset).frame(width: left)
-                    page { trailing }.frame(maxWidth: .infinity)
+                    page("leading") { leading }.padding(.leading, evenInset).frame(width: left)
+                    page("trailing") { trailing }.frame(maxWidth: .infinity)
                 }
             case .halves(let top):
                 VStack(spacing: 0) {
-                    page(measuring: true) { leading }.frame(height: top)
-                    page { trailing }.frame(maxHeight: .infinity)
+                    page("leading", measuring: true) { leading }.frame(height: top)
+                    page("trailing") { trailing }.frame(maxHeight: .infinity)
                 }
             case .sideBySide(let first):
                 HStack(alignment: .top, spacing: 0) {
-                    page { leading }.frame(width: first)
-                    page { trailing }.frame(maxWidth: .infinity)
+                    page("leading") { leading }.frame(width: first)
+                    page("trailing") { trailing }.frame(maxWidth: .infinity)
                 }
             }
         }
+        // Al girar o doblar, el cambio de forma se anima en vez de saltar.
+        .animation(Theme.Motion.standard, value: arrangement)
         .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
     }
 
     /// Lo que la página izquierda deja de más para medir lo mismo que la derecha (D8-A).
     private var evenInset: CGFloat { Duo.sidesAsStrip ? 0 : window.evenInset(.leading) }
 
-    /// Una página: su desplazamiento, sus márgenes y, adentro, el renglón cómodo.
-    private func page(measuring: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+    /// Una página: su desplazamiento (que recuerda dónde ibas), sus márgenes y, adentro, el renglón cómodo.
+    private func page(_ key: String, measuring: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if measuring { measure($0) } }
                 .screenContent(wide: true)
         }
+        .keepsScroll(key, in: scroll)
     }
 
     /// Lo principal con el aire de la pantalla arriba y abajo (lo que ocuparía arriba del pliegue).
     private func measure(_ height: CGFloat) {
         let total = height + Theme.Space.screenAir
         if abs(total - leadingHeight) > 1 { leadingHeight = total }
+    }
+}
+
+// MARK: - Dónde ibas: el desplazamiento que sobrevive a girar o doblar
+
+/// Dónde iba cada desplazamiento de una pieza que se rearma al girar o al doblar (`Spread`,
+/// `FoldSplit`): al cambiar de forma, la pantalla nueva empieza donde ibas y no hasta arriba.
+/// No es observable: se lee solo al aparecer, así desplazarse no rehace nada.
+final class ScrollMemory {
+    var offsets: [String: CGFloat] = [:]
+}
+
+extension EnvironmentValues {
+    /// Donde guarda su desplazamiento la raíz de una pestaña (`FoldSplit`, `keepsScroll()`).
+    @Entry var scrollMemory: ScrollMemory? = nil
+}
+
+extension View {
+    /// Este desplazamiento recuerda dónde ibas en `memory` (o en la de su `FoldSplit`) y vuelve ahí
+    /// cuando la pantalla se rearma al girar o doblar.
+    func keepsScroll(_ key: String = "raíz", in memory: ScrollMemory? = nil) -> some View {
+        modifier(KeepsScroll(key: key, memory: memory))
+    }
+}
+
+private struct KeepsScroll: ViewModifier {
+    let key: String
+    let memory: ScrollMemory?
+    @Environment(\.scrollMemory) private var shared
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *), let memory = memory ?? shared {
+            content.modifier(ScrollRecall(key: key, memory: memory))
+        } else {
+            content
+        }
+    }
+}
+
+@available(iOS 18.0, macOS 15.0, *)
+private struct ScrollRecall: ViewModifier {
+    let key: String
+    let memory: ScrollMemory
+    @State private var position = ScrollPosition(edge: .top)
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+                memory.offsets[key] = offset
+            }
+            .onAppear {
+                if let offset = memory.offsets[key], offset > 0 { position.scrollTo(y: offset) }
+            }
     }
 }
 
@@ -180,7 +240,8 @@ struct Spread<Leading: View, Trailing: View>: View {
 struct ReadingColumn: ViewModifier {
     /// `false`: todo el ancho (las portadas de Mesa y Biblioteca, cada página de un pliego).
     var active = true
-    @ScaledMetric(relativeTo: .body) private var line = Theme.Size.readingLine
+    /// El renglón con el margen de pantalla a cada lado (`Size.screenMeasure`), que crece con la letra.
+    @ScaledMetric(relativeTo: .body) private var measure = Theme.Size.screenMeasure
     @Environment(\.windowLayout) private var window
     @State private var span: ClosedRange<CGFloat> = 0...0
 
@@ -196,7 +257,6 @@ struct ReadingColumn: ViewModifier {
 
     @ViewBuilder
     private func column(_ content: Content) -> some View {
-        let measure = line + 2 * Theme.Space.gutter
         let beforeFold = window.widthBeforeFold(from: span.lowerBound, to: span.upperBound, minPage: Theme.Window.minPage)
         content
             .frame(maxWidth: min(measure, beforeFold ?? .infinity))
@@ -220,6 +280,8 @@ extension View {
 /// otra a la vista (atenuada; tocarla cierra); si ocupa una sola, en esa misma. Nunca encima del
 /// pliegue, y el libro sigue vivo al lado mientras cambias la letra o saltas entre resultados.
 /// En cualquier otra ventana, la hoja de siempre. Lo de adentro se cierra con `SheetDismiss`.
+/// Lo que escribes adentro vive en su `PanelDraft`, fuera del panel: al doblar o girar con el panel
+/// abierto, la hoja pasa a panel (o al revés) y no se pierde nada.
 private struct SidePanelModifier<Panel: View>: ViewModifier {
     @Binding var isPresented: Bool
     let side: WindowLayout.Side
@@ -233,14 +295,20 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// Abierto y de pie (el pliegue de lado a lado): en la mitad de abajo, al pulgar, con lo de arriba
     /// a la vista (las herramientas del libro, D4-B: como hoja tapaban tres cuartos de la página).
     var lowerHalf = false
+    /// El papel del panel cuando no es el de la app («Aa» en Noche o Negro): como hoja lo pone la hoja
+    /// (`presentationBackground`); en una página, el panel.
+    var paper: PanelPaper? = nil
     @ViewBuilder let panel: () -> Panel
     @Environment(\.windowLayout) private var window
     @Environment(\.panelHost) private var host
     /// Empujada (la ficha en lista | detalle): ahí una pila dentro de la pila hacía que iOS regresara
     /// a la lista al abrir el panel (ronda 1), así que el panel sube a la raíz (`PanelHost`).
     @Environment(\.isPresented) private var pushed
+    /// El entorno de quien lo abre: subido a la raíz, el panel lo hereda (su tema, su letra, sus datos).
+    @Environment(\.self) private var environment
     @State private var frame: CGRect = .zero
     @State private var lifted = false
+    @State private var draft = PanelDraft()
 
     private var inPage: Bool {
         #if os(iOS)
@@ -261,33 +329,60 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         return CGRect(x: frame.minX, y: 0, width: frame.width, height: max(frame.maxY, window.size.height))
     }
 
+    /// Lo de adentro, con su borrador (que vive aquí, no en el panel).
+    private var inside: some View {
+        panel().environment(\.panelDraft, draft)
+    }
+
+    /// Lo de adentro subido a la raíz: con el entorno de quien lo abrió (antes heredaba el de la raíz
+    /// y perdía, por ejemplo, el tema del libro), su cierre y sin volver a subir lo que abra adentro.
+    private var liftedContent: AnyView {
+        AnyView(inside
+            .environment(\.closePanel, PanelClose(action: close))
+            .environment(\.inFoldDetail, false)
+            .environment(\.panelHost, nil)
+            .environment(\.self, environment))
+    }
+
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: Binding(get: { isPresented && !inPage }, set: { isPresented = $0 })) {
-                panel().duoBars().environment(\.inFoldDetail, false)
+                inside.duoBars().environment(\.inFoldDetail, false)
             }
             .overlay {
                 if isPresented && inPage && !lifts {
-                    PanelPage(frame: frame, side: side, whole: false, closeLabel: closeLabel, close: close, content: panel)
+                    PanelPage(frame: frame, side: side, whole: false, closeLabel: closeLabel, paper: paper, close: close) { inside }
                         .transition(.opacity)
                 }
             }
+            // Subido a la raíz, lo de adentro se rehace cada vez que quien lo abrió cambia.
+            .background { if lifted, let host { PanelFeed(host: host, content: liftedContent) } }
             .animation(Theme.Motion.sheet, value: isPresented && inPage)
             .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
             .onChange(of: isPresented && inPage && lifts, initial: true) { _, show in
-                guard let host else { return }
-                if show {
-                    lifted = true
-                    host.show(PanelHost.Shown(frame: panelFrame, side: side, whole: whole,
-                                              closeLabel: closeLabel, close: close, content: AnyView(panel())))
-                } else if lifted {
-                    lifted = false
-                    host.shown = nil
-                }
+                if show { lift() } else { drop() }
             }
             // Abierto antes de medirse (las capturas lo abren al aparecer): sigue a su presentador.
             .onChange(of: frame) { _, _ in if lifted { host?.shown?.frame = panelFrame } }
-            .onDisappear { if lifted { lifted = false; host?.shown = nil } }
+            // Al volver a quien lo abrió (otra pestaña y de regreso), el panel abierto vuelve a verse:
+            // antes se quedaba abierto sin verse y «Editar» ya no respondía.
+            .onAppear { if isPresented && inPage && lifts && !lifted { lift() } }
+            .onDisappear(perform: drop)
+            // Lo escrito se olvida solo al cerrar, no al pasar de hoja a panel.
+            .onChange(of: isPresented) { _, open in if !open { draft.clear() } }
+    }
+
+    private func lift() {
+        guard let host else { return }
+        lifted = true
+        host.show(PanelHost.Shown(frame: panelFrame, side: side, whole: whole, closeLabel: closeLabel,
+                                  paper: paper, close: close, content: liftedContent))
+    }
+
+    private func drop() {
+        guard lifted else { return }
+        lifted = false
+        host?.shown = nil
     }
 
     private func close() { isPresented = false }
@@ -296,8 +391,50 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     private var whole: Bool { wholeWindow && spansWindow && !Duo.wholePanelsInPage }
 }
 
+/// El papel de un panel que no es el de la app: su color y si es claro u oscuro.
+struct PanelPaper: Equatable {
+    var color: Color
+    var scheme: ColorScheme
+}
+
+/// Lo que llevas escrito en un panel (lo buscado, el título nuevo, los datos que editas). Vive en
+/// quien lo abre: al doblar o girar con el panel abierto, la hoja se vuelve panel (o al revés) y se
+/// rehace, pero esto se queda. Se olvida al cerrar. Se usa con `.keepsDraft`.
+final class PanelDraft {
+    private var values: [String: Any] = [:]
+
+    func value<T>(_ key: String) -> T? { values[key] as? T }
+    func set(_ key: String, _ value: Any) { values[key] = value }
+    func clear() { values = [:] }
+}
+
+extension EnvironmentValues {
+    /// El borrador del panel donde está esta vista (ver `PanelDraft`).
+    @Entry var panelDraft: PanelDraft? = nil
+}
+
+extension View {
+    /// Lo escrito en `value` sobrevive a que el panel se rehaga al doblar o girar (`PanelDraft`).
+    func keepsDraft<T: Equatable>(_ value: Binding<T>, as key: String) -> some View {
+        modifier(KeepsDraft(value: value, key: key))
+    }
+}
+
+private struct KeepsDraft<T: Equatable>: ViewModifier {
+    @Binding var value: T
+    let key: String
+    @Environment(\.panelDraft) private var draft
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if let saved: T = draft?.value(key), saved != value { value = saved } }
+            .onChange(of: value) { _, new in draft?.set(key, new) }
+    }
+}
+
 /// Lo que un `SidePanel` empujado sube a la raíz: lo pinta `.measuresWindow()` encima de todo, en
-/// el mismo lugar de la ventana que tendría el panel.
+/// el mismo lugar de la ventana que tendría el panel. También el aviso o el globo de una página
+/// (`card`), encima del panel.
 @Observable
 final class PanelHost {
     struct Shown {
@@ -305,11 +442,23 @@ final class PanelHost {
         var side: WindowLayout.Side
         var whole: Bool
         var closeLabel: String?
+        var paper: PanelPaper?
+        var close: () -> Void
+        var content: AnyView
+    }
+
+    /// Un aviso, una pregunta o un globo en la página de quien lo abre (`PageCard`).
+    struct Card {
+        /// La página donde va, en puntos de la ventana.
+        var page: CGRect
+        /// Un globo se cierra tocando fuera; un aviso pide que elijas.
+        var closesOutside: Bool
         var close: () -> Void
         var content: AnyView
     }
 
     var shown: Shown?
+    var card: Card?
 
     func show(_ panel: Shown) { shown = panel }
 }
@@ -319,6 +468,19 @@ extension EnvironmentValues {
     @Entry var panelHost: PanelHost? = nil
 }
 
+/// Le pasa al panel subido a la raíz lo de adentro cada vez que quien lo abrió se vuelve a pintar:
+/// armado una sola vez, se quedaba con los datos del momento en que se abrió.
+private struct PanelFeed: View {
+    let host: PanelHost
+    let content: AnyView
+
+    var body: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .task(id: UUID()) { host.shown?.content = content }
+    }
+}
+
 /// La página del panel y, si lo que lo abrió ocupa las dos, la otra atenuada (tocarla cierra).
 private struct PanelPage<Panel: View>: View {
     let frame: CGRect
@@ -326,9 +488,12 @@ private struct PanelPage<Panel: View>: View {
     /// Las dos páginas, sin nada atenuado (Ajustes como su propio pliego).
     let whole: Bool
     let closeLabel: String?
+    var paper: PanelPaper? = nil
     let close: () -> Void
     @ViewBuilder let content: () -> Panel
     @Environment(\.windowLayout) private var window
+    /// Al abrirse, VoiceOver va al panel (no se queda en lo de atrás).
+    @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
         if whole {
@@ -350,8 +515,10 @@ private struct PanelPage<Panel: View>: View {
         }
     }
 
+    /// El velo de la página de al lado: la sombra de la app (`Theme.shade`), que oscurece en los dos
+    /// modos; con la tinta, en oscuro aclaraba.
     private var shade: some View {
-        Theme.ink.opacity(Theme.Emphasis.panelShade)
+        Theme.shade.opacity(Theme.Emphasis.panelShade)
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture(perform: close)
@@ -365,7 +532,7 @@ private struct PanelPage<Panel: View>: View {
             // Lo de adentro se cierra con su botón, no con el «atrás» del pliego.
             .environment(\.inFoldDetail, false)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.paper.ignoresSafeArea())
+            .background((paper?.color ?? Theme.paper).ignoresSafeArea())
             // Su ✕ arriba, en su propio renglón: encima del contenido tapaba la segunda letra de «Aa».
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let closeLabel {
@@ -374,26 +541,48 @@ private struct PanelPage<Panel: View>: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
+            .environment(\.colorScheme, paper?.scheme ?? colorScheme)
+            // Como una hoja para VoiceOver: lo de atrás no se lee, el foco empieza aquí y el gesto de
+            // escapar (la Z con dos dedos) lo cierra.
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityFocused($focused)
+            .accessibilityAction(.escape, close)
+            .onAppear { focused = true }
     }
+
+    @Environment(\.colorScheme) private var colorScheme
 }
 
-/// Pinta encima de todo el panel que subió un `SidePanel` empujado, en su lugar de la ventana.
+/// Pinta encima de todo el panel que subió un `SidePanel` empujado, en su lugar de la ventana, y
+/// encima de él el aviso o el globo de una página.
 private struct PanelHostLayer: View {
     let host: PanelHost
 
     var body: some View {
         GeometryReader { proxy in
+            let origin = proxy.windowFrame.origin
             if let shown = host.shown {
-                let origin = proxy.windowFrame.origin
                 PanelPage(frame: shown.frame, side: shown.side, whole: shown.whole, closeLabel: shown.closeLabel,
-                          close: shown.close) { shown.content }
+                          paper: shown.paper, close: shown.close) { shown.content }
                     .frame(width: shown.frame.width, height: shown.frame.height)
                     .offset(x: shown.frame.minX - origin.x, y: shown.frame.minY - origin.y)
                     .transition(.opacity)
             }
+            if let card = host.card {
+                ZStack(alignment: .topLeading) {
+                    CardShade(closesOutside: card.closesOutside, close: card.close)
+                    card.content
+                        .padding(Theme.Space.gutter)
+                        .frame(width: card.page.width, height: card.page.height)
+                        .offset(x: card.page.minX - origin.x, y: card.page.minY - origin.y)
+                }
+                .transition(.opacity)
+            }
         }
         .ignoresSafeArea()
         .animation(Theme.Motion.sheet, value: host.shown != nil)
+        .animation(Theme.Motion.standard, value: host.card != nil)
     }
 }
 
@@ -402,12 +591,13 @@ private struct SidePanelItem<Item: Identifiable, Panel: View>: ViewModifier {
     @Binding var item: Item?
     let side: WindowLayout.Side
     var lowerHalf = false
+    var paper: PanelPaper? = nil
     @ViewBuilder let panel: (Item) -> Panel
     @State private var shown: Item?
 
     func body(content: Content) -> some View {
         content.modifier(SidePanelModifier(isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }),
-                                           side: side, closeLabel: nil, lowerHalf: lowerHalf) {
+                                           side: side, closeLabel: nil, lowerHalf: lowerHalf, paper: paper) {
             if let current = item ?? shown { panel(current) }
         })
         // Lo último que se enseñó, mientras el panel se va.
@@ -418,16 +608,19 @@ private struct SidePanelItem<Item: Identifiable, Panel: View>: ViewModifier {
 extension View {
     /// Una hoja que, con el Duo abierto y acostado, se abre en una página (ver `SidePanelModifier`).
     /// `wholeWindow` (con `spansWindow`): las dos páginas. `lowerHalf`: abierto y de pie, en la mitad de abajo.
+    /// `paper`: el papel del panel cuando no es el de la app («Aa» en Noche).
     func sidePanel(isPresented: Binding<Bool>, side: WindowLayout.Side = .trailing, closeLabel: String? = nil,
                    spansWindow: Bool = false, wholeWindow: Bool = false, lowerHalf: Bool = false,
-                   @ViewBuilder content: @escaping () -> some View) -> some View {
+                   paper: PanelPaper? = nil, @ViewBuilder content: @escaping () -> some View) -> some View {
         modifier(SidePanelModifier(isPresented: isPresented, side: side, closeLabel: closeLabel,
-                                   spansWindow: spansWindow, wholeWindow: wholeWindow, lowerHalf: lowerHalf, panel: content))
+                                   spansWindow: spansWindow, wholeWindow: wholeWindow, lowerHalf: lowerHalf,
+                                   paper: paper, panel: content))
     }
 
     func sidePanel<Item: Identifiable>(item: Binding<Item?>, side: WindowLayout.Side = .trailing, lowerHalf: Bool = false,
+                                       paper: PanelPaper? = nil,
                                        @ViewBuilder content: @escaping (Item) -> some View) -> some View {
-        modifier(SidePanelItem(item: item, side: side, lowerHalf: lowerHalf, panel: content))
+        modifier(SidePanelItem(item: item, side: side, lowerHalf: lowerHalf, paper: paper, panel: content))
     }
 }
 
@@ -442,18 +635,249 @@ struct SheetDismiss: DynamicProperty {
     }
 }
 
+// MARK: - PageCard: avisos, preguntas y globos en su página
+
+extension View {
+    /// Un aviso o una pregunta. Con el pliegue de arriba abajo (el Duo abierto y acostado) va al
+    /// centro de la página de quien lo abre, con la otra a la vista y atenuada: el aviso del sistema
+    /// caía justo sobre el pliegue. En lo demás, el aviso del sistema. Lo usan `.question`,
+    /// `.errorAlert`, `.noticeAlert` y los avisos de estantes; ninguna pantalla escribe `.alert`.
+    func pageAlert<A: View, M: View>(_ title: String, isPresented: Binding<Bool>,
+                                     @ViewBuilder actions: @escaping () -> A,
+                                     @ViewBuilder message: @escaping () -> M) -> some View {
+        modifier(PageAlert(title: title, isPresented: isPresented, actions: actions, message: message))
+    }
+
+    /// El aviso que solo pregunta, sin texto de apoyo.
+    func pageAlert<A: View>(_ title: String, isPresented: Binding<Bool>,
+                            @ViewBuilder actions: @escaping () -> A) -> some View {
+        pageAlert(title, isPresented: isPresented, actions: actions) { EmptyView() }
+    }
+
+    /// El aviso sobre algo en particular (el lote de «Por revisar»): sin `data`, no sale.
+    func pageAlert<T, A: View, M: View>(_ title: String, isPresented: Binding<Bool>, presenting data: T?,
+                                        @ViewBuilder actions: @escaping (T) -> A,
+                                        @ViewBuilder message: @escaping (T) -> M) -> some View {
+        pageAlert(title, isPresented: Binding(get: { isPresented.wrappedValue && data != nil }, set: { isPresented.wrappedValue = $0 })) {
+            if let data { actions(data) }
+        } message: {
+            if let data { message(data) }
+        }
+    }
+
+    /// Un globo colgado de lo que lo abre (el pie del libro). Con el pliegue de arriba abajo va al
+    /// centro de la página de quien lo abre (tocar fuera lo cierra), nunca cruzando el pliegue.
+    func pagePopover<C: View>(isPresented: Binding<Bool>, arrowEdge: Edge = .top,
+                              @ViewBuilder content: @escaping () -> C) -> some View {
+        modifier(PagePopover(isPresented: isPresented, arrowEdge: arrowEdge, popover: content))
+    }
+}
+
+/// Si lo que se abre al centro (un aviso, un globo) va en una página: con el pliegue de arriba abajo.
+private func opensInPage(_ window: WindowLayout) -> Bool {
+    #if os(iOS)
+    window.verticalFold != nil
+    #else
+    false
+    #endif
+}
+
+private struct PageAlert<A: View, M: View>: ViewModifier {
+    let title: String
+    @Binding var isPresented: Bool
+    let actions: () -> A
+    let message: () -> M
+    @Environment(\.windowLayout) private var window
+
+    func body(content: Content) -> some View {
+        let inPage = opensInPage(window)
+        content
+            .alert(title, isPresented: Binding(get: { isPresented && !inPage }, set: { isPresented = $0 }),
+                   actions: actions, message: message)
+            .modifier(PageCard(isPresented: Binding(get: { isPresented && inPage }, set: { if !$0 { isPresented = false } }),
+                               closesOutside: false) {
+                AlertCard(title: title, close: { isPresented = false }, actions: actions, message: message)
+            })
+    }
+}
+
+private struct PagePopover<C: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let arrowEdge: Edge
+    let popover: () -> C
+    @Environment(\.windowLayout) private var window
+
+    func body(content: Content) -> some View {
+        let inPage = opensInPage(window)
+        content
+            .popover(isPresented: Binding(get: { isPresented && !inPage }, set: { isPresented = $0 }), arrowEdge: arrowEdge) {
+                popover().presentationCompactAdaptation(.popover)
+            }
+            .modifier(PageCard(isPresented: Binding(get: { isPresented && inPage }, set: { if !$0 { isPresented = false } }),
+                               closesOutside: true) {
+                popover().clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+            })
+    }
+}
+
+/// Lo que se abre al centro de una página (`pageAlert`, `pagePopover`): subido a la raíz, encima de
+/// todo y en la página de quien lo abre (`WindowLayout.page(holding:)`); dentro de un panel (que ya
+/// ocupa una página), al centro del panel.
+private struct PageCard<Card: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let closesOutside: Bool
+    @ViewBuilder let card: () -> Card
+    @Environment(\.windowLayout) private var window
+    @Environment(\.panelHost) private var host
+    @Environment(\.closePanel) private var inPanel
+    @Environment(\.self) private var environment
+    @State private var frame: CGRect = .zero
+    @State private var lifted = false
+
+    private var lifts: Bool { host != nil && inPanel == nil }
+
+    private var page: CGRect {
+        window.page(holding: frame, minPage: Theme.Window.minPage) ?? CGRect(origin: .zero, size: window.size)
+    }
+
+    private var liftedCard: AnyView {
+        AnyView(card().environment(\.panelHost, nil).environment(\.self, environment))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isPresented && !lifts {
+                    ZStack {
+                        CardShade(closesOutside: closesOutside, close: close)
+                        card().padding(Theme.Space.gutter)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .background { if lifted, let host { CardFeed(host: host, content: liftedCard) } }
+            .animation(Theme.Motion.standard, value: isPresented)
+            .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
+            .onChange(of: isPresented && lifts, initial: true) { _, show in if show { lift() } else { drop() } }
+            .onChange(of: frame) { _, _ in if lifted { host?.card?.page = page } }
+            .onAppear { if isPresented && lifts && !lifted { lift() } }
+            .onDisappear(perform: drop)
+    }
+
+    private func lift() {
+        guard let host else { return }
+        lifted = true
+        host.card = PanelHost.Card(page: page, closesOutside: closesOutside, close: close, content: liftedCard)
+    }
+
+    private func drop() {
+        guard lifted else { return }
+        lifted = false
+        host?.card = nil
+    }
+
+    private func close() { isPresented = false }
+}
+
+/// Como `PanelFeed`, para el aviso o el globo subido a la raíz.
+private struct CardFeed: View {
+    let host: PanelHost
+    let content: AnyView
+
+    var body: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .task(id: UUID()) { host.card?.content = content }
+    }
+}
+
+/// Lo de atrás de un aviso o un globo, atenuado con la sombra de la app. Un globo se cierra tocándolo.
+private struct CardShade: View {
+    let closesOutside: Bool
+    let close: () -> Void
+
+    var body: some View {
+        Theme.shade.opacity(Theme.Emphasis.panelShade)
+            .ignoresSafeArea()
+            .contentShape(Rectangle())
+            .onTapGesture { if closesOutside { close() } }
+            .accessibilityHidden(!closesOutside)
+            .accessibilityLabel("Cerrar el globo")
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// El aviso de una página: su título, por qué, y sus botones uno bajo otro, como el del sistema; el
+/// que te deja como estabas (`role: .cancel`) en seminegrita. Tocar uno hace lo suyo y cierra.
+private struct AlertCard<A: View, M: View>: View {
+    let title: String
+    let close: () -> Void
+    let actions: () -> A
+    let message: () -> M
+    @AccessibilityFocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: Theme.Space.l) {
+            VStack(spacing: Theme.Space.s) {
+                Text(title)
+                    .font(.bodyStrong)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($focused)
+                message()
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) { actions() }
+                .buttonStyle(AlertCardButtonStyle(close: close))
+                .textFieldStyle(.roundedBorder)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(Theme.Space.xl)
+        .frame(maxWidth: Theme.Size.pageCard)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, close)
+        .onAppear { focused = true }
+    }
+}
+
+/// Un botón del aviso de una página: a lo ancho, en 44, con su línea finísima arriba.
+private struct AlertCardButtonStyle: PrimitiveButtonStyle {
+    let close: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role) {
+            configuration.trigger()
+            close()
+        } label: {
+            configuration.label
+                .font(configuration.role == .cancel ? .bodyStrong : .body)
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .foregroundStyle(Theme.ink)
+        .overlay(alignment: .top) { Hairline() }
+    }
+}
+
 // MARK: - FoldSplit: lista | detalle
 
 /// La raíz de una pestaña. En un iPhone es una pila de pantallas como siempre (tocar empuja la
 /// siguiente). Con el Duo abierto y acostado es un pliego: la lista en la página izquierda y lo que
 /// tocas (la ficha, la nota, el resultado) en la derecha, sin ir y volver; `placeholder` dice qué
 /// hay en la derecha mientras no tocas nada. Es `NavigationSplitView`: en una ventana sin pliegue
-/// se pliega sola a una pila, el mismo código para los dos.
+/// se pliega sola a una pila, el mismo código para los dos. Al doblar o desdoblar, la lista sigue
+/// donde ibas (`keepsScroll()` en su desplazamiento) y el cambio se anima.
 struct FoldSplit<Root: View, Placeholder: View>: View {
     /// Lo empujado: en un iPhone, encima de la lista; en el pliego, en la página derecha.
     @Binding var path: NavigationPath
     /// Lo que abre la página derecha al llegar, para que no se quede vacía (D2-B, ronda 1): la ficha
-    /// del libro que lees, tu nota más reciente. Solo en el pliego; en un iPhone no empuja nada.
+    /// del libro que lees, tu nota más reciente. Solo en el pliego y una vez por llegada; es de
+    /// cortesía: al salir del pliego se quita (en un iPhone no quedaba como pantalla empujada).
     var opens: ((inout NavigationPath) -> Void)? = nil
     /// Lo que se abre en un panel de ventana entera (Ajustes): con D1-C ese panel va en una página y
     /// aquí es una pila.
@@ -463,6 +887,13 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     @Environment(\.windowLayout) private var window
     /// Dónde empieza la columna de la derecha en la ventana.
     @State private var detailMinX: CGFloat = .infinity
+    /// Cuántas pantallas abrió sola la página derecha al llegar (`opens`); 0 si ya tocaste algo.
+    @State private var courtesy = 0
+    /// Si la última vez que se miró iba como pliego: lo de cortesía se abre solo al llegar.
+    @State private var wasSplit: Bool?
+    /// A dónde vuelve el «atrás» de cada pantalla de la página derecha.
+    @State private var trail = FoldTrail()
+    @State private var scroll = ScrollMemory()
 
     private var split: Bool { Self.splits(window, wholePanel: wholePanel) }
 
@@ -476,54 +907,112 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     }
 
     var body: some View {
-        if split, let fold = window.verticalFold, let sidebar = window.page(.leading) {
-            // La lista llega justo al pliegue: con un ancho «ideal» iOS la dejaba en un tercio y la
-            // página derecha cruzaba el pliegue (ronda 1); con mínimo y máximo iguales no la mueve.
-            NavigationSplitView(columnVisibility: .constant(.all)) {
-                root
-                    // Las dos páginas del mismo ancho, como el libro (D8-A).
-                    .safeAreaPadding(.leading, Duo.sidesAsStrip ? 0 : window.evenInset(.leading))
-                    .navigationSplitViewColumnWidth(min: sidebar, ideal: sidebar, max: sidebar)
-                    #if os(iOS)
-                    .toolbar(removing: .sidebarToggle)
-                    // iOS no deja la lista pasar de un tercio aunque se le pida (ronda 1: la ficha
-                    // cruzaba el pliegue): el ancho se fija también en la columna de UIKit.
-                    .background(PrimaryColumnWidth(width: sidebar))
-                    #endif
-            } detail: {
-                // Si aun así iOS deja la lista angosta, lo de la derecha empieza en el pliegue, nunca encima.
-                NavigationStack(path: $path) { placeholder.screen() }
-                    .padding(.leading, max(0, fold.position - detailMinX))
-                    .onGeometryChange(for: CGFloat.self) { $0.windowFrame.minX } action: { detailMinX = $0 }
+        Group {
+            if split, let fold = window.verticalFold, let sidebar = window.page(.leading) {
+                // La lista llega justo al pliegue: con un ancho «ideal» iOS la dejaba en un tercio y la
+                // página derecha cruzaba el pliegue (ronda 1); con mínimo y máximo iguales no la mueve.
+                NavigationSplitView(columnVisibility: .constant(.all)) {
+                    root
+                        // Los títulos de las dos páginas a la misma altura: la lista lleva la barra (vacía)
+                        // que trae lo empujado a la derecha.
+                        .environment(\.inFoldList, true)
+                        // Las dos páginas del mismo ancho, como el libro (D8-A).
+                        .safeAreaPadding(.leading, Duo.sidesAsStrip ? 0 : window.evenInset(.leading))
+                        .navigationSplitViewColumnWidth(min: sidebar, ideal: sidebar, max: sidebar)
+                        #if os(iOS)
+                        .toolbar(removing: .sidebarToggle)
+                        // iOS no deja la lista pasar de un tercio aunque se le pida (ronda 1: la ficha
+                        // cruzaba el pliegue): el ancho se fija también en la columna de UIKit.
+                        .background(PrimaryColumnWidth(width: sidebar))
+                        #endif
+                } detail: {
+                    // Si aun así iOS deja la lista angosta, lo de la derecha empieza en el pliegue, nunca encima.
+                    NavigationStack(path: $path) { placeholder.screen() }
+                        .environment(\.foldTrail, trail)
+                        .environment(\.foldDepth, path.count)
+                        .padding(.leading, max(0, fold.position - detailMinX))
+                        .onGeometryChange(for: CGFloat.self) { $0.windowFrame.minX } action: { detailMinX = $0 }
+                }
+                .navigationSplitViewStyle(.balanced)
+                // En todo el pliego: lo que toca la lista se arma con los destinos de la lista, no de la derecha.
+                .environment(\.inFoldDetail, true)
+            } else {
+                NavigationStack(path: $path) { root }
             }
-            .navigationSplitViewStyle(.balanced)
-            // En todo el pliego: lo que toca la lista se arma con los destinos de la lista, no de la derecha.
-            .environment(\.inFoldDetail, true)
-            .task {
+        }
+        .environment(\.scrollMemory, scroll)
+        .animation(Theme.Motion.standard, value: split)
+        .onChange(of: split, initial: true) { _, isSplit in arrive(split: isSplit) }
+        // Lo que tocas tú deja de ser de cortesía.
+        .onChange(of: path.count) { _, count in if count != courtesy { courtesy = 0 } }
+    }
+
+    /// Al llegar al pliego, la página derecha abre lo de cortesía (una vez); al salir, lo quita si
+    /// sigue ahí tal cual, para que en un iPhone no quede como pantalla empujada.
+    private func arrive(split isSplit: Bool) {
+        defer { wasSplit = isSplit }
+        if isSplit {
+            guard wasSplit != true, !Duo.rightAsks, let opens else { return }
+            let path = $path, courtesy = $courtesy
+            Task { @MainActor in
                 // Después de lo que abren las capturas al aparecer: solo si la derecha sigue vacía.
                 await Task.yield()
-                if path.isEmpty, !Duo.rightAsks, let opens { opens(&path) }
+                guard path.wrappedValue.isEmpty else { return }
+                opens(&path.wrappedValue)
+                courtesy.wrappedValue = path.wrappedValue.count
             }
-        } else {
-            NavigationStack(path: $path) { root }
+        } else if courtesy > 0, path.count == courtesy {
+            path.removeLast(courtesy)
+            courtesy = 0
         }
     }
+}
+
+/// A dónde vuelve cada pantalla de la página derecha de un pliego: el nombre de cada una por su lugar
+/// en la pila (1 es la primera). Lo llena `FoldBack` al aparecer cada pantalla.
+@Observable
+final class FoldTrail {
+    var names: [Int: String] = [:]
 }
 
 extension EnvironmentValues {
     /// En la página derecha de un pliego (`FoldSplit`): ahí lo empujado trae su propio «atrás»
     /// arriba a la izquierda de su página (D13-B), no el de iOS en la franja de la hora.
     @Entry var inFoldDetail = false
+    /// En la lista de un pliego (`FoldSplit`): lleva la barra vacía que trae la página derecha, así
+    /// los títulos de las dos páginas quedan a la misma altura (`.screen()`).
+    @Entry var inFoldList = false
+    /// Los nombres de lo empujado en la página derecha (`FoldTrail`); `nil` fuera de un `FoldSplit`.
+    @Entry var foldTrail: FoldTrail? = nil
+    /// Cuántas pantallas hay empujadas en la página derecha.
+    @Entry var foldDepth = 0
 }
 
 /// El «atrás» de lo empujado en la página derecha de un pliego (D13-B, ronda 1): arriba a la
 /// izquierda de su página, donde lo buscas, y no en la franja de la hora del otro lado de la pantalla.
-/// `-duo.back system` deja el de iOS (D13-A).
+/// La primera pantalla de la derecha no lo trae (atrás solo había una página vacía); las demás dicen a
+/// dónde vuelves («Volver a «Rayuela»»). `-duo.back system` deja el de iOS (D13-A).
 struct FoldBack: ViewModifier {
     /// Sin barra (la raíz de Ajustes) no hay nada a dónde volver.
     var bar = true
+    /// Cómo se llama esta pantalla, para el «atrás» de la que se abra encima.
+    var name = ""
     @Environment(\.inFoldDetail) private var inFoldDetail
+    @Environment(\.foldTrail) private var trail
+    @Environment(\.foldDepth) private var count
     @Environment(\.dismiss) private var dismiss
+    /// Su lugar en la pila de la derecha, fijo desde que aparece.
+    @State private var depth: Int?
+
+    private var place: Int { depth ?? count }
+
+    /// La primera pantalla de la derecha no vuelve a nada; fuera de un `FoldSplit` (la Mesa), siempre.
+    private var showsBack: Bool { trail == nil || place > 1 }
+
+    private var label: String {
+        if let previous = trail?.names[place - 1], !previous.isEmpty { return "Volver a «\(previous.isolated)»" }
+        return "Volver a la pantalla anterior"
+    }
 
     func body(content: Content) -> some View {
         #if os(iOS)
@@ -531,9 +1020,16 @@ struct FoldBack: ViewModifier {
             content
                 .navigationBarBackButtonHidden(true)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        BackButton(label: "Volver") { dismiss() }
+                    if showsBack {
+                        ToolbarItem(placement: .topBarLeading) {
+                            CloseButton(label: label, style: .bar, mark: .back) { dismiss() }
+                        }
                     }
+                }
+                .onAppear {
+                    let here = depth ?? count
+                    depth = here
+                    trail?.names[here] = name
                 }
         } else {
             content
