@@ -119,7 +119,13 @@ A51 Baja · Acostado, Mesa: una raya verde suelta bajo la fecha.
 - C8, C13: `Window.roomyHeight` reemplaza a `slimFooterHeight` y `keyboardRoomHeight`, con un solo significado y sin decir que un iPhone de pie mide más.
 - C10, C18: `leadingBarTitle` usa el título grande de iOS en el renglón de la barra (`inlineLarge`), sin botón de vidrio ni truco copiado.
 - C24: «No leíste esta semana» sin punto, como en el Diario.
-- Quedan para la ronda 7: C6, C7, C9, C11, C12, C14–C17, C19–C23.
+- C6, C7, C12: los comentarios dicen lo que hace el código (el de `BarButton` en su pieza, DuoBars recorre lo presentado, la ✕ de Ajustes).
+- C9: a medio abrir, el pie de `Spread` en la franja lleva el tope de letra de `BottomBar` y sin cápsula de vidrio.
+- C11: un `ScreenHeading` sin título no se anuncia en VoiceOver.
+- C14, C17, C19: el documento dice que el título sube a la barra también en cada mitad del Duo abierto de pie, que `.formEdge()` no cambia nada antes de iOS 26, y `bridgeBelow` · `BridgeGap` · `FoldPair.bridged` tienen su fila.
+- C15: en la Mac el «Paso N de M» se queda a la izquierda.
+- C16: `BottomBar` sin el `0` suelto.
+- C20–C23: las pruebas revisan cada rótulo por su cuenta, cualquier `.primaryAction`, el pie sin alto inventado y la ✕ de Ajustes sin depender de la sangría.
 
 ## Qué se hizo con B
 
@@ -128,7 +134,13 @@ A51 Baja · Acostado, Mesa: una raya verde suelta bajo la fecha.
 - B6: Reglas y una conexión abiertas a la derecha llevan la ✕ de Ajustes (`settingsPages(closing:)`).
 - B7: ver A5.
 - B8: una ventana sin pliegue de hasta 680 de ancho (una hoja abierto de pie) va de orilla a orilla (`columnCap`).
-- Quedan para la ronda 7: B3–B5, B9–B24.
+- B3: en una página baja la letra del libro crece con iOS hasta `Reader.shortTextScale`.
+- B9: `.sheetActions` cuenta la hora y el wifi del renglón de la barra (`Window.barClock`): «Guardar cambios» baja al pie en vez de esconderse.
+- B11: con el Diario al lado, la Mesa no repite tu semana.
+- B13: ver A21.
+- B16: un título que abre el archivo sin ser de capítulo no lleva el margen de WebKit; las dos páginas empiezan a la misma altura.
+- B17: abierto de pie, el primer paso de la bienvenida lleva sus dos frases con el título.
+- Quedan para la ronda 7: B4, B5, B10, B12, B14, B15, B18–B24.
 
 ## Qué se hizo con A
 
@@ -138,4 +150,13 @@ A51 Baja · Acostado, Mesa: una raya verde suelta bajo la fecha.
 - A8: «Escribir sobre ella» es el botón oscuro; «Cerrar resumen», el claro. La prueba de saltar ahora también atrapa «Cerrar…».
 - A10: las cifras y el «Nº» de un rótulo van sin espaciar (`Tracking.none`).
 - A39: si los nombres de las letras no caben junto a su muestra, en los cuatro mosaicos la muestra va arriba.
-- Quedan para la ronda 7: A4, A6, A7, A9, A11–A38, A40–A51.
+- A9: el avance del resumen va en `DotLine`.
+- A11, A13: en una ventana baja, los estantes y las portadas pegados al conteo.
+- A14: el conteo y su orden van fuera del margen del índice A–Z, a la orilla de las acciones.
+- A21: todo título en la barra va a la izquierda en la serif de los títulos (`inlineTitle`, `inlineLarge`); `leadingBarTitle` desaparece.
+- A25, A27: el título grande de una hoja es siempre el de la app, en su margen (`LargeSheetTitle`).
+- A28: cada `TextEditor` devuelve el margen de más del sistema (`Size.editorInset`).
+- A40: una serie con el nombre del libro dice «Libro 1 de la serie».
+- A42: lo que confirma una hoja va en seminegrita.
+- A49: `FieldRow` lleva su fondo de campo y lo escrito en tinta.
+- Quedan para la ronda 7: A4, A6, A7, A12, A15–A20, A22–A24, A26, A29–A38, A41, A43–A48, A50, A51.
