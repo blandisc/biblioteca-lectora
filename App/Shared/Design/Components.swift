@@ -2448,7 +2448,9 @@ struct ReadingArt: View {
                         .strokeBorder(Theme.track, lineWidth: Theme.Size.hairline)
                 }
                 // Entera dentro del dibujo y a un lado del contador: se metía bajo los interruptores y pisaba las
-                // palabras (ronda 4, A31).
+                // palabras (ronda 4, A31). Con su aire abajo: pegada a la orilla del dibujo, su raya de abajo
+                // quedaba cortada (ronda 5, A20).
+                .padding(.bottom, Theme.Space.s)
                 .offset(x: Theme.Size.artSummaryShift, y: summary ? 0 : Theme.Size.artPage.height)
                 .opacity(summary ? Theme.Emphasis.rest : 0)
             }

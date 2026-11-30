@@ -305,6 +305,11 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("ReaderView.swift").contains(".onChange(of: showsAppearance || tools != nil)"))
     }
 
+    /// La tarjetita del dibujo de Lectura cabe entera, con su raya de abajo (ronda 5, A20).
+    func testReadingArtCardSitsInside() {
+        XCTAssertTrue(DesignRulesTests.piece("ReadingArt").contains(".padding(.bottom, Theme.Space.s)\n                .offset(x: Theme.Size.artSummaryShift"))
+    }
+
     /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).
     func testShortDetailTitleHasACap() {
         XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort ? Theme.Size.shortTitleLines : nil)"))

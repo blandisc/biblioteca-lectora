@@ -77,4 +77,5 @@ A23 Baja · Editar datos acostado: la tarjeta de portada con ~350 pt vacíos a l
 - A15: el resumen de la sesión, acostado sin pliegue, va en la mitad derecha junto a la Mesa.
 - A18: las herramientas del libro llevan su título a la izquierda (`.leadingBarTitle`) y el lector esconde sus círculos mientras están abiertas.
 - A19: la raya de la fila de `FormButton` empieza donde las demás.
-- A16, A17, A20, A21, A22, A23: se revisan en las capturas de la ronda 6 con todo lo anterior.
+- A20: la tarjetita del dibujo de Lectura lleva su aire abajo y cabe entera.
+- A16, A17, A21, A22, A23: se revisan en las capturas de la ronda 6 con todo lo anterior.
