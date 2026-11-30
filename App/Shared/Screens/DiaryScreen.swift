@@ -130,12 +130,15 @@ struct DiaryScreen: View {
     /// diciembre» (antes «30 – 6 de diciembre», ronda 3, B25); si cruza de año, también el año.
     private func weekTitle(_ interval: DateInterval) -> String {
         let end = interval.end.addingTimeInterval(-1)
-        let last = end.es(.dateTime.day().month(.wide))
+        // Cada fecha va pegada («6 de diciembre» nunca se parte): el renglón solo se corta en la raya;
+        // se partía «6 / de diciembre» con el «6» lejos de su mes (ronda 4, A27).
+        func glued(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
+        let last = glued(end.es(.dateTime.day().month(.wide)))
         switch WeekSpan(start: interval.start, end: end, calendar: calendar) {
-        case .sameMonth: return "\(interval.start.es(.dateTime.day())) – \(last)"
-        case .crossMonth: return "\(interval.start.es(.dateTime.day().month(.wide))) – \(last)"
+        case .sameMonth: return "\(interval.start.es(.dateTime.day()))\u{00A0}– \(last)"
+        case .crossMonth: return "\(glued(interval.start.es(.dateTime.day().month(.wide)))) – \(last)"
         case .crossYear:
-            return "\(interval.start.es(.dateTime.day().month(.wide).year())) – \(end.es(.dateTime.day().month(.wide).year()))"
+            return "\(glued(interval.start.es(.dateTime.day().month(.wide).year()))) – \(glued(end.es(.dateTime.day().month(.wide).year())))"
         }
     }
 

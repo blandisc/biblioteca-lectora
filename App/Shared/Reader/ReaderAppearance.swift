@@ -269,6 +269,9 @@ struct ReaderAppearanceSheet: View {
     /// de un alto al otro (como al arrastrarla); asignado directo, iOS lo cambia de golpe.
     /// Abierta como panel en una página (`SidePanel`), no como hoja.
     @Environment(\.closePanel) private var inPanel
+    @Environment(\.openerHeight) private var openerHeight
+    /// Si el contenido pasa de `Window.peekSheetShare` de la ventana: entonces se desplaza.
+    @State private var tall = false
     @State private var detent = PresentationDetent.height(Theme.Size.appearanceSheet)
     @State private var detents: Set<PresentationDetent> = [.height(Theme.Size.appearanceSheet)]
     @State private var measured = false
@@ -308,29 +311,39 @@ struct ReaderAppearanceSheet: View {
             ScrollView { content }
                 .presentationDetents([.large])
         } else {
-            content
-                // Nunca se aprieta: mientras la hoja cambia de alto, los textos que se
-                // encogen para caber (los de «Fondo») se achicaban y volvían a crecer.
-                .fixedSize(horizontal: false, vertical: true)
-                // La hoja mide lo que mide su contenido: sin espacio muerto abajo.
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize(to: $0) }
-                // Pegado arriba, aunque la hoja aún no tenga su alto nuevo: lo de arriba nunca
-                // baja; al crecer, la hoja sube y lo nuevo aparece desde abajo.
-                .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
-                .presentationDetents(detents, selection: $detent)
+            // Pegado arriba, aunque la hoja aún no tenga su alto nuevo: lo de arriba nunca baja; al
+            // crecer, la hoja sube y lo nuevo aparece desde abajo. Si no cabe en
+            // `Window.peekSheetShare` de la ventana, abre a esa altura y se desplaza (A15).
+            ScrollView {
+                content
+                    // Nunca se aprieta: mientras la hoja cambia de alto, los textos que se
+                    // encogen para caber (los de «Fondo») se achicaban y volvían a crecer.
+                    .fixedSize(horizontal: false, vertical: true)
+                    // La hoja mide lo que mide su contenido: sin espacio muerto abajo.
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize(to: $0) }
+            }
+            .scrollDisabled(!tall)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
+            .presentationDetents(detents, selection: $detent)
         }
     }
 
     private func resize(to height: CGFloat) {
-        let target = PresentationDetent.height(height)
-        guard target != detent else { return }
+        let cap = openerHeight > 0 ? openerHeight * Theme.Window.peekSheetShare : height
+        tall = height > cap
+        let target = PresentationDetent.height(min(height, cap))
+        // Más alta que su tope, también se puede subir a todo lo alto.
+        let settled: Set<PresentationDetent> = tall ? [target, .large] : [target]
+        // Ya la subiste a todo lo alto: se queda ahí.
+        guard target != detent, !(tall && detent == .large) else { detents = settled; return }
         // Al abrir, sin animación: la hoja sale ya con su alto.
-        guard measured else { measured = true; detents = [target]; detent = target; return }
-        detents = [detent, target]
+        guard measured else { measured = true; detents = settled; detent = target; return }
+        detents = settled.union([detent])
         Task { @MainActor in
             withAnimation(Theme.Motion.sheet) { detent = target }
             try? await Task.sleep(for: .seconds(Theme.Motion.sheetSettle))
-            if detent == target { detents = [target] }
+            if detent == target { detents = settled }
         }
     }
 

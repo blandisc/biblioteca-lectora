@@ -360,45 +360,60 @@ struct RailItem<Value: Hashable>: Identifiable {
 struct FoldRail<Value: Hashable>: View {
     let items: [RailItem<Value>]
     @Binding var selection: Value
+    /// `.vertical`: la columna del Duo abierto y acostado. `.horizontal`: la barra de la app pegada al pie
+    /// en una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado, R2-D1-B): la de iOS flotaba
+    /// a media pantalla y tapaba «Empezar a leer» (ronda 4, A4, A5, A19, A36).
+    var axis: Axis = .vertical
     /// Tocar la pestaña elegida: vuelve al principio de esa pestaña, como en la barra de iOS (ronda 4, C8).
     var reselect: (Value) -> Void = { _ in }
 
     var body: some View {
-        VStack(spacing: Theme.Space.l) {
+        let layout = axis == .vertical ? AnyLayout(VStackLayout(spacing: Theme.Space.l)) : AnyLayout(HStackLayout(spacing: Theme.Space.joined))
+        layout {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                let chosen = item.value == selection
-                Button { if chosen { reselect(item.value) } else { selection = item.value } } label: {
-                    VStack(spacing: Theme.Space.xs) {
-                        Image(systemName: item.systemImage)
-                            .font(.icon)
-                            .symbolVariant(chosen ? .fill : .none)
-                        Text(item.title)
-                            .font(chosen ? .captionStrong : .captionMedium)
-                            .lineLimit(1)
-                            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
-                        Capsule()
-                            .fill(chosen ? Theme.accent : Color.clear)
-                            .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
-                    }
-                    .foregroundStyle(chosen ? Theme.ink : Theme.secondaryInk)
-                    .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
-                    .frame(maxWidth: .infinity)
-                    .sizeTarget()
-                }
-                .buttonStyle(PressableStyle())
-                // Con la letra tope, al dejar el dedo encima se ve en grande, como en la barra de iOS.
-                .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.systemImage) }
-                .accessibilityLabel(item.title)
-                // Como la barra de iOS: «Pestaña, 1 de 4».
-                .accessibilityValue("Pestaña, \(index + 1) de \(items.count)")
-                .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+                button(item, index: index)
             }
         }
-        .frame(maxHeight: .infinity)
-        .background(Theme.paper.ignoresSafeArea())
+        .frame(maxHeight: axis == .vertical ? .infinity : nil)
+        .background {
+            Theme.paper.ignoresSafeArea()
+                .overlay(alignment: .top) { if axis == .horizontal { Hairline() } }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .accessibilityLabel("Pestañas")
+    }
+
+    private func button(_ item: RailItem<Value>, index: Int) -> some View {
+        let chosen = item.value == selection
+        let label = axis == .vertical ? AnyLayout(VStackLayout(spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        return Button { if chosen { reselect(item.value) } else { selection = item.value } } label: {
+            VStack(spacing: Theme.Space.xs) {
+                label {
+                    Image(systemName: item.systemImage)
+                        .font(.icon)
+                        .symbolVariant(chosen ? .fill : .none)
+                    Text(item.title)
+                        .font(chosen ? .captionStrong : .captionMedium)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+                }
+                Capsule()
+                    .fill(chosen ? Theme.accent : Color.clear)
+                    .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
+            }
+            .foregroundStyle(chosen ? Theme.ink : Theme.secondaryInk)
+            .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
+            .frame(maxWidth: .infinity)
+            .sizeTarget()
+        }
+        .buttonStyle(PressableStyle())
+        // Con la letra tope, al dejar el dedo encima se ve en grande, como en la barra de iOS.
+        .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.systemImage) }
+        .accessibilityLabel(item.title)
+        // Como la barra de iOS: «Pestaña, 1 de 4».
+        .accessibilityValue("Pestaña, \(index + 1) de \(items.count)")
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -409,11 +424,11 @@ extension View {
 }
 
 private struct TabPage: ViewModifier {
-    @Environment(\.windowLayout) private var window
+    @Environment(\.ownTabs) private var ownTabs
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.duoBars().toolbar(window.rail > 0 ? .hidden : .automatic, for: .tabBar)
+        content.duoBars().toolbar(ownTabs ? .hidden : .automatic, for: .tabBar)
         #else
         content
         #endif
@@ -987,8 +1002,12 @@ struct CountLine<Trailing: View>: View {
         AdaptiveStack(spacing: Theme.Space.l) {
             count.frame(maxWidth: .infinity, alignment: .leading)
             // Sus acciones juntas en un renglón: con AX5 el orden y la letra iban cada uno en el suyo
-            // y la lista empezaba a media pantalla (ronda 3 del Duo, A31).
-            HStack(spacing: Theme.Space.l) { trailing }
+            // y la lista empezaba a media pantalla (ronda 3 del Duo, A31). Si juntas no caben, una bajo
+            // otra, enteras: apretadas se partía «TÍTU-LO» con guion (ronda 4, A11).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.l) { trailing }
+                VStack(alignment: .leading, spacing: Theme.Space.joined) { trailing }
+            }
         }
         .frame(minHeight: Theme.Size.tapTarget)
         // Con la letra más grande el conteo es más alto que su renglón de 44 y quedaba pegado a
@@ -1064,6 +1083,8 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
                     .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
+            // Entero, nunca partido con guion (ronda 4, A11).
+            .fixedSize(horizontal: true, vertical: false)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
@@ -1075,8 +1096,8 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
 
 /// Filtros en texto (SD-3, 26 nov 2026): la elegida en tinta con un trazo verde debajo,
 /// las demás en gris; sin píldoras. Filtros de la Biblioteca y partes del Cuaderno.
-/// Lo que no cabe baja entero al renglón de abajo: antes corría de lado y el último se
-/// leía cortado en la orilla («Si…», UX-2b).
+/// En un renglón, o el elegido con su menú si no cabe: antes corría de lado y el último se leía
+/// cortado en la orilla («Si…», UX-2b), y luego el que bajaba solo parecía subtítulo (ronda 4, A37).
 struct FilterBar<Item: Hashable & Identifiable>: View {
     let items: [Item]
     @Binding var selection: Item
@@ -1090,7 +1111,12 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         if typeSize.isAccessibilitySize && items.count > Theme.Lists.filtersInline {
             menu
         } else {
-            row
+            // Un renglón o el menú, nunca dos renglones: el que bajaba solo («Posibles duplicados» con
+            // el Duo cerrado) se leía como un subtítulo y no como otro filtro (ronda 4, A37).
+            ViewThatFits(in: .horizontal) {
+                row
+                menu
+            }
         }
     }
 
@@ -1106,15 +1132,13 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
                 Text(title(selection))
                     .font(.subheadlineMedium)
                     .foregroundStyle(Theme.ink)
+                    // El trazo mide lo que la palabra: con la letra grande, uno corto quedaba bajo la
+                    // primera letra como un subrayado sin querer (ronda 4, A35).
+                    .frame(minHeight: Theme.Size.tapTarget)
+                    .overlay(alignment: .bottom) { selectedMark }
                 Image(systemName: "chevron.down")
                     .font(.footnoteStrong)
                     .foregroundStyle(Theme.secondaryInk)
-            }
-            .frame(minHeight: Theme.Size.tapTarget)
-            .overlay(alignment: .bottomLeading) {
-                Capsule()
-                    .fill(Theme.accent)
-                    .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
             }
             .contentShape(Rectangle())
         }
@@ -1123,8 +1147,16 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         .accessibilityHint("Elige otro filtro")
     }
 
+    /// El trazo verde bajo la elegida, del ancho de su palabra (ronda 4, A35).
+    private var selectedMark: some View {
+        Capsule()
+            .fill(Theme.accent)
+            .frame(maxWidth: .infinity)
+            .frame(height: Theme.Size.tabMark.height)
+    }
+
     private var row: some View {
-        WrapRows(spacing: Theme.Space.xl) {
+        HStack(spacing: Theme.Space.xl) {
             ForEach(items) { item in
                 let selected = item == selection
                 Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
@@ -1132,63 +1164,14 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
                         .font(.subheadlineMedium)
                         .foregroundStyle(selected ? Theme.ink : Theme.secondaryInk)
                         .frame(minHeight: Theme.Size.tapTarget)
-                        .overlay(alignment: .bottomLeading) {
-                            if selected {
-                                Capsule()
-                                    .fill(Theme.accent)
-                                    .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
-                                    .matchedGeometryEffect(id: "trazo", in: mark)
-                            }
+                        .overlay(alignment: .bottom) {
+                            if selected { selectedMark.matchedGeometryEffect(id: "trazo", in: mark) }
                         }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }
-    }
-}
-
-/// Acomoda en renglones, de izquierda a derecha: lo que no cabe pasa entero al siguiente, y
-/// lo que es más ancho que un renglón entero parte su texto en vez de cortarse.
-private struct WrapRows: Layout {
-    let spacing: CGFloat
-
-    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
-        var rows: [[(index: Int, size: CGSize)]] = [[]]
-        var used: CGFloat = 0
-        for (index, view) in subviews.enumerated() {
-            // Lo que no cabe ni solo en un renglón recibe el ancho entero y parte su texto en
-            // dos renglones o más: antes se cortaba en la orilla («Posibles duplicad», AX5).
-            var size = view.sizeThatFits(.unspecified)
-            if size.width > width { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
-            if !rows[rows.count - 1].isEmpty && used + spacing + size.width > width {
-                rows.append([])
-                used = 0
-            }
-            used += (rows[rows.count - 1].isEmpty ? 0 : spacing) + size.width
-            rows[rows.count - 1].append((index, size))
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(proposal.width ?? .infinity, subviews)
-        let width = rows.map { row in row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(row.count - 1, 0)) }.max() ?? 0
-        let height = rows.map { $0.map(\.size.height).max() ?? 0 }.reduce(0, +)
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(bounds.width, subviews) {
-            var x = bounds.minX
-            let height = row.map(\.size.height).max() ?? 0
-            for item in row {
-                subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
-                x += item.size.width + spacing
-            }
-            y += height
         }
     }
 }
@@ -1499,6 +1482,13 @@ private struct WordWidthLayout: Layout {
         subviews[0].place(at: bounds.origin, proposal: .zero)
         subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
+
+    /// Los renglones son los del texto que se ve, no los de la palabra escondida (`WordTailLayout`).
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                           subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard subviews.count == 2 else { return nil }
+        return bounds.minY + subviews[1].dimensions(in: ProposedViewSize(width: bounds.width, height: bounds.height))[guide]
+    }
 }
 
 /// Cita con la raya de lápiz: «Donde lo dejaste» y los subrayados del Cuaderno.
@@ -1695,6 +1685,8 @@ struct LetterJumpMenu: View {
                     .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
+            // Entero, nunca partido con guion (ronda 4, A11).
+            .fixedSize(horizontal: true, vertical: false)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
@@ -1766,6 +1758,38 @@ struct BottomBar<Content: View>: View {
             .frame(maxWidth: .infinity)
             .background(Theme.paper.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Hairline() }
+    }
+}
+
+/// La acción de un formulario (Reglas, una conexión): su dibujo y su nombre en verde. Apagada sigue
+/// viéndose botón, con su dibujo en gris; sin él, «Agregar regla» apagado se leía igual que la pista
+/// de un campo vacío (ronda 4, A28). Debajo, `ReasonLine` dice qué falta.
+struct FormButton<Label: View>: View {
+    let systemImage: String
+    let action: () -> Void
+    @ViewBuilder let label: Label
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.s) {
+                Image(systemName: systemImage)
+                    .font(.iconMedium)
+                    .symbolVariant(isEnabled ? .fill : .none)
+                label
+                    .font(.bodyStrong)
+            }
+            .foregroundStyle(isEnabled ? Theme.accent : Theme.secondaryInk)
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+extension FormButton where Label == Text {
+    init(_ title: String, systemImage: String, action: @escaping () -> Void) {
+        self.init(systemImage: systemImage, action: action) { Text(title) }
     }
 }
 
@@ -2335,7 +2359,9 @@ struct ReadingArt: View {
                     RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                         .strokeBorder(Theme.track, lineWidth: Theme.Size.hairline)
                 }
-                .offset(x: Theme.Space.xl, y: summary ? Theme.Space.s : Theme.Size.artPage.height)
+                // Entera dentro del dibujo y a un lado del contador: se metía bajo los interruptores y pisaba las
+                // palabras (ronda 4, A31).
+                .offset(x: Theme.Size.artSummaryShift, y: summary ? Theme.Space.joined : Theme.Size.artPage.height)
                 .opacity(summary ? Theme.Emphasis.rest : 0)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -4265,6 +4291,16 @@ private struct WordTailLayout: Layout {
             }
         }
     }
+
+    /// El primer y el último renglón son los del texto que se ve. Sin esto la fila alineada por renglón
+    /// (`SearchResultRow`, `.firstTextBaseline`) tomaba el de una copia escondida fuera de la ventana y
+    /// el pasaje se dibujaba lejos: los resultados de buscar en el libro salían en blanco (ronda 4, A26).
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                           subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard !subviews.isEmpty else { return nil }
+        let pick = chosen(bounds.width, subviews)
+        return bounds.minY + subviews[pick].dimensions(in: ProposedViewSize(width: bounds.width, height: nil))[guide]
+    }
 }
 
 /// Una sesión en una lista: cuándo, palabras y avance, y su duración.
@@ -4730,3 +4766,41 @@ enum Found {
         text.excerpt(around: terms(match), reach: Theme.Size.excerptReach)
     }
 }
+
+#if os(iOS)
+/// La franja de la hora al costado del iPhone Duo, apagada para toda la app (R2-D1-B). `.duoBars()` la
+/// apaga en lo que pinta Gabinete; los avisos y las hojas del sistema son otra presentación y iOS se la
+/// pregunta a ellos: la franja volvía, la hora tapaba el «+» y la fecha, y el aviso salía corrido a un
+/// lado (ronda 4, A3, A19). Aquí todo controlador que no diga otra cosa la pide apagada; los de
+/// SwiftUI siguen diciendo lo suyo (`.duoBars()`).
+enum DuoBars {
+    static func install() {
+        #if compiler(>=6.4)
+        guard #available(iOS 27.1, *) else { return }
+        let getter = #selector(getter: UIViewController.preferredVerticalBarBehavior)
+        guard let base = class_getInstanceMethod(UIViewController.self, getter) else { return }
+        let disabled: @convention(block) (UIViewController) -> Int = { _ in UIVerticalBarBehavior.disabled.rawValue }
+        let block = imp_implementationWithBlock(disabled)
+        method_setImplementation(base, block)
+        // Y en cada subclase que diga lo suyo: las hojas de SwiftUI lo responden por su cuenta y, con
+        // «Aa» abierta, la hora volvía al costado (ronda 5). Se recorre la cadena de superclases sin
+        // mandar mensajes ni convertir tipos en Swift (convertir una clase que no es de NSObject cerraba la
+        // app al arrancar): se comparan direcciones.
+        let total = objc_getClassList(nil, 0)
+        guard total > 0 else { return }
+        let buffer = UnsafeMutablePointer<UnsafeRawPointer?>.allocate(capacity: Int(total))
+        defer { buffer.deallocate() }
+        let filled = objc_getClassList(AutoreleasingUnsafeMutablePointer(OpaquePointer(buffer)), total)
+        let root = unsafeBitCast(UIViewController.self as AnyClass, to: UnsafeRawPointer.self)
+        for index in 0..<Int(min(filled, total)) {
+            guard let raw = buffer[index] else { continue }
+            let type = unsafeBitCast(raw, to: AnyClass.self)
+            var parent = class_getSuperclass(type)
+            while let next = parent, unsafeBitCast(next, to: UnsafeRawPointer.self) != root { parent = class_getSuperclass(next) }
+            guard parent != nil, let own = class_getInstanceMethod(type, getter), own != base else { continue }
+            method_setImplementation(own, block)
+        }
+        #endif
+    }
+}
+#endif

@@ -32,9 +32,6 @@ struct ReaderView: View {
     @State private var safeTop: CGFloat = 0
     /// La forma de la ventana (pliegue, baja, franja): de ella sale el pliego del libro.
     @Environment(\.windowLayout) private var window
-    /// Lo más que ha ocupado el sistema a cada lado con esta forma de ventana: el libro no se
-    /// reacomoda cuando la franja de la hora aparece o se va con los controles (ronda 0, R1).
-    @State private var sides = SideReserve()
     #if DEBUG
     @State private var demoStarted = false
     #endif
@@ -96,7 +93,7 @@ struct ReaderView: View {
     /// El pliego del libro (iPhone): una página o dos, y el aire de cada lado (`ReaderSpread`).
     private var spread: ReaderSpread {
         let em = Theme.Reader.pageEm * scale * Self.systemTextScale
-        return ReaderSpread.make(window: window, safeLeading: sides.leading, safeTrailing: sides.trailing,
+        return ReaderSpread.make(window: window, safeLeading: window.leading, safeTrailing: window.trailing,
                                  textMargin: Theme.Reader.textMargin, minColumn: Theme.Reader.minLineEms * em,
                                  twoPages: flow == .paged && !Duo.bookOnePage)
     }
@@ -501,10 +498,10 @@ extension ReaderView {
         }
         .onChange(of: turnStyle) { _, _ in applyStyle() }
         // Otra forma de ventana (abrir o cerrar el Duo, girar): el pliego se rehace.
-        .onChange(of: window) { old, new in
-            sides = old.size == new.size ? sides.growing(new) : SideReserve(new)
-            applyStyle()
-        }
+        // El aire de los lados es el de ahora: el libro guardaba lo más que había ocupado la franja de
+        // la hora, y con el Duo cerrado se quedaba con 76 pt de una franja que ya no está (ronda 4, A10:
+        // una columna de 250 de 466 pt). Con `DuoBars` la franja ya no aparece y se va con los controles.
+        .onChange(of: window) { _, _ in applyStyle() }
     }
 
     /// Controles de vidrio al tocar el centro (los dos estilos). Sin controles,
@@ -913,11 +910,16 @@ private struct BottomPanel: View {
     private var slim: some View {
         HStack(spacing: Theme.Space.l) {
             Button(action: onContents) {
-                // «Capítulo…», nunca «Capítulo pr…» (ronda 1, con la letra más grande).
-                WordTailText(heading.title)
-                    .font(.rowTitle)
-                    .frame(minHeight: Theme.Size.tapTarget)
-                    .contentShape(Rectangle())
+                // El capítulo entero; si no cabe, su primera palabra; si ni esa, el dibujo del índice:
+                // nunca «Capítulo pr…» (ronda 1) ni «C…», que no dice nada (ronda 4, A33).
+                ViewThatFits(in: .horizontal) {
+                    Text(heading.title).lineLimit(1)
+                    Text(heading.title.split(separator: " ").first.map(String.init) ?? heading.title).lineLimit(1)
+                    Image(systemName: "list.bullet").font(.icon)
+                }
+                .font(.rowTitle)
+                .frame(minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("Índice")
             .accessibilityValue(location?.chapter ?? title)
@@ -1354,26 +1356,6 @@ extension View {
         } else {
             self
         }
-    }
-}
-
-/// Lo más que ha ocupado el sistema a cada lado con esta forma de ventana (la franja de la hora
-/// aparece y se va con los controles): el libro guarda ese aire y no se reacomoda.
-struct SideReserve: Equatable {
-    var leading: CGFloat = 0
-    var trailing: CGFloat = 0
-
-    init() {}
-    init(_ window: WindowLayout) {
-        leading = window.leading
-        trailing = window.trailing
-    }
-
-    func growing(_ window: WindowLayout) -> SideReserve {
-        var next = self
-        next.leading = max(leading, window.leading)
-        next.trailing = max(trailing, window.trailing)
-        return next
     }
 }
 

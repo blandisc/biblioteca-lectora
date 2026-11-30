@@ -43,12 +43,17 @@ struct ReviewScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeading(title: "Por revisar")
-                // La explicación solo si hay libros dudosos: sobre «Se completaron solos» confunde.
+                // La explicación solo si hay libros dudosos: sobre «Se completaron solos» confunde. Su
+                // primera frase y lo demás detrás de «Más»; mientras eliges, solo lo que hace elegir.
+                // Entera llenaba la pantalla con la letra grande, y acostado no dejaba ver los libros
+                // al elegir (ronda 4, A7, A24).
                 if !pending.isEmpty {
-                    Text(intro)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .padding(.top, Theme.Space.xs)
+                    if choosing {
+                        HelpText(text: "Los que elijas se quedan con los datos que tienen ahora.")
+                    } else {
+                        let parts = Self.split(intro)
+                        HelpText(text: parts.first, more: parts.rest)
+                    }
                 }
                 if let lastBatch {
                     UndoNotice(text: lastBatch.text) { undo(lastBatch.undo) }
@@ -66,12 +71,6 @@ struct ReviewScreen: View {
                     EmptyState(title: "Todo en orden", message: "No hay libros pendientes de revisar.")
                 } else if !pending.isEmpty {
                     bulkActions.padding(.top, Theme.Space.s)
-                    if choosing {
-                        Text("Los que elijas se quedan con los datos que tienen ahora.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .padding(.bottom, Theme.Space.s)
-                    }
                     LazyVStack(spacing: 0) {
                         ForEach(pending) { book in
                             if let id = book.bookID { row(book, id) }
@@ -171,6 +170,12 @@ struct ReviewScreen: View {
 
     /// Lo de arriba dice lo que pasó con estos libros: los que encontré con dudas, los que no
     /// encontré o los dos (decía «Encontré estos libros» sobre filas «No lo encontré»).
+    /// La primera frase y lo demás («Más»).
+    static func split(_ text: String) -> (first: String, rest: String?) {
+        guard let end = text.range(of: ". ") else { return (text, nil) }
+        return (String(text[..<end.lowerBound]) + ".", String(text[end.upperBound...]))
+    }
+
     private var intro: String {
         let ids = pending.compactMap(\.bookID)
         let found = ids.filter { !(model.library.reviews[$0] ?? []).isEmpty }.count

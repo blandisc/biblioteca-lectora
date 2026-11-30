@@ -14,6 +14,9 @@ extension EnvironmentValues {
     @Entry var windowLayout = WindowLayout()
     /// Dentro de un `SidePanel`: lo que lo cierra (las hojas lo usan por `SheetDismiss`).
     @Entry var closePanel: PanelClose? = nil
+    /// El alto de la ventana que abrió la hoja (`sheetWindow`): una hoja que deja ver lo de atrás
+    /// («Aa» sobre el libro) no pasa de una parte de ella.
+    @Entry var openerHeight: CGFloat = 0
 }
 
 /// Lo que cierra un `SidePanel`. Dos son iguales siempre: el panel solo cambia de visible a oculto,
@@ -45,7 +48,9 @@ private struct SheetWindow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .trimsDeadBottom()
             .environment(\.windowLayout, window.ownWindow(size: size, shortHeight: Theme.Window.shortHeight))
+            .environment(\.openerHeight, window.size.height)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
     }
 }
@@ -81,6 +86,7 @@ private struct WindowReader: ViewModifier {
         #if os(iOS)
         let layout = layout
         content
+            .trimsDeadBottom()
             .environment(\.panelHost, host)
             .environment(\.cardHost, host)
             .overlay { PanelHostLayer(host: host).environment(\.windowLayout, layout) }
@@ -97,6 +103,75 @@ private struct WindowReader: ViewModifier {
         #endif
     }
 }
+
+extension View {
+    /// El pie que el sistema reserva sin pintar nada (el Duo cerrado y acostado deja 82 pt; la raya de
+    /// inicio ocupa `Window.homeBar`): lo que sobra vuelve a la app. Sin esto la barra de pestañas, la
+    /// tarjeta del libro y «Empezar a leer» flotaban a media pantalla con una franja vacía debajo (ronda 4,
+    /// A4 y A8). Lo ponen la raíz de cada ventana (`measuresWindow`) y cada hoja (`sheetWindow`).
+    func trimsDeadBottom() -> some View { modifier(DeadBottom()) }
+}
+
+private struct DeadBottom: ViewModifier {
+    /// Lo que pasa de la raya de inicio, medido en la ventana de UIKit (SwiftUI ya no lo ve una vez recortado).
+    @State private var excess: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .safeAreaPadding(.bottom, excess > 0 ? Theme.Window.homeBar : Theme.Space.joined)
+            .ignoresSafeArea(.container, edges: excess > 0 ? .bottom : [])
+            .background { BottomProbe { excess = $0 }.accessibilityHidden(true) }
+        #else
+        content
+        #endif
+    }
+}
+
+#if os(iOS)
+/// Lee de UIKit cuánto reserva la ventana al pie de más sobre la raya de inicio.
+private struct BottomProbe: UIViewRepresentable {
+    let report: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        probe.report = report
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) { probe.report = report }
+
+    final class Probe: UIView {
+        var report: ((CGFloat) -> Void)?
+        private var last: CGFloat?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            send()
+        }
+
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            send()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            send()
+        }
+
+        private func send() {
+            guard let window else { return }
+            let excess = max(Theme.Space.joined, window.safeAreaInsets.bottom - Theme.Window.homeBar)
+            guard excess != last else { return }
+            last = excess
+            let report = report
+            DispatchQueue.main.async { report?(excess) }
+        }
+    }
+}
+#endif
 
 /// Dónde está la ventana en la pantalla y cuánto mide la pantalla (`ScreenProbe`).
 private struct ScreenPlace: Equatable {
@@ -402,8 +477,12 @@ struct ReadingColumn: ViewModifier {
         let beforeFold = window.widthBeforeFold(from: span.lowerBound, to: span.upperBound, minPage: Theme.Window.minPage)
         // Pegado al margen de la izquierda, nunca centrado: centrada, una pantalla de texto ponía su
         // título a 45 pt y la de portadas a 24, y cambiaba al pasar de pestaña (ronda 3 del Duo, A9, A10).
+        // En una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado) va de orilla a orilla:
+        // ahí son listas, no prosa, y con el renglón cómodo quedaba una franja vacía a la derecha y las
+        // acciones del encabezado a media pantalla, unas en la columna y otras en la orilla (ronda 4, A18).
+        let cap = window.isShort && window.fold == nil ? CGFloat.infinity : measure
         content
-            .frame(maxWidth: min(measure, beforeFold ?? .infinity))
+            .frame(maxWidth: min(cap, beforeFold ?? .infinity))
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: ClosedRange<CGFloat>.self) { proxy in
                 let frame = proxy.windowFrame
@@ -1383,6 +1462,11 @@ extension EnvironmentValues {
     /// Cuántas veces se tocó otra vez la pestaña que ya estaba elegida en la columna (`FoldRail`): su
     /// `FoldSplit` vuelve al principio, como con la barra de iOS.
     @Entry var tabReturn = 0
+    /// La raíz pone sus propias pestañas (`FoldRail`: la columna, o la barra pegada al pie en una
+    /// ventana baja): la barra de iOS se esconde (`.tabPage()`).
+    @Entry var ownTabs = false
+    /// La pantalla tiene una sola salida mientras la usas (una nota mientras la escribes): sin «atrás».
+    @Entry var hidesBack = false
 }
 
 /// El «atrás» de lo empujado en la página derecha de un pliego (D13-B, ronda 1): arriba a la
@@ -1405,7 +1489,8 @@ struct FoldBack: ViewModifier {
     private var place: Int { min(depth ?? count, count) }
 
     /// La primera pantalla de la derecha no vuelve a nada; fuera de un `FoldSplit` (la Mesa), siempre.
-    private var showsBack: Bool { trail == nil || place > 1 }
+    private var showsBack: Bool { !hidesBack && (trail == nil || place > 1) }
+    @Environment(\.hidesBack) private var hidesBack
 
     private var label: String {
         if let previous = trail?.names[place - 1], !previous.isEmpty { return "Volver a «\(previous.isolated)»" }

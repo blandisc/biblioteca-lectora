@@ -181,7 +181,8 @@ pose() { # closed|open, orientación
   local tries
   for target in "$other" "$1"; do
     tries=0
-    until xcrun simctl spawn "$DEVICE" "$POSE" -position="$target" -deviceOrientation="$2" -duration=0 -wait; do
+    # Con tope: una vez se quedó esperando la bisagra diez minutos sin moverla (ronda 5).
+    until timeout 60 xcrun simctl spawn "$DEVICE" "$POSE" -position="$target" -deviceOrientation="$2" -duration=0 -wait; do
       tries=$((tries + 1)); [ $tries -ge 6 ] && return 1; sleep 5
     done
   done
@@ -201,7 +202,10 @@ use_device() {
   DEVICE=$wanted
   xcrun simctl boot "$DEVICE" 2>/dev/null || true
   xcrun simctl bootstatus "$DEVICE" -b >/dev/null
-  xcrun simctl ui "$DEVICE" content_size large
+  # Recién prendido, SpringBoard sigue acomodando sus pantallas: doblarlo enseguida lo dejaba con «a
+  # display swap is already in flight» para siempre (ronda 5).
+  sleep 20
+  timeout 30 xcrun simctl ui "$DEVICE" content_size large || true
   sleep 3  # que la letra normal llegue antes de la primera captura (otra sesión pudo dejar AX5)
   xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState discharging --batteryLevel 100 \
     --cellularMode active --cellularBars 4 --wifiBars 3 >/dev/null 2>&1 || true
@@ -258,28 +262,65 @@ seed() {
   stat -f%m "$SNAPSHOT" > "$DATA/Documents/.duo-estudio"
 }
 
+# ¿La captura sirve? Sale «ok» o por qué no: casi en blanco (la app no pintó), la pantalla de inicio
+# de iOS (la app se cerró) o con el tema equivocado. Ronda 4, A2: cuatro capturas inútiles pasaron.
+check_shot() { # archivo, claro|oscuro
+  $PY - "$1" "$2" <<'PY'
+import sys
+from PIL import Image, ImageStat
+im = Image.open(sys.argv[1]).convert("RGB")
+small = im.resize((60, 90))
+colors = len(set(small.getdata()))
+lum = ImageStat.Stat(im.convert("L")).mean[0]
+# El papel de Gabinete es tibio (F8F7F4 / 161514); la pantalla de inicio de iOS es un fondo de color.
+r, g, b = ImageStat.Stat(small).mean
+if colors < 40: print("en blanco")
+elif sys.argv[2] == "oscuro" and lum > 128: print("salió en claro")
+elif sys.argv[2] == "claro" and lum < 100: print("salió en oscuro")
+elif max(r, g, b) - min(r, g, b) > 40: print("pantalla de inicio")
+else: print("ok")
+PY
+}
+
 shoot() { # carpeta, nombre, pantalla (primary/primary-1), espera, argumentos…
   local dir=$1 name=$2 display=$3 wait=$4; shift 4
   if [ -n "${ONLY:-}" ] && ! [[ " $ONLY " == *" ${name%-oscuro} "* || " $ONLY " == *" ${name%-ax5} "* ]]; then return; fi
-  xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
   local data; data=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
-  rm -f "$data/Documents/.lector-listo"
-  # shellcheck disable=SC2086
-  # El fondo del libro no depende de la hora de la captura (de noche salía «Noche cálida»).
-  xcrun simctl launch "$DEVICE" "$BUNDLE" -screenshot.frozen YES -reader.autoNight NO "$@" ${EXTRA:-} >/dev/null
-  # El lector: primero que el libro esté en su página (a lo más 40 s), luego su demostración.
-  if [[ $name == lector-* ]]; then
-    local waited=0
-    while [ ! -f "$data/Documents/.lector-listo" ] && [ $waited -lt 40 ]; do sleep 1; waited=$((waited + 1)); done
-  fi
-  sleep "$wait"
-  # Con la Mac ocupada la app tarda en pintar: se repite mientras la captura salga casi vacía.
-  local tries=0 file="$dir/$name.png"
+  # La letra va en cada arranque, no solo en el simulador: `simctl ui content_size` a veces no llegaba
+  # y media ronda salió con la letra AX5 (ronda 4, A1).
+  local size=UICTContentSizeCategoryL tone=claro
+  [[ $name == *-ax5 ]] && size=UICTContentSizeCategoryAccessibilityXXXL
+  [[ $name == *-oscuro ]] && tone=oscuro
+  local attempt=0 file="$dir/$name.png" verdict
   while :; do
-    xcrun simctl io "$DEVICE" screenshot ${display:+--display="$display"} "$file" >/dev/null 2>&1 || true
-    [ "$(stat -f%z "$file" 2>/dev/null || echo 0)" -gt 60000 ] || [ $tries -ge 10 ] && break
-    tries=$((tries + 1)); sleep 2
+    # La app de antes, fuera de verdad: si seguía viva, `launch` la reusaba sin los argumentos nuevos
+    # (la ficha en oscuro salía en claro).
+    xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
+    sleep 1
+    rm -f "$data/Documents/.lector-listo"
+    # shellcheck disable=SC2086
+    # El fondo del libro no depende de la hora de la captura (de noche salía «Noche cálida»).
+    xcrun simctl launch "$DEVICE" "$BUNDLE" -screenshot.frozen YES -reader.autoNight NO \
+      -UIPreferredContentSizeCategoryName "$size" "$@" ${EXTRA:-} >/dev/null
+    # El lector: primero que el libro esté en su página (a lo más 40 s), luego su demostración.
+    if [[ $name == lector-* ]]; then
+      local waited=0
+      while [ ! -f "$data/Documents/.lector-listo" ] && [ $waited -lt 40 ]; do sleep 1; waited=$((waited + 1)); done
+    fi
+    sleep "$wait"
+    # Con la Mac ocupada la app tarda en pintar: se repite mientras la captura salga casi vacía.
+    local tries=0
+    while :; do
+      xcrun simctl io "$DEVICE" screenshot ${display:+--display="$display"} "$file" >/dev/null 2>&1 || true
+      verdict=$(check_shot "$file" "$tone" 2>/dev/null || echo ok)
+      [ "$verdict" != "en blanco" ] || [ $tries -ge 5 ] && break
+      tries=$((tries + 1)); sleep 2
+    done
+    [ "$verdict" = ok ] || [ $attempt -ge 2 ] && break
+    echo "  $(basename "$dir")/$name: $verdict; la repito"
+    attempt=$((attempt + 1))
   done
+  [ "$verdict" = ok ] || echo "  ¡OJO! $(basename "$dir")/$name sigue mal: $verdict" | tee -a "$OUT/avisos.txt"
   mkdir -p "$OUT/mini/$(basename "$dir")"
   sips -Z 700 -s format jpeg "$file" --out "$OUT/mini/$(basename "$dir")/$name.jpg" >/dev/null 2>&1 || true
   echo "  $(basename "$dir")/$name"
@@ -315,20 +356,20 @@ for mode in "${MODES[@]}"; do
     fi
   done <<< "$SCREENS"
   # Letra más grande (AX5) para unas cuantas.
-  xcrun simctl ui "$DEVICE" content_size accessibility-extra-extra-extra-large
+  timeout 30 xcrun simctl ui "$DEVICE" content_size accessibility-extra-extra-extra-large || true
   while IFS='|' read -r name title wait args; do
     [[ " $BIG " == *" $name "* ]] || continue
     set -- ${args//%20/@@}
     local_args=(); for a in "$@"; do local_args+=("${a//@@/ }"); done
     shoot "$dir" "$name-ax5" "$display" "$wait" -appearance.mode light ${turn[@]+"${turn[@]}"} ${local_args[@]+"${local_args[@]}"}
   done <<< "$SCREENS"
-  xcrun simctl ui "$DEVICE" content_size large
+  timeout 30 xcrun simctl ui "$DEVICE" content_size large || true
   xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
 done
 
 # Al terminar: la app fuera, la letra normal y el simulador apagado (KEEP=1 lo deja como está).
 if [ -n "$DEVICE" ] && [ -z "${KEEP:-}" ]; then
-  xcrun simctl ui "$DEVICE" content_size large
+  timeout 30 xcrun simctl ui "$DEVICE" content_size large || true
   xcrun simctl shutdown "$DEVICE" 2>/dev/null || true
 fi
 sheet

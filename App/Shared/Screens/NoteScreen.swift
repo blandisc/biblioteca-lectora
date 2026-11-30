@@ -56,10 +56,14 @@ struct NoteScreen: View {
     var body: some View {
         content
             .pushedScreen(name: note?.title)
+            // Mientras escribes hay una sola salida y dice que guarda: con «‹» y «Terminar la nota» a la
+            // vez no se sabía cuál guardaba (ronda 4, A13).
+            .navigationBarBackButtonHidden(editing)
+            .environment(\.hidesBack, editing)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     if editing {
-                        BarButton("Terminar la nota") { finishEditing() }
+                        BarButton("Guardar la nota") { finishEditing() }
                             .strongWeight()
                     } else {
                         BarMenu(title: "Editar") {
@@ -99,6 +103,9 @@ struct NoteScreen: View {
         if editing {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 location
+                // Lo que sube al escribir se pierde bajo una línea, no a media letra bajo la fecha
+                // (ronda 4, A12).
+                Hairline()
                 TextEditor(text: $text)
                     .font(.prose)
                     .lineSpacing(Theme.Space.xs)

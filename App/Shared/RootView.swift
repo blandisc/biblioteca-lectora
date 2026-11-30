@@ -165,25 +165,41 @@ private struct RootTabs: View {
     /// Cuántas veces se tocó otra vez cada pestaña en la columna: su `FoldSplit` vuelve al principio.
     @State private var returns: [RootView.Place: Int] = [:]
 
+    /// En una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado), la barra de la app pegada
+    /// al pie: la de iOS flotaba a media pantalla sobre el contenido (ronda 4, A4).
+    private var strip: Bool { window.isShort && window.fold == nil && window.rail == 0 }
+
     var body: some View {
+        let own = window.rail > 0 || strip
         HStack(spacing: 0) {
             if window.rail > 0 {
                 FoldRail(items: Self.items, selection: $place) { returns[$0, default: 0] += 1 }
                     .frame(width: window.rail)
             }
-            if #available(iOS 18.0, *) {
-                TabView(selection: $place) {
-                    ForEach(Self.items) { item in
-                        Tab(item.title, systemImage: item.systemImage, value: item.value, role: item.value == .search ? .search : nil) {
-                            page(item.value)
-                        }
+            tabView
+                .environment(\.ownTabs, own)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if strip {
+                        FoldRail(items: Self.items, selection: $place, axis: .horizontal) { returns[$0, default: 0] += 1 }
                     }
                 }
-            } else {
-                TabView(selection: $place) {
-                    ForEach(Self.items) { item in
-                        page(item.value).tabItem { Label(item.title, systemImage: item.systemImage) }.tag(item.value)
+        }
+    }
+
+    @ViewBuilder
+    private var tabView: some View {
+        if #available(iOS 18.0, *) {
+            TabView(selection: $place) {
+                ForEach(Self.items) { item in
+                    Tab(item.title, systemImage: item.systemImage, value: item.value, role: item.value == .search ? .search : nil) {
+                        page(item.value)
                     }
+                }
+            }
+        } else {
+            TabView(selection: $place) {
+                ForEach(Self.items) { item in
+                    page(item.value).tabItem { Label(item.title, systemImage: item.systemImage) }.tag(item.value)
                 }
             }
         }

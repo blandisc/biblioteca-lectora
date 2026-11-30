@@ -807,13 +807,14 @@ final class DesignRulesTests: XCTestCase {
         check(fill, "Imagen que llena su marco y se recorta o estira: usa FittedCover")
 
         // 8. UX-4c: «LIBROS TERMI…». La leyenda de StatTrio baja a un segundo renglón; los filtros
-        //    (UX-2b, «Si…») bajan enteros al renglón de abajo en vez de cortarse en la orilla.
+        //    (UX-2b, «Si…») nunca se cortan en la orilla: un renglón entero o el elegido con su menú;
+        //    nunca dos renglones, que dejaban uno solo como subtítulo (ronda 4 del Duo, A37).
         var wrap: [String] = []
         if !Self.piece("StatTrio").contains("labelLines") { wrap.append("StatTrio: su leyenda se corta en un renglón") }
-        if Self.piece("FilterBar").contains("ScrollView(.horizontal") || !Self.piece("FilterBar").contains("WrapRows") { wrap.append("FilterBar: las opciones se cortan en la orilla") }
-        // Auditoría 1: «Posibles duplicad». Lo que es más ancho que un renglón entero recibe ese
-        // ancho y parte su texto; con la medida ideal se cortaba aunque bajara de renglón.
-        if !Self.piece("WrapRows").contains("sizeThatFits(ProposedViewSize(width: width") { wrap.append("WrapRows: una opción más ancha que el renglón se corta") }
+        let filters = Self.piece("FilterBar")
+        if filters.contains("ScrollView(.horizontal") || !filters.contains("ViewThatFits(in: .horizontal) {\n                row\n                menu") {
+            wrap.append("FilterBar: las opciones se cortan en la orilla o bajan a otro renglón")
+        }
         if Self.piece("FilterBar").contains(".lineLimit(") { wrap.append("FilterBar: una opción no puede usar dos renglones") }
         // Auditoría 3: «1 SERIE · / 3 LIBROS» y «Ir a la / letra…» con un «Abc» enorme. Cada cifra va
         // pegada a su palabra y cada par baja entero, sin el «·» colgando; el salto a una letra es corto.

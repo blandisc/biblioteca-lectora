@@ -23,63 +23,96 @@ struct BookDetailScreen: View {
     private var live: ShelfBook { model.shelfBook(id: book.id) ?? book }
     private var record: Book? { model.book(for: live) }
 
+    /// El libro: portada, número, título, autor y serie. En una ventana baja, la portada chica junto a su
+    /// título (ronda 4, A5): una sobre otra, el botón quedaba bajo las pestañas.
+    private func bookPart(withAction: Bool) -> some View {
+        VStack(spacing: Theme.Space.l) {
+            if window.isShort {
+                HStack(alignment: .top, spacing: Theme.Space.l) {
+                    ShelfCover(book: live).frame(width: Theme.Size.coverHeroShort)
+                    names(alignment: .leading)
+                }
+            } else {
+                ShelfCover(book: live)
+                    .frame(width: Theme.Size.coverDetail)
+                    .padding(.top, Theme.Space.l)
+                names(alignment: .center)
+            }
+            if withAction { action }
+        }
+    }
+
+    private func names(alignment: HorizontalAlignment) -> some View {
+        let text: TextAlignment = alignment == .center ? .center : .leading
+        return VStack(alignment: alignment, spacing: Theme.Space.xs) {
+            // Número de ficha, como el id de Calibre que da nombre a la carpeta; también acostado,
+            // como de pie (ronda 3, A50).
+            if let number = record?.calibreID {
+                SectionLabel(text: "Nº \(number)")
+            }
+            // Título y autor enteros también en una ventana baja (ronda 3, A51).
+            WholeWordsText(live.title)
+                .font(.bookTitle)
+            WholeWordsText(live.author)
+                .font(.body)
+                .foregroundStyle(Theme.secondaryInk)
+            if let series = live.series {
+                DotLine(parts: [series.isolated] + (live.seriesIndex.flatMap(ShelfBook.number).map { ["libro \($0)"] } ?? []),
+                        alignment: alignment)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
+        }
+        // Autor y serie alineados con el título, también cuando usan dos renglones.
+        .multilineTextAlignment(text)
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
+    }
+
+    /// Lo principal de la ficha: leer.
+    @ViewBuilder
+    private var action: some View {
+        if live.file != nil {
+            PrimaryButton(title: live.state.openAction, fillsWidth: true) {
+                model.open(live)
+            }
+        } else {
+            Text("Aún no está en este dispositivo")
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Sus datos, duplicados, lectura, notas y subrayados.
+    private var factsPart: some View {
+        VStack(spacing: Theme.Space.l) {
+            if let record {
+                BookFacts(book: record)
+            }
+            duplicateSection
+
+            readingSection
+                .padding(.top, Theme.Space.l)
+            notesSection
+                .padding(.top, Theme.Space.l)
+            highlightsSection
+        }
+    }
+
+    /// De pie en un iPhone (o el Duo cerrado), «Empezar a leer» va fijo al pie, siempre a la vista: bajo
+    /// una portada grande quedaba fuera de la vista o bajo las pestañas (ronda 4, A5). En una ventana
+    /// baja o un pliego va en su lugar, junto al libro, porque ahí cabe.
+    private var pinsAction: Bool { window.fold == nil && !window.isShort }
+
     var body: some View {
         // La ficha como pliego: el libro (portada, título y «Empezar a leer») y sus datos. Una bajo
-        // otra en un iPhone; acostado, lado a lado (el botón ya no queda fuera de la vista); en el
-        // Duo abierto, cada una en su página, nunca la portada sobre el pliegue.
-        Spread {
-            VStack(spacing: Theme.Space.l) {
-                ShelfCover(book: live)
-                    .frame(width: window.isShort ? Theme.Size.coverHeroShort : Theme.Size.coverDetail)
-                    .padding(.top, window.isShort ? 0 : Theme.Space.l)
-                VStack(spacing: Theme.Space.xs) {
-                    // Número de ficha, como el id de Calibre que da nombre a la carpeta; también acostado,
-                    // como de pie (ronda 3, A50).
-                    if let number = record?.calibreID {
-                        SectionLabel(text: "Nº \(number)")
-                    }
-                    // Título y autor enteros también en una ventana baja: cortados en tres renglones y en
-                    // uno, con la otra columna vacía, no se leía de qué libro era la ficha (ronda 3, A51).
-                    // La columna se desplaza y la portada ya es la chica.
-                    WholeWordsText(live.title)
-                        .font(.bookTitle)
-                        .multilineTextAlignment(.center)
-                    WholeWordsText(live.author)
-                        .font(.body)
-                        .foregroundStyle(Theme.secondaryInk)
-                    if let series = live.series {
-                        DotLine(parts: [series.isolated] + (live.seriesIndex.flatMap(ShelfBook.number).map { ["libro \($0)"] } ?? []),
-                                alignment: .center)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.secondaryInk)
-                    }
-                }
-                // Autor y serie centrados bajo el título, también cuando usan dos renglones.
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-
-                if live.file != nil {
-                    PrimaryButton(title: live.state.openAction, fillsWidth: true) {
-                        model.open(live)
-                    }
-                } else {
-                    Text("Aún no está en este dispositivo")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondaryInk)
-                }
-            }
-        } trailing: {
-            VStack(spacing: Theme.Space.l) {
-                if let record {
-                    BookFacts(book: record)
-                }
-                duplicateSection
-
-                readingSection
-                    .padding(.top, Theme.Space.l)
-                notesSection
-                    .padding(.top, Theme.Space.l)
-                highlightsSection
+        // otra en un iPhone; acostado, lado a lado; en el Duo abierto, cada una en su página, nunca la
+        // portada sobre el pliegue.
+        Group {
+            if pinsAction {
+                Spread { bookPart(withAction: false) } trailing: { factsPart } footer: { action }
+            } else {
+                Spread { bookPart(withAction: true) } trailing: { factsPart }
             }
         }
         // Lo que se abra encima en la página derecha de un pliego vuelve «a «Rayuela»».

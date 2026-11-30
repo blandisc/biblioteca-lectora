@@ -186,6 +186,14 @@ enum Theme {
         /// Lo que mide la columna de pestañas de la app con el Duo abierto y acostado (`FoldRail`,
         /// R2-D2-B): el ancho de la franja que iOS dejaba vacía a la izquierda para emparejar las páginas.
         static let rail: CGFloat = 84
+        /// Lo más que deja al pie la raya de inicio de un iPhone (34 de pie, 21 acostado). El Duo cerrado y
+        /// acostado reserva 82 sin pintar nada ahí: lo que pase de esto lo recupera la app
+        /// (`.trimsDeadBottom()`, ronda 4, A4 y A8).
+        static let homeBar: CGFloat = 34
+        /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
+        /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
+        /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15).
+        static let peekSheetShare: CGFloat = 0.6
     }
 
     enum Space {
@@ -313,6 +321,9 @@ enum Theme {
         static let settingsArt: CGFloat = 150
         static let artPage = CGSize(width: 200, height: 124)
         static let artSummary: CGFloat = 118
+        /// Lo que la tarjetita del resumen sale de la hoja del dibujo de Lectura, a la derecha: así no
+        /// pisa «1 248 palabras» (ronda 4, A31).
+        static let artSummaryShift: CGFloat = 48
         static let artBook = CGSize(width: 52, height: 78)
         static let artArrow: CGFloat = 72
         static let artSynopsis: CGFloat = 84
@@ -780,8 +791,9 @@ enum Theme {
         static let inGlass = 0.1
         /// El pie de una muestra que aún no tiene dato: más apagado que el folio.
         static let folioMuted = 0.55
-        /// Lo que se asoma alrededor de lo que lees (antes y después de la hendidura).
-        static let aside = 0.3
+        /// Lo que se asoma alrededor de lo que lees (antes y después de la hendidura): callado, pero se
+        /// lee: con 0,3 no pasaba el contraste mínimo de los grises sobre el papel (ronda 4, A29).
+        static let aside = 0.62
         /// La perilla de la barra de avance crece así al arrastrarla.
         static let knobGrow = 1.4
         /// Lo más bajo que llega una barra del ecualizador al moverse.

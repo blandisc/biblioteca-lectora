@@ -194,9 +194,10 @@ private struct HelloStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             // La marca y el título juntos, en la pregunta: lado a lado, la marca sola quedaba 30 pt más
-            // abajo que el título de la otra columna (ronda 3, A5).
+            // abajo que el título de la otra columna (ronda 3, A5). En el margen, como el título: centrada
+            // sobre un título a la izquierda no se alineaba con nada (ronda 4, A22).
             if part != .answer {
-                BrandMark()
+                BrandMark(alignment: .leading)
                     .padding(.bottom, Theme.Space.xxl)
                 Text("Para leer y pensar")
                     .screenTitleFont()

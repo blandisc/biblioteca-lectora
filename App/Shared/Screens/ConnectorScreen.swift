@@ -47,7 +47,7 @@ struct ConnectorScreen: View {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
-            Button {
+            FormButton(systemImage: "link.circle") {
                 connecting = true
                 Task {
                     do { try await store.connect(connector, key: key); key = "" }

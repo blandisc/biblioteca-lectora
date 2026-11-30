@@ -11,6 +11,8 @@ struct LectoraApp: App {
         // Títulos grandes (Ajustes, formularios) iguales a `Font.screenTitle`: New York
         // medium. Antes eran 34 en negrita y se veían distintos al resto de las pantallas.
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont.screenTitle]
+        // La franja de la hora al costado del Duo, apagada para toda presentación (R2-D1-B).
+        DuoBars.install()
         #endif
     }
 

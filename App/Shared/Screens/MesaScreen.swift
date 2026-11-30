@@ -85,30 +85,21 @@ struct MesaScreen: View {
 
     private func reading(_ book: ShelfBook) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button(action: model.continueReading) {
-                // En una ventana baja, más chica: la portada no empuja «Seguir leyendo» fuera de la vista.
-                ShelfCover(book: book).frame(width: window.isShort ? Theme.Size.coverHeroShort : Theme.Size.coverHero)
-            }
-            .buttonStyle(PressableStyle())
-            .bookOpeningSource(in: opening)
-
-            WholeWordsText(book.title)
-                .font(.bookTitle)
-                // En una ventana baja, a lo más tres renglones, como en la ficha.
-                .lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)
-                .padding(.top, Theme.Space.xl)
-            Text(book.author)
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryInk)
-                .padding(.top, Theme.Space.xs)
-
-            if let sentence = book.lastSentence {
-                QuoteBlock(label: "Donde lo dejaste", text: sentence, hanging: true)
-                    .padding(.top, Theme.Space.l)
+            // En una ventana baja (el Duo cerrado o un iPhone acostado), la portada junto a su título y
+            // la cita después del botón: «Empezar a leer» se ve sin desplazar, sobre las pestañas (ronda 4).
+            if window.isShort {
+                HStack(alignment: .top, spacing: Theme.Space.l) {
+                    cover(book)
+                    titleBlock(book, top: Theme.Space.joined)
+                }
+            } else {
+                cover(book)
+                titleBlock(book, top: Theme.Space.xl)
+                quote(book)
             }
 
             ThinProgress(value: book.progress)
-                .padding(.top, Theme.Space.xl)
+                .padding(.top, window.isShort ? Theme.Space.l : Theme.Space.xl)
             // Con la letra más grande, el avance y la nota uno bajo otro.
             // Sin empezar y sin cálculo, no hay avance que decir: el renglón vacío se estiraba
             // y apretaba la nota en una columna de cuatro renglones.
@@ -132,7 +123,40 @@ struct MesaScreen: View {
                     }
                 }
             }
-            .padding(.top, Theme.Space.xl)
+            .padding(.top, window.isShort ? Theme.Space.l : Theme.Space.xl)
+
+            if window.isShort { quote(book) }
+        }
+    }
+
+    private func cover(_ book: ShelfBook) -> some View {
+        Button(action: model.continueReading) {
+            // En una ventana baja, más chica: la portada no empuja «Seguir leyendo» fuera de la vista.
+            ShelfCover(book: book).frame(width: window.isShort ? Theme.Size.coverHeroShort : Theme.Size.coverHero)
+        }
+        .buttonStyle(PressableStyle())
+        .bookOpeningSource(in: opening)
+    }
+
+    private func titleBlock(_ book: ShelfBook, top: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WholeWordsText(book.title)
+                .font(.bookTitle)
+                // En una ventana baja, a lo más tres renglones, como en la ficha.
+                .lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)
+            Text(book.author)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
+                .padding(.top, Theme.Space.xs)
+        }
+        .padding(.top, top)
+    }
+
+    @ViewBuilder
+    private func quote(_ book: ShelfBook) -> some View {
+        if let sentence = book.lastSentence {
+            QuoteBlock(label: "Donde lo dejaste", text: sentence, hanging: true)
+                .padding(.top, window.isShort ? Theme.Space.xl : Theme.Space.l)
         }
     }
 

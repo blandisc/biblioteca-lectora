@@ -210,7 +210,9 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         let calm: ReaderTurnStyle = turnStyle == .none ? .none : .fade
         pages?.style = UIAccessibility.isReduceMotionEnabled ? calm : turnStyle
         pages?.paper = pageBackground
-        pages?.spine = !isScrolled
+        // La sombra del lomo solo con dos páginas a cada lado del pliegue: con una sola página (el Duo
+        // cerrado, un iPhone) no hay lomo y se veía como una mancha en la orilla (ronda 4, A34).
+        pages?.spine = !isScrolled && (pageBox?.columns ?? 1) >= 2
         #endif
     }
 
@@ -319,7 +321,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         var spine: CGFloat = Theme.Space.fold
     }
     /// La pone el lector (`ReaderView.pageBox`) antes de cada `setScrolled`.
-    var pageBox: PageBox?
+    var pageBox: PageBox? { didSet { if pageBox != oldValue { updateCurl() } } }
 
     /// Páginas o continuo. Se guarda para mandarlo cuando el lector esté listo.
     func setScrolled(_ scrolled: Bool) {

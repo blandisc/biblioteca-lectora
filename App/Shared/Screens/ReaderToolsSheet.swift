@@ -110,7 +110,9 @@ struct ReaderToolsSheet: View {
     private struct ChapterGroup: Identifiable {
         let chapter: String
         var results: [ReaderController.SearchResult]
-        var id: Int { results.first?.id ?? 0 }
+        /// Su propio nombre, no el de su primer resultado: en la misma lista perezosa, dos filas con el
+        /// mismo nombre dejan una en blanco; el primer resultado de cada capítulo no se veía (ronda 4, A26).
+        var id: String { "capítulo \(results.first?.id ?? 0)" }
     }
 
     private var groups: [ChapterGroup] {

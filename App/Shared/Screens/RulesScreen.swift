@@ -31,7 +31,7 @@ struct RulesScreen: View {
                     .autocorrectionDisabled()
                 LabeledField(label: "Cambiar por", prompt: kind == .author ? "Por ejemplo, Gabriel García Márquez" : "Vacío: la quito", text: $to)
                     .autocorrectionDisabled()
-                Button("Agregar regla") { add() }
+                FormButton("Agregar regla", systemImage: "plus.circle") { add() }
                     .disabled(missing != nil)
                 // Apagado dice por qué (regla 7; ronda 3 del Duo, A47).
                 if let missing { ReasonLine(missing) }

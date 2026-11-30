@@ -118,6 +118,30 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("SessionSheet.swift").contains(".environment(\\.foldKeep, nil)"), "La nota en hoja no es de la pila de atrás")
     }
 
+    // MARK: Ronda 4, A29 · A34
+
+    /// Lo que se asoma en la hendidura es tinta a `Emphasis.aside` sobre el papel: tiene que pasar el
+    /// contraste mínimo de un texto (4,5 : 1), en claro y en oscuro.
+    func testAsideTextIsReadable() {
+        let theme = source("Theme.swift")
+        func hex(_ name: String) -> Int {
+            let line = theme.components(separatedBy: "\n").first { $0.contains("static let \(name): UInt32 = 0x") } ?? ""
+            return Int(line.components(separatedBy: "0x").last?.prefix(6) ?? "", radix: 16) ?? 0
+        }
+        let line = theme.components(separatedBy: "\n").first { $0.contains("static let aside = ") } ?? ""
+        let alpha = Double(line.components(separatedBy: "= ").last?.trimmingCharacters(in: .whitespaces) ?? "") ?? 0
+        func channel(_ value: Double) -> Double { let c = value / 255; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        func luminance(_ rgb: [Double]) -> Double { 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]) }
+        func rgb(_ value: Int) -> [Double] { [Double((value >> 16) & 0xFF), Double((value >> 8) & 0xFF), Double(value & 0xFF)] }
+        for (ink, paper) in [(hex("inkLight"), hex("light")), (hex("inkDark"), hex("dark"))] {
+            let text = zip(rgb(ink), rgb(paper)).map { alpha * $0 + (1 - alpha) * $1 }
+            let (a, b) = (luminance(text), luminance(rgb(paper)))
+            XCTAssertGreaterThanOrEqual((max(a, b) + 0.05) / (min(a, b) + 0.05), 4.5, "La frase que viene en la hendidura no se lee")
+        }
+        XCTAssertTrue(source("ReaderController.swift").contains("pages?.spine = !isScrolled && (pageBox?.columns ?? 1) >= 2"),
+                      "Sin pliegue no hay lomo: la sombra salía como mancha en la orilla (A34)")
+    }
+
     // MARK: R2-D1-B · Cerrado, la barra abajo
 
     func testBarsAlwaysBelow() {
@@ -125,5 +149,55 @@ final class RondaCincoDuoTests: XCTestCase {
         let body = bars.components(separatedBy: "\n    }\n").first ?? ""
         XCTAssertTrue(body.contains("toolbarVerticalBehavior(.disabled)"), "La columna de iOS al costado se apaga")
         XCTAssertFalse(body.contains("Duo."), "Ya no depende de una bandera: Fernando eligió la barra abajo")
+        XCTAssertTrue(source("LectoraApp.swift").contains("DuoBars.install()"),
+                      "Los avisos y hojas del sistema traían de vuelta la franja al costado (ronda 4, A3)")
+        let root = source("RootView.swift")
+        XCTAssertTrue(root.contains("window.isShort && window.fold == nil") && root.contains("axis: .horizontal"),
+                      "Cerrado y acostado, la barra pegada al pie y no la de iOS flotando (ronda 4, A4)")
+        XCTAssertTrue(source("DiaryScreen.swift").contains("func glued("), "Una fecha nunca se parte (ronda 4, A27)")
+        XCTAssertTrue(source("BookDetailScreen.swift").contains("footer: { action }"), "De pie, «Empezar a leer» siempre a la vista (A5)")
+    }
+
+    /// Una pieza que esconde copias para medir (fuera de la ventana o en cero) dice los renglones del
+    /// texto que se ve: si no, una fila alineada por renglón ponía el pasaje lejos (ronda 4, A26).
+    func testHiddenCopiesNeverSetTheBaseline() {
+        let all = DesignRulesTests.sources("App/Shared").map(\.text).joined(separator: "\n")
+        for layout in all.components(separatedBy: ": Layout {").dropFirst() {
+            let body = layout.components(separatedBy: "\n}\n").first ?? ""
+            let hides = body.contains("Size.offstage") || body.contains("proposal: .zero)")
+            XCTAssertTrue(!hides || body.contains("func explicitAlignment(of guide: VerticalAlignment"),
+                          "Layout que esconde una copia sin decir su renglón: \(body.prefix(120))")
+        }
+    }
+
+    /// En la lista de resultados, un capítulo no se llama como su primer resultado (ronda 4, A26).
+    func testChapterAndResultNeverShareAName() {
+        XCTAssertTrue(source("ReaderToolsSheet.swift").contains("var id: String { \"capítulo \\(results.first?.id ?? 0)\" }"))
+    }
+
+    /// «Aa» deja ver el libro: abre a lo más `peekSheetShare` de la ventana que la abrió (ronda 4, A15).
+    func testLetterSheetLeavesTheBookInSight() {
+        XCTAssertTrue(source("Layout.swift").contains(".environment(\\.openerHeight, window.size.height)"))
+        let sheet = source("ReaderAppearance.swift")
+        XCTAssertTrue(sheet.contains("openerHeight * Theme.Window.peekSheetShare"))
+        XCTAssertTrue(sheet.contains("tall ? [target, .large] : [target]"), "Más alta que su tope se puede subir")
+    }
+
+    /// El libro usa el aire de los lados de ahora, no el más grande que vio: con el Duo cerrado se quedaba
+    /// con la franja de la hora que ya no estaba y la columna medía 250 de 466 pt (ronda 4, A10).
+    func testBookUsesTodaysSides() {
+        let reader = source("ReaderView.swift")
+        XCTAssertTrue(reader.contains("safeLeading: window.leading, safeTrailing: window.trailing"))
+        XCTAssertFalse(reader.contains("SideReserve"), "Sin memoria del aire que ya no está")
+        let layout = source("Layout.swift")
+        XCTAssertEqual(layout.components(separatedBy: ".trimsDeadBottom()\n").count - 1, 2,
+                       "La raíz de cada ventana y cada hoja recuperan el pie que el sistema deja vacío (ronda 4, A4 y A8)")
+        XCTAssertTrue(layout.contains("window.safeAreaInsets.bottom - Theme.Window.homeBar"),
+                      "Solo lo que pasa de la raya de inicio: un iPhone de pie conserva sus 34")
+        let closed = ReaderSpread.make(window: window(466, 678), safeLeading: 0, safeTrailing: 0,
+                                       textMargin: 24, minColumn: 16 * 17, twoPages: true)
+        XCTAssertEqual(ReaderSpread.textColumn(width: 466, leading: closed.leading, trailing: closed.trailing,
+                                               pages: closed.pages, spine: closed.spine, textMargin: 24), 418,
+                       "Cerrado de pie, el renglón llega a su margen de cada lado")
     }
 }
