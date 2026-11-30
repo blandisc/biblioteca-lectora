@@ -270,14 +270,15 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("DiaryScreen.swift").contains("if !period.sessions.isEmpty {\n                WeekBars("))
     }
 
-    /// En una ventana baja, una pantalla empujada lleva su título en la barra junto al «atrás» (ronda 5,
-    /// A12) y Buscar con el campo al pie no repite «Buscar» arriba (ronda 5, A11).
+    /// El título de una pantalla va siempre en su renglón, en el margen de la lista: iOS no lo ponía junto
+    /// al «atrás» sino en un renglón grande propio, unos puntos antes (ronda 7, A24); sin título, la barra
+    /// no guarda su lugar (ronda 7, A7 y A13). Buscar con el campo al pie no repite «Buscar» arriba
+    /// (ronda 5, A11).
     func testShortScreensSpendNoRowOnTheTitle() {
-        let heading = DesignRulesTests.piece("ScreenHeading")
-        XCTAssertTrue(heading.contains("if headingInBar && window.usableHeight < Theme.Window.roomyHeight {"),
-                      "Acostado y con el Duo cerrado de pie (678): el mes del Diario dejaba hoy bajo las pestañas (A14)")
-        XCTAssertTrue(heading.contains(".toolbarTitleDisplayMode(.inlineLarge)"), "El título en la barra, a la izquierda como en toda pantalla (ronda 6, A21)")
-        XCTAssertTrue(source("Components.swift").contains("if bar { screen.environment(\\.headingInBar, title.isEmpty) }"))
+        XCTAssertTrue(DesignRulesTests.piece("ScreenHeading").contains("var body: some View { heading }"))
+        XCTAssertTrue(source("Components.swift").contains(".toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)"),
+                      "Una pantalla sin título no deja el hueco del título grande")
+        XCTAssertFalse(source("Layout.swift").contains("headingInBar"))
         XCTAssertTrue(source("SearchScreen.swift").contains("if !(window.isShort && fieldBelow) {"))
     }
 
@@ -466,7 +467,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(settings.contains(".settingsPages(closing: { dismiss() })"))
         XCTAssertTrue(settings.contains("CloseButton(label: \"Cerrar Ajustes\", style: .bar) { closing() }"))
         let components = source("Components.swift")
-        XCTAssertTrue(components.contains(".toolbarTitleDisplayMode(.inlineLarge)"))
+        XCTAssertTrue(components.contains(".toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)"))
         XCTAssertTrue(source("ReaderView.swift").contains("min(Self.systemTextScale, Theme.Reader.shortTextScale)") && !source("ReaderView.swift").contains("scale * Self.systemTextScale"),
                       "En una página baja, la letra del libro deja renglones que leer (B3)")
         XCTAssertTrue(source("WelcomeScreen.swift").contains("if part == .whole || (part == .question) == textWithTitle {"),
@@ -530,9 +531,9 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Lo de arriba se mide con su mitad visible, sin la franja (C1)")
         XCTAssertTrue(layout.contains(".safeAreaPadding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))"),
                       "Sin botones abajo, la franja no se llena de contenido (C4)")
-        XCTAssertTrue(layout.contains("inside.environment(\\.bridgeBelow, nil).environment(\\.headingInBar, false)"),
+        XCTAssertTrue(layout.contains("inside.environment(\\.bridgeBelow, nil)\n"),
                       "El panel en su página no hereda la franja (C6)")
-        XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, nil).environment(\\.headingInBar, false)\n            .environment(\\.panelHost, nil)"),
+        XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, nil)\n            .environment(\\.panelHost, nil)"),
                       "El panel subido a la raíz tampoco (C6)")
         XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, false)"))
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("(panel != nil && panelBelowClock)"),
@@ -545,5 +546,17 @@ final class RondaCincoDuoTests: XCTestCase {
                       "La ✕ de Ajustes baja con el «atrás» (C5)")
         XCTAssertFalse(source("MesaScreen.swift").contains("20 * 60"))
         XCTAssertFalse(source("Components.swift").contains("20 * 60"), "La sesión larga es `Reader.longSession` (C14)")
+    }
+    /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
+    /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
+    /// de cifra se parte en dos (A3, A12, A28, A32, A40).
+    func testRoundSevenClosedReadsTheSame() {
+        XCTAssertTrue(DesignRulesTests.piece("FoldRail").contains(".foregroundStyle(chosen ? Theme.accent : Theme.secondaryInk)"), "A3")
+        XCTAssertTrue(source("Layout.swift").contains("actions().tint(Theme.ink)"), "A12")
+        XCTAssertTrue(source("SearchScreen.swift").contains("CountLine(text: summary(found))"), "A40")
+        XCTAssertTrue(source("BookDetailScreen.swift").contains("SectionLabel(text: \"Ficha Nº \\(number)\")"), "A32")
+        for name in ["SessionSheet.swift", "BookDetailScreen.swift"] {
+            XCTAssertFalse(source(name).contains("label: \"palabras por minuto\""), "\(name): A28")
+        }
     }
 }

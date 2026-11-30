@@ -168,7 +168,7 @@ struct SessionSummarySheet: View {
             StatTrio(items: [
                 .init(value: ReadingFormat.words(session.words), label: "palabras"),
                 .init(value: ReadingFormat.duration(session.seconds(in: .immersed)), label: "inmersa"),
-                .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "palabras por minuto"),
+                .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
             ])
             // Del mismo ancho y en un renglón, o uno bajo otro. «Cerrar resumen» y no «Cerrar el resumen»: no
             // cabía en medio ancho y con la letra de siempre iban uno bajo otro (auditoría 4). Cerrar no hace
@@ -217,7 +217,7 @@ struct SessionDetail: View {
                 .init(value: ReadingFormat.words(session.words), label: "palabras"),
                 .init(value: live ? ReadingFormat.clock(session.elapsed) : ReadingFormat.duration(session.readingSeconds),
                       label: live ? "minutos" : "leyendo"),
-                .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "palabras por minuto"),
+                .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
             ])
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 SectionHeader(title: "Etapas") {

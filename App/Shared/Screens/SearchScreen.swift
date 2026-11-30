@@ -176,9 +176,8 @@ struct SearchScreen: View {
 
     private func results(_ found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(summary(found))
-                .font(.footnote)
-                .foregroundStyle(Theme.secondaryInk)
+            // El conteo como los de toda la app, en versalitas (ronda 7, A40).
+            CountLine(text: summary(found))
                 .padding(.top, Theme.Space.l)
             // Guardado una vez, ya no se ofrece otra vez: digo dónde quedó y te llevo a él (auditoría 8).
             if let shelf = SavedShelf.saved(term, in: model.library.shelves) {

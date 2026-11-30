@@ -50,7 +50,9 @@ struct BookDetailScreen: View {
             // Número de ficha, como el id de Calibre que da nombre a la carpeta; también acostado,
             // como de pie (ronda 3, A50).
             if let number = record?.calibreID {
-                SectionLabel(text: "Nº \(number)")
+                // «Ficha Nº 11»: solo «Nº 1» sobre «Fundación», libro 1, se leía como su lugar en la serie
+                // (ronda 7, A32).
+                SectionLabel(text: "Ficha Nº \(number)")
             }
             // Título y autor enteros también en una ventana baja (ronda 3, A51).
             WholeWordsText(live.title)
@@ -180,7 +182,7 @@ extension BookDetailScreen {
                 StatTrio(items: [
                     .init(value: ReadingFormat.duration(period.readingSeconds), label: "leído"),
                     .init(value: remaining.map { "~" + ReadingFormat.duration($0) } ?? "—", label: "te faltan"),
-                    .init(value: period.wordsPerMinute.map(String.init) ?? "—", label: "palabras por minuto"),
+                    .init(value: period.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
                 ])
                 StageBar(segments: sessions.flatMap(\.segments))
                 Text("\(period.immersedShare.percentText) del tiempo inmersa")

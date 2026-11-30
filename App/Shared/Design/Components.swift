@@ -106,7 +106,7 @@ extension View {
             .modifier(FoldBack(bar: bar, name: name ?? title))
             .modifier(BridgeGap())
         #if os(iOS)
-        if bar { screen.environment(\.headingInBar, title.isEmpty) } else { screen.toolbar(.hidden, for: .navigationBar) }
+        if bar { screen } else { screen.toolbar(.hidden, for: .navigationBar) }
         #else
         screen
         #endif
@@ -129,9 +129,11 @@ extension View {
         if large {
             modifier(LargeSheetTitle(title: title))
         } else {
+            // Sin título, el renglón normal de la barra: con `inlineLarge` vacío iOS guardaba el lugar del
+            // título grande y la ficha y la nota empezaban 75 a 100 pt más abajo (ronda 7, A7 y A13).
             self
                 .navigationTitle(title)
-                .toolbarTitleDisplayMode(.inlineLarge)
+                .toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)
         }
         #else
         if title.isEmpty { self } else { self.navigationTitle(title) }
@@ -231,31 +233,10 @@ struct ScreenHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.windowLayout) private var window
-    @Environment(\.headingInBar) private var headingInBar
 
-    var body: some View {
-        #if os(iOS)
-        if headingInBar && window.usableHeight < Theme.Window.roomyHeight {
-            // En una ventana baja (acostado, el Duo cerrado de pie), una pantalla empujada lleva su nombre en
-            // la barra, junto al «atrás»: el «atrás» solo en su renglón y el título en otro se comían un
-            // tercio del alto; al elegir en Por revisar quedaba una sola fila a la vista y el mes del Diario
-            // dejaba hoy bajo las pestañas (ronda 5, A12 y A14). Sus acciones, a la derecha.
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                trailing
-                    .font(.icon)
-                    .foregroundStyle(Theme.ink)
-                    .buttonStyle(.plain)
-            }
-            .navigationTitle(title)
-            .toolbarTitleDisplayMode(.inlineLarge)
-        } else {
-            heading
-        }
-        #else
-        heading
-        #endif
-    }
+    // Siempre en su renglón, en el margen de la lista: en la barra, iOS no lo dejaba junto al «atrás»
+    // sino en un renglón grande propio, unos puntos antes que la lista (ronda 7, A24).
+    var body: some View { heading }
 
     @ViewBuilder
     private var heading: some View {
@@ -449,7 +430,9 @@ struct FoldRail<Value: Hashable>: View {
                     .fill(chosen ? Theme.accent : Color.clear)
                     .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
             }
-            .foregroundStyle(chosen ? Theme.ink : Theme.secondaryInk)
+            // La elegida en verde, ícono y nombre, como en la barra de iOS de pie: acostado iba en tinta y
+            // lo que dice «aquí estás» cambiaba al girar el teléfono (ronda 7, A3).
+            .foregroundStyle(chosen ? Theme.accent : Theme.secondaryInk)
             .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
             .frame(maxWidth: .infinity)
             .sizeTarget()

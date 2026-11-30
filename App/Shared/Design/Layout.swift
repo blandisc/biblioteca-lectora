@@ -17,9 +17,6 @@ extension EnvironmentValues {
     /// El alto de la ventana que abrió la hoja (`sheetWindow`): una hoja que deja ver lo de atrás
     /// («Aa» sobre el libro) no pasa de una parte de ella.
     @Entry var openerHeight: CGFloat = 0
-    /// Empujada con su barra (`pushedScreen` sin título propio): en una ventana baja, su `ScreenHeading`
-    /// sube a la barra junto al «atrás» en vez de ocupar otro renglón (ronda 5, A12).
-    @Entry var headingInBar = false
     /// Un panel arriba, bajo la hora y el wifi: su barra deja ese lugar libre (`.sheetActions`). En la
     /// mitad de abajo no hay hora (ronda 7, C7).
     @Entry var panelBelowClock = true
@@ -639,7 +636,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         AnyView(inside
             .environment(\.closePanel, PanelClose(action: close))
             .environment(\.inFoldDetail, false)
-            .environment(\.bridgeBelow, nil).environment(\.headingInBar, false)
+            .environment(\.bridgeBelow, nil)
             .environment(\.panelHost, nil)
             .modifier(CarriesEnvironment(carried: CarriedEnvironment(typeSize: typeSize, locale: locale))))
     }
@@ -653,15 +650,14 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
                 // Una hoja es otra ventana: sus avisos van en ella, no en la raíz de atrás (C3).
                 // Y su propia forma: sin el pliegue ni la mitad de quien la abrió (ronda 4, C1 y C3).
                 inside.duoBars().sheetWindow().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
-                    // Ni la franja bajo el pliegue ni el título en la barra de quien la abrió (ronda 6, C1).
-                    .environment(\.bridgeBelow, nil).environment(\.headingInBar, false)
+                    // Sin la franja bajo el pliegue de quien la abrió (ronda 6, C1).
+                    .environment(\.bridgeBelow, nil)
             }
             .overlay {
                 if isPresented && inPage && !lifts {
                     PanelPage(frame: frame, side: side, whole: false, closeLabel: closeLabel, paper: paper, close: close) {
-                        // Un panel es su propia página: ni la franja ni el título en la barra de quien lo
-                        // abrió (ronda 7, C6).
-                        inside.environment(\.bridgeBelow, nil).environment(\.headingInBar, false)
+                        // Un panel es su propia página: sin la franja de quien lo abrió (ronda 7, C6).
+                        inside.environment(\.bridgeBelow, nil)
                     }
                         .transition(.opacity)
                 }
@@ -1033,8 +1029,13 @@ private struct PageAlert<A: View, M: View>: ViewModifier {
         content
             // Al doblar, iOS cierra su aviso y dice «ya no está»: eso no cierra la pregunta, que pasa a
             // la página (C19).
-            .alert(title, isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } }),
-                   actions: actions, message: message)
+            // Sus botones en tinta, como toda acción: con el verde de la app, «Volver a mi biblioteca»
+            // parecía decir «aquí estás» (ronda 7, A12).
+            .alert(title, isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
+                actions().tint(Theme.ink)
+            } message: {
+                message()
+            }
             .modifier(PageCard(isPresented: Binding(get: { isPresented && inPage }, set: { if !$0, inPage { isPresented = false } }),
                                closesOutside: false) {
                 AlertCard(title: title, close: { isPresented = false }, actions: actions, message: message)

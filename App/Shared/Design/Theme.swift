@@ -166,8 +166,7 @@ enum Theme {
         static let shortHeight: CGFloat = 500
         /// Una ventana más baja que esto no tiene alto de sobra (el Duo cerrado de pie, 678; un iPhone
         /// chico de pie, como el SE de 667, también): con la letra más grande el libro lleva el pie
-        /// delgado (ronda 1), una pantalla empujada lleva su título en la barra (`ScreenHeading`, ronda 5,
-        /// A14) y el teclado se baja solo al terminar de buscar en el libro (ronda 5, A4).
+        /// delgado (ronda 1) y el teclado se baja solo al terminar de buscar en el libro (ronda 5, A4).
         static let roomyHeight: CGFloat = 700
         /// Lo que el sistema ocupa de un lado más que del otro para que sea una franja al costado
         /// (la hora y las pestañas del Duo cerrado, unos 84): las muescas de un iPhone acostado, iguales
