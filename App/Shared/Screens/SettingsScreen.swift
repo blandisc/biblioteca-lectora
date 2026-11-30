@@ -489,23 +489,6 @@ extension View {
     }
 }
 
-/// La ✕ de Ajustes junto al título; a medio abrir sobre la mesa baja a la franja bajo el pliegue,
-/// con el «atrás» de lo de arriba: arriba se ve, abajo se toca (R2-D7-B; ronda 7, C5).
-private struct SettingsClose: View {
-    let close: () -> Void
-    @Environment(\.bridgeBelow) private var bridgeBelow
-
-    var body: some View {
-        if bridgeBelow == nil {
-            CloseButton(label: "Cerrar Ajustes", style: .glass, action: close)
-        } else {
-            Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).toolbar {
-                ToolbarItem(placement: .bottomBar) { CloseButton(label: "Cerrar Ajustes", style: .bar, action: close) }
-            }
-        }
-    }
-}
-
 /// La ✕ de Ajustes en una página abierta a la derecha (Reglas, una conexión): a la orilla de su barra o,
 /// a medio abrir, en la franja bajo el pliegue (ronda 7, C5).
 private struct SettingsPageClose: ViewModifier {
@@ -523,3 +506,24 @@ private struct SettingsPageClose: ViewModifier {
     }
 }
 #endif
+
+/// La ✕ de Ajustes junto al título; a medio abrir sobre la mesa baja a la franja bajo el pliegue,
+/// con el «atrás» de lo de arriba: arriba se ve, abajo se toca (R2-D7-B; ronda 7, C5).
+private struct SettingsClose: View {
+    let close: () -> Void
+    @Environment(\.bridgeBelow) private var bridgeBelow
+
+    var body: some View {
+        #if os(iOS)
+        if bridgeBelow != nil {
+            Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).toolbar {
+                ToolbarItem(placement: .bottomBar) { CloseButton(label: "Cerrar Ajustes", style: .bar, action: close) }
+            }
+        } else {
+            CloseButton(label: "Cerrar Ajustes", style: .glass, action: close)
+        }
+        #else
+        CloseButton(label: "Cerrar Ajustes", style: .glass, action: close)
+        #endif
+    }
+}
