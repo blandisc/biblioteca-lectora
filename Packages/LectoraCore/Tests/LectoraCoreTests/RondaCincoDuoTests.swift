@@ -247,7 +247,9 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertNil(window(956, 669).sideBySide(of: CGRect(x: 0, y: 0, width: 956, height: 669), minPage: 280), "Con pliegue, su página")
         XCTAssertNil(window(500, 400).sideBySide(of: CGRect(x: 0, y: 0, width: 500, height: 400), minPage: 280), "Sin lugar para dos mitades, hoja")
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("if lowerHalf, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }"))
+        XCTAssertTrue(layout.contains("if lowerHalf || beside, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }"))
+        XCTAssertTrue(source("RootView.swift").contains(".sidePanel(item: $sessions.justFinished, beside: true)"),
+                      "El resumen de la sesión, junto a la Mesa: como hoja quedaba con 40 % vacío (A15)")
         XCTAssertTrue(layout.contains("?? window.sideBySide(of: frame, minPage: Theme.Window.minPage)"))
     }
 
@@ -271,10 +273,36 @@ final class RondaCincoDuoTests: XCTestCase {
     /// A12) y Buscar con el campo al pie no repite «Buscar» arriba (ronda 5, A11).
     func testShortScreensSpendNoRowOnTheTitle() {
         let heading = DesignRulesTests.piece("ScreenHeading")
-        XCTAssertTrue(heading.contains("if window.isShort && headingInBar {"))
+        XCTAssertTrue(heading.contains("if headingInBar && window.usableHeight < Theme.Window.slimFooterHeight {"),
+                      "Acostado y con el Duo cerrado de pie (678): el mes del Diario dejaba hoy bajo las pestañas (A14)")
         XCTAssertTrue(heading.contains(".navigationBarTitleDisplayMode(.inline)"))
         XCTAssertTrue(source("Components.swift").contains("if bar { screen.environment(\\.headingInBar, title.isEmpty) }"))
         XCTAssertTrue(source("SearchScreen.swift").contains("if !(window.isShort && fieldBelow) {"))
+    }
+
+    /// En continuo, el texto no corre detrás del pie: el papel sólido empieza antes del pie, que va
+    /// centrado en su margen (ronda 5, A13).
+    func testContinuousTextStopsAboveTheFooter() {
+        let theme = DesignRulesTests.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.text ?? ""
+        func value(_ name: String) -> Double? {
+            guard let range = theme.range(of: "static let \(name): CGFloat = ") else { return nil }
+            return Double(theme[range.upperBound...].prefix { "0123456789.".contains($0) })
+        }
+        let drop = value("folioFadeDrop") ?? .infinity, margin = value("pageMarginBottom") ?? 0
+        // El pie (un renglón y su raya, unos 30 pt) centrado en el margen: su orilla de arriba.
+        XCTAssertLessThan(drop, (margin - 30) / 2, "El sólido empieza debajo del primer renglón del pie")
+    }
+
+    /// La raya bajo una acción de formulario empieza donde las de las otras filas (ronda 5, A19).
+    func testFormButtonSeparatorStartsWithTheRows() {
+        XCTAssertTrue(DesignRulesTests.piece("FormButton").contains(".alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }"))
+    }
+
+    /// Las herramientas del libro: su título siempre a la izquierda y sin los círculos del lector
+    /// asomando tras la hoja (ronda 5, A18).
+    func testReaderToolsKeepOneTitleAndNoPeekingButtons() {
+        XCTAssertTrue(source("ReaderToolsSheet.swift").contains(".leadingBarTitle(controller.title ?? \"Libro\")"))
+        XCTAssertTrue(source("ReaderView.swift").contains(".onChange(of: showsAppearance || tools != nil)"))
     }
 
     /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).

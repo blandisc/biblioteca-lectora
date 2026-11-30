@@ -102,8 +102,9 @@ struct RootView: View {
                 showsWelcome = true
             }
             // Al cerrar el libro, el resumen de la sesión.
-            // En un pliego, en la página derecha, con la Mesa a la vista.
-            .sidePanel(item: $sessions.justFinished) { session in
+            // En un pliego, en la página derecha, con la Mesa a la vista; acostado sin pliegue, en la mitad
+            // derecha (como hoja iOS la abría a todo lo alto, con 40 % vacío: ronda 5, A15).
+            .sidePanel(item: $sessions.justFinished, beside: true) { session in
                 SessionSummarySheet(session: session).environmentObject(model)
             }
             .noticeAlert("No añadí todos tus libros", message: $model.importReport, back: "Ver mis libros")

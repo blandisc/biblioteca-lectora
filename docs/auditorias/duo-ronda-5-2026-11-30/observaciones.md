@@ -59,3 +59,22 @@ A20 Baja · Ajustes de pie: la tarjetita «ESTA SESIÓN» del dibujo cortada.
 A21 Baja · Biblioteca lista: el índice A–Z pisa las rayas y corre la orilla derecha respecto a portadas.
 A22 Baja · El texto de abajo se transparenta en la barra de pestañas.
 A23 Baja · Editar datos acostado: la tarjeta de portada con ~350 pt vacíos a la derecha.
+
+### Qué se hizo con A
+
+- A1: ya lo resolvió C3 (la barra de pestañas se esconde mientras escribes); se vuelve a ver en la ronda 6.
+- A2: cada controlador que aparece pide la franja de la hora apagada en su propia clase (`DuoBars`): la hoja de SwiftUI decía «automático» aunque su contenido llevara `.duoBars()`.
+- A3: el título de la ficha tiene tope de `Size.shortTitleLines` renglones en una ventana baja.
+- A4: el teclado de buscar en el libro baja solo al terminar en una ventana baja (`Window.keyboardRoomHeight`) y solo sube al abrir si no hay nada buscado.
+- A5: rótulos, filtros, menús de orden y el encabezado de la Mesa crecen hasta `Letter.headerLargest`; con letra AX la Mesa pone el título y su botón antes que la portada.
+- A6: «Aa» abre a lo más la mitad de la ventana (`Window.peekSheetShare` 0,5) y, acostado sin pliegue, va en la mitad derecha junto al libro (`sideBySide`).
+- A7: la acción de una pantalla va en `ScreenAction`: con el Duo cerrado de pie, junto al «atrás» (`clockInBar`).
+- A8, A9: en la bienvenida, volver y el paso van en un renglón, y la raya del pie de una página junto a otra empieza en su columna.
+- A10: una semana sin lectura lo dice en un renglón, sin barras vacías (Mesa y Diario).
+- A11: Buscar con el campo al pie en una ventana baja no repite «Buscar» arriba.
+- A12, A14: en una ventana más baja que `Window.slimFooterHeight`, una pantalla empujada lleva su título en la barra junto al «atrás».
+- A13: en continuo, el papel sólido empieza antes del pie (`Reader.folioFadeDrop` 8).
+- A15: el resumen de la sesión, acostado sin pliegue, va en la mitad derecha junto a la Mesa.
+- A18: las herramientas del libro llevan su título a la izquierda (`.leadingBarTitle`) y el lector esconde sus círculos mientras están abiertas.
+- A19: la raya de la fila de `FormButton` empieza donde las demás.
+- A16, A17, A20, A21, A22, A23: se revisan en las capturas de la ronda 6 con todo lo anterior.

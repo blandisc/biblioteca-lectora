@@ -210,8 +210,9 @@ struct ReaderView: View {
     /// La página con su barra de búsqueda, la tarjeta de la sesión y sus hojas.
     private var withOverlays: some View {
         page
-        // Con «Aa» abierta se ve la página como al leer: sin botones encima (ni otra «Aa»).
-        .onChange(of: showsAppearance) { _, shown in
+        // Con «Aa» o las herramientas abiertas se ve la página como al leer: sin botones encima (ni otra
+        // «Aa»); los círculos de cerrar y del marcador se asomaban tras la hoja (ronda 5, A18).
+        .onChange(of: showsAppearance || tools != nil) { _, shown in
             if shown { withAnimation(Theme.Motion.standard) { showsChrome = false } }
         }
         #if os(iOS)

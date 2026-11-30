@@ -57,7 +57,7 @@ extension RondaTresLectorTests {
         XCTAssertTrue(welcome.contains("TextAction(title: Self.skipTitle)"), "«Ir a la biblioteca» en tinta, siempre en el mismo lugar")
         XCTAssertFalse(welcome.contains(".sheetActions("), "Sin cápsulas de la barra: cambiaban de lugar y no seguían el margen")
         let spread = source("Layout.swift")
-        XCTAssertTrue(spread.contains("struct SpreadFooter") && spread.contains("safeAreaInset(edge: .bottom, spacing: 0) { BottomBar { footer } }"))
+        XCTAssertTrue(spread.contains("struct SpreadFooter") && spread.contains("safeAreaInset(edge: .bottom, spacing: 0) { BottomBar(inPage: inPage) { footer } }"))
         let option = DesignRulesTests.sources("App/Shared/Design").first { $0.path.hasSuffix("Components.swift") }?.text ?? ""
         let row = option.components(separatedBy: "struct OptionRow").dropFirst().first?.components(separatedBy: "\n}\n").first ?? ""
         XCTAssertFalse(row.contains("WordTailText"), "Una tarjeta de la bienvenida dice todo lo suyo, sin «…»")

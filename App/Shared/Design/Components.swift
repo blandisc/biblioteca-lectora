@@ -97,6 +97,29 @@ extension View {
         #endif
     }
 
+    /// Título de una hoja con un botón de texto a la derecha («Volver al libro»): siempre a la izquierda.
+    /// Con el título de iOS iba al centro acostado y a la izquierda de pie, donde no cabía centrado
+    /// (ronda 5, A18).
+    @ViewBuilder
+    func leadingBarTitle(_ title: String) -> some View {
+        #if os(iOS)
+        self
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Text(title).font(.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                }
+                // El título del sistema se aparta: el de la izquierda dice lo mismo.
+                ToolbarItem(placement: .principal) {
+                    Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).accessibilityHidden(true)
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        #else
+        navigationTitle(title)
+        #endif
+    }
+
     /// Título pequeño, centrado en la barra (pantallas empujadas, hojas y formularios).
     /// En la Mac, sin título no se pone uno vacío: el de `ScreenHeading` ya va en la barra (MX-B).
     func inlineTitle(_ title: String) -> some View { barTitle(title, large: false) }
@@ -223,10 +246,11 @@ struct ScreenHeading<Trailing: View>: View {
 
     var body: some View {
         #if os(iOS)
-        if window.isShort && headingInBar {
-            // En una ventana baja, una pantalla empujada lleva su nombre en la barra, junto al «atrás»: el
-            // «atrás» solo en su renglón y el título en otro se comían un tercio del alto y al elegir en
-            // Por revisar quedaba una sola fila a la vista (ronda 5, A12). Sus acciones, a la derecha.
+        if headingInBar && window.usableHeight < Theme.Window.slimFooterHeight {
+            // En una ventana baja (acostado, el Duo cerrado de pie), una pantalla empujada lleva su nombre en
+            // la barra, junto al «atrás»: el «atrás» solo en su renglón y el título en otro se comían un
+            // tercio del alto; al elegir en Por revisar quedaba una sola fila a la vista y el mes del Diario
+            // dejaba hoy bajo las pestañas (ronda 5, A12 y A14). Sus acciones, a la derecha.
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
                 trailing
@@ -1826,6 +1850,11 @@ struct FormButton<Label: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        // La raya de abajo empieza donde las de las otras filas, no después del dibujo: iOS la alineaba
+        // con el texto y quedaba una raya suelta con otra sangría (ronda 5, A19).
+        #if os(iOS)
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        #endif
     }
 }
 

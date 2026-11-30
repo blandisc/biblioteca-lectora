@@ -165,7 +165,8 @@ enum Theme {
         /// acostado: 466): encabezado de un renglón, el pie del libro delgado, portadas por alto.
         static let shortHeight: CGFloat = 500
         /// Con la letra más grande, una ventana más baja que esto (el Duo cerrado de pie) también lleva el
-        /// pie delgado del libro: la tarjeta tapaba un tercio de la página (ronda 1).
+        /// pie delgado del libro: la tarjeta tapaba un tercio de la página (ronda 1). Y una pantalla
+        /// empujada lleva su título en la barra, junto al «atrás» (`ScreenHeading`, ronda 5, A14).
         static let slimFooterHeight: CGFloat = 700
         /// Lo que el sistema ocupa de un lado más que del otro para que sea una franja al costado
         /// (la hora y las pestañas del Duo cerrado, unos 84): las muescas de un iPhone acostado, iguales
@@ -712,8 +713,11 @@ enum Theme {
         static let folioFade: CGFloat = 56
         static let folioFadeSteps = 6
         /// En continuo, cuánto más abajo empieza el desvanecido del pie: el papel sólido
-        /// llega justo arriba del pie y deja más texto a la vista (25 nov 2026).
-        static let folioFadeDrop: CGFloat = 24
+        /// llega justo arriba del pie y deja más texto a la vista (25 nov 2026). Con 24 el sólido
+        /// empezaba debajo del primer renglón del pie y el texto corría detrás de «2 min para
+        /// terminar el capítulo» (ronda 5, A13): el pie va centrado en `pageMarginBottom` (64), así que
+        /// el sólido tiene que empezar antes de su mitad menos el alto del pie.
+        static let folioFadeDrop: CGFloat = 8
         /// En continuo el texto corre hasta la orilla de la pantalla y se desvanece
         /// desde ahí hasta esto por debajo de la orilla segura (la isla).
         static let topFade: CGFloat = 24

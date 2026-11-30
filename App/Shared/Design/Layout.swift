@@ -551,6 +551,10 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// a la vista (las herramientas del libro, D4-B: como hoja tapaban tres cuartos de la página). En una
     /// ventana baja sin pliegue, en la mitad derecha junto al libro (`sideBySide`, ronda 5, A6).
     var lowerHalf = false
+    /// En una ventana baja sin pliegue, en la mitad derecha junto a lo que lo abrió (`sideBySide`): ahí
+    /// iOS abre toda hoja casi a todo lo alto y el resumen de la sesión quedaba con 40 % vacío (ronda 5,
+    /// A15). Lo que va en la mitad de abajo (`lowerHalf`) también.
+    var beside = false
     /// El papel del panel cuando no es el de la app («Aa» en Noche o Negro): como hoja lo pone la hoja
     /// (`presentationBackground`); en una página, el panel.
     var paper: PanelPaper? = nil
@@ -580,7 +584,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     private var inPage: Bool {
         #if os(iOS)
         // Las herramientas del libro, en una ventana baja sin pliegue: junto al libro, no como hoja (A6).
-        if lowerHalf, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }
+        if lowerHalf || beside, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }
         guard !Duo.toolsAsSheets, let fold = window.fold else { return false }
         return fold.axis == .vertical || (lowerHalf && !Duo.toolsTallSheet)
         #else
@@ -893,13 +897,14 @@ private struct SidePanelItem<Item: Identifiable, Panel: View>: ViewModifier {
     @Binding var item: Item?
     let side: WindowLayout.Side
     var lowerHalf = false
+    var beside = false
     var paper: PanelPaper? = nil
     @ViewBuilder let panel: (Item) -> Panel
     @State private var shown: Item?
 
     func body(content: Content) -> some View {
         content.modifier(SidePanelModifier(isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }),
-                                           side: side, closeLabel: nil, lowerHalf: lowerHalf, paper: paper) {
+                                           side: side, closeLabel: nil, lowerHalf: lowerHalf, beside: beside, paper: paper) {
             if let current = item ?? shown { panel(current) }
         })
         // Lo último que se enseñó, mientras el panel se va.
@@ -922,9 +927,9 @@ extension View {
     }
 
     func sidePanel<Item: Identifiable>(item: Binding<Item?>, side: WindowLayout.Side = .trailing, lowerHalf: Bool = false,
-                                       paper: PanelPaper? = nil,
+                                       beside: Bool = false, paper: PanelPaper? = nil,
                                        @ViewBuilder content: @escaping (Item) -> some View) -> some View {
-        modifier(SidePanelItem(item: item, side: side, lowerHalf: lowerHalf, paper: paper, panel: content))
+        modifier(SidePanelItem(item: item, side: side, lowerHalf: lowerHalf, beside: beside, paper: paper, panel: content))
     }
 }
 
