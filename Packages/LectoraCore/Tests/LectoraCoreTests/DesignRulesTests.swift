@@ -125,10 +125,39 @@ final class DesignRulesTests: XCTestCase {
     /// 19 nov 2026: había 35 medidas armadas a mano sumando tokens («s + xxs», «xl + xs»)
     /// que daban valores fuera de la escala y distintos para lo mismo. Si hace falta
     /// otra medida, se nombra en `Theme` (como `rowY` o `inline`); nunca se suma.
+    ///
+    /// 29 nov 2026: la guardia solo miraba el token a la izquierda y cuatro grupos, y se le escapaban
+    /// `2 * Theme.Window.minPage`, `line + 2 * Theme.Space.gutter` y `2 * Theme.Reader.textMargin`.
+    /// Ahora mira el token a cualquier lado del operador, en todos los grupos de `Theme`.
     func testNoArithmeticBetweenTokens() {
         let files = Self.sources("App").filter { !$0.path.hasSuffix("Design/Theme.swift") }
-        check(hits(#"Theme\.(Space|Size|Radius|Reader)\.\w+\s*[-+/*]\s*(Theme\.|\d|CGFloat\()"#, in: files),
+        let token = #"\bTheme\.[A-Z]\w*\.\w+"#, number = #"(?<![\w.])\d+(\.\d+)?\b"#
+        check(hits("\(token)\\s*[-+/*]\\s*(Theme\\.|\\d|CGFloat\\()|(\(number)|\(token))\\s*[-+/*]\\s*\(token)", in: files),
               "Medida sumada a mano: nómbrala en Theme y úsala")
+        // El lomo (`Space.fold`) es el margen de pantalla de cada página junto al pliegue: si cambia
+        // uno sin el otro, el texto pisa el lomo o se aparta de más.
+        let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.text ?? ""
+        func value(_ name: String) -> Double? {
+            guard let line = theme.components(separatedBy: "\n").first(where: { $0.contains("static let \(name): CGFloat = ") }) else { return nil }
+            return Double(line.components(separatedBy: "= ").last?.trimmingCharacters(in: .whitespaces) ?? "")
+        }
+        if let fold = value("fold"), let gutter = value("gutter") {
+            XCTAssertEqual(fold, 2 * gutter, "Space.fold no es el margen de pantalla de las dos páginas")
+        } else {
+            XCTFail("No encontré Space.fold ni Space.gutter en Theme.swift")
+        }
+        // El libro usa ese mismo lomo (no dos márgenes por casualidad), y lo que se acomoda junto al
+        // pliegue lo dice con su nombre (`spineHalf`, `spineClearance`), no con `fold.width / 2`.
+        let reader = Self.ui.filter { $0.path.contains("/Reader/") || $0.path.hasSuffix("Design/Layout.swift") }
+        var spine = hits(#"fold\.width / 2|2 \* Theme\.Reader\.textMargin"#, in: reader)
+        if !(reader.first { $0.path.hasSuffix("ReaderController.swift") }?.text.contains("pageGap: \\(Int(box.spine))") ?? false) {
+            spine.append("ReaderController: el lomo del libro no es el del pliegue")
+        }
+        if !(reader.first { $0.path.hasSuffix("ReaderView.swift") }?.text.contains("func onToolsPage(_ page: ToolsPage?)") ?? false)
+            || !(reader.first { $0.path.hasSuffix("ReaderView.swift") }?.text.contains("clearance = window.spineClearance(inset: inset)") ?? false) {
+            spine.append("ReaderView: lo del lector junto al pliegue no deja su mitad del lomo (Space.fold / 2)")
+        }
+        check(spine, "El lomo se arma a mano: usa Space.fold, spineHalf o spineClearance")
     }
 
     /// 19 nov 2026: en la Biblioteca el «+» verde iba al final y en el Cuaderno antes
@@ -973,9 +1002,26 @@ final class DesignRulesTests: XCTestCase {
         let form = recipes.components(separatedBy: "func formScreen(").dropFirst().first?.components(separatedBy: "\n    }").first ?? ""
         if !form.contains(".readingColumn()") { duo.append("formScreen: no se queda en el renglón cómodo") }
         if !layout.contains("widthBeforeFold(") { duo.append("ReadingColumn: el renglón cruza el pliegue") }
-        let wide = hits(#"\.screenContent\(wide: true\)"#, in: Self.ui)
+        //     A todo lo ancho solo junto a una cuadrícula de portadas (`CoverGrid`): la Mesa vacía iba a
+        //     todo lo ancho y su aviso cruzaba el pliegue (29 nov 2026). Se mira lo que envuelve cada
+        //     `wide: true` (desde su `ScrollView`) y cada `Spread(measured: false)`.
+        for file in Self.screens {
+            for (index, line) in file.lines.enumerated() where line.contains("screenContent(wide: true)") || line.contains("Spread(measured: false)") {
+                let block: ArraySlice<String>
+                if line.contains("Spread(") {
+                    block = file.lines[index...].prefix(60)
+                } else {
+                    let start = file.lines[..<index].lastIndex { $0.contains("ScrollView {") } ?? index
+                    block = file.lines[start...index]
+                }
+                if !block.contains(where: { $0.contains("CoverGrid") || $0.contains("grid(") || $0.contains("beside") }) {
+                    duo.append("\(file.path):\(index + 1): a todo lo ancho sin portadas; usa .screenContent()")
+                }
+            }
+        }
+        duo += hits(#"\.screenContent\(wide: true\)"#, in: Self.ui)
             .filter { hit in !["MesaScreen.swift", "LibraryScreen.swift", "Design/Layout.swift"].contains { hit.hasPrefix("App/Shared/") && hit.contains($0) } }
-        duo += wide.map { "\($0) — a todo lo ancho solo Mesa, Biblioteca y las páginas de un pliego" }
+            .map { "\($0) — a todo lo ancho solo Mesa, Biblioteca y las páginas de un pliego" }
         //     La cuadrícula pone las columnas que quepan por ancho y por alto (`CoverColumns`): en una
         //     ventana baja se ve un libro entero, no tres portadas enormes.
         if !recipes.contains("Theme.Size.gridColumns(fitting: width, height: window.size.height") {
@@ -1009,7 +1055,7 @@ final class DesignRulesTests: XCTestCase {
         //     bienvenida, la gráfica y sus libros en el Diario; así, acostado se ve el botón y con el Duo
         //     abierto ninguna página queda vacía.
         for name in ["WelcomeScreen", "DiaryScreen", "MesaScreen", "BookDetailScreen"]
-        where !(Self.screens.first { $0.path.hasSuffix("\(name).swift") }?.text.contains("Spread(") ?? false) {
+        where !(Self.screens.first { $0.path.hasSuffix("\(name).swift") }.map { $0.text.contains("Spread(") || $0.text.contains("Spread {") } ?? false) {
             duo.append("\(name): una sola columna; va en dos partes con Spread")
         }
         //     Con la letra más grande, muchos filtros van en un menú: la fila partida tapaba los libros.
@@ -1018,18 +1064,26 @@ final class DesignRulesTests: XCTestCase {
         }
         //     Ninguna hoja del iPhone se abre al centro, encima del pliegue: toda va con `.sidePanel`,
         //     que con el Duo abierto la pone en una página (ronda 1: Traer de Calibre, «A una nota» y las
-        //     de Por revisar salían sobre el lomo). Fuera: la Mac y el diccionario del sistema.
-        for file in Self.ui where !file.path.contains("/Mac/") && !file.path.hasSuffix("Design/Layout.swift")
-            && !file.path.hasSuffix("LookupCard.swift") {
+        //     de Por revisar salían sobre el lomo). Tampoco el diccionario de «Consultar» (29 nov 2026).
+        //     Lo mismo un aviso, una pregunta o un globo: con el Duo abierto y acostado caían sobre el
+        //     pliegue; van con `.pageAlert` (`.question`, `.errorAlert`, `.noticeAlert`) o `.pagePopover`,
+        //     que los ponen en la página de quien los abre. Fuera: la Mac.
+        let centered = try! NSRegularExpression(pattern: #"(?<![\w])(sheet|alert|confirmationDialog|popover)\("#)
+        for file in Self.ui where !file.path.contains("/Mac/") && !file.path.hasSuffix("Design/Layout.swift") {
             var macOnly = false
             for (index, line) in file.lines.enumerated() {
                 let code = line.trimmingCharacters(in: .whitespaces)
                 if code.hasPrefix("#if os(macOS)") || code.hasPrefix("#else") { macOnly = code.hasPrefix("#if os(macOS)") || (code.hasPrefix("#else") && !macOnly) }
                 if code.hasPrefix("#endif") { macOnly = false }
-                if !macOnly, !code.hasPrefix("//"), code.contains(".sheet(") {
-                    duo.append("\(file.path):\(index + 1): hoja de iOS al centro; usa .sidePanel")
-                }
+                guard !macOnly, !code.hasPrefix("//"), !code.hasPrefix("///"),
+                      let match = centered.firstMatch(in: code, range: NSRange(code.startIndex..., in: code)),
+                      let kind = Range(match.range(at: 1), in: code) else { continue }
+                let fix = code[kind] == "sheet" ? ".sidePanel" : code[kind] == "popover" ? ".pagePopover" : ".pageAlert o .question"
+                duo.append("\(file.path):\(index + 1): \(code[kind]) de iOS al centro, sobre el pliegue; usa \(fix)")
             }
+        }
+        if !layout.contains("window.page(holding: frame") || !layout.contains("struct AlertCard") {
+            duo.append("pageAlert: el aviso no va en la página de quien lo abre")
         }
         //     En el lector, la lectura guiada sigue la página del renglón (con dos páginas, la otra en
         //     penumbra) y la serie de la ficha no deja un «·» colgando al partirse.
@@ -1077,6 +1131,55 @@ final class DesignRulesTests: XCTestCase {
         //     no lo empuja hacia abajo («ESTA SEMANA» caía 13 pt bajo «GABINETE»).
         if !(pieces.first { $0.name == "SectionHeader" }?.body.contains(".overlay(alignment: .trailing)") ?? false) {
             duo.append("SectionHeader: su acción lo hace más alto y el rótulo baja respecto a la otra página")
+        }
+        //     Auditoría del Duo (29 nov 2026): doblar o desdoblar no te cambia nada. Lo que escribes
+        //     sigue escrito (la nota abierta vive en `NotesStore`, no en la pantalla: al doblar se
+        //     guardaba dos veces; las hojas guardan lo suyo en `PanelDraft`, fuera de la hoja) y la
+        //     lista sigue donde ibas (`keepsScroll`), con el cambio animado.
+        let source = { (name: String) in Self.ui.first { $0.path.hasSuffix(name) }?.text ?? "" }
+        if !source("NoteScreen.swift").contains("notes.openNote(ref.token)") { duo.append("NoteScreen: la nota a medias vive en la pantalla y se duplica al doblar") }
+        for sheet in ["MetadataEditorView.swift", "NoteLinkSheet.swift", "ReaderToolsSheet.swift"] where !source(sheet).contains(".keepsDraft(") {
+            duo.append("\(sheet): lo que escribes se pierde al doblar; usa .keepsDraft")
+        }
+        for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift", "SettingsScreen.swift"] where !source(screen).contains(".keepsScroll(") {
+            duo.append("\(screen): al doblar la lista vuelve arriba; usa .keepsScroll()")
+        }
+        if !layout.contains("Theme.Motion.standard, value: split") || !layout.contains("Theme.Motion.standard, value: arrangement") {
+            duo.append("Spread/FoldSplit: el cambio al doblar salta sin animar")
+        }
+        //     Lo que sube a la raíz (`PanelHost`) se queda a la vista si la pantalla vuelve a aparecer,
+        //     lleva el ambiente de quien lo abrió y se actualiza (antes iba con el de la raíz y congelado).
+        if !layout.contains("environment(\\.self, environment)") || !layout.contains("struct PanelFeed") || !layout.contains("if isPresented && inPage && lifts && !lifted { lift() }") {
+            duo.append("sidePanel: lo que sube a la raíz pierde su ambiente, se congela o se cierra solo")
+        }
+        //     Un panel es modal para VoiceOver, toma el foco y se cierra con el gesto de escape; el velo
+        //     es la sombra (`Theme.shade`), no tinta; las hojas del libro conservan su papel y se desplazan.
+        if !layout.contains(".accessibilityAddTraits(.isModal)") || !layout.contains(".accessibilityAction(.escape, close)") {
+            duo.append("PanelPage: VoiceOver lee lo de atrás y el escape no lo cierra")
+        }
+        if !layout.contains("Theme.shade.opacity(Theme.Emphasis.panelShade)") || layout.contains("ink.opacity(Theme.Emphasis.panelShade)") {
+            duo.append("El velo de la otra página no es Theme.shade")
+        }
+        if !layout.contains("paper?.color ?? Theme.paper") || !source("ReaderAppearance.swift").contains("ScrollView { content }") {
+            duo.append("«Aa» en una página: pierde el papel del libro o no se desplaza")
+        }
+        //     La página derecha de lista | detalle: lo que se abre de cortesía se quita al dejar el
+        //     pliegue; su raíz no trae «atrás» y el «atrás» dice a dónde vuelve; los títulos de las dos
+        //     páginas a la misma altura (la lista lleva barra en el pliego, como la derecha).
+        if !layout.contains("path.removeLast(courtesy)") { duo.append("FoldSplit: lo abierto de cortesía se queda en la pila del iPhone") }
+        if !layout.contains("trail == nil || place > 1") || !layout.contains("Volver a «") {
+            duo.append("FoldBack: «atrás» en la raíz de la página derecha o sin decir a dónde")
+        }
+        if !recipes.contains("inFoldList ? .visible : .hidden") { duo.append("ScreenBar: la lista y la ficha no empiezan a la misma altura") }
+        //     Lo que ocupa la ventana entera (Ajustes en su pliego) se cierra arriba a la derecha de la ventana.
+        if !source("SettingsScreen.swift").contains(".overlay(alignment: .topTrailing)") {
+            duo.append("SettingsScreen: la ✕ queda a media hoja, junto al pliegue")
+        }
+        //     El índice A–Z no cae en el lomo; la hendidura usa la misma cuenta de página que el libro.
+        if !source("LibraryScreen.swift").contains("Theme.Space.letterIndexRows(beside: indexEdge)") { duo.append("LibraryScreen: el índice A–Z cae en el lomo") }
+        let slit = source("SlitScreen.swift")
+        if !slit.contains("@Environment(\\.windowLayout)") || !slit.contains("page(.leading, even: true)") || !slit.contains("window.halves(") {
+            duo.append("SlitScreen: mide su página a su manera, no con WindowLayout")
         }
         check(duo, "No cabe en el iPhone Duo (cerrado o abierto)")
 
@@ -1362,17 +1465,18 @@ final class DesignRulesTests: XCTestCase {
     /// Regla 7: un aviso dice qué pasó en primera persona («No pude abrir el libro») y su botón
     /// a dónde vuelves. Antes había «Aviso», «Nota», «Importación» y once «No se pudo».
     func testNoticesSayWhatHappened() {
-        let app = Self.ui.filter { !$0.path.hasSuffix("Design/Components.swift") }
-        // Un aviso de un botón sale de .errorAlert o .noticeAlert; .alert a mano solo si pide escribir.
+        // Layout.swift arma `.pageAlert` (en el Duo, el aviso va en la página de quien pregunta).
+        let app = Self.ui.filter { !$0.path.hasSuffix("Design/Components.swift") && !$0.path.hasSuffix("Design/Layout.swift") }
+        // Un aviso de un botón sale de .errorAlert o .noticeAlert; .pageAlert a mano solo si pide escribir.
         var handMade: [String] = []
         for file in app {
-            for (index, line) in file.lines.enumerated() where line.contains(".alert(") {
+            for (index, line) in file.lines.enumerated() where line.contains(".alert(") || line.contains(".pageAlert(") {
                 let next = file.lines[index..<min(index + 6, file.lines.count)].joined()
                 if !next.contains("TextField") { handMade.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))") }
             }
         }
         check(handMade, "Aviso armado a mano: usa .errorAlert o .noticeAlert")
-        let titles = hits(#"(errorAlert|noticeAlert|\.alert|\.question|confirmationDialog)\("(Aviso|Nota|Error|Atención|Importación|[^" ]+|[^" ]+ [^" ]+)""#, in: Self.ui)
+        let titles = hits(#"(errorAlert|noticeAlert|\.alert|\.pageAlert|\.question|confirmationDialog)\("(Aviso|Nota|Error|Atención|Importación|[^" ]+|[^" ]+ [^" ]+)""#, in: Self.ui)
         check(titles, "Aviso cuyo título no dice qué pasó (tres palabras o más, nunca «Aviso» ni «Nota»)")
         // Auditoría de medios (27 nov 2026): «Se borra el archivo», «Se borra la llave», «Se copian
         // tus libros» seguían impersonales. Lo que hago lo digo yo: «Borro», «Copio», «La guardo».
@@ -1469,10 +1573,10 @@ final class DesignRulesTests: XCTestCase {
         // botón para quedarse, y iOS ponía su «Cancelar». Toda pregunta lleva el suyo, con
         // `role: .cancel` y diciendo qué conservas («Conservar la nota», «Seguir conectado»).
         var noStay: [String] = []
-        for file in Self.ui {
-            for (index, line) in file.lines.enumerated() where line.contains(".question(") || line.contains(".alert(") {
+        for file in Self.ui where !file.path.hasSuffix("Design/Layout.swift") {
+            for (index, line) in file.lines.enumerated() where line.contains(".question(") || line.contains(".alert(") || line.contains(".pageAlert(") {
                 let rest = file.lines[(index + 1)...].prefix(14)
-                let block = rest.prefix { !$0.contains("} message:") && !$0.contains(".question(") && !$0.contains(".alert(") }
+                let block = rest.prefix { !$0.contains("} message:") && !$0.contains(".question(") && !$0.contains(".alert(") && !$0.contains(".pageAlert(") }
                 if !block.joined().contains("role: .cancel") {
                     noStay.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces).prefix(100))")
                 }
