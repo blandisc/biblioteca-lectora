@@ -420,13 +420,22 @@ struct SectionLabel: View {
     var tone: Color = Theme.secondaryInk
 
     var body: some View {
-        Text(text.uppercased())
+        Text(lettered)
             .font(.sectionLabel)
             .spaced(Theme.Tracking.sectionLabel, text)
             .foregroundStyle(tone)
             // Un título largo (o la letra más grande) no se vuelve una columna de versalitas.
             .lineLimit(Theme.Size.labelLines)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Las letras en romanas y las cifras en la letra de la interfaz: en Cinzel «Nº 1» se leía «Nº I».
+    private var lettered: AttributedString {
+        FigureRuns.split(text.uppercased()).reduce(into: AttributedString()) { whole, run in
+            var part = AttributedString(run.text)
+            if run.isFigure { part.font = .sectionFigures }
+            whole += part
+        }
     }
 }
 
@@ -3428,7 +3437,9 @@ struct StatTrio: View {
         // Con la letra más grande, una cifra bajo otra: en un tercio de pantalla «6,5 mil» se
         // cortaba en «6,5…» y «PALABRAS» se partía a media palabra (auditoría 2).
         let stacked = typeSize.isAccessibilitySize
-        AdaptiveStack(rowAlignment: .top, spacing: stacked ? Theme.Space.l : 0) {
+        // Lado a lado, cada cifra con su aire: sin él «PALABRAS/MIN» tocaba la orilla y las cifras se
+        // juntaban (ronda 3, A49).
+        AdaptiveStack(rowAlignment: .top, spacing: stacked ? Theme.Space.l : Theme.Space.s) {
             ForEach(items) { item in
                 VStack(alignment: stacked ? .leading : .center, spacing: Theme.Space.xs) {
                     Text(item.value)

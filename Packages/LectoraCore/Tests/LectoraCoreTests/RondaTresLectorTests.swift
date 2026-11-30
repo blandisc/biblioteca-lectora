@@ -64,3 +64,33 @@ extension RondaTresLectorTests {
         XCTAssertFalse(row.contains("WordTailText"), "Una tarjeta de la bienvenida dice todo lo suyo, sin «…»")
     }
 }
+
+extension RondaTresLectorTests {
+    // MARK: A50 · Las cifras de un rótulo romano se leen como cifras
+
+    func testRomanLabelsKeepTheirFiguresReadable() {
+        XCTAssertEqual(FigureRuns.split("Nº 12"), [.init(text: "Nº ", isFigure: false), .init(text: "12", isFigure: true)])
+        XCTAssertEqual(FigureRuns.split("CAPÍTULO 3 · PARTE 2"),
+                       [.init(text: "CAPÍTULO ", isFigure: false), .init(text: "3", isFigure: true),
+                        .init(text: " · PARTE ", isFigure: false), .init(text: "2", isFigure: true)])
+        XCTAssertEqual(FigureRuns.split("EN LA MESA"), [.init(text: "EN LA MESA", isFigure: false)])
+        XCTAssertEqual(FigureRuns.split(""), [])
+        // El rótulo romano las usa: sin ellas, «Nº 1» volvería a leerse «Nº I».
+        let piece = DesignRulesTests.sources("App/Shared/Design").first { $0.path.hasSuffix("Components.swift") }?.text ?? ""
+        let label = piece.components(separatedBy: "struct SectionLabel").dropFirst().first?.components(separatedBy: "\n}\n").first ?? ""
+        XCTAssertTrue(label.contains("FigureRuns.split") && label.contains(".sectionFigures"))
+    }
+}
+
+extension RondaTresLectorTests {
+    // MARK: A49 · Tres cifras lado a lado, cada una con su aire y su leyenda partible
+
+    func testStatTrioLeavesAirAndWrapsItsLegend() {
+        let piece = DesignRulesTests.sources("App/Shared/Design").first { $0.path.hasSuffix("Components.swift") }?.text ?? ""
+        let trio = piece.components(separatedBy: "struct StatTrio").dropFirst().first?.components(separatedBy: "\n}\n").first ?? ""
+        XCTAssertFalse(trio.contains("? Theme.Space.l : 0)"), "Lado a lado, las cifras se juntaban sin aire")
+        // Una leyenda sin espacios no baja a otro renglón y tocaba la orilla («PALABRAS/MIN»).
+        let glued = codeLines().filter { $0.code.contains("label: \"") && $0.code.contains("/") && $0.code.contains(".init(value:") }
+        XCTAssertEqual(glued.map { "\($0.path):\($0.line)" }, [])
+    }
+}

@@ -25,21 +25,20 @@ struct BookDetailScreen: View {
                     .frame(width: window.isShort ? Theme.Size.coverHeroShort : Theme.Size.coverDetail)
                     .padding(.top, window.isShort ? 0 : Theme.Space.l)
                 VStack(spacing: Theme.Space.xs) {
-                    // Número de ficha, como el id de Calibre que da nombre a la carpeta.
-                    // En una ventana baja el número cede su renglón: «Empezar a leer» se veía a medias.
-                    if let number = record?.calibreID, !window.isShort {
+                    // Número de ficha, como el id de Calibre que da nombre a la carpeta; también acostado,
+                    // como de pie (ronda 3, A50).
+                    if let number = record?.calibreID {
                         SectionLabel(text: "Nº \(number)")
                     }
+                    // Título y autor enteros también en una ventana baja: cortados en tres renglones y en
+                    // uno, con la otra columna vacía, no se leía de qué libro era la ficha (ronda 3, A51).
+                    // La columna se desplaza y la portada ya es la chica.
                     WholeWordsText(live.title)
                         .font(.bookTitle)
                         .multilineTextAlignment(.center)
-                        // En una ventana baja, a lo más tres renglones: con seis, «Empezar a leer»
-                        // quedaba fuera de la vista (ronda 1, el Duo cerrado acostado).
-                        .lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)
                     WholeWordsText(live.author)
                         .font(.body)
                         .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(window.isShort ? 1 : nil)
                     if let series = live.series {
                         DotLine(parts: [series.isolated] + (live.seriesIndex.flatMap(ShelfBook.number).map { ["libro \($0)"] } ?? []),
                                 alignment: .center)
@@ -125,7 +124,7 @@ extension BookDetailScreen {
                 StatTrio(items: [
                     .init(value: ReadingFormat.duration(period.readingSeconds), label: "leído"),
                     .init(value: remaining.map { "~" + ReadingFormat.duration($0) } ?? "—", label: "te faltan"),
-                    .init(value: period.wordsPerMinute.map(String.init) ?? "—", label: "palabras/min"),
+                    .init(value: period.wordsPerMinute.map(String.init) ?? "—", label: "palabras por minuto"),
                 ])
                 StageBar(segments: sessions.flatMap(\.segments))
                 Text("\(period.immersedShare.percentText) del tiempo inmersa")

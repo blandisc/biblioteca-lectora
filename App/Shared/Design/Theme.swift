@@ -816,6 +816,8 @@ extension Font {
     static let brandMark = Font.custom("Cinzel", size: 16, relativeTo: .footnote)
     /// Rótulo de sección en mayúsculas romanas («EN LA MESA»).
     static let sectionLabel = Font.custom("Cinzel", size: 12, relativeTo: .caption).weight(.medium)
+    /// Las cifras de un rótulo romano («Nº 1»): en Cinzel el 1 se leía «I» (ronda 3, A50).
+    static let sectionFigures = Font.caption.weight(.medium).monospacedDigit()
     /// La «G» de Gabinete al centro del dibujo de Conexiones: la marca, no un rótulo.
     static let hubLetter = Font.custom("Cinzel", size: Theme.Size.artHubLetter, relativeTo: .title3)
     /// Íconos de acción (encabezados, botones redondos, opciones).
