@@ -4,6 +4,7 @@
 #
 # Uso:  scripts/duo-estudio.sh <modo>… [--ronda N]
 #   modos: cerrado-vertical  cerrado-horizontal  abierto-vertical  abierto-horizontal  (o «todos»)
+#          entreabierto-libro  entreabierto-medio  (la bisagra a medias; «intermedios» = los dos)
 #          iphone-vertical  iphone-horizontal  (un iPhone normal, para comparar; «comparar» = los dos)
 #   scripts/duo-estudio.sh hoja [--ronda N]   solo rehace la hoja de contactos (index.html)
 #
@@ -44,6 +45,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     --ronda) ROUND=$2; shift 2 ;;
     todos) MODES+=(cerrado-vertical cerrado-horizontal abierto-vertical abierto-horizontal); shift ;;
+    intermedios) MODES+=(entreabierto-libro entreabierto-medio); shift ;;
     comparar) MODES+=(iphone-vertical iphone-horizontal); shift ;;
     hoja) SHEET_ONLY=1; shift ;;
     pliegue) FOLD_ONLY=1; shift ;;
@@ -171,7 +173,7 @@ fi
 # para que el giro cuente. Abierto, «landscapeLeft» deja la pantalla de adentro de pie (669 × 951) y
 # «portrait», acostada (951 × 669): la bisagra manda.
 pose() { # closed|open, orientación
-  local other=open; [ "$1" = open ] && other=closed
+  local other=open; [ "$1" = closed ] || other=closed
   # Recién prendido, SpringBoard puede estar cambiando de pantalla («a display swap is already in
   # flight»): se espera y se vuelve a intentar.
   local tries
@@ -289,6 +291,10 @@ for mode in "${MODES[@]}"; do
     cerrado-horizontal) device=$DUO; position=closed; orientation=landscapeLeft; display=primary; turn=() ;;
     abierto-vertical) device=$DUO; position=open; orientation=landscapeLeft; display=primary-1; turn=() ;;
     abierto-horizontal) device=$DUO; position=open; orientation=portrait; display=primary-1; turn=() ;;
+    # Intermedios: la bisagra a medio abrir. «libro» lo deja como un libro en la mano (pliegue de arriba
+    # abajo); «medio» a la mitad, girado, como una laptop o una carpa sobre la mesa.
+    entreabierto-libro) device=$DUO; position=book; orientation=portrait; display=${HALF_DISPLAY:-primary-1}; turn=() ;;
+    entreabierto-medio) device=$DUO; position=0.5; orientation=landscapeLeft; display=${HALF_DISPLAY:-primary-1}; turn=() ;;
     *) echo "Modo desconocido: $mode"; exit 1 ;;
   esac
   echo "== $mode"
