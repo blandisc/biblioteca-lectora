@@ -118,7 +118,7 @@ struct MetadataEditorView: View {
             }
             .formScreen()
             .sheetTitle("Editar datos")
-            .sheetActions(leave: SheetAction(title: "Dejar como está") { dismiss() },
+            .sheetActions(leave: SheetAction(title: SheetWording.leave) { dismiss() },
                           confirm: SheetAction(title: "Guardar cambios",
                                                disabled: draft.title.trimmingCharacters(in: .whitespaces).isEmpty
                                                    || (draft.series != nil && seriesInput.isInvalid),

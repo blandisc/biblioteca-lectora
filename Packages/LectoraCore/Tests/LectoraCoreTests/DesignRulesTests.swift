@@ -1455,8 +1455,10 @@ final class DesignRulesTests: XCTestCase {
         // eran los del filtro. Lo que cuenta toda la biblioteca solo va en «Todos».
         let library = Self.screens.first { $0.path.hasSuffix("Screens/LibraryScreen.swift") }?.text ?? ""
         //     Ronda 0 del Duo: los estantes («Cortázar 3») salían bajo «0 libros» con otro filtro.
-        var whole = library.contains("if filter == .all, !model.library.reviews.isEmpty") ? [] : ["LibraryScreen: «Por revisar» con un filtro elegido"]
-        if !library.contains("if filter == .all {\n                                ForEach(model.library.shelves)") { whole.append("LibraryScreen: estantes con un filtro elegido") }
+        //     Ronda 3 del Duo (A33): «Por revisar» y los estantes van juntos en `links`, solo en «Todos».
+        var whole = library.contains("if filter == .all, hasLinks {") ? [] : ["LibraryScreen: «Por revisar» o los estantes con un filtro elegido"]
+        let links = library.components(separatedBy: "private var links: some View").dropFirst().first ?? ""
+        if !(links.contains("ReviewInboxRef()") && links.contains("ForEach(model.library.shelves)")) { whole.append("LibraryScreen: «Por revisar» y los estantes fuera de `links`") }
         check(whole,
               "Un número de toda la biblioteca bajo un filtro: va solo en «Todos»")
     }

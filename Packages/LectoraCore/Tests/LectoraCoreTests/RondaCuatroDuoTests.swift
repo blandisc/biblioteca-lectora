@@ -1,0 +1,161 @@
+import CoreGraphics
+import Foundation
+@testable import LectoraCore
+import XCTest
+
+/// Lo que dejó pendiente la ronda 3 del iPhone Duo (30 nov 2026), corregido en la ronda 4. Lo que se
+/// puede calcular se prueba por su conducta (en LectoraCore); lo que solo vive en cómo se arma una
+/// vista, por el código. Cada prueba falla si el defecto vuelve.
+final class RondaCuatroDuoTests: XCTestCase {
+    private var ui: [DesignRulesTests.Source] { DesignRulesTests.ui }
+
+    private func source(_ name: String) -> String {
+        DesignRulesTests.sources("App/Shared").first { $0.path.hasSuffix("/" + name) }?.text ?? ""
+    }
+
+    /// Renglones de código (sin comentarios) de todo lo que arma la app en el iPhone.
+    private func codeLines() -> [(path: String, line: Int, code: String)] {
+        ui.filter { !$0.path.contains("/Mac/") }
+            .flatMap { file in
+                file.lines.enumerated().compactMap { index, line in
+                    let code = line.trimmingCharacters(in: .whitespaces)
+                    return code.hasPrefix("//") ? nil : (file.path, index + 1, code)
+                }
+            }
+    }
+
+    // MARK: A13, A14, B24 · El pasaje de una nota: entre palabras y sin repetir el título
+
+    func testExcerptCutsBetweenWords() {
+        let text = "Comala no se describe: se oye. Los murmullos hacen el trabajo que en otra novela haría el narrador."
+        let excerpt = text.excerpt(around: ["trabajo"], reach: 20)
+        XCTAssertNotNil(excerpt)
+        let inner = excerpt!.trimmingCharacters(in: CharacterSet(charactersIn: "…"))
+        // Cada palabra del pasaje es una palabra entera del texto.
+        let words = Set(text.split(separator: " ").map(String.init))
+        for word in inner.split(separator: " ") {
+            XCTAssertTrue(words.contains(String(word)), "«\(word)» quedó a media palabra en «\(excerpt!)»")
+        }
+        XCTAssertTrue(excerpt!.hasPrefix("…") && excerpt!.hasSuffix("…"))
+        XCTAssertTrue(excerpt!.contains("trabajo"))
+        XCTAssertEqual("Corto y ya".excerpt(around: ["corto"], reach: 60), "Corto y ya", "Lo que cabe, sin «…»")
+        XCTAssertNil("Nada aquí".excerpt(around: ["Borges"], reach: 60))
+        XCTAssertEqual("Él leyó a Borgés".excerpt(around: ["borges"], reach: 60), "Él leyó a Borgés", "Sin acentos ni mayúsculas")
+    }
+
+    func testSearchExcerptLeavesTheTitleOut() {
+        let note = Note(fileName: "Ideas sueltas.md", text: "# Ideas sueltas\n\nEl cuento como máquina: **Cortázar** y Borges.")
+        XCTAssertFalse(note.plainBody.contains("Ideas sueltas"), "El título ya va arriba del pasaje")
+        XCTAssertTrue(note.plainBody.contains("El cuento como máquina: Cortázar y Borges."), "Sin marcado")
+        XCTAssertEqual(note.plainBody.excerpt(around: ["ideas"], reach: 60), nil,
+                       "Lo buscado en el título no se enseña otra vez en el pasaje")
+    }
+
+    /// Regla 9: un texto de varios renglones que no cabe termina tras una palabra entera
+    /// (`WordTailText`), nunca «nar…».
+    func testPreviewsEndAfterAWholeWord() {
+        let cut = codeLines().filter { item in
+            item.code.hasPrefix("Text(") && ["summaryLines", "resultLines"].contains { item.code.contains(".lineLimit(Theme.Size.\($0))") }
+        }
+        XCTAssertEqual(cut.map { "\($0.path):\($0.line)" }, [], "Un pasaje que se corta va en WordTailText")
+        let row = source("Components.swift").components(separatedBy: "struct NoteRow").dropFirst().first ?? ""
+        XCTAssertTrue(row.contains("WordTailText(Found.marked(preview"), "La vista previa de una nota se corta entre palabras")
+    }
+
+    // MARK: C32 · El pliegue es de la pantalla, no de la ventana
+
+    private func window(_ width: CGFloat, _ height: CGFloat, leading: CGFloat = 0, trailing: CGFloat = 0,
+                        screen: (window: CGRect, size: CGSize)? = nil) -> WindowLayout {
+        WindowLayout.make(size: CGSize(width: width, height: height), leading: leading, trailing: trailing,
+                          foldMinSide: 600, shortHeight: 500, foldWidth: 48, stripMin: 24, screen: screen)
+    }
+
+    func testFoldFollowsTheScreenInMultitasking() {
+        let screen = CGSize(width: 951, height: 669)
+        // La ventana entera: el pliegue a la mitad, como siempre.
+        XCTAssertEqual(window(951, 669, screen: (CGRect(origin: .zero, size: screen), screen)).fold?.position, 476)
+        // La ventana en dos tercios desde la izquierda: el pliegue sigue en la bisagra (476), no a la mitad de la ventana (317).
+        let wide = window(634, 669, screen: (CGRect(x: 0, y: 0, width: 634, height: 669), screen))
+        XCTAssertEqual(wide.fold?.axis, .vertical)
+        XCTAssertEqual(wide.fold?.position, 476)
+        // Una ventana a la derecha: el pliegue en sus puntos.
+        XCTAssertEqual(window(634, 669, screen: (CGRect(x: 317, y: 0, width: 634, height: 669), screen)).fold?.position, 159)
+        // Una ventana en una sola mitad no tiene pliegue.
+        XCTAssertNil(window(470, 669, screen: (CGRect(x: 481, y: 0, width: 470, height: 669), screen)).fold)
+        // Un iPhone no tiene pliegue aunque se diga su pantalla.
+        XCTAssertNil(window(402, 874, screen: (CGRect(x: 0, y: 0, width: 402, height: 874), CGSize(width: 402, height: 874))).fold)
+    }
+
+    // MARK: B7 · Abierto y de pie, el aviso entero en una mitad
+
+    func testCardsOpenInAHalfWhenStanding() {
+        let tall = window(669, 951)
+        let whole = CGRect(x: 0, y: 0, width: 669, height: 951)
+        let page = tall.page(holding: whole, minPage: 280)
+        XCTAssertEqual(page, CGRect(x: 0, y: 476, width: 669, height: 475), "Quien ocupa las dos mitades pregunta en la de abajo")
+        XCTAssertEqual(tall.page(holding: CGRect(x: 0, y: 0, width: 669, height: 400), minPage: 280)?.maxY, 476, "Desde arriba, arriba")
+        for card in [page!] {
+            XCTAssertFalse(card.minY < 476 && card.maxY > 476, "Nada cruza el pliegue")
+        }
+        XCTAssertNil(window(466, 678).page(holding: whole, minPage: 280), "Sin pliegue, al centro como siempre")
+    }
+
+    // MARK: C2 · Lo de cortesía se distingue de lo que eliges tú
+
+    func testCourtesyIsRememberedNotCounted() {
+        var courtesy = FoldCourtesy<[String]>()
+        courtesy.opened(["Rayuela"])
+        courtesy.changed(to: ["Rayuela"])
+        XCTAssertTrue(courtesy.leave(["Rayuela"]), "Intacta: al salir del pliego se quita")
+
+        courtesy.opened(["Rayuela"])
+        courtesy.changed(to: ["Bestiario"])
+        XCTAssertFalse(courtesy.leave(["Bestiario"]), "Tocaste otro libro (misma cantidad de pantallas): es tuyo")
+
+        courtesy.opened(["Rayuela"])
+        courtesy.adopt()
+        XCTAssertFalse(courtesy.leave(["Rayuela"]), "Empezaste a editar ahí: es tuyo")
+
+        courtesy.opened(["Rayuela"])
+        courtesy.changed(to: ["Rayuela", "Sesión"])
+        courtesy.changed(to: ["Rayuela"])
+        XCTAssertFalse(courtesy.leave(["Rayuela"]), "Ya anduviste por ahí: es tuyo aunque vuelvas")
+
+        var never = FoldCourtesy<[String]>()
+        XCTAssertFalse(never.leave([]), "Sin cortesía, nada que quitar")
+    }
+
+    // MARK: A38, B13 · Un botón de solo dibujo apagado se ve apagado
+
+    func testIconButtonsLookOff() {
+        let components = source("Components.swift")
+        for name in ["IconButton", "AccentIconButton", "RoundIconButton"] {
+            let body = components.components(separatedBy: "struct \(name): View {").dropFirst().first?
+                .components(separatedBy: "\n}\n").first ?? ""
+            XCTAssertTrue(body.contains("@Environment(\\.isEnabled)") && body.contains("isEnabled ?"),
+                          "\(name): apagado sigue en su color de siempre")
+        }
+    }
+
+    // MARK: A37 · Un filtro sin libros dice qué falta
+
+    func testEmptyFiltersSayWhatIsMissing() {
+        for state in ReadingState.allCases {
+            let copy = state.emptyShelf
+            XCTAssertFalse(copy.title.contains("coincide") || copy.message.contains("coincide"), "\(state): «Ningún libro coincide…» no ayuda")
+            XCTAssertFalse(copy.title.isEmpty || copy.message.isEmpty)
+        }
+        let library = source("LibraryScreen.swift")
+        XCTAssertTrue(library.contains("EmptyCopy.noMatch(filter)"), "El vacío de un estado usa su propio texto")
+    }
+
+    // MARK: A9, A10 · Los títulos de pantalla a la misma altura y en el mismo margen
+
+    func testScreenTitlesShareTheirPlace() {
+        let layout = source("Layout.swift")
+        let column = layout.components(separatedBy: "struct ReadingColumn").dropFirst().first ?? ""
+        XCTAssertFalse(column.contains("alignment: beforeFold == nil ? .center"), "El renglón cómodo va desde el margen, no centrado")
+        let heading = source("Components.swift").components(separatedBy: "struct ScreenHeading").dropFirst().first ?? ""
+        XCTAssertTrue(heading.contains("minHeight: Theme.Size.tapTarget"), "El título mide lo que una acción, la tenga o no")
+    }
+}

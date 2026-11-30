@@ -41,6 +41,16 @@ public struct Note: Identifiable, Hashable, Sendable {
         return NoteMarkdown.previewLines(body).filter { !$0.isEmpty }.joined(separator: " ").clipped(to: Self.previewLetters)
     }
 
+    /// La nota sin su título y sin marcado, renglón por renglón: de aquí sale el pasaje que se
+    /// enseña al buscar. Con el título, el resultado lo repetía pegado al texto («Ideas sueltas El
+    /// cuento…», ronda 3 del Duo, A14 y B24).
+    public var plainBody: String {
+        let lines = text.components(separatedBy: .newlines)
+        let firstText = Self.titleLine(of: lines)?.index
+            ?? lines.firstIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return lines.dropFirst((firstText ?? 0) + 1).map(NoteMarkdown.plain).joined(separator: "\n")
+    }
+
     /// Títulos de los libros enlazados con `[[ ]]`, en orden y sin repetir.
     public var bookLinks: [String] {
         NoteMarkdown.links(in: text)

@@ -262,8 +262,8 @@ private struct ScrollRecall: ViewModifier {
 // MARK: - ReadingColumn: el renglón cómodo
 
 /// Lo más ancho que crece un texto (con su margen): unas 68 letras del texto normal (`Size.readingLine`),
-/// que crecen con el tamaño de texto de iOS, centrado. Si así cruzaría el pliegue (el Duo abierto y
-/// acostado), se queda en la página izquierda. Ningún iPhone de pie llega a la medida; en la Mac no
+/// que crecen con el tamaño de texto de iOS, desde el margen de la izquierda (como toda pantalla). Si
+/// así cruzaría el pliegue (el Duo abierto y acostado), se queda en la página izquierda. Ningún iPhone de pie llega a la medida; en la Mac no
 /// cambia nada (ahí la ventana ya mide lo suyo).
 struct ReadingColumn: ViewModifier {
     /// `false`: todo el ancho (las portadas de Mesa y Biblioteca, cada página de un pliego).
@@ -286,9 +286,11 @@ struct ReadingColumn: ViewModifier {
     @ViewBuilder
     private func column(_ content: Content) -> some View {
         let beforeFold = window.widthBeforeFold(from: span.lowerBound, to: span.upperBound, minPage: Theme.Window.minPage)
+        // Pegado al margen de la izquierda, nunca centrado: centrada, una pantalla de texto ponía su
+        // título a 45 pt y la de portadas a 24, y cambiaba al pasar de pestaña (ronda 3 del Duo, A9, A10).
         content
             .frame(maxWidth: min(measure, beforeFold ?? .infinity))
-            .frame(maxWidth: .infinity, alignment: beforeFold == nil ? .center : .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: ClosedRange<CGFloat>.self) { proxy in
                 let frame = proxy.windowFrame
                 return frame.minX...max(frame.minX, frame.maxX)

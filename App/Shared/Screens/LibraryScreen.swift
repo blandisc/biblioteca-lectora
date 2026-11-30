@@ -102,7 +102,8 @@ struct LibraryScreen: View {
                             // Mientras bajo tu biblioteca de iCloud no digo «0 libros» (auditoría 5): el vacío dice qué pasa.
                             // Ni «0 libros» si dejé de esperar: el vacío dice que no ha bajado (auditoría 6).
                             // Ni «0 libros» junto a «Todavía no hay libros» (auditoría 8); mientras añado, sí digo cómo voy.
-                            if !model.shelf.isEmpty || (model.library.progressLine != nil && !cloudEmpty) {
+                            // Ni «0 libros» sobre un filtro vacío: lo dice el vacío (ronda 3 del Duo, A37).
+                            if (!model.shelf.isEmpty && !books.isEmpty) || (model.library.progressLine != nil && !cloudEmpty) {
                                 CountLine(text: summary(books)) {
                                     // Sin libros a la vista no hay nada que ordenar (auditoría 4).
                                     if !books.isEmpty {
@@ -119,26 +120,20 @@ struct LibraryScreen: View {
                             }
 
                             // Solo en «Todos»: con un filtro, sus libros no son los que se ven (auditoría 3).
-                            if filter == .all, !model.library.reviews.isEmpty || !model.library.filled.isEmpty {
-                                NavigationLink(value: ReviewInboxRef()) {
-                                    // El número es lo que espera una decisión tuya; lo que se completó solo se
-                                    // cuenta solo cuando no queda nada dudoso.
-                                    LinkRow(title: "Por revisar", value: "\(model.library.reviews.isEmpty ? model.library.filled.count : model.library.reviews.count)",
-                                            marked: !model.library.reviews.isEmpty)
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.top, Theme.Space.l)
-                            }
-
-                            // Estantes (CB-1): búsquedas guardadas que se llenan solas. Solo en «Todos», como
-                            // Por revisar: con un filtro, «Cortázar» salía bajo «0 libros» como si fuera del filtro.
-                            if filter == .all {
-                                ForEach(model.library.shelves) { shelf in
-                                    NavigationLink(value: ShelfRef(id: shelf.id)) {
-                                        LinkRow(title: shelf.name, value: "\(model.library.books.filter(shelf.contains).count)")
+                            // En una ventana baja, «Por revisar» y los estantes lado a lado: uno bajo otro
+                            // se comían más de la mitad del alto antes del primer libro (ronda 3 del Duo, A33).
+                            if filter == .all, hasLinks {
+                                Group {
+                                    if window.isShort, !typeSize.isAccessibilitySize {
+                                        ViewThatFits(in: .horizontal) {
+                                            HStack(spacing: Theme.Space.gutter) { links }
+                                            VStack(spacing: 0) { links }
+                                        }
+                                    } else {
+                                        VStack(spacing: 0) { links }
                                     }
-                                    .buttonStyle(.plain)
                                 }
+                                .padding(.top, Theme.Space.l)
                             }
 
                             if model.shelf.isEmpty {
@@ -146,7 +141,7 @@ struct LibraryScreen: View {
                                                                          cloudGaveUp: model.library.cloudGaveUp),
                                                   add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
                             } else if books.isEmpty {
-                                EmptyState(title: EmptyCopy.noMatch(filter.title).title, message: EmptyCopy.noMatch(filter.title).message,
+                                EmptyState(title: EmptyCopy.noMatch(filter).title, message: EmptyCopy.noMatch(filter).message,
                                            actionTitle: EmptyCopy.showAll) { filter = .all }
                             } else {
                                 switch layout {
@@ -181,6 +176,30 @@ struct LibraryScreen: View {
         } placeholder: {
             FoldPlaceholder(title: "Elige un libro",
                             message: "Toca un libro a la izquierda y aquí ves su ficha, sin dejar tu biblioteca.")
+        }
+    }
+
+    private var hasLinks: Bool {
+        !model.library.reviews.isEmpty || !model.library.filled.isEmpty || !model.library.shelves.isEmpty
+    }
+
+    /// «Por revisar» y los estantes guardados (CB-1: búsquedas que se llenan solas).
+    @ViewBuilder
+    private var links: some View {
+        if !model.library.reviews.isEmpty || !model.library.filled.isEmpty {
+            NavigationLink(value: ReviewInboxRef()) {
+                // El número es lo que espera una decisión tuya; lo que se completó solo se
+                // cuenta solo cuando no queda nada dudoso.
+                LinkRow(title: "Por revisar", value: "\(model.library.reviews.isEmpty ? model.library.filled.count : model.library.reviews.count)",
+                        marked: !model.library.reviews.isEmpty)
+            }
+            .buttonStyle(.plain)
+        }
+        ForEach(model.library.shelves) { shelf in
+            NavigationLink(value: ShelfRef(id: shelf.id)) {
+                LinkRow(title: shelf.name, value: "\(model.library.books.filter(shelf.contains).count)", symbol: SavedShelf.symbol)
+            }
+            .buttonStyle(.plain)
         }
     }
 

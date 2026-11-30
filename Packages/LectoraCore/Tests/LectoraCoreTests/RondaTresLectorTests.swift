@@ -29,8 +29,7 @@ final class RondaTresLectorTests: XCTestCase {
     /// Datos unidos con « · » dentro de un solo `Text` se parten donde caiga y dejan el punto al
     /// final del renglón («34,8 mil palabras ·»): van con `DotLine`, que baja cada dato entero.
     func testDotsNeverHang() {
-        // Por revisar es de otra parte de la ronda; queda anotado para quien la lleva.
-        let pending = ["Screens/ReviewScreen.swift"]
+        let pending: [String] = []
         let joined = try! NSRegularExpression(pattern: #"Text\("[^"]*\\\([^"]*\) · \\\("#)
         let hanging = codeLines(skipping: pending).filter { item in
             joined.firstMatch(in: item.code, range: NSRange(item.code.startIndex..., in: item.code)) != nil

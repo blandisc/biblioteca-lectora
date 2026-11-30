@@ -290,7 +290,7 @@ extension SettingsScreen {
                 .id(Self.bookData)
         } content: {
             LinkRow(title: "Fuente", value: googleKey.isEmpty ? "Open Library" : "Open Library y Google Books", chevron: false)
-            FieldRow(title: "Clave de Google Books", prompt: "Agregar", text: $googleKey)
+            FieldRow(title: "Clave de Google Books", prompt: "Pega tu clave", text: $googleKey)
             let rules = LinkRow(title: "Reglas de autores y etiquetas",
                                 value: model.library.rules.isEmpty ? "Ninguna" : "\(model.library.rules.authors.count + model.library.rules.tags.count)")
             #if os(macOS)
@@ -342,7 +342,7 @@ extension SettingsScreen {
                 LoadingLine(text: "Moviendo tu Gabinete…")
                     .frame(minHeight: Theme.Size.row)
             } else {
-                Button { choosingFolder = true } label: { LinkRow(title: "Mover a iCloud Drive u otra carpeta") }
+                Button { choosingFolder = true } label: { LinkRow(title: "Mover a otra carpeta o a iCloud Drive") }
                     .disabled(busy || model.cabinetChangeBlocked != nil)
                 if !model.library.isLocal {
                     Button { run { try model.library.useLocalCabinet() } } label: { LinkRow(title: "Volver a la carpeta de este dispositivo") }

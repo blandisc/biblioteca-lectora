@@ -54,14 +54,26 @@ public struct WindowLayout: Equatable, Sendable {
     /// `trailing` a los lados. `foldMinSide`, `shortHeight`, `foldWidth` y `stripMin` vienen del tema.
     /// El pliegue cae en un punto entero (951 / 2 daba 475,5): cada página mide puntos enteros, como
     /// lo que se acomoda junto a él (`windowFrame`), y nada se corre medio punto al medirse.
+    /// `screen`: dónde está la ventana en la pantalla (su rectángulo en puntos de la pantalla) y lo que
+    /// mide la pantalla. El pliegue es de la pantalla, no de la ventana: en multitarea, con la ventana
+    /// en media pantalla, «la mitad de la ventana» caía lejos de la bisagra (ronda 3 del Duo, C32). Sin
+    /// él, la ventana ocupa la pantalla entera.
     public static func make(size: CGSize, leading: CGFloat, trailing: CGFloat,
                             foldMinSide: CGFloat, shortHeight: CGFloat, foldWidth: CGFloat,
-                            stripMin: CGFloat) -> WindowLayout {
+                            stripMin: CGFloat, screen: (window: CGRect, size: CGSize)? = nil) -> WindowLayout {
+        let screenSize = screen?.size ?? size
+        let origin = screen?.window.origin ?? .zero
         var fold: Fold?
-        if min(size.width, size.height) >= foldMinSide {
-            fold = size.width >= size.height
-                ? Fold(axis: .vertical, position: (size.width / 2).rounded(), width: foldWidth)
-                : Fold(axis: .horizontal, position: (size.height / 2).rounded(), width: foldWidth)
+        if min(screenSize.width, screenSize.height) >= foldMinSide {
+            // El pliegue a la mitad del lado largo de la pantalla, en puntos de esta ventana; si no la
+            // cruza (la ventana en una sola mitad), no hay pliegue para ella.
+            if screenSize.width >= screenSize.height {
+                let position = (screenSize.width / 2).rounded() - origin.x
+                if position > 0, position < size.width { fold = Fold(axis: .vertical, position: position, width: foldWidth) }
+            } else {
+                let position = (screenSize.height / 2).rounded() - origin.y
+                if position > 0, position < size.height { fold = Fold(axis: .horizontal, position: position, width: foldWidth) }
+            }
         }
         var strip: Side?
         if trailing - leading >= stripMin { strip = .trailing } else if leading - trailing >= stripMin { strip = .leading }
@@ -81,9 +93,17 @@ public struct WindowLayout: Equatable, Sendable {
     public func spineClearance(inset: CGFloat) -> CGFloat { max(0, spineHalf - inset) }
 
     /// La página de la ventana donde va lo que se abre desde `frame` (un aviso, un globo), sin lo que
-    /// ocupa el sistema en su orilla: la suya si cabe en una; si ocupa las dos, la de `side`. `nil`
-    /// sin pliegue de arriba abajo: entonces va al centro de la ventana, como siempre.
+    /// ocupa el sistema en su orilla: la suya si cabe en una; si ocupa las dos, la de `side`. Con el
+    /// pliegue de lado a lado (abierto y de pie), la mitad de arriba o la de abajo: el aviso quedaba
+    /// partido por el pliegue (ronda 3 del Duo, B7); si ocupa las dos, la de abajo (`trailing`), al
+    /// pulgar. `nil` sin pliegue: entonces va al centro de la ventana, como siempre.
     public func page(holding frame: CGRect, minPage: CGFloat, side: Side = .trailing) -> CGRect? {
+        if let fold, fold.axis == .horizontal {
+            let top = CGRect(x: 0, y: 0, width: size.width, height: fold.position)
+            let bottom = CGRect(x: 0, y: fold.position, width: size.width, height: size.height - fold.position)
+            if halves(of: frame, minHalf: minPage) != nil { return side == .leading ? top : bottom }
+            return frame.midY < fold.position ? top : bottom
+        }
         guard let fold = verticalFold else { return nil }
         let left = CGRect(x: leading, y: 0, width: fold.position - leading, height: size.height)
         let right = CGRect(x: fold.position, y: 0, width: size.width - trailing - fold.position, height: size.height)
@@ -229,5 +249,34 @@ public struct ReaderSpread: Equatable, Sendable {
         guard pages == 1, let fold = window.verticalFold else { return nil }
         let other = window.size.width - fold.position
         return textOnRight ? (fold.position, trailing) : (leading, other)
+    }
+}
+
+/// Lo que la página derecha de un pliego abrió sola al llegar («de cortesía»: la ficha del libro que
+/// lees, tu nota más reciente). Guarda la pila tal como la dejó: cualquier cambio después (tocaste otro
+/// libro en la lista, aunque la pila mida lo mismo) o empezar a editar ahí la vuelve tuya, y al salir
+/// del pliego ya no se quita. Antes se decidía por cuántas pantallas había, y un toque en la lista o
+/// abrir «Editar datos» no se distinguía: al doblar se quitaba lo que tú elegiste (ronda 3 del Duo, C2).
+public struct FoldCourtesy<Stack: Equatable> {
+    /// La pila exactamente como la dejó la cortesía; `nil` si ya es tuya (o no abrió nada).
+    public private(set) var stack: Stack?
+
+    public init() {}
+
+    /// La página derecha acaba de abrir esto sola.
+    public mutating func opened(_ stack: Stack) { self.stack = stack }
+
+    /// La pila cambió: si no es la que dejó la cortesía, ya es tuya.
+    public mutating func changed(to stack: Stack) {
+        if stack != self.stack { self.stack = nil }
+    }
+
+    /// Empezaste a hacer algo en esa página (editar sus datos, abrir una hoja): ya es tuya.
+    public mutating func adopt() { stack = nil }
+
+    /// Al salir del pliego: `true` si hay que quitar lo abierto (sigue tal cual lo dejó la cortesía).
+    public mutating func leave(_ current: Stack) -> Bool {
+        defer { stack = nil }
+        return stack != nil && current == stack
     }
 }

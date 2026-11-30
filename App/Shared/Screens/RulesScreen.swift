@@ -32,8 +32,9 @@ struct RulesScreen: View {
                 LabeledField(label: "Cambiar por", prompt: kind == .author ? "Por ejemplo, Gabriel García Márquez" : "Vacío: la quito", text: $to)
                     .autocorrectionDisabled()
                 Button("Agregar regla") { add() }
-                    .disabled(from.trimmingCharacters(in: .whitespaces).isEmpty
-                              || (kind == .author && to.trimmingCharacters(in: .whitespaces).isEmpty))
+                    .disabled(missing != nil)
+                // Apagado dice por qué (regla 7; ronda 3 del Duo, A47).
+                if let missing { ReasonLine(missing) }
             } header: {
                 CapsText(text: "Nueva regla")
             } footer: {
@@ -71,8 +72,18 @@ struct RulesScreen: View {
             }
         }
         .formScreen()
-        .navigationTitle("Reglas")
+        // Título grande, como toda hoja (ronda 3 del Duo, A44).
+        .sheetTitle("Reglas")
         .noticeAlert("Apliqué tus reglas", message: $appliedMessage, back: "Volver a Reglas")
+    }
+
+    /// Lo que falta para poder agregar la regla, o `nil`.
+    private var missing: String? {
+        if from.trimmingCharacters(in: .whitespaces).isEmpty {
+            return kind == .author ? "Escribe en «Cuando diga» el nombre que quieres cambiar." : "Escribe en «Cuando diga» la etiqueta que quieres cambiar."
+        }
+        if kind == .author, to.trimmingCharacters(in: .whitespaces).isEmpty { return "Escribe en «Cambiar por» cómo se debe llamar." }
+        return nil
     }
 
     private func row(_ rule: MetadataRules.Rule) -> some View {

@@ -88,7 +88,9 @@ struct ReviewScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if choosing, !pending.isEmpty {
                 BottomBar {
-                    SecondaryButton(title: keepTitle(chosen.count), systemImage: "checkmark") {
+                    // La única manera de terminar, como acción principal; arriba solo se sale sin hacer
+                    // nada («Dejar de elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
+                    PrimaryButton(title: keepTitle(chosen.count), fillsWidth: true) {
                         confirming = .keep(Array(chosen))
                     }
                     .disabled(chosen.isEmpty)
@@ -138,7 +140,7 @@ struct ReviewScreen: View {
                     chosen = chosen.count == pending.count ? [] : Set(pending.compactMap(\.bookID))
                 }
             }
-            TextAction(title: choosing ? "Terminar de elegir" : "Elegir varios") {
+            TextAction(title: choosing ? "Dejar de elegir" : "Elegir varios") {
                 withAnimation(Theme.Motion.standard) {
                     choosing.toggle()
                     chosen = []
@@ -334,9 +336,8 @@ struct CandidatesScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeading(title: "Elige los datos")
                 if let book {
-                    Text("Tus datos ahora")
-                        .font(.caption)
-                        .foregroundStyle(Theme.secondaryInk)
+                    // Cada parte con su rótulo de sección, como toda la app (ronda 3 del Duo, B32).
+                    SectionHeader("Tus datos ahora")
                         .padding(.top, Theme.Space.l)
                     BookRow(book: book, detail: book.author)
                 }
@@ -357,9 +358,7 @@ struct CandidatesScreen: View {
                         EmptyState(title: "No lo encontré",
                                    message: "Prueba con otro título, autor o ISBN, o escribe los datos a mano.")
                     } else {
-                        Text("Encontrados en internet")
-                            .font(.caption)
-                            .foregroundStyle(Theme.secondaryInk)
+                        SectionHeader("Encontrados en internet")
                             .padding(.top, Theme.Space.xl)
                         LazyVStack(spacing: 0) {
                             ForEach(candidates) { candidate in
@@ -376,7 +375,8 @@ struct CandidatesScreen: View {
                 VStack(spacing: Theme.Space.l) {
                     SecondaryButton(title: "Buscar con otros datos", systemImage: "magnifyingglass") { searchingOther = true }
                     SecondaryButton(title: "Escribir a mano", systemImage: "pencil") { editing = true }
-                    SecondaryButton(title: "Mantener mis datos") {
+                    // Salir sin cambiar se dice igual en toda la app, y con su dibujo como los otros dos (A41).
+                    SecondaryButton(title: SheetWording.leave, systemImage: SheetWording.leaveSymbol) {
                         model.library.dismissReview(bookID)
                         dismiss()
                     }
@@ -482,7 +482,7 @@ struct CandidatePreview: View {
                         VStack(alignment: .leading, spacing: Theme.Space.xs) {
                             WholeWordsText(candidate.title).font(.rowTitle).foregroundStyle(Theme.ink)
                             Text(candidate.authors.first ?? "").font(.subheadline).foregroundStyle(Theme.secondaryInk)
-                            Text("\(candidate.verdict) · \(candidate.source.rawValue)")
+                            DotLine(parts: [candidate.verdict, candidate.source.rawValue])
                                 .font(.caption)
                                 .foregroundStyle(Theme.tertiaryInk)
                             if !candidate.reasons.isEmpty {
@@ -606,9 +606,9 @@ struct OtherSearchSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Título", text: $title)
-                    TextField("Autor", text: $author)
-                    TextField("ISBN (opcional)", text: $isbn)
+                    TextField("Título", text: $title, prompt: Text("Título").foregroundStyle(Theme.tertiaryInk))
+                    TextField("Autor", text: $author, prompt: Text("Autor").foregroundStyle(Theme.tertiaryInk))
+                    TextField("ISBN (opcional)", text: $isbn, prompt: Text("ISBN (opcional)").foregroundStyle(Theme.tertiaryInk))
                         #if os(iOS)
                         .keyboardType(.numbersAndPunctuation)
                         #endif

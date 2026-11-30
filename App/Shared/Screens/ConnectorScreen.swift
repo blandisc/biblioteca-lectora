@@ -28,7 +28,8 @@ struct ConnectorScreen: View {
             if connected { connectedSections } else { connectSection }
         }
         .formScreen()
-        .inlineTitle(connector.title)
+        // Título grande, como toda hoja (ronda 3 del Duo, A44).
+        .sheetTitle(connector.title)
         .errorAlert("No pude conectarme", message: $errorMessage, back: "Volver a la conexión")
         .question("¿Desconectar \(connector.title) de tu Gabinete?", isPresented: $confirmingDisconnect) {
             Button("Desconectar \(connector.title)", role: .destructive) { store.disconnect(connector) }
@@ -57,6 +58,10 @@ struct ConnectorScreen: View {
                 if connecting { LoadingLine(text: "Conectando con \(connector.title)…") } else { Text("Conectar \(connector.title)") }
             }
             .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || connecting)
+            // Apagado dice por qué, como en Ajustes (regla 7; ronda 3 del Duo, A47).
+            if key.trimmingCharacters(in: .whitespaces).isEmpty, !connecting {
+                ReasonLine("Pega tu llave de \(connector.title) arriba para conectarlo.")
+            }
         } header: {
             CapsText(text: "Tu llave")
         } footer: {

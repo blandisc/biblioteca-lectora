@@ -30,7 +30,7 @@ struct MacDuplicatesView: View {
                 } footer: {
                     HStack {
                         Spacer()
-                        Button("No son el mismo") { library.dismissDuplicates(group) }
+                        Button(Duplicates.dismiss) { library.dismissDuplicates(group) }
                         Button("Juntar en uno…") { confirming = group }
                             .macMainAction()
                             // Mientras ordeno, muevo o traigo de Calibre no junto, y te digo por qué (auditoría 4).

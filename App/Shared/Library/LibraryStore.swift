@@ -104,7 +104,7 @@ final class LibraryStore: ObservableObject {
     static let damagedNoticeTitle = "No pude leer un archivo de tu Gabinete"
     /// Dice lo mismo que el aviso: algo sí llegó, falta lo demás (auditoría 6: «no ha bajado» y
     /// luego «ya llegaron 12»).
-    static let cloudGaveUpTitle = "Todavía falta parte de tu biblioteca"
+    static let cloudGaveUpTitle = "Falta parte de tu biblioteca"
     /// Los archivos dañados de los que ya te avisé en esta sesión.
     private var damagedNoticed: Set<String> = []
     /// Avance de una importación en curso.
@@ -1544,7 +1544,7 @@ final class LibraryStore: ObservableObject {
         persistFilled(keys)
     }
 
-    /// «Mantener mis datos»: sale de la bandeja sin cambiar nada.
+    /// «Dejar como está»: sale de la bandeja sin cambiar nada.
     func dismissReview(_ bookID: UUID) {
         setReview(bookID, candidates: nil)
     }

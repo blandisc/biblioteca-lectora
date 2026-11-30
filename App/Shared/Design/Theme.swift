@@ -266,6 +266,9 @@ enum Theme {
         /// El título de un libro en una ventana baja (ficha, Mesa): a lo más tres renglones y luego
         /// «…» tras una palabra entera, para que su botón se vea sin desplazar.
         static let titleLinesShort = 3
+        /// Hasta cuántas letras mide una cifra que se queda junto a su nombre con la letra más
+        /// grande (`LinkRow`: «Por revisar 4 ›», nunca «4 ›» solo en su renglón).
+        static let figureLetters = 3
         /// Lo que el área de toque de un ícono (44) sobresale de su dibujo: se compensa para
         /// que el botón no empuje lo de al lado.
         static let tapBleed: CGFloat = 12
@@ -800,6 +803,9 @@ extension Theme {
         /// de lo elegido, la tarjeta del subrayado) o queda fijo al pie de una lista (`BottomBar`):
         /// con AX5 la tarjeta tapaba casi media página y la barra de «Por revisar», media lista.
         static let readerChromeLargest: DynamicTypeSize = .accessibility1
+        /// Hasta dónde crece la letra de un campo de un renglón (Buscar): con AX5 lo que escribías se
+        /// cortaba en «Cortá…» (ronda 3 del Duo, A31).
+        static let fieldLargest: DynamicTypeSize = .accessibility2
     }
 }
 

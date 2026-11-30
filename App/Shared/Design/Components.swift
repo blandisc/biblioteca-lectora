@@ -234,9 +234,11 @@ struct ScreenHeading<Trailing: View>: View {
             // Con la letra más grande el título se queda con todo el ancho y las acciones bajan
             // a su renglón: antes se partía a media palabra («Bibliotec / a»).
             AdaptiveStack(rowAlignment: .center) {
+                // Siempre el alto de una acción (44), la tenga o no: sin acciones (Buscar) el título
+                // quedaba 10 pt más arriba que en las demás pestañas (ronda 3 del Duo, A9).
                 Text(title)
                     .screenTitleFont()
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 // Cada acción ya mide 44 (`IconButton`, `AccentIconButton`): van juntas, sin aire de más.
                 HStack(spacing: 0) { trailing }
@@ -260,11 +262,13 @@ struct AdaptiveStack<Content: View>: View {
     var rowAlignment: VerticalAlignment = .center
     var columnAlignment: HorizontalAlignment = .leading
     var spacing: CGFloat? = nil
+    /// `false`: siempre lado a lado (lo de la derecha es tan corto que solo nunca va: «4 ›»).
+    var stacks = true
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
+        if typeSize.isAccessibilitySize, stacks {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: rowAlignment, spacing: spacing) { content }
                 VStack(alignment: columnAlignment, spacing: spacing) { content }
@@ -322,12 +326,14 @@ struct IconButton: View {
     let systemImage: String
     let label: String
     let action: () -> Void
+    /// Apagado se ve apagado (ronda 3 del Duo, A38: el «+» seguía verde mientras bajaba iCloud).
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.icon)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
                 .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
                 .sizeTarget()
         }
@@ -812,12 +818,14 @@ struct AccentIconButton: View {
     let systemImage: String
     let label: String
     let action: () -> Void
+    /// Apagado se ve apagado (ronda 3 del Duo, A38: el «+» seguía verde mientras bajaba iCloud).
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.bodyStrong)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(isEnabled ? Theme.accent : Theme.tertiaryInk)
                 // Mide 44: el dibujo crece hasta donde cabe en él.
                 .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
                 .frame(width: Theme.Size.accentButton, height: Theme.Size.accentButton)
@@ -833,12 +841,14 @@ struct RoundIconButton: View {
     let systemImage: String
     let label: String
     let action: () -> Void
+    /// Apagado se ve apagado (ronda 3 del Duo, A38: el «+» seguía verde mientras bajaba iCloud).
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.icon)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
                 .frame(width: Theme.Size.control, height: Theme.Size.control)
                 .background(Theme.field, in: Circle())
         }
@@ -898,7 +908,9 @@ struct CountLine<Trailing: View>: View {
         // Con la letra más grande, el orden baja bajo el conteo («TÍT…» ya no se corta).
         AdaptiveStack(spacing: Theme.Space.l) {
             count.frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            // Sus acciones juntas en un renglón: con AX5 el orden y la letra iban cada uno en el suyo
+            // y la lista empezaba a media pantalla (ronda 3 del Duo, A31).
+            HStack(spacing: Theme.Space.l) { trailing }
         }
         .frame(minHeight: Theme.Size.tapTarget)
         // Con la letra más grande el conteo es más alto que su renglón de 44 y quedaba pegado a
@@ -1175,8 +1187,9 @@ struct CoverCell: View {
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryInk)
                 } else {
+                    // El nombre de un libro va en New York, como en toda fila (ronda 3 del Duo, A35).
                     WholeWordsText(book.seriesCount != nil ? (book.series ?? book.title) : book.title)
-                        .font(.caption)
+                        .font(.rowTitle)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.coverCaptionLinesLarge : Theme.Size.coverCaptionLines)
                         .multilineTextAlignment(.leading)
@@ -1198,10 +1211,15 @@ struct CoverCell: View {
 /// y el mismo ícono que la sección de la Mac (regla 8).
 struct DuplicateMark: View {
     var body: some View {
-        Label(Duplicates.one, systemImage: Duplicates.symbol)
-            .font(.caption)
-            .foregroundStyle(Theme.secondaryInk)
-            .lineLimit(Theme.Size.labelLines)
+        // En un renglón: si no cabe, su nombre corto; partido se leía «Posible / duplicado» (A36).
+        ViewThatFits(in: .horizontal) {
+            Label(Duplicates.one, systemImage: Duplicates.symbol).lineLimit(1)
+            Label(Duplicates.short, systemImage: Duplicates.symbol).lineLimit(1)
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.secondaryInk)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Duplicates.one)
     }
 }
 
@@ -1699,6 +1717,9 @@ struct LinkRow: View {
     let title: String
     var value: String? = nil
     var marked = false
+    /// Su dibujo antes del nombre: un estante guardado lleva el suyo (el mismo de la Mac), así no se
+    /// ve igual que «Por revisar» (ronda 3 del Duo, A34).
+    var symbol: String? = nil
     var status: Bool? = nil
     var chevron = true
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1719,8 +1740,15 @@ struct LinkRow: View {
                     .overlay { StatusDot(on: true, size: markSize) }
                     .accessibilityHidden(true)
             }
-            // Con la letra más grande, el valor baja bajo el nombre (antes «Fuent / e  Open…»).
-            AdaptiveStack(spacing: Theme.Space.s) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .accessibilityHidden(true)
+            }
+            // Con la letra más grande, un valor largo baja bajo el nombre (antes «Fuent / e  Open…»);
+            // una cifra («4 ›») se queda junto al nombre, que usa dos renglones: abajo quedaba sola
+            // en su renglón (ronda 3 del Duo, A31).
+            AdaptiveStack(spacing: Theme.Space.s, stacks: !LinkRow.isFigure(value)) {
                 Text(title).foregroundStyle(isEnabled ? Theme.ink : Theme.secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: Theme.Space.s) {
@@ -1744,6 +1772,12 @@ struct LinkRow: View {
 }
 
 extension LinkRow {
+    /// Un valor que es solo una cifra corta («4», «18»): nunca baja de renglón.
+    static func isFigure(_ value: String?) -> Bool {
+        guard let value, !value.isEmpty else { return false }
+        return value.count <= Theme.Size.figureLetters && value.allSatisfy(\.isNumber)
+    }
+
     fileprivate var chevronMark: some View {
         Image(systemName: "chevron.right")
             .font(.footnoteStrong)
@@ -1795,7 +1829,9 @@ struct FieldRow: View {
         // Con la letra más grande, el nombre arriba y el campo abajo (antes empujaba la hoja de lado).
         AdaptiveStack(spacing: Theme.Space.l) {
             Text(title).foregroundStyle(Theme.ink).layoutPriority(1)
-            TextField(prompt, text: $text)
+            // La pista en el gris que se lee (`tertiaryInk`): la del sistema casi no se veía (A46).
+            TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
+                .labelsHidden()
                 .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 .foregroundStyle(Theme.secondaryInk)
                 .autocorrectionDisabled()
@@ -1821,7 +1857,7 @@ struct LabeledField: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(Theme.secondaryInk)
-            TextField(label, text: $text, prompt: Text(prompt ?? label))
+            TextField(label, text: $text, prompt: Text(prompt ?? label).foregroundStyle(Theme.tertiaryInk))
                 .labelsHidden()
                 #if os(macOS)
                 // En la Mac un campo sin borde se leía como texto fijo (Reglas).
@@ -2590,7 +2626,7 @@ struct CandidateRow: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(Theme.Size.labelLines)
                 if !detail.isEmpty {
-                    Text(detail).font(.footnote).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.summaryLines)
+                    WordTailText(detail, lines: Theme.Size.summaryLines).font(.footnote).foregroundStyle(Theme.secondaryInk)
                 }
                 verdictLine.font(.caption)
             }
@@ -2788,14 +2824,11 @@ struct NoteRow: View {
     var isInLibrary: (String) -> Bool = { _ in true }
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// El pasaje donde aparece lo buscado, sin el título (que ya va arriba): con él, el resultado
+    /// decía «Ideas sueltas El cuento…» (ronda 3 del Duo, A14).
     private var preview: String {
-        guard let match, !Found.terms(match).contains(where: { note.title.localizedStandardContains($0) }) else { return note.preview }
-        return Found.excerpt(plainText, around: match) ?? note.preview
-    }
-
-    /// La nota sin su marcado, renglón por renglón: el pasaje encontrado decía «# Ideas sueltas…».
-    private var plainText: String {
-        note.text.components(separatedBy: .newlines).map(NoteMarkdown.plain).joined(separator: "\n")
+        guard let match else { return note.preview }
+        return Found.excerpt(note.plainBody, around: match) ?? note.preview
     }
 
     var body: some View {
@@ -2807,10 +2840,10 @@ struct NoteRow: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(lines)
             if !preview.isEmpty {
-                Text(Found.marked(preview, match))
+                // Cortada entre palabras: «…el nar…» a media palabra (ronda 3 del Duo, A13).
+                WordTailText(Found.marked(preview, match), lines: Theme.Size.summaryLines)
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryInk)
-                    .lineLimit(Theme.Size.summaryLines)
             }
             meta
                 .font(.captionMedium)
@@ -3054,6 +3087,11 @@ enum EmptyCopy {
     static let addWhileDownloadingTitle = "Todavía no puedo añadir libros"
     /// Volver a la bienvenida desde una biblioteca que no bajó.
     static let openWelcome = "Volver a la bienvenida"
+    /// Un filtro de la Biblioteca sin libros: el de su estado si lo tiene (A37), si no el general.
+    static func noMatch(_ filter: LibraryFilter) -> (title: String, message: String) {
+        if case .state(let state) = filter { return state.emptyShelf }
+        return noMatch(filter.title)
+    }
     static func noMatch(_ what: String) -> (title: String, message: String) {
         ("Ningún libro aquí", "Ningún libro coincide con «\(what.isolated)».")
     }
@@ -3305,7 +3343,7 @@ struct RenameShelfAlert: ViewModifier {
                     }
                     shelf = nil
                 }
-                Button("Dejar como está", role: .cancel) { shelf = nil }
+                Button(SheetWording.leave, role: .cancel) { shelf = nil }
             }
             .onChange(of: shelf) { _, _ in name = "" }
     }
@@ -4306,10 +4344,9 @@ struct SearchResultRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) {
             // Lo encontrado en verde y en negritas, como en la Biblioteca (`Found`).
-            Text(Found.marked(Self.lead(before) + match + Self.tail(after), match))
+            WordTailText(Found.marked(Self.lead(before) + match + Self.tail(after), match), lines: Theme.Size.resultLines)
                 .font(.prose)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(Theme.Size.resultLines)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(place)
                 .font(.caption)
@@ -4367,7 +4404,10 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: Theme.Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiaryInk)
-            TextField(shownPrompt, text: $text)
+            TextField(prompt, text: $text, prompt: Text(shownPrompt).foregroundStyle(Theme.tertiaryInk))
+                .labelsHidden()
+                // Con AX5 lo escrito no cabía y se leía «Cortá…» (ronda 3 del Duo, A31).
+                .dynamicTypeSize(...Theme.Letter.fieldLargest)
                 .background(alignment: .leading) {
                     Text(prompt)
                         .fixedSize(horizontal: true, vertical: false)
@@ -4498,10 +4538,12 @@ struct RecentSearchRow: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(count)")
+                // Dice qué cuenta: un «3» suelto no decía de qué (ronda 3 del Duo, A54).
+                Text(count.counted("resultado", "resultados"))
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondaryInk)
+                    .lineLimit(1)
             }
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
@@ -4593,12 +4635,8 @@ enum Found {
     }
 
     /// Unas palabras antes y después de la primera vez que aparece alguna palabra de `match`, en un renglón.
+    /// Cortado entre palabras (`String.excerpt`, del paquete, con su prueba).
     static func excerpt(_ text: String, around match: String) -> String? {
-        let flat = text.split(whereSeparator: \.isNewline).joined(separator: " ")
-        guard let range = terms(match).lazy.compactMap({ flat.range(of: $0, options: options) }).first else { return nil }
-        let start = flat.index(range.lowerBound, offsetBy: -Theme.Size.excerptReach, limitedBy: flat.startIndex) ?? flat.startIndex
-        let end = flat.index(range.upperBound, offsetBy: Theme.Size.excerptReach, limitedBy: flat.endIndex) ?? flat.endIndex
-        return (start > flat.startIndex ? "…" : "") + flat[start..<end].trimmingCharacters(in: .whitespaces)
-            + (end < flat.endIndex ? "…" : "")
+        text.excerpt(around: terms(match), reach: Theme.Size.excerptReach)
     }
 }

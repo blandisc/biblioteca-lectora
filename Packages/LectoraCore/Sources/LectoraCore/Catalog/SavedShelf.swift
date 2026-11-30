@@ -9,6 +9,10 @@ public struct SavedShelf: Codable, Hashable, Identifiable, Sendable {
     /// Lo que se escribe en el buscador, con sus filtros (`autor:`, `serie:`, `estado:`…).
     public var query: String
 
+    /// Su dibujo, el mismo en el iPhone y en la Mac (regla 8): en la Biblioteca del iPhone un
+    /// estante se veía igual que «Por revisar» (ronda 3 del Duo, A34).
+    public static let symbol = "books.vertical"
+
     public init(id: UUID = UUID(), name: String, query: String) {
         self.id = id
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)

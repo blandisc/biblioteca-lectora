@@ -185,7 +185,7 @@ private struct MacSidebar: View {
             if !library.shelves.isEmpty {
                 Section("Estantes") {
                     ForEach(library.shelves) { shelf in
-                        Label(shelf.name, systemImage: "books.vertical")
+                        Label(shelf.name, systemImage: SavedShelf.symbol)
                             .badge(rows.filter { shelf.contains($0.book) }.count)
                             .tag(MacSection.shelf(shelf))
                             .contextMenu {

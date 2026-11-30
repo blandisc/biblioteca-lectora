@@ -65,6 +65,7 @@ struct BookDetailScreen: View {
                 if let record {
                     BookFacts(book: record)
                 }
+                duplicateSection
 
                 readingSection
                     .padding(.top, Theme.Space.l)
@@ -138,6 +139,30 @@ extension BookDetailScreen {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// «Posible duplicado»: con cuál se parece y qué hacer, como en la Mac. Solo la marca bajo el
+    /// libro no decía qué hacer con ella (ronda 3 del Duo, A36).
+    @ViewBuilder
+    private var duplicateSection: some View {
+        if live.possibleDuplicate, let id = live.bookID,
+           let group = model.library.duplicateGroups().first(where: { $0.contains { $0.id == id } }) {
+            let others = group.filter { $0.id != id }.compactMap { model.shelfBook(id: $0.id.uuidString) }
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(Duplicates.one)
+                Text(others.count == 1 ? "Se parece a este libro de tu biblioteca:" : "Se parece a estos libros de tu biblioteca:")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .padding(.top, Theme.Space.s)
+                ForEach(others) { other in
+                    NavigationLink(value: other) { BookRow(book: other) }
+                        .buttonStyle(.plain)
+                }
+                TextAction(title: Duplicates.dismiss) { model.library.dismissDuplicates(group) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Theme.Space.l)
         }
     }
 

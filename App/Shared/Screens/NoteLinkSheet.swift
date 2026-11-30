@@ -26,7 +26,7 @@ struct NoteLinkSheet: View {
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
                         SectionHeader("Nota nueva")
                         HStack(spacing: Theme.Space.l) {
-                            TextField("Notas sobre \(bookTitle)", text: $newTitle)
+                            TextField("Notas sobre \(bookTitle)", text: $newTitle, prompt: Text("Notas sobre \(bookTitle)").foregroundStyle(Theme.tertiaryInk))
                                 .font(.rowTitle)
                             TextAction(title: "Crear nota") { save(to: nil) }
                         }

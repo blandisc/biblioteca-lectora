@@ -85,7 +85,7 @@ struct MacCatalogSheet: View {
         .fixedSize(horizontal: false, vertical: true)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Dejar como está") { dismiss() }
+                Button(SheetWording.leave) { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(merges ? "Juntar en \(affected.counted("libro", "libros"))" : "Renombrar en \(affected.counted("libro", "libros"))", action: apply)

@@ -36,6 +36,18 @@ public enum ReadingState: String, CaseIterable, Sendable {
         }
     }
 
+    /// Lo que dice la Biblioteca con este filtro y ningún libro: qué falta y cómo llega uno aquí.
+    /// Antes decía «0 libros» y «Ningún libro coincide con «Leyendo»», que no ayudaba (ronda 3 del
+    /// Duo, A37).
+    public var emptyShelf: (title: String, message: String) {
+        switch self {
+        case .reading: ("No estás leyendo ningún libro", "El libro que abres queda aquí mientras lo lees. Elige uno en «Todos» para empezar.")
+        case .toRead: ("Nada por leer", "Los libros que añades y todavía no abres esperan aquí.")
+        case .finished: ("Todavía no terminas ninguno", "Cuando llegues al final de un libro, aquí lo encuentras.")
+        case .abandoned: ("Ningún libro abandonado", "Los libros que marcas como abandonados quedan aquí, fuera de tu Mesa.")
+        }
+    }
+
     /// El estado de un libro («Leído»).
     public var name: String {
         switch self {
@@ -194,7 +206,12 @@ public enum SearchWording {
 public enum Duplicates {
     public static let title = "Posibles duplicados"
     public static let one = "Posible duplicado"
-    public static let symbol = "square.on.square"
+    /// Corto, para cuando «Posible duplicado» no cabe en un renglón (bajo una portada angosta).
+    public static let short = "Duplicado"
+    /// Descartarlo: no se vuelve a proponer (el mismo botón en la Mac y en el iPhone).
+    public static let dismiss = "No son el mismo"
+    /// Dos hojas iguales: el de «Copiar» (`square.on.square`) decía otra cosa (ronda 3 del Duo, A36).
+    public static let symbol = "equal.square"
 }
 
 /// Los rótulos del formulario de datos de un libro, iguales en la hoja del iPhone y en la
@@ -261,4 +278,12 @@ public enum DeviceKind: String, CaseIterable, Sendable {
 
     /// El otro dispositivo con el que suele compartir la carpeta en iCloud Drive.
     public var partner: DeviceKind { self == .mac ? .iPhone : .mac }
+}
+
+/// Salir de una hoja o una pantalla sin cambiar nada se dice igual en toda la app (regla 7):
+/// «Mantener mis datos» en Elige los datos decía lo mismo con otras palabras (ronda 3 del Duo, A41).
+public enum SheetWording {
+    public static let leave = "Dejar como está"
+    /// Su dibujo, cuando va como botón con los otros que lo llevan.
+    public static let leaveSymbol = "arrow.uturn.backward"
 }
