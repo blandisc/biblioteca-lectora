@@ -27,7 +27,12 @@ struct MesaScreen: View {
                             .padding(.bottom, window.isShort ? Theme.Space.l : Theme.Space.xl)
                         reading(book)
                     } trailing: {
-                        beside
+                        VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                            // A medio abrir sobre la mesa, «Empezar a leer» baja a lo primero de la mitad
+                            // de abajo, al pulgar: arriba se ve, abajo se toca (R2-D7-B, ronda 8, B9).
+                            if window.tabletop { actions(book) }
+                            beside
+                        }
                     }
                 } else {
                     ScrollView {
@@ -107,7 +112,7 @@ struct MesaScreen: View {
                 }
                 // Con la letra más grande, el botón antes del avance también aquí: acostado quedaba bajo las
                 // pestañas y no se veía (ronda 8, A2).
-                if typeSize.isAccessibilitySize { actions(book).padding(.top, Theme.Space.l) }
+                if typeSize.isAccessibilitySize && !window.tabletop { actions(book).padding(.top, Theme.Space.l) }
             } else if typeSize.isAccessibilitySize {
                 // Con la letra más grande, el título y su botón primero, y la portada al final: antes de
                 // ellos empujaba «Seguir leyendo» fuera de la vista (ronda 5, A5), y tras el avance el botón
@@ -137,7 +142,7 @@ struct MesaScreen: View {
             .foregroundStyle(Theme.secondaryInk)
             .padding(.top, Theme.Space.s)
 
-            if !typeSize.isAccessibilitySize {
+            if !typeSize.isAccessibilitySize && !window.tabletop {
                 actions(book).padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
             }
 

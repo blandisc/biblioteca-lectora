@@ -326,6 +326,8 @@ struct ScreenHeading<Trailing: View>: View {
             .screenTitleFont()
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
+            // Su ancho entero: la barra lo encogía a «P…» cuando no hay «atrás» a su lado (ronda 9).
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityAddTraits(.isHeader)
     }
     #endif

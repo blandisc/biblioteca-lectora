@@ -531,7 +531,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains("if case .stacked(let top, _, _) = pair, case .stacked(_, _, let bottom) = placed {"),
                       "Lo de arriba se mide con su mitad visible, sin la franja (C1)")
-        XCTAssertTrue(layout.contains(".safeAreaPadding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))"),
+        XCTAssertTrue(layout.contains(".padding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))"),
                       "Sin botones abajo, la franja no se llena de contenido (C4)")
         XCTAssertTrue(layout.contains("inside.environment(\\.bridgeBelow, nil)\n"),
                       "El panel en su página no hereda la franja (C6)")
@@ -617,8 +617,8 @@ final class RondaCincoDuoTests: XCTestCase {
     func testRoundEightClosedReadsWhole() {
         XCTAssertTrue(source("NoteScreen.swift").contains(".frame(height: Theme.Size.editorFade)"), "A1")
         let mesa = source("MesaScreen.swift")
-        XCTAssertTrue(mesa.contains("if typeSize.isAccessibilitySize { actions(book).padding(.top, Theme.Space.l) }"), "A2")
-        XCTAssertTrue(mesa.contains("if !typeSize.isAccessibilitySize {\n                actions(book)"), "A2: el botón una sola vez")
+        XCTAssertTrue(mesa.contains("if typeSize.isAccessibilitySize && !window.tabletop { actions(book).padding(.top, Theme.Space.l) }"), "A2")
+        XCTAssertTrue(mesa.contains("if !typeSize.isAccessibilitySize && !window.tabletop {\n                actions(book)"), "A2: el botón una sola vez")
         XCTAssertTrue(Duplicates.short.hasPrefix("¿") && Duplicates.short.hasSuffix("?"), "A11")
         XCTAssertNotEqual(Duplicates.symbol, "equal.square", "A11: no es la hoja del Cuaderno")
     }
@@ -629,6 +629,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let reader = source("ReaderView.swift")
         XCTAssertTrue(reader.contains("@State private var showsChrome = true"), "B4")
         XCTAssertTrue(reader.contains("if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }"), "B4")
+        XCTAssertTrue(source("MesaScreen.swift").contains("if window.tabletop { actions(book) }"), "B9: a medio abrir, «Empezar a leer» abajo")
     }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo

@@ -133,3 +133,10 @@ C12 Baja · RondaCincoDuoTests · `testBackHidingGoesBeforeTheRecipe` solo mira 
 - B13: era una captura vieja.
 - B25: igual que A21.
 - Pendientes para la ronda 9: lo demás de B.
+
+## Qué se hizo con B, segunda parte
+
+- B1, B2, B3: a medio abrir, lo de arriba deja libre el lomo con relleno y no con margen seguro. Lo que se desplaza pasaba bajo el margen y se veía sobre el pliegue, bajo la ✕ y junto a «Empezar a leer». Ahora se corta en el lomo y el papel lo cubre.
+- B8: medido en el simulador, la nota llega a su mitad y la lista empieza bajo el pliegue. Lo que crecía era la hoja que se veía bajo la franja (B1).
+- B9: en la Mesa a medio abrir, «Empezar a leer» va primero en la mitad de abajo.
+- Junto al «atrás», el título de la barra se ve entero: sin «atrás» al lado, iOS lo encogía a «P…».

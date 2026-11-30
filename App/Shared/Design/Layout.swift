@@ -1582,9 +1582,12 @@ struct BridgeGap: ViewModifier {
     func body(content: Content) -> some View {
         if let bridgeBelow {
             // La pila llega hasta el pie de la franja: sin botones abajo, el aire de la franja también
-            // se deja libre, o el contenido bajaba hasta el lomo (ronda 7, C4).
+            // se deja libre, o el contenido bajaba hasta el lomo (ronda 7, C4). Con relleno y no con
+            // margen seguro: lo que se desplaza pasa bajo un margen seguro, y las filas se veían sobre el
+            // pliegue y bajo la franja (ronda 8, B1). El papel cubre el lomo.
             content
-                .safeAreaPadding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))
+                .padding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))
+                .background(Theme.paper.ignoresSafeArea())
                 .background {
                     Color.clear.onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { barInset = $0 }
                 }
