@@ -281,7 +281,8 @@ extension View {
     /// La nota de una sesión, en su propia hoja con el editor abierto; con el Duo abierto y acostado,
     /// en una página (`.sidePanel`), nunca sobre el pliegue.
     func noteSheet(item: Binding<NoteRef?>) -> some View {
-        sidePanel(item: item) { ref in
+        // Se abre escribiendo: arriba del pliegue, con el teclado abajo (ronda 9, C2).
+        sidePanel(item: item, typing: true) { ref in
             NavigationStack {
                 NoteScreen(ref: ref)
                     .toolbar {

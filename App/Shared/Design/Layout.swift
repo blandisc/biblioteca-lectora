@@ -612,7 +612,18 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
 
     private var inPage: Bool { placement != .sheet }
 
-    private var lifts: Bool { (pushed || spansWindow) && host != nil }
+    private var lifts: Bool { (pushed || spansWindow || outsideHalves) && host != nil }
+
+    /// Va en una mitad pero quien lo abre no cruza el pliegue (la lista del Cuaderno, abajo; el resumen de
+    /// la sesión): sube a la raíz para ir en su mitad. Si no, llenaba la de abajo bajo el teclado (ronda 9, C1, C2).
+    private var outsideHalves: Bool {
+        #if os(iOS)
+        (placement == .upperHalf || placement == .lowerHalf)
+            && window.halves(of: frame, minHalf: Theme.Window.minPage) == nil
+        #else
+        false
+        #endif
+    }
 
     /// Dónde se abre: lo que ocupa quien lo abre, o la ventana entera (`spansWindow`).
     /// Subido a la raíz, cubre la página de arriba abajo: desde donde empieza su contenido dejaba a la

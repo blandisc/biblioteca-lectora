@@ -116,13 +116,7 @@ struct NoteScreen: View {
                     // Lo escrito en la orilla de «Hoy»: el editor dejaba 5 pt de más (ronda 6, A28).
                     .padding(.horizontal, -Theme.Size.editorInset)
                     // Lo que sube al escribir se desvanece arriba, no queda a medio renglón (ronda 8, A1).
-                    .mask {
-                        VStack(spacing: Theme.Space.joined) {
-                            LinearGradient(colors: [Theme.ink.opacity(0), Theme.ink], startPoint: .top, endPoint: .bottom)
-                                .frame(height: Theme.Size.editorFade)
-                            Rectangle()
-                        }
-                    }
+                    .fadesUnderTop()
             }
             .gutter()
             // Lo escrito, en el renglón cómodo también acostado (ronda 7, A16).

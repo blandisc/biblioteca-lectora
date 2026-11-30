@@ -326,8 +326,9 @@ struct ScreenHeading<Trailing: View>: View {
             .screenTitleFont()
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
-            // Su ancho entero: la barra lo encogía a «P…» cuando no hay «atrás» a su lado (ronda 9).
-            .fixedSize(horizontal: true, vertical: false)
+            // Su ancho entero hasta `barTitleShare` de la ventana, y de ahí «…»: la barra lo encogía a «P…»
+            // cuando no hay «atrás» a su lado, y entero, el nombre largo de una serie se salía (ronda 8, C7).
+            .modifier(IdealWidthUpTo(cap: window.size.width * Theme.Size.barTitleShare))
             .accessibilityAddTraits(.isHeader)
     }
     #endif
@@ -5016,3 +5017,42 @@ enum DuoBars {
     #endif
 }
 #endif
+
+/// Lo que mide algo de ancho sin importar lo que le ofrezcan, hasta `cap`: el nombre de la barra junto al
+/// «atrás» (`ScreenHeading`), que iOS ofrecía casi sin ancho.
+struct IdealWidthUpTo: ViewModifier {
+    let cap: CGFloat
+
+    func body(content: Content) -> some View {
+        CappedIdeal(cap: cap) { content }
+    }
+
+    private struct CappedIdeal: Layout {
+        let cap: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let first = subviews.first else { return .zero }
+            let ideal = first.sizeThatFits(.unspecified)
+            let width = min(ideal.width, cap)
+            return CGSize(width: width, height: first.sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+}
+
+extension View {
+    /// Lo que sube al desplazarse se desvanece en `Size.editorFade` bajo su orilla de arriba, en vez de
+    /// quedar a medio renglón bajo la raya de arriba (el editor de la nota, ronda 8, A1).
+    func fadesUnderTop() -> some View {
+        mask {
+            VStack(spacing: Theme.Space.joined) {
+                LinearGradient(colors: [.clear, Theme.ink], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Theme.Size.editorFade)
+                Rectangle()
+            }
+        }
+    }
+}

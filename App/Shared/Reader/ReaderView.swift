@@ -21,6 +21,9 @@ struct ReaderView: View {
     /// El panel de abajo subido (con el pie y la sesión) o solo la tira.
     /// Hoja de herramientas abierta (índice, buscar o subrayados).
     @State private var tools: ReaderToolsSheet.Part?
+    /// Si las herramientas abiertas (o las que se están cerrando) son Buscar: al cerrar, `tools` ya es
+    /// `nil` y el panel brincaba de la mitad de arriba a la de abajo mientras se desvanecía (ronda 9, C4).
+    @State private var toolsTyping = false
     @AppStorage(AppearanceKeys.mode) private var mode: AppearanceMode = .system
     /// Como al abrir un libro: los controles a la vista. Para retratar la página limpia se esconden ya
     /// asentado el libro, así la página aprende el alto de la hora como al leer (`pageTop`; ronda 8, B4:
@@ -167,9 +170,16 @@ struct ReaderView: View {
                 // garantizado y se quedaba con el alto de la forma anterior (ronda 8, C2).
                 .onGeometryChange(for: TopInset.self) { TopInset(shape: .init(width: $0.size.width, height: $0.size.height), top: $0.safeAreaInsets.top) } action: {
                     safeTop = $0.top
-                    let tallest = max(pageTops[$0.shape] ?? $0.top, $0.top)
-                    pageTops[$0.shape] = tallest
-                    pageTop = tallest
+                    // Con los controles a la vista, la hora también: ese es el alto de verdad de esta forma.
+                    // Escondidos, se queda el que ya tenía; en una forma nueva (doblar o girar con los
+                    // controles escondidos), el de la forma más alta vista, así no brinca al mostrarlos
+                    // (ronda 9, C3).
+                    if showsChrome {
+                        pageTops[$0.shape] = $0.top
+                    } else if pageTops[$0.shape] == nil {
+                        pageTops[$0.shape] = max($0.top, pageTops.values.max() ?? $0.top)
+                    }
+                    pageTop = pageTops[$0.shape] ?? $0.top
                 }
             // Tu página entra con un fundido corto cuando el libro ya se acomodó.
             // En continuo el texto corre hasta la orilla de arriba de la pantalla. A los lados llega
@@ -248,9 +258,10 @@ struct ReaderView: View {
         // abajo (`typing`, ronda 8, C3). En una ventana
         // baja sin pliegue (el Duo cerrado acostado), las tres junto al libro: Buscar iba en hoja completa
         // e Índice y Marcas en su página (ronda 6, A6).
-        .sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search) { part in
+        .sidePanel(item: $tools, lowerHalf: true, beside: true, typing: toolsTyping) { part in
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
+        .onChange(of: tools, initial: true) { _, now in if let now { toolsTyping = now == .search } }
         // Tras ir a un resultado: anterior y siguiente sin abrir otra vez la lista.
         .overlay(alignment: .bottom) {
             if let index = controller.searchIndex, !showsChrome, !showsSession, tools == nil,
