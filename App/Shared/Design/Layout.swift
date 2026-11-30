@@ -387,10 +387,18 @@ private struct SpreadFooter<Footer: View>: ViewModifier {
     let footer: Footer
     /// En una página junto a otra: la raya empieza en su columna (`BottomBar(inPage:)`).
     var inPage = false
+    @Environment(\.bridgeBelow) private var bridgeBelow
 
     func body(content: Content) -> some View {
         if Footer.self == EmptyView.self {
             content
+        } else if bridgeBelow != nil {
+            // A medio abrir, lo principal («Empezar a leer») baja a la franja bajo el pliegue (R2-D7-B).
+            #if os(iOS)
+            content.toolbar { ToolbarItem(placement: .bottomBar) { footer } }
+            #else
+            content
+            #endif
         } else {
             content.safeAreaInset(edge: .bottom, spacing: 0) { BottomBar(inPage: inPage) { footer } }
         }
@@ -1296,6 +1304,9 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
 
     var body: some View {
         let pair = pair
+        // A medio abrir sobre la mesa, lo que abres arriba baja sus botones («atrás», «Editar», «Empezar a
+        // leer») a una franja bajo el pliegue, al pulgar: arriba se ve, abajo se toca (R2-D7-B).
+        let bridge = window.tabletop && pair.isStacked
         let paired = pair.isPaired
         let split = pair.isSideBySide
         let listWindow: WindowLayout, detailWindow: WindowLayout
@@ -1306,7 +1317,7 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         }
         // Las dos pilas siempre en el mismo orden (la lista primero): al doblar o girar no se rehace la
         // lista; la pieza solo cambia dónde va cada una (`FoldPairLayout`).
-        return FoldPairLayout(pair: pair) {
+        return FoldPairLayout(pair: bridge ? pair.bridged(Theme.Size.bridgeBar) : pair) {
             // La misma pila en las tres formas: al doblar no se rehace la lista.
             NavigationStack(path: paired ? listPath : $path) {
                 root
@@ -1323,6 +1334,7 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
                 NavigationStack(path: $path) { placeholder.screen() }
                     .environment(\.inFoldDetail, true)
                     .environment(\.foldListPlace, split ? .beside : .below)
+                    .environment(\.bridgeBelow, bridge ? window.fold?.width : nil)
                     .environment(\.windowLayout, detailWindow)
                     .environment(\.foldDepth, path.count)
             }
@@ -1500,6 +1512,19 @@ extension EnvironmentValues {
     @Entry var ownTabs = false
     /// La pantalla tiene una sola salida mientras la usas (una nota mientras la escribes): sin «atrás».
     @Entry var hidesBack = false
+    /// A medio abrir sobre la mesa, lo que abres arriba pone sus botones en la franja bajo el pliegue
+    /// (R2-D7-B): el ancho del lomo, que su contenido deja libre abajo; `nil` en lo demás.
+    @Entry var bridgeBelow: CGFloat? = nil
+}
+
+/// Lo de arriba del pliego a medio abrir se queda arriba del lomo: su pila llega hasta la franja de
+/// botones bajo el pliegue y su contenido deja libre el lomo (R2-D7-B).
+struct BridgeGap: ViewModifier {
+    @Environment(\.bridgeBelow) private var bridgeBelow
+
+    func body(content: Content) -> some View {
+        if let bridgeBelow { content.safeAreaPadding(.bottom, bridgeBelow) } else { content }
+    }
 }
 
 /// El «atrás» de lo empujado en la página derecha de un pliego (D13-B, ronda 1): arriba a la
@@ -1524,6 +1549,7 @@ struct FoldBack: ViewModifier {
     /// La primera pantalla de la derecha no vuelve a nada; fuera de un `FoldSplit` (la Mesa), siempre.
     private var showsBack: Bool { !hidesBack && (trail == nil || place > 1) }
     @Environment(\.hidesBack) private var hidesBack
+    @Environment(\.bridgeBelow) private var bridgeBelow
 
     private var label: String {
         if let previous = trail?.names[place - 1], !previous.isEmpty { return "Volver a «\(previous.isolated)»" }
@@ -1537,7 +1563,7 @@ struct FoldBack: ViewModifier {
                 .navigationBarBackButtonHidden(true)
                 .toolbar {
                     if showsBack {
-                        ToolbarItem(placement: .topBarLeading) {
+                        ToolbarItem(placement: bridgeBelow != nil ? .bottomBar : .topBarLeading) {
                             CloseButton(label: label, style: .bar, mark: .back) { dismiss() }
                         }
                     }

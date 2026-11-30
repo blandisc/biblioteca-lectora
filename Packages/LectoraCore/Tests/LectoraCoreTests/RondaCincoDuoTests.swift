@@ -351,6 +351,21 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
     }
 
+    /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
+    /// después (R2-D7-B); lado a lado o sola, nada cambia.
+    func testHalfOpenBridgeSitsBelowTheFold() {
+        XCTAssertEqual(FoldPair.stacked(detailHeight: 451, gap: 48, listHeight: 452).bridged(56),
+                       .stacked(detailHeight: 555, gap: 0, listHeight: 396))
+        XCTAssertEqual(FoldPair.sideBySide(listWidth: 400).bridged(56), .sideBySide(listWidth: 400))
+        XCTAssertEqual(FoldPair.alone.bridged(56), .alone)
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("let bridge = window.tabletop && pair.isStacked"))
+        XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, bridge ? window.fold?.width : nil)"))
+        let components = source("Components.swift")
+        XCTAssertTrue(components.contains("bridgeBelow != nil ? .bottomBar"))
+        XCTAssertTrue(layout.contains("bridgeBelow != nil ? .bottomBar : .topBarLeading"))
+    }
+
     /// Las herramientas del libro: su título siempre a la izquierda y sin los círculos del lector
     /// asomando tras la hoja (ronda 5, A18).
     func testReaderToolsKeepOneTitleAndNoPeekingButtons() {

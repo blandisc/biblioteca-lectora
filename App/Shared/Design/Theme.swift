@@ -313,6 +313,9 @@ enum Theme {
         static let pdfCover = CGSize(width: 800, height: 1200)
         /// Área mínima de toque (HIG y SB-4).
         static let tapTarget: CGFloat = 44
+        /// La franja bajo el pliegue donde lo que abres arriba pone sus botones con el Duo a medio abrir
+        /// (R2-D7-B): la barra de abajo de iOS con sus botones de vidrio y su aire.
+        static let bridgeBar: CGFloat = 60
         /// Renglones de una etiqueta que con la letra más grande ya no cabe en uno (un mosaico,
         /// una fila de libro, el libro sobre la tarjeta del lector).
         static let labelLines = 2

@@ -127,9 +127,11 @@ B30 Baja · Abierto acostado, Cuaderno: la nota a la derecha trae un «atrás» 
 - B20, B21: la columna de pestañas no sube con el teclado y sus nombres tienen aire a los lados (`testRailStaysPutAndKeepsItsAir`).
 - B28: «Aa» en la mitad de abajo deja aire bajo su última fila.
 - B19: ya corregido en a3b6dbc (título de la ficha con tope); la captura de la ronda 5 era de antes.
-- B3, B4, B5, B24: a medio abrir, dónde van los botones de lo que abres arriba: decisión R2-D7 para Fernando.
-- B11, B23: el libro con el Duo abierto de pie (una página alta que cruza el pliegue): decisión R2-D8 para Fernando.
-- B9: decisión R2-D9 para Fernando (los controles del libro flotan sobre la página, como en Libros de Apple, o la página se acorta mientras se ven).
+- B3, B4, B5, B24: Fernando eligió R2-D7-B: a medio abrir, los botones de lo que abres arriba bajan a una franja bajo el pliegue (`FoldPair.bridged`, `testHalfOpenBridgeSitsBelowTheFold`).
+- B11, B23: Fernando eligió R2-D8-A: abierto de pie, el libro es una sola página alta; no se cambia.
+- B9: Fernando eligió R2-D9-A: los controles del libro flotan sobre la página y se van al tocar; no se cambia.
 - B29: de los datos: «285 palabras» es lo que se leyó en esa sesión; sin sesión no se dice.
 - B30: no se cambia: el «atrás» de la página derecha dice a dónde vuelve (D13-B, decisión de Fernando).
 - B10, B12, B16, B17, B22, B25, B26, B27: se revisan en las capturas de la ronda 6 con todo lo anterior.
+
+Decisiones (Canvas https://claude.ai/artifact/RcmusFsk98yogSK3WvU8HC): R2-D7-B · R2-D8-A · R2-D9-A (Fernando, 30 nov 2026).

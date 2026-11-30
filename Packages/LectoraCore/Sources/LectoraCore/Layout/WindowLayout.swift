@@ -281,6 +281,16 @@ public enum FoldPair: Equatable, Sendable {
     public var isPaired: Bool { self != .alone }
     /// Lado a lado: la lista a la izquierda del pliegue.
     public var isSideBySide: Bool { if case .sideBySide = self { true } else { false } }
+    /// Una arriba de otra: lo que abres arriba del pliegue y la lista abajo.
+    public var isStacked: Bool { if case .stacked = self { true } else { false } }
+
+    /// A medio abrir sobre la mesa (R2-D7-B): lo que abres arriba baja sus botones a una franja de `bar`
+    /// justo bajo el pliegue, al pulgar. Lo de arriba llega hasta esa franja (su contenido se queda
+    /// arriba del lomo) y la lista empieza debajo de ella. Lo demás no cambia.
+    public func bridged(_ bar: CGFloat) -> FoldPair {
+        guard case .stacked(let top, let gap, let list) = self, list > bar else { return self }
+        return .stacked(detailHeight: top + gap + bar, gap: 0, listHeight: list - bar)
+    }
 }
 
 /// Las columnas de una cuadrícula de portadas (`CoverGrid`, Elegir portada): al menos `fewest` y,

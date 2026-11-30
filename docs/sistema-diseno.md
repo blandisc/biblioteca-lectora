@@ -525,8 +525,15 @@ pruebas) y usa las mismas piezas, así un iPhone de pie no cambia y un iPhone ac
     miden lo mismo (el libro sí, porque ahí no hay pestañas).
   - **Abierto de pie** (R2-D3-C): en Biblioteca, Cuaderno, Buscar y Ajustes, lo que abres arriba y la lista
     abajo (`FoldSplit`); la ficha, el Diario y el libro ya ponían lo que miras arriba.
+    El libro abierto de pie es una sola página alta que cruza el pliegue, sin partirla (R2-D8-A, Fernando,
+    30 nov 2026). Los controles del libro flotan sobre la página y se van al tocar, como en Libros de
+    Apple; la página no se acorta mientras se ven (R2-D9-A).
   - **A medio abrir sobre la mesa** (R2-D4-B, `WindowLayout.tabletop`): el libro solo en la mitad de arriba,
-    de frente, y sus controles, la lista y los avisos abajo; nada cae en la arista. A medio abrir como libro
+    de frente, y sus controles, la lista y los avisos abajo; nada cae en la arista.
+    Lo que abres arriba en Biblioteca, Cuaderno, Buscar y Ajustes (la ficha, una nota) baja sus botones
+    («atrás», «Editar», «Empezar a leer») a una franja bajo el pliegue, al pulgar (R2-D7-B, Fernando,
+    30 nov 2026: `FoldPair.bridged`, `Size.bridgeBar` 60, `bridgeBelow`, `BridgeGap` en las tres recetas;
+    `FoldBack`, `ScreenAction` y el pie de `Spread` van a la barra de abajo). A medio abrir como libro
     en la mano (el pliegue de arriba abajo), igual que abierto y acostado.
   - **La Mesa** (R2-D5-B): lista | detalle como Biblioteca y Cuaderno; lo que abres va a la derecha y al
     llegar la derecha trae tu Diario: nunca una página en blanco.

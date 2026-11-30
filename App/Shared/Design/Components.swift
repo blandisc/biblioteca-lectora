@@ -13,6 +13,8 @@ extension View {
     func screen() -> some View {
         self
             .background(Theme.paper.ignoresSafeArea())
+            // A medio abrir, arriba del lomo; sus botones bajan a la franja bajo el pliegue (R2-D7-B).
+            .modifier(BridgeGap())
             .navigationDestination(for: ShelfBook.self) { BookDetailScreen(book: $0) }
             .navigationDestination(for: SeriesRef.self) { SeriesScreen(series: $0) }
             .navigationDestination(for: ShelfRef.self) { SavedShelfScreen(ref: $0) }
@@ -69,6 +71,7 @@ extension View {
             .toggleStyle(AccentSwitchStyle())
             // Empujado en un pliego (Reglas, una conexión): su «atrás» arriba a la izquierda (D13-B).
             .modifier(FoldBack())
+            .modifier(BridgeGap())
     }
 
     /// El rótulo (`header:`) o la nota (`footer:`) de una sección de `formScreen()`, a la orilla de su
@@ -101,6 +104,7 @@ extension View {
             .toggleStyle(AccentSwitchStyle())
             // En la página derecha de un pliego, su «atrás» arriba a la izquierda de su página (D13-B).
             .modifier(FoldBack(bar: bar, name: name ?? title))
+            .modifier(BridgeGap())
         #if os(iOS)
         if bar { screen.environment(\.headingInBar, title.isEmpty) } else { screen.toolbar(.hidden, for: .navigationBar) }
         #else
@@ -2086,11 +2090,14 @@ extension Text {
 /// iPhone, acostado y en la Mac, a la derecha como siempre.
 struct ScreenAction<Label: View>: ToolbarContent {
     @Environment(\.windowLayout) private var window
+    @Environment(\.bridgeBelow) private var bridgeBelow
     @ViewBuilder var label: Label
 
     var body: some ToolbarContent {
         #if os(iOS)
-        ToolbarItem(placement: window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
+        // A medio abrir, en la franja bajo el pliegue (R2-D7-B); con la hora en la barra, a la izquierda.
+        ToolbarItem(placement: bridgeBelow != nil ? .bottomBar
+                    : window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
         #else
         ToolbarItem(placement: .primaryAction) { label }
         #endif
