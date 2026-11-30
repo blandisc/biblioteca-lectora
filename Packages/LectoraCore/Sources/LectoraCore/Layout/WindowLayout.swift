@@ -125,8 +125,12 @@ public struct WindowLayout: Equatable, Sendable {
     /// un iPhone grande acostado sin correr 800 pt, ronda 5, C2). Con el pliegue de lado a lado (el Duo
     /// abierto de pie o a medio abrir) también: cada mitad es una pantalla ancha y baja, y con el renglón
     /// cómodo unas pantallas llegaban a la orilla y otras dejaban 140 pt vacíos (ronda 5, B14).
+    /// Una ventana sin pliegue que no pasa de `shortMeasure` de ancho (una hoja con el Duo abierto de pie,
+    /// 669) también va de orilla a orilla: con el renglón cómodo dejaba 16 pt a la izquierda y 100 a la
+    /// derecha (ronda 6, B8).
     public func columnCap(measure: CGFloat, shortMeasure: CGFloat) -> CGFloat {
-        (isShort && fold == nil) || fold?.axis == .horizontal ? max(measure, shortMeasure) : measure
+        let fills = fold == nil ? isShort || size.width <= shortMeasure : fold?.axis == .horizontal
+        return fills ? max(measure, shortMeasure) : measure
     }
 
     /// El alto de una hoja que deja ver lo de atrás («Aa» sobre el libro): el de su contenido, a lo más

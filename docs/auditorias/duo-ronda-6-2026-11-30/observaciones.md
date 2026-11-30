@@ -110,3 +110,32 @@ A48 Baja · «4 NOTAS» sin control de orden.
 A49 Baja · Ajustes › datos: la pista se ve igual que un valor.
 A50 Baja · Lector: aire muerto bajo «Pág. 1 de 40».
 A51 Baja · Acostado, Mesa: una raya verde suelta bajo la fecha.
+
+## Qué se hizo con C
+
+- C1, C2: la hoja de `.sidePanel` no hereda la franja ni el título en la barra; cada pila del pliego mide lo que ocupa con la franja (`placed`).
+- C3: un solo tope de renglones del título en ventana baja (`Size.titleLinesShort`).
+- C4, C5: la Mesa con letra grande dice lo que hace: título, botón, avance, cita y la portada al final (de ella sale el libro al abrirse).
+- C8, C13: `Window.roomyHeight` reemplaza a `slimFooterHeight` y `keyboardRoomHeight`, con un solo significado y sin decir que un iPhone de pie mide más.
+- C10, C18: `leadingBarTitle` usa el título grande de iOS en el renglón de la barra (`inlineLarge`), sin botón de vidrio ni truco copiado.
+- C24: «No leíste esta semana» sin punto, como en el Diario.
+- Quedan para la ronda 7: C6, C7, C9, C11, C12, C14–C17, C19–C23.
+
+## Qué se hizo con B
+
+- B1: al armarse el pliego, lo empujado pasa a su página sin animar (`.transaction(value: paired)`); la lista ya no queda a medio regresar.
+- B2: la Hendidura en el pliego va de orilla a orilla y desde la izquierda.
+- B6: Reglas y una conexión abiertas a la derecha llevan la ✕ de Ajustes (`settingsPages(closing:)`).
+- B7: ver A5.
+- B8: una ventana sin pliegue de hasta 680 de ancho (una hoja abierto de pie) va de orilla a orilla (`columnCap`).
+- Quedan para la ronda 7: B3–B5, B9–B24.
+
+## Qué se hizo con A
+
+- A1, A3: la ficha con letra grande pone la portada chica junto al título y, en ventana baja, «Empezar a leer» fijo al pie.
+- A2: la Mesa con letra grande pone su botón antes del avance.
+- A5: ver C10.
+- A8: «Escribir sobre ella» es el botón oscuro; «Cerrar resumen», el claro. La prueba de saltar ahora también atrapa «Cerrar…».
+- A10: las cifras y el «Nº» de un rótulo van sin espaciar (`Tracking.none`).
+- A39: si los nombres de las letras no caben junto a su muestra, en los cuatro mosaicos la muestra va arriba.
+- Quedan para la ronda 7: A4, A6, A7, A9, A11–A38, A40–A51.

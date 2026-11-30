@@ -60,7 +60,11 @@ struct SlitScreen: View {
                         Spacer(minLength: 0)
                         controlBar
                     }
+                    .frame(maxWidth: .infinity)
                 }
+                // De orilla a orilla y desde la izquierda: sin esto el par iba centrado, el papel no
+                // tapaba el libro a los lados y la ranura cruzaba el pliegue (ronda 6, B2).
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             } else if let halves = window.halves(of: CGRect(origin: .zero, size: window.size), minHalf: Theme.Window.minPage) {
                 // Abierto y de pie: la ranura al centro de la mitad de arriba y los controles en la de
                 // abajo, al pulgar. A media pantalla, la palabra que lees caía junto al pliegue (ronda 1).

@@ -396,21 +396,14 @@ struct ReaderAppearanceSheet: View {
 
     /// Un mosaico de «Letra»: su muestra, su nombre y qué la hace distinta. Llena el alto de su
     /// renglón, así los dos de un renglón miden lo mismo.
-    private func fontTile(_ item: ReaderFont) -> some View {
+    private func fontTile(_ item: ReaderFont, stacked: Bool) -> some View {
         Button { font = item } label: {
-            HStack(spacing: Theme.Space.s) {
-                // La muestra mide lo mismo en los cuatro mosaicos: el mismo tamaño
-                // en la misma caja, crezca o no el nombre de al lado.
-                Text("Aa")
-                    .font(item.preview(size: Theme.Space.xl))
-                    .lineLimit(1)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                // Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(item.name).font(.subheadlineMedium).lineLimit(Theme.Size.labelLines)
-                    Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
+            Group {
+                if stacked {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) { fontSample(item); fontNames(item) }
+                } else {
+                    HStack(spacing: Theme.Space.s) { fontSample(item); fontNames(item) }
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.s)
@@ -426,18 +419,46 @@ struct ReaderAppearanceSheet: View {
         .accessibilityAddTraits(item == font ? .isSelected : [])
     }
 
+    private func fontGrid(stacked: Bool) -> some View {
+        Grid(horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.s) {
+            ForEach(fontRows, id: \.self) { row in
+                GridRow {
+                    ForEach(row) { item in fontTile(item, stacked: stacked) }
+                }
+            }
+        }
+    }
+
+    /// La muestra mide lo mismo en los cuatro mosaicos: el mismo tamaño en la misma caja, crezca o no
+    /// el nombre de al lado.
+    private func fontSample(_ item: ReaderFont) -> some View {
+        Text("Aa")
+            .font(item.preview(size: Theme.Space.xl))
+            .lineLimit(1)
+            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+    }
+
+    /// Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
+    private func fontNames(_ item: ReaderFont) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(item.name).font(.subheadlineMedium).lineLimit(Theme.Size.labelLines)
+            Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var content: some View {
         // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             // Letra: cuatro mosaicos 2×2 con su «Aa», su nombre y qué la hace distinta.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionHeader("Letra")
-                Grid(horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.s) {
-                    ForEach(fontRows, id: \.self) { row in
-                        GridRow {
-                            ForEach(row) { item in fontTile(item) }
-                        }
-                    }
+                // La muestra junto al nombre; si los nombres no caben así (el panel angosto con el Duo
+                // cerrado y acostado), en los cuatro la muestra arriba y el nombre debajo, entero: se
+                // cortaba en «San Franci…» (ronda 6, A39).
+                ViewThatFits(in: .horizontal) {
+                    fontGrid(stacked: false)
+                    fontGrid(stacked: true)
                 }
                 sizeRow
             }

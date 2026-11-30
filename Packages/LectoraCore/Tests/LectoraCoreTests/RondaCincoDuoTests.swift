@@ -380,7 +380,7 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).
     func testShortDetailTitleHasACap() {
-        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)"))
+        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)"))
     }
 
     /// El teclado no tapa los resultados de buscar en el libro (ronda 5, A4).
@@ -413,6 +413,9 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertEqual(window(669, 951).columnCap(measure: 552, shortMeasure: 680), 680, "Abierto de pie, cada mitad de orilla a orilla, como Biblioteca (ronda 5, B14)")
         XCTAssertEqual(window(951, 669).columnCap(measure: 552, shortMeasure: 680), 552, "Abierto acostado, el renglón cómodo en su página")
         XCTAssertEqual(window(678, 466).columnCap(measure: 720, shortMeasure: 680), 720, "Con letra grande crece el renglón")
+        XCTAssertEqual(window(678, 466).ownWindow(size: CGSize(width: 669, height: 900), shortHeight: 500)
+                        .columnCap(measure: 552, shortMeasure: 680), 680,
+                       "Una hoja con el Duo abierto de pie, de orilla a orilla (ronda 6, B8)")
         XCTAssertTrue(source("Layout.swift").contains("window.columnCap(measure: measure, shortMeasure: Theme.Window.shortMeasure)"))
     }
 
@@ -449,5 +452,15 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("MesaScreen.swift").contains("actions(book).padding(.top, Theme.Space.l)"))
         XCTAssertTrue(source("Layout.swift").contains(".transaction(value: paired) { $0.disablesAnimations = true }"),
                       "Al armarse el pliego, la lista no se queda a medio regresar (B1)")
+        XCTAssertTrue(source("SlitScreen.swift").contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)"),
+                      "La hendidura en el pliego tapa el libro de orilla a orilla y no cruza el pliegue (B2)")
+        let appearance = source("ReaderAppearance.swift")
+        XCTAssertTrue(appearance.contains("fontGrid(stacked: false)\n                    fontGrid(stacked: true)"),
+                      "En el panel angosto, los nombres de las letras enteros, la muestra arriba (A39)")
+        let detail = source("BookDetailScreen.swift")
+        XCTAssertTrue(detail.contains("window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize)"),
+                      "Con la letra más grande en una ventana baja, «Empezar a leer» fijo al pie (A1)")
+        XCTAssertTrue(detail.contains("if window.isShort || typeSize.isAccessibilitySize {"),
+                      "Con la letra más grande, la portada chica junto al título (A3)")
     }
 }

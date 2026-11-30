@@ -12,6 +12,7 @@ struct BookDetailScreen: View {
     @State private var searching = false
     @Kept private var choosingCover: Bool
     @Environment(\.windowLayout) private var window
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(book: ShelfBook) {
         self.book = book
@@ -24,10 +25,11 @@ struct BookDetailScreen: View {
     private var record: Book? { model.book(for: live) }
 
     /// El libro: portada, número, título, autor y serie. En una ventana baja, la portada chica junto a su
-    /// título (ronda 4, A5): una sobre otra, el botón quedaba bajo las pestañas.
+    /// título (ronda 4, A5): una sobre otra, el botón quedaba bajo las pestañas. Con la letra más grande
+    /// también: la portada entera llenaba la pantalla y el autor quedaba cortado (ronda 6, A3).
     private func bookPart(withAction: Bool) -> some View {
         VStack(spacing: Theme.Space.l) {
-            if window.isShort {
+            if window.isShort || typeSize.isAccessibilitySize {
                 HStack(alignment: .top, spacing: Theme.Space.l) {
                     ShelfCover(book: live).frame(width: Theme.Size.coverHeroShort)
                     names(alignment: .leading)
@@ -53,7 +55,7 @@ struct BookDetailScreen: View {
             // Título y autor enteros también en una ventana baja (ronda 3, A51).
             WholeWordsText(live.title)
                 .font(.bookTitle)
-                .lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)
+                .lineLimit(window.isShort || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
             WholeWordsText(live.author)
                 .font(.body)
                 .foregroundStyle(Theme.secondaryInk)
@@ -102,8 +104,9 @@ struct BookDetailScreen: View {
 
     /// De pie en un iPhone (o el Duo cerrado), «Empezar a leer» va fijo al pie, siempre a la vista: bajo
     /// una portada grande quedaba fuera de la vista o bajo las pestañas (ronda 4, A5). En una ventana
-    /// baja o un pliego va en su lugar, junto al libro, porque ahí cabe.
-    private var pinsAction: Bool { window.fold == nil && !window.isShort }
+    /// baja o un pliego va en su lugar, junto al libro, porque ahí cabe; en una ventana baja con la letra
+    /// más grande no cabe y va fijo al pie (ronda 6, A1: las pestañas lo partían).
+    private var pinsAction: Bool { window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize) }
 
     var body: some View {
         // La ficha como pliego: el libro (portada, título y «Empezar a leer») y sus datos. Una bajo
