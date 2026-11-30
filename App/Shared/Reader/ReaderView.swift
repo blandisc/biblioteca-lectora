@@ -22,7 +22,10 @@ struct ReaderView: View {
     /// Hoja de herramientas abierta (índice, buscar o subrayados).
     @State private var tools: ReaderToolsSheet.Part?
     @AppStorage(AppearanceKeys.mode) private var mode: AppearanceMode = .system
-    @State private var showsChrome = !LaunchOptions.hidesReaderChrome
+    /// Como al abrir un libro: los controles a la vista. Para retratar la página limpia se esconden ya
+    /// asentado el libro, así la página aprende el alto de la hora como al leer (`pageTop`; ronda 8, B4:
+    /// arrancando sin ellos, la captura limpia salía 80 pt más arriba que la de los controles).
+    @State private var showsChrome = true
     @ObservedObject private var library = LibraryStore.shared
     @ObservedObject private var annotations = AnnotationStore.shared
     @State private var showsAppearance = false
@@ -203,6 +206,9 @@ struct ReaderView: View {
             }
         }
         .animation(Theme.Motion.standard, value: controller.isSettled)
+        .onChange(of: controller.isSettled) { _, settled in
+            if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }
+        }
         .overlay(alignment: .topTrailing) {
             // Con los controles a la vista, la barra de estado ocupa el borde y la cinta
             // tapaba la batería: ahí lo dice el ícono relleno del marcador.

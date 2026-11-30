@@ -206,12 +206,14 @@ public enum SearchWording {
 public enum Duplicates {
     public static let title = "Posibles duplicados"
     public static let one = "Posible duplicado"
-    /// Corto, para cuando «Posible duplicado» no cabe en un renglón (bajo una portada angosta).
-    public static let short = "Duplicado"
+    /// Corto, para cuando «Posible duplicado» no cabe en un renglón (bajo una portada angosta). Con su
+    /// duda: «Duplicado» lo afirmaba como hecho (ronda 8, A11).
+    public static let short = "¿Duplicado?"
     /// Descartarlo: no se vuelve a proponer (el mismo botón en la Mac y en el iPhone).
     public static let dismiss = "No son el mismo"
-    /// Dos hojas iguales: el de «Copiar» (`square.on.square`) decía otra cosa (ronda 3 del Duo, A36).
-    public static let symbol = "equal.square"
+    /// Un igual: el de «Copiar» (`square.on.square`) decía otra cosa (ronda 3 del Duo, A36), y en un
+    /// cuadro se confundía con la hoja del Cuaderno (ronda 8, A11).
+    public static let symbol = "equal.circle"
 }
 
 /// Los rótulos del formulario de datos de un libro, iguales en la hoja del iPhone y en la

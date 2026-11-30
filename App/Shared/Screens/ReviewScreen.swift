@@ -554,7 +554,7 @@ struct CandidatePreview: View {
             }
             .pushedScreen("Vista previa")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     BarButton("Cerrar la vista previa") { dismiss() }
                 }
             }

@@ -47,7 +47,7 @@ struct CalibreMigrationScreen: View {
             // Título grande bajo la barra, como toda hoja: chico, iba pegado a «Cerrar la importación» (A44, A45).
             .pushedScreen("Traer de Calibre", sheet: true)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     if !isMigrating { BarButton("Cerrar la importación") { dismiss() } }
                 }
             }

@@ -1046,11 +1046,17 @@ private struct PageAlert<A: View, M: View>: ViewModifier {
             // Al doblar, iOS cierra su aviso y dice «ya no está»: eso no cierra la pregunta, que pasa a
             // la página (C19).
             // Sus botones en tinta, como toda acción: con el verde de la app, «Volver a mi biblioteca»
-            // parecía decir «aquí estás» (ronda 7, A12).
-            .alert(title, isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
-                actions().tint(Theme.ink)
-            } message: {
-                message()
+            // parecía decir «aquí estás» (ronda 7, A12). iOS pinta el aviso con el color de quien lo
+            // presenta, no con el de sus botones (ronda 8, A7): lo presenta una vista vacía en tinta, y la
+            // pantalla conserva su verde.
+            .background {
+                Color.clear
+                    .alert(title, isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
+                        actions()
+                    } message: {
+                        message()
+                    }
+                    .tint(Theme.ink)
             }
             .modifier(PageCard(isPresented: Binding(get: { isPresented && inPage }, set: { if !$0, inPage { isPresented = false } }),
                                closesOutside: false) {
@@ -1558,6 +1564,9 @@ extension EnvironmentValues {
     @Entry var ownTabs = false
     /// La pantalla tiene una sola salida mientras la usas (una nota mientras la escribes): sin «atrás».
     @Entry var hidesBack = false
+    /// En una pantalla empujada con la barra y sin título propio: su `ScreenHeading`, en una ventana baja,
+    /// va junto al «atrás» (ronda 8, A4).
+    @Entry var headingBesideBack = false
     /// A medio abrir sobre la mesa, lo que abres arriba pone sus botones en la franja bajo el pliegue
     /// (R2-D7-B): el ancho del lomo, que su contenido deja libre abajo; `nil` en lo demás.
     @Entry var bridgeBelow: CGFloat? = nil

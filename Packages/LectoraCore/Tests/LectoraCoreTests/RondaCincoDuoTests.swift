@@ -276,7 +276,8 @@ final class RondaCincoDuoTests: XCTestCase {
     /// no guarda su lugar (ronda 7, A7 y A13). Buscar con el campo al pie no repite «Buscar» arriba
     /// (ronda 5, A11).
     func testShortScreensSpendNoRowOnTheTitle() {
-        XCTAssertTrue(DesignRulesTests.piece("ScreenHeading").contains("var body: some View { heading }"))
+        XCTAssertTrue(DesignRulesTests.piece("ScreenHeading").contains("            heading\n        }"),
+                      "Fuera de lo empujado en una ventana baja, en su renglón (A24)")
         XCTAssertTrue(source("Components.swift").contains(".toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)"),
                       "Una pantalla sin título no deja el hueco del título grande")
         XCTAssertFalse(source("Layout.swift").contains("headingInBar"))
@@ -585,15 +586,56 @@ final class RondaCincoDuoTests: XCTestCase {
     func testBookSearchReadsLikeSearch() {
         let tools = source("ReaderToolsSheet.swift")
         XCTAssertTrue(tools.contains("if part == .search && fieldBelow { BottomBar { searchField } }"), "A18")
-        XCTAssertTrue(tools.contains("private var fieldBelow: Bool { window.fold == nil }"), "A18")
+        XCTAssertTrue(tools.contains("private var fieldBelow: Bool { window.fold == nil && !window.isShort }"), "A18")
         XCTAssertTrue(tools.contains("SearchHere.markBefore("), "A19: su prueba en PanelPlacementTests")
+    }
+    /// Ronda 8 del Duo cerrado: en una ventana baja, lo empujado lleva su nombre junto al «atrás» (A4).
+    func testRoundEightShortPushedScreensKeepTheirRows() {
+        let heading = DesignRulesTests.piece("ScreenHeading")
+        XCTAssertTrue(heading.contains("if besideBack && !title.isEmpty && window.isShort && !typeSize.isAccessibilitySize {"), "A4")
+        XCTAssertTrue(heading.contains("ToolbarItem(placement: .topBarLeading) { barName }\n                    .sharedBackgroundVisibility(.hidden)"),
+                      "Como texto junto al «atrás», sin cápsula")
+        XCTAssertTrue(source("Components.swift").contains("if bar { screen.environment(\\.headingBesideBack, title.isEmpty) }"))
+    }
+    /// Lo que solo cierra va a la derecha; a la izquierda, lo que descarta (ronda 7, A22; ronda 8, A16).
+    func testOnlyClosingGoesRight() {
+        for file in DesignRulesTests.sources("App/Shared") where !file.path.contains("/Mac/") {
+            let lines = file.text.components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains("placement: .cancellationAction") {
+                let next = lines[index...].prefix(3).joined()
+                if next.contains("BarButton(\"Cerrar") {
+                    XCTAssertTrue(lines[max(0, index - 1)].contains("la derecha es de"),
+                                  "\(file.path):\(index + 1): lo que solo cierra va a la derecha")
+                }
+            }
+        }
+    }
+
+    /// Ronda 8 del Duo cerrado: el título de la nota no queda a medio renglón al escribir (A1); con la
+    /// letra más grande, «Empezar a leer» antes del avance también acostado (A2); un posible duplicado
+    /// nunca se afirma (A11).
+    func testRoundEightClosedReadsWhole() {
+        XCTAssertTrue(source("NoteScreen.swift").contains(".frame(height: Theme.Size.editorFade)"), "A1")
+        let mesa = source("MesaScreen.swift")
+        XCTAssertTrue(mesa.contains("if typeSize.isAccessibilitySize { actions(book).padding(.top, Theme.Space.l) }"), "A2")
+        XCTAssertTrue(mesa.contains("if !typeSize.isAccessibilitySize {\n                actions(book)"), "A2: el botón una sola vez")
+        XCTAssertTrue(Duplicates.short.hasPrefix("¿") && Duplicates.short.hasSuffix("?"), "A11")
+        XCTAssertNotEqual(Duplicates.symbol, "equal.square", "A11: no es la hoja del Cuaderno")
+    }
+    /// Duo abierto de pie, ronda 8: el calendario del mes va entero en la mitad de abajo, como en una
+    /// ventana baja (B5); el libro abre con sus controles y solo se esconden cuando ya se acomodó (B4).
+    func testRoundEightOpenKeepsHalvesWhole() {
+        XCTAssertTrue(source("DiaryScreen.swift").contains("window.isShort || window.fold?.axis == .horizontal"), "B5")
+        let reader = source("ReaderView.swift")
+        XCTAssertTrue(reader.contains("@State private var showsChrome = true"), "B4")
+        XCTAssertTrue(reader.contains("if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }"), "B4")
     }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
     /// de cifra se parte en dos (A3, A12, A28, A32, A40).
     func testRoundSevenClosedReadsTheSame() {
         XCTAssertTrue(DesignRulesTests.piece("FoldRail").contains(".foregroundStyle(chosen ? Theme.accent : Theme.secondaryInk)"), "A3")
-        XCTAssertTrue(source("Layout.swift").contains("actions().tint(Theme.ink)"), "A12")
+        XCTAssertTrue(source("Layout.swift").contains("                    }\n                    .tint(Theme.ink)"), "A12, A7 de la ronda 8: quien presenta el aviso va en tinta")
         XCTAssertTrue(source("SearchScreen.swift").contains("CountLine(text: summary(found))"), "A40")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("SectionLabel(text: \"Ficha Nº \\(number)\")"), "A32")
         for name in ["SessionSheet.swift", "BookDetailScreen.swift"] {

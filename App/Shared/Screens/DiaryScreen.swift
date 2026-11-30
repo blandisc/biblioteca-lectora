@@ -172,10 +172,15 @@ struct DiaryScreen: View {
             PeriodTotal(period: period, days: calendar.range(of: .day, in: .month, for: interval.start)?.count ?? 30, calendar: calendar,
                         emptyTitle: offset == 0 ? "No leíste este mes" : "No leíste ese mes")
             // En una ventana baja el calendario va en la otra columna, entero: abajo del total quedaba
-            // cortado a la mitad (ronda 3, A52).
-            if !window.isShort { calendarView(period, interval) }
+            // cortado a la mitad (ronda 3, A52). Abierto de pie, en la mitad de abajo: arriba solo se veía
+            // su primera fila, en la orilla del pliegue (ronda 8, B5).
+            if !calendarApart { calendarView(period, interval) }
         }
     }
+
+    /// El calendario del mes en la otra parte del pliego, entero: en una ventana baja (la otra columna) y
+    /// con el pliegue de lado a lado (la mitad de abajo).
+    private var calendarApart: Bool { window.isShort || window.fold?.axis == .horizontal }
 
     private func calendarView(_ period: ReadingPeriod, _ interval: DateInterval) -> some View {
         MonthCalendar(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
@@ -187,7 +192,7 @@ struct DiaryScreen: View {
         let interval = monthInterval
         let period = all.between(interval.start, interval.end)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            if window.isShort { calendarView(period, interval) }
+            if calendarApart { calendarView(period, interval) }
             let longest = period.sessions.sorted { $0.readingSeconds > $1.readingSeconds }.prefix(Theme.Lists.longestSessions)
             if !longest.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {

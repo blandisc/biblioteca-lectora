@@ -105,6 +105,9 @@ struct MesaScreen: View {
                     cover(book)
                     titleBlock(book, top: Theme.Space.joined)
                 }
+                // Con la letra más grande, el botón antes del avance también aquí: acostado quedaba bajo las
+                // pestañas y no se veía (ronda 8, A2).
+                if typeSize.isAccessibilitySize { actions(book).padding(.top, Theme.Space.l) }
             } else if typeSize.isAccessibilitySize {
                 // Con la letra más grande, el título y su botón primero, y la portada al final: antes de
                 // ellos empujaba «Seguir leyendo» fuera de la vista (ronda 5, A5), y tras el avance el botón
@@ -134,7 +137,7 @@ struct MesaScreen: View {
             .foregroundStyle(Theme.secondaryInk)
             .padding(.top, Theme.Space.s)
 
-            if !largeAlone {
+            if !typeSize.isAccessibilitySize {
                 actions(book).padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
             }
 

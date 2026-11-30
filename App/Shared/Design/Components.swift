@@ -106,7 +106,7 @@ extension View {
             .modifier(FoldBack(bar: bar, name: name ?? title))
             .modifier(BridgeGap())
         #if os(iOS)
-        if bar { screen } else { screen.toolbar(.hidden, for: .navigationBar) }
+        if bar { screen.environment(\.headingBesideBack, title.isEmpty) } else { screen.toolbar(.hidden, for: .navigationBar) }
         #else
         screen
         #endif
@@ -274,10 +274,61 @@ struct ScreenHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.windowLayout) private var window
+    @Environment(\.headingBesideBack) private var besideBack
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    // Siempre en su renglón, en el margen de la lista: en la barra, iOS no lo dejaba junto al «atrás»
+    // En su renglón, en el margen de la lista: como título de la barra, iOS no lo dejaba junto al «atrás»
     // sino en un renglón grande propio, unos puntos antes que la lista (ronda 7, A24).
-    var body: some View { heading }
+    var body: some View {
+        #if os(iOS)
+        if besideBack && !title.isEmpty && window.isShort && !typeSize.isAccessibilitySize {
+            besideBackHeading
+        } else {
+            heading
+        }
+        #else
+        heading
+        #endif
+    }
+
+    #if os(iOS)
+    /// En una ventana baja (el Duo cerrado acostado, a medio abrir sobre la mesa), una pantalla empujada
+    /// lleva su nombre junto al «atrás», como texto y no como botón: el «atrás» solo en su renglón y el
+    /// título grande en otro se comían ~220 pt y quedaban una o dos filas (ronda 8, A4). Sus acciones, en
+    /// su renglón a la derecha.
+    @ViewBuilder
+    private var besideBackHeading: some View {
+        Group {
+            if Trailing.self == EmptyView.self {
+                Color.clear.frame(height: Theme.Size.collapsed).accessibilityHidden(true)
+            } else {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    trailing
+                }
+                .font(.icon)
+                .foregroundStyle(Theme.ink)
+                .buttonStyle(.plain)
+            }
+        }
+        .toolbar {
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) { barName }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) { barName }
+            }
+        }
+    }
+
+    private var barName: some View {
+        Text(title)
+            .screenTitleFont()
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
+    }
+    #endif
 
     @ViewBuilder
     private var heading: some View {

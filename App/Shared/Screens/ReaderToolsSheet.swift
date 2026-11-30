@@ -147,8 +147,10 @@ struct ReaderToolsSheet: View {
 
     /// Sin pliegue (el Duo cerrado, un iPhone; también si se abre como hoja, que es su propia ventana),
     /// el campo va abajo, al pulgar, como en Buscar (R2-D6-B): en el libro iba arriba y en Buscar abajo
-    /// (ronda 7, A18). Abierto de pie va en la mitad de arriba con el teclado abajo, y el campo arriba.
-    private var fieldBelow: Bool { window.fold == nil }
+    /// (ronda 7, A18). Abierto de pie va en la mitad de arriba con el teclado abajo, y el campo arriba. En
+    /// una ventana baja (junto al libro, acostado) también arriba: abajo dejaba un solo resultado a la
+    /// vista y un hueco bajo el campo (ronda 8, A5).
+    private var fieldBelow: Bool { window.fold == nil && !window.isShort }
 
     private var searchField: some View {
         SearchField(prompt: SearchWording.inBook, shortPrompt: SearchWording.title, text: $query, focused: $searchFocused,

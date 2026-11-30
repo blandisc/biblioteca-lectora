@@ -330,6 +330,9 @@ enum Theme {
         /// Lo que el editor de texto del sistema deja antes de la primera letra (su `lineFragmentPadding`):
         /// se le devuelve para que lo escrito empiece en el margen, con la fecha de arriba (ronda 6, A28).
         static let editorInset: CGFloat = 5
+        /// Lo que se desvanece arriba de un editor de texto: al escribir abajo, lo que sube se pierde en el
+        /// papel y no queda a medio renglón, como puntitos bajo la raya (ronda 8, A1).
+        static let editorFade: CGFloat = 12
         /// Hasta cuántas letras mide una cifra que se queda junto a su nombre con la letra más
         /// grande (`LinkRow`: «Por revisar 4 ›», nunca «4 ›» solo en su renglón).
         static let figureLetters = 3
