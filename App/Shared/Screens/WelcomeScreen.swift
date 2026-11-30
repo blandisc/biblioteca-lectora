@@ -51,11 +51,12 @@ struct WelcomeScreen: View {
             #if os(macOS)
             .frame(width: Theme.Mac.welcome, height: min(contentHeight, Theme.Mac.sheetMax))
             #endif
-            .pushedScreen()
             #if os(iOS)
-            // Con la letra más grande, «Ir a la biblioteca» baja al pie en vez de esconderse en «•••».
-            .sheetActions(leave: step == .hello ? nil : SheetAction(title: Self.backTitle, action: goBack),
-                          confirm: SheetAction(title: Self.skipTitle) { finish() }, quiet: true)
+            // Sin barra: las salidas van en el contenido, alineadas con el margen (las cápsulas de iOS
+            // no lo seguían y «Ir a la biblioteca» cambiaba de lugar y de forma en cada paso, ronda 3, A3 y A4).
+            .pushedScreen(bar: false)
+            #else
+            .pushedScreen()
             #endif
             .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
                 if case .success(let folder) = result { useFolder(folder) }
@@ -73,15 +74,27 @@ struct WelcomeScreen: View {
     /// botón se ve sin desplazar; con el Duo abierto, cada una en su página (`Spread`).
     @ViewBuilder private var content: some View {
         #if os(iOS)
+        // El botón del paso e «Ir a la biblioteca» van fijos al pie de la respuesta, siempre en el mismo
+        // lugar: debajo de las tarjetas «Usar esta carpeta» no se veía sin desplazar (ronda 3, A2).
         Spread {
             stepView(.question)
         } trailing: {
             stepView(.answer)
+        } footer: {
+            VStack(spacing: Theme.Space.xs) {
+                if let main { WelcomeMainButton(main: main) }
+                // En tinta, como toda acción: en gris parecía apagado (ronda 3, A3). Con Readwise
+                // conectado, «Ir a mi Gabinete» ya hace lo mismo.
+                if !(step == .readwise && connectors.isConnected(.readwise)) {
+                    TextAction(title: Self.skipTitle) { finish() }
+                }
+            }
         }
         #else
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 stepView(.whole)
+                if let main { WelcomeMainButton(main: main) }
                 // La hoja de la Mac no enseña los botones de la barra: saltar y volver van al pie.
                 WelcomeExits(back: step == .hello ? nil : goBack) { finish() }
             }
@@ -96,17 +109,21 @@ struct WelcomeScreen: View {
     @ViewBuilder private func stepView(_ part: WelcomePart) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             if step != .hello, part != .answer {
-                Text("Paso \(step.rawValue) de \(Step.allCases.count - 1)")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.tertiaryInk)
+                VStack(alignment: .leading, spacing: 0) {
+                    #if os(iOS)
+                    // Volver, arriba a la izquierda y en el margen de la pregunta (en la Mac va al pie).
+                    TextAction(title: Self.backTitle, action: goBack)
+                    #endif
+                    Text("Paso \(step.rawValue) de \(Step.allCases.count - 1)")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.tertiaryInk)
+                }
             }
             switch step {
-            case .hello: HelloStep(part: part) { step = .place }
+            case .hello: HelloStep(part: part)
             case .place:
                 PlaceStep(part: part, place: $place, chosen: model.library.isLocal ? nil : CabinetLocation.displayName(model.library.cabinet),
-                          working: working, chooseFolder: { choosingFolder = true }) {
-                    step = .books
-                }
+                          working: working, chooseFolder: { choosingFolder = true })
             case .books:
                 BooksStep(part: part, count: model.library.books.count,
                           importing: model.library.progressLine,
@@ -122,10 +139,18 @@ struct WelcomeScreen: View {
                               allowsMultipleSelection: true) { model.finishImport($0) }
             case .readwise:
                 ReadwiseStep(part: part, connected: connectors.isConnected(.readwise),
-                             connect: { connectingReadwise = true }) {
-                    finish()
-                }
+                             connect: { connectingReadwise = true })
             }
+        }
+    }
+
+    /// El botón principal del paso, si lo tiene: en el iPhone, fijo al pie; en la Mac, bajo el paso.
+    private var main: WelcomeMain? {
+        switch step {
+        case .hello: WelcomeMain(title: "Preparar mi Gabinete", action: { step = .place })
+        case .place: WelcomeMain(title: "Usar esta carpeta", disabled: working, action: { step = .books })
+        case .books: model.library.books.isEmpty ? nil : WelcomeMain(title: "Seguir con mis libros", action: { step = .readwise })
+        case .readwise: connectors.isConnected(.readwise) ? WelcomeMain(title: "Ir a mi Gabinete", action: { finish() }) : nil
         }
     }
 
@@ -165,26 +190,23 @@ private enum WelcomePart { case question, answer, whole }
 /// «Gabinete»: qué es, en dos frases.
 private struct HelloStep: View {
     var part: WelcomePart = .whole
-    let next: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
+            // La marca y el título juntos, en la pregunta: lado a lado, la marca sola quedaba 30 pt más
+            // abajo que el título de la otra columna (ronda 3, A5).
             if part != .answer {
                 BrandMark()
-                    .padding(.vertical, Theme.Space.xxl)
+                    .padding(.bottom, Theme.Space.xxl)
+                Text("Para leer y pensar")
+                    .screenTitleFont()
             }
-            if part != .question { answer }
+            if part != .question {
+                Text("Tus libros, tus subrayados y tus notas, juntos en una carpeta tuya. Sin servidor: lo que guardas se queda en tus dispositivos y lo abres también con Calibre y Obsidian.")
+                    .font(.body)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
         }
-    }
-
-    @ViewBuilder private var answer: some View {
-        Text("Para leer y pensar")
-            .screenTitleFont()
-        Text("Tus libros, tus subrayados y tus notas, juntos en una carpeta tuya. Sin servidor: lo que guardas se queda en tus dispositivos y lo abres también con Calibre y Obsidian.")
-            .font(.body)
-            .foregroundStyle(Theme.secondaryInk)
-        PrimaryButton(title: "Preparar mi Gabinete", fillsWidth: true, action: next)
-            .padding(.top, Theme.Space.l)
     }
 }
 
@@ -196,7 +218,6 @@ private struct PlaceStep: View {
     let chosen: String?
     let working: Bool
     let chooseFolder: () -> Void
-    let next: () -> Void
     private let device = DeviceKind.current
 
     var body: some View {
@@ -228,8 +249,6 @@ private struct PlaceStep: View {
         if working {
             LoadingLine(text: "Preparando la carpeta…")
         }
-        PrimaryButton(title: "Usar esta carpeta", fillsWidth: true, action: next)
-            .disabled(working)
     }
 }
 
@@ -286,11 +305,10 @@ private struct BooksStep: View {
         if let blocked {
             ReasonLine(blocked)
         }
-        // Sin libros, la salida es discreta: lo importante es traerlos.
+        // Sin libros, la salida es discreta: lo importante es traerlos. Con libros, «Seguir con mis
+        // libros» es el botón del paso, al pie.
         if count == 0 {
             QuietButton(title: "Empezar sin libros", action: next)
-        } else {
-            PrimaryButton(title: "Seguir con mis libros", fillsWidth: true, action: next)
         }
     }
 }
@@ -300,7 +318,6 @@ private struct ReadwiseStep: View {
     var part: WelcomePart = .whole
     let connected: Bool
     let connect: () -> Void
-    let finish: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -320,11 +337,25 @@ private struct ReadwiseStep: View {
                       detail: "Con tu llave de readwise.io/access_token.", selected: connected)
         }
         .buttonStyle(.plain)
-        // Sin conectar, la salida es una sola: «Ir a la biblioteca», arriba (o al pie con la letra
-        // más grande). «Ahora no» hacía lo mismo sin decirlo (auditoría 8).
-        if connected {
-            PrimaryButton(title: "Ir a mi Gabinete", fillsWidth: true, action: finish)
-        }
+        // Sin conectar, la salida es una sola: «Ir a la biblioteca», al pie. «Ahora no» hacía lo
+        // mismo sin decirlo (auditoría 8). Conectado, «Ir a mi Gabinete» es el botón del paso.
+    }
+}
+
+/// El botón principal de un paso: qué dice, si se puede tocar y qué hace.
+private struct WelcomeMain {
+    let title: String
+    var disabled = false
+    let action: () -> Void
+}
+
+/// El único botón oscuro de cada paso.
+private struct WelcomeMainButton: View {
+    let main: WelcomeMain
+
+    var body: some View {
+        PrimaryButton(title: main.title, fillsWidth: true, action: main.action)
+            .disabled(main.disabled)
     }
 }
 
