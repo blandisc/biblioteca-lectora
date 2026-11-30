@@ -1027,7 +1027,7 @@ final class DesignRulesTests: XCTestCase {
         let recipes = Self.ui.first { $0.path.hasSuffix("Design/Components.swift") }!.text
         let layout = Self.ui.first { $0.path.hasSuffix("Design/Layout.swift") }?.text ?? ""
         let content = recipes.components(separatedBy: "struct ScreenContent").dropFirst().first?.components(separatedBy: "\n}").first ?? ""
-        if !content.contains("ReadingColumn(active: !wide)") { duo.append("ScreenContent: no se queda en el renglón cómodo") }
+        if !content.contains("ReadingColumn(active: !wide, prose: prose)") { duo.append("ScreenContent: no se queda en el renglón cómodo") }
         let form = recipes.components(separatedBy: "func formScreen(").dropFirst().first?.components(separatedBy: "\n    }").first ?? ""
         if !form.contains(".readingColumn()") { duo.append("formScreen: no se queda en el renglón cómodo") }
         if !layout.contains("widthBeforeFold(") { duo.append("ReadingColumn: el renglón cruza el pliegue") }

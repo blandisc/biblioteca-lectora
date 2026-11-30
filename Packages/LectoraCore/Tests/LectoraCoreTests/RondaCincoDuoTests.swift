@@ -559,4 +559,14 @@ final class RondaCincoDuoTests: XCTestCase {
             XCTAssertFalse(source(name).contains("label: \"palabras por minuto\""), "\(name): A28")
         }
     }
+    /// La nota corre en el renglón cómodo también acostada; el conteo de Biblioteca sin hueco debajo; las
+    /// flechas del Diario en el margen (ronda 7, A16, A34, A37).
+    func testRoundSevenKeepsMarginsAndMeasure() {
+        let note = source("NoteScreen.swift")
+        XCTAssertTrue(note.contains(".readingColumn(prose: true)") && note.contains(".screenContent(prose: true)"), "A16")
+        XCTAssertTrue(source("Layout.swift").contains("let cap = prose ? measure : window.columnCap("), "A16")
+        XCTAssertFalse(source("LibraryScreen.swift").contains(".padding(.top, window.isShort ? Theme.Space.xs : Theme.Space.l)"), "A34")
+        let diary = source("DiaryScreen.swift")
+        XCTAssertTrue(diary.contains("height: Theme.Size.tapTarget, alignment: .leading)") && diary.contains("height: Theme.Size.tapTarget, alignment: .trailing)"), "A37")
+    }
 }

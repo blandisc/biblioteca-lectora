@@ -487,12 +487,15 @@ private struct ScrollRecall: ViewModifier {
 struct ReadingColumn: ViewModifier {
     /// `false`: todo el ancho (las portadas de Mesa y Biblioteca, cada página de un pliego).
     var active = true
+    /// Prosa (una nota): siempre el renglón cómodo, también en una ventana baja; de orilla a orilla el Duo
+    /// cerrado acostado corría unas 110 letras por renglón (ronda 7, A16).
+    var prose = false
     /// El renglón con el margen de pantalla a cada lado (`Size.screenMeasure`), que crece con la letra.
     @ScaledMetric(relativeTo: .body) private var measure = Theme.Size.screenMeasure
     @Environment(\.windowLayout) private var window
     @State private var span: ClosedRange<CGFloat> = 0...0
 
-    init(active: Bool = true) { self.active = active }
+    init(active: Bool = true, prose: Bool = false) { self.active = active; self.prose = prose }
 
     func body(content: Content) -> some View {
         #if os(iOS)
@@ -511,7 +514,7 @@ struct ReadingColumn: ViewModifier {
         // el Duo cerrado acostado dejaba una franja vacía a la derecha y las acciones del encabezado a
         // media pantalla (ronda 4, A18); de orilla a orilla, la prosa de un iPhone grande acostado corría
         // 800 pt (ronda 5, C2).
-        let cap = window.columnCap(measure: measure, shortMeasure: Theme.Window.shortMeasure)
+        let cap = prose ? measure : window.columnCap(measure: measure, shortMeasure: Theme.Window.shortMeasure)
         content
             .frame(maxWidth: min(cap, beforeFold ?? .infinity))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -524,7 +527,7 @@ struct ReadingColumn: ViewModifier {
 
 extension View {
     /// El renglón cómodo (ver `ReadingColumn`).
-    func readingColumn() -> some View { modifier(ReadingColumn()) }
+    func readingColumn(prose: Bool = false) -> some View { modifier(ReadingColumn(prose: prose)) }
 }
 
 // MARK: - SidePanel: una hoja en una página

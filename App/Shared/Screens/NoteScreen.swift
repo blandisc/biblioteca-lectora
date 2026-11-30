@@ -116,7 +116,8 @@ struct NoteScreen: View {
                     .padding(.horizontal, -Theme.Size.editorInset)
             }
             .gutter()
-            .readingColumn()
+            // Lo escrito, en el renglón cómodo también acostado (ronda 7, A16).
+            .readingColumn(prose: true)
             .padding(.top, Theme.Space.l)
         } else {
             ScrollView {
@@ -124,7 +125,7 @@ struct NoteScreen: View {
                     location
                     NoteBody(text: text) { model.shelfBook(titled: $0) != nil }
                 }
-                .screenContent()
+                .screenContent(prose: true)
             }
             .onTapGesture(count: 2) { startEditing() }
         }

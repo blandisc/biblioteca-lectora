@@ -140,9 +140,10 @@ struct LibraryScreen: View {
                                         VStack(spacing: 0) { links }
                                     }
                                 }
-                                // En una ventana baja, pegados al conteo: con todo el aire, el encabezado
-                                // pasaba de la mitad del alto antes de la primera portada (ronda 6, A11, A13).
-                                .padding(.top, window.isShort ? Theme.Space.xs : Theme.Space.l)
+                                // Pegados al conteo, que ya mide un renglón de 44: con más aire, el encabezado
+                                // pasaba de la mitad del alto antes de la primera portada (ronda 6, A11, A13) y
+                                // de pie sobraban 50 pt entre «18 LIBROS» y «Por revisar» (ronda 7, A34).
+                                .padding(.top, Theme.Space.xs)
                             }
 
                             if model.shelf.isEmpty {

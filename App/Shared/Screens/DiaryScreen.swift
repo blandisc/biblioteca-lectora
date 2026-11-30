@@ -339,12 +339,18 @@ private struct PeriodStepper: View {
 
     var body: some View {
         HStack {
-            Button(action: back) { Image(systemName: "chevron.left").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget) }
+            // Las flechas en el margen, como el texto: centradas en su área de toque quedaban metidas 10 pt
+            // (ronda 7, A37). Se tocan igual en 44.
+            Button(action: back) {
+                Image(systemName: "chevron.left").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget, alignment: .leading)
+            }
                 .accessibilityLabel("Periodo anterior")
             Spacer()
             if roman { CapsText(text: title) } else { Text(title).font(.subheadline).foregroundStyle(Theme.secondaryInk) }
             Spacer()
-            Button(action: forward) { Image(systemName: "chevron.right").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget) }
+            Button(action: forward) {
+                Image(systemName: "chevron.right").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget, alignment: .trailing)
+            }
                 .disabled(!canGoForward)
                 .accessibilityLabel("Periodo siguiente")
         }

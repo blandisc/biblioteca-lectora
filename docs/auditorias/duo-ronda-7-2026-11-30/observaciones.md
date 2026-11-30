@@ -94,7 +94,11 @@ C14 Baja · `20 * 60` (la sesión larga) suelto en MesaScreen y repetido en Comp
 - A40: el conteo de Buscar en versalitas (`CountLine`).
 - Así a propósito, escrito en el documento: lo que se desplaza pasa bajo las pestañas y se alcanza deslizando (A1, A4, A5, A6); con una hoja abierta, iOS pone la hora al costado sobre lo de atrás atenuado (A8).
 - A11: «Guardar cambios» en negrita ya estaba en 6745f88, que esta captura no tenía; se revisa en la ronda 8.
-- Quedan para la ronda 8: A9, A10, A14 a A23, A25 a A27, A29 a A31, A33 a A39, A41 a A44.
+- A16: la nota va en el renglón cómodo también acostada (`readingColumn(prose:)`).
+- A34: el conteo de Biblioteca pegado a «Por revisar», también de pie.
+- A37: las flechas del Diario en el margen.
+- Así a propósito: A21 (el aire arriba del texto del libro es el lugar de sus botones, `Reader.pageMarginTop`); A14 (con la hora en el renglón de la barra, la acción va junto al «atrás», `ScreenAction`).
+- Quedan para la ronda 8: A9, A10, A15, A17 a A20, A22, A23, A25 a A27, A29 a A31, A33, A35, A36, A38, A39, A41 a A44.
 
 ## Pedido de Fernando: el espacio muerto de «Sesión terminada»
 

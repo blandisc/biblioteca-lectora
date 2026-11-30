@@ -164,8 +164,8 @@ extension View {
     /// centrado, y nunca sobre el pliegue. `wide: true` solo donde mandan las portadas (Mesa y
     /// Biblioteca) y en cada página de un pliego (`Spread`): ahí se usa todo el ancho.
     /// En una ventana baja (un iPhone acostado, el Duo cerrado acostado) arriba deja menos aire.
-    func screenContent(wide: Bool = false) -> some View {
-        modifier(ScreenContent(wide: wide))
+    func screenContent(wide: Bool = false, prose: Bool = false) -> some View {
+        modifier(ScreenContent(wide: wide, prose: prose))
     }
 }
 
@@ -212,6 +212,8 @@ private struct FitsSheet: ViewModifier {
 
 private struct ScreenContent: ViewModifier {
     let wide: Bool
+    /// Prosa: el renglón cómodo también en una ventana baja (`ReadingColumn`).
+    var prose = false
     @Environment(\.windowLayout) private var window
 
     func body(content: Content) -> some View {
@@ -219,7 +221,7 @@ private struct ScreenContent: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(Theme.ink)
             .gutter()
-            .modifier(ReadingColumn(active: !wide))
+            .modifier(ReadingColumn(active: !wide, prose: prose))
             .padding(.top, window.isShort ? Theme.Space.l : Theme.Space.screenTop)
             .padding(.bottom, Theme.Space.screenBottom)
     }
