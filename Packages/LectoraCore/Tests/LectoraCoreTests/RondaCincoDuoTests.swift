@@ -258,7 +258,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// página junto a otra empieza en su columna (ronda 5, A9).
     func testWelcomeFooterAndStepFit() {
         XCTAssertTrue(source("WelcomeScreen.swift").contains("HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) { stepBack; Spacer(minLength: 0); stepCount }"))
-        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains("if inPage { Hairline().padding(.leading, Theme.Space.gutter) } else { Hairline() }"))
+        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains("if inPage { Hairline().padding(.horizontal, Theme.Space.gutter) } else { Hairline() }"))
         XCTAssertEqual(source("Layout.swift").components(separatedBy: "SpreadFooter(footer: footer, inPage: true)").count - 1, 2,
                        "Las páginas lado a lado y las del pliegue")
     }
@@ -462,12 +462,16 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(settings.contains("CloseButton(label: \"Cerrar Ajustes\", style: .bar) { closing() }"))
         let components = source("Components.swift")
         XCTAssertTrue(components.contains(".toolbarTitleDisplayMode(.inlineLarge)"))
-        XCTAssertTrue(source("ReaderView.swift").contains("min(Self.systemTextScale, Theme.Reader.shortTextScale)"),
+        XCTAssertTrue(source("ReaderView.swift").contains("min(Self.systemTextScale, Theme.Reader.shortTextScale)") && !source("ReaderView.swift").contains("scale * Self.systemTextScale"),
                       "En una página baja, la letra del libro deja renglones que leer (B3)")
         XCTAssertTrue(source("WelcomeScreen.swift").contains("if part == .whole || (part == .question) == textWithTitle {"),
                       "Abierto de pie, la bienvenida no deja un título solo arriba (B17)")
         XCTAssertTrue(DesignRulesTests.readerScript.contains("body > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter])"),
                       "Las dos páginas empiezan a la misma altura (B16)")
+        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: tools != .search, beside: true)"),
+                      "Las tres herramientas del libro se abren igual junto al libro (A6)")
+        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains(".padding(.bottom, Theme.Space.l)"),
+                      "Lo fijo al pie no queda pegado a las pestañas (A18)")
         XCTAssertTrue(DesignRulesTests.piece("FieldRow").contains(".background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control"),
                       "Un campo se ve campo, no valor (A49)")
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains(".strongWeight(!quiet)"),

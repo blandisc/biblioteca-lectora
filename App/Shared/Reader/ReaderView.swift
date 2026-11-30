@@ -92,7 +92,7 @@ struct ReaderView: View {
 
     /// El pliego del libro (iPhone): una página o dos, y el aire de cada lado (`ReaderSpread`).
     private var spread: ReaderSpread {
-        let em = Theme.Reader.pageEm * scale * Self.systemTextScale
+        let em = Theme.Reader.pageEm * scale * systemScale
         return ReaderSpread.make(window: window, safeLeading: window.leading, safeTrailing: window.trailing,
                                  textMargin: Theme.Reader.textMargin, minColumn: Theme.Reader.minLineEms * em,
                                  twoPages: flow == .paged && !Duo.bookOnePage)
@@ -104,7 +104,7 @@ struct ReaderView: View {
         let box = pageBox
         let column = ReaderSpread.textColumn(width: window.size.width, leading: box.leading, trailing: box.trailing,
                                              pages: box.columns, spine: box.spine, textMargin: Theme.Reader.textMargin)
-        return ReaderSpread.justifies(column: column, em: Theme.Reader.pageEm * scale * Self.systemTextScale,
+        return ReaderSpread.justifies(column: column, em: Theme.Reader.pageEm * scale * systemScale,
                                       minEms: Theme.Reader.justifyMinEms)
         #else
         return true
@@ -223,8 +223,10 @@ struct ReaderView: View {
         .preferredColorScheme(palette.scheme)
         // Índice, buscar y marcas: en un pliego, en la página derecha con el libro a la vista; abierto
         // y de pie, en la mitad de abajo con el libro arriba (D4-B). Buscar no: ahí el teclado tapaba la
-        // mitad de abajo entera y no se veía ni un resultado (ronda 1); va en la hoja alta.
-        .sidePanel(item: $tools, lowerHalf: tools != .search) { part in
+        // mitad de abajo entera y no se veía ni un resultado (ronda 1); va en la hoja alta. En una ventana
+        // baja sin pliegue (el Duo cerrado acostado), las tres junto al libro: Buscar iba en hoja completa
+        // e Índice y Marcas en su página (ronda 6, A6).
+        .sidePanel(item: $tools, lowerHalf: tools != .search, beside: true) { part in
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
         // Tras ir a un resultado: anterior y siguiente sin abrir otra vez la lista.
@@ -760,6 +762,12 @@ extension ReaderView {
     }
     #endif
 
+    /// Lo que la letra del libro crece con la de iOS en esta ventana: en una página baja, con tope, así el
+    /// libro sigue teniendo renglones que leer (ronda 6, B3). La misma cuenta decide si se justifica.
+    private var systemScale: Double {
+        window.tabletop || window.isShort ? min(Self.systemTextScale, Theme.Reader.shortTextScale) : Self.systemTextScale
+    }
+
     /// Cuánto agranda iOS el texto normal (1 con el tamaño de siempre).
     private static var systemTextScale: Double {
         #if os(iOS)
@@ -784,9 +792,7 @@ extension ReaderView {
         // Con la letra de accesibilidad, a la izquierda: justificado dejaba huecos enormes entre
         // palabras en un renglón de tres o cuatro (auditoría 8). Y en una columna angosta, también
         // (el Duo cerrado de pie, ronda 3, A16).
-        // En una página baja, con tope: el libro sigue teniendo renglones que leer (ronda 6, B3).
-        let system = window.tabletop || window.isShort ? min(Self.systemTextScale, Theme.Reader.shortTextScale) : Self.systemTextScale
-        controller.setFont(family: font.css, scale: scale * system,
+        controller.setFont(family: font.css, scale: scale * systemScale,
                            justify: !dynamicTypeSize.isAccessibilitySize && justifies)
         controller.setScrolled(flow == .scrolled)
         #if os(iOS)

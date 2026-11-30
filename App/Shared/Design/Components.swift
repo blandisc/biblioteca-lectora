@@ -1824,11 +1824,14 @@ struct BottomBar<Content: View>: View {
             // Tope de letra, como lo que flota sobre el libro: con AX5 la barra llenaba media lista.
             .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
             .gutter()
-            .padding(.vertical, Theme.Space.s)
+            // Más aire abajo que arriba: con el mismo, el botón quedaba a 8 pt de las pestañas (ronda 6, A18).
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity)
             .background(Theme.paper.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) {
-                if inPage { Hairline().padding(.leading, Theme.Space.gutter) } else { Hairline() }
+                // En su página, de margen a margen, como el texto: llegaba a la orilla (ronda 6, A19).
+                if inPage { Hairline().padding(.horizontal, Theme.Space.gutter) } else { Hairline() }
             }
     }
 }
