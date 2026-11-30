@@ -17,6 +17,9 @@ extension EnvironmentValues {
     /// El alto de la ventana que abrió la hoja (`sheetWindow`): una hoja que deja ver lo de atrás
     /// («Aa» sobre el libro) no pasa de una parte de ella.
     @Entry var openerHeight: CGFloat = 0
+    /// Empujada con su barra (`pushedScreen` sin título propio): en una ventana baja, su `ScreenHeading`
+    /// sube a la barra junto al «atrás» en vez de ocupar otro renglón (ronda 5, A12).
+    @Entry var headingInBar = false
 }
 
 /// Lo que cierra un `SidePanel`. Dos son iguales siempre: el panel solo cambia de visible a oculto,
@@ -331,7 +334,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
                 // el ancho de la franja de la hora.
                 HStack(alignment: .top, spacing: 0) {
                     page("leading") { leading }.padding(.leading, evenInset).frame(width: left)
-                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxWidth: .infinity)
+                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer, inPage: true)).frame(maxWidth: .infinity)
                 }
             case .halves(let top):
                 // Cada mitad deja libre su mitad del lomo, como las páginas: con la de arriba hasta el
@@ -343,7 +346,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
             case .sideBySide(let first):
                 HStack(alignment: .top, spacing: 0) {
                     page("leading") { leading }.frame(width: first)
-                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxWidth: .infinity)
+                    page("trailing") { trailing }.modifier(SpreadFooter(footer: footer, inPage: true)).frame(maxWidth: .infinity)
                 }
             }
         }
@@ -382,12 +385,14 @@ extension Spread where Footer == EmptyView {
 /// El pie fijo de un `Spread` (`BottomBar`), si lo tiene.
 private struct SpreadFooter<Footer: View>: ViewModifier {
     let footer: Footer
+    /// En una página junto a otra: la raya empieza en su columna (`BottomBar(inPage:)`).
+    var inPage = false
 
     func body(content: Content) -> some View {
         if Footer.self == EmptyView.self {
             content
         } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) { BottomBar { footer } }
+            content.safeAreaInset(edge: .bottom, spacing: 0) { BottomBar(inPage: inPage) { footer } }
         }
     }
 }
@@ -543,7 +548,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// Con `spansWindow`: ocupa las dos páginas, sin nada atenuado (Ajustes como su propio pliego, D1-B).
     var wholeWindow = false
     /// Abierto y de pie (el pliegue de lado a lado): en la mitad de abajo, al pulgar, con lo de arriba
-    /// a la vista (las herramientas del libro, D4-B: como hoja tapaban tres cuartos de la página).
+    /// a la vista (las herramientas del libro, D4-B: como hoja tapaban tres cuartos de la página). En una
+    /// ventana baja sin pliegue, en la mitad derecha junto al libro (`sideBySide`, ronda 5, A6).
     var lowerHalf = false
     /// El papel del panel cuando no es el de la app («Aa» en Noche o Negro): como hoja lo pone la hoja
     /// (`presentationBackground`); en una página, el panel.
@@ -573,6 +579,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
 
     private var inPage: Bool {
         #if os(iOS)
+        // Las herramientas del libro, en una ventana baja sin pliegue: junto al libro, no como hoja (A6).
+        if lowerHalf, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }
         guard !Duo.toolsAsSheets, let fold = window.fold else { return false }
         return fold.axis == .vertical || (lowerHalf && !Duo.toolsTallSheet)
         #else
@@ -798,7 +806,8 @@ private struct PanelPage<Panel: View>: View {
                 shade.frame(height: halves.top.height)
                 sheet
             }
-        } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage) {
+        } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage)
+                    ?? window.sideBySide(of: frame, minPage: Theme.Window.minPage) {
             HStack(spacing: 0) {
                 if side == .trailing { shade.frame(width: pages.left.width) }
                 sheet

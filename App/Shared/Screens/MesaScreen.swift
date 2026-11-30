@@ -11,6 +11,7 @@ struct MesaScreen: View {
     /// empujaba nada en la Mac, y con `navigationDestination(isPresented:)` a veces no salía (ronda 1).
     @State private var path = NavigationPath()
     @Environment(\.windowLayout) private var window
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // Con el Duo abierto y acostado, la Mesa es lista | detalle como Biblioteca y Cuaderno: la Mesa
@@ -92,6 +93,10 @@ struct MesaScreen: View {
                     cover(book)
                     titleBlock(book, top: Theme.Space.joined)
                 }
+            } else if typeSize.isAccessibilitySize {
+                // Con la letra más grande, el título y su botón primero: la portada empujaba «Seguir
+                // leyendo» fuera de la vista y no se veía ningún libro entero (ronda 5, A5).
+                titleBlock(book, top: Theme.Space.joined)
             } else {
                 cover(book)
                 titleBlock(book, top: Theme.Space.xl)
@@ -125,7 +130,7 @@ struct MesaScreen: View {
             }
             .padding(.top, window.isShort ? Theme.Space.l : Theme.Space.xl)
 
-            if window.isShort { quote(book) }
+            if window.isShort || typeSize.isAccessibilitySize { quote(book) }
         }
     }
 
@@ -143,7 +148,7 @@ struct MesaScreen: View {
             WholeWordsText(book.title)
                 .font(.bookTitle)
                 // En una ventana baja, a lo más tres renglones, como en la ficha.
-                .lineLimit(window.isShort ? Theme.Size.titleLinesShort : nil)
+                .lineLimit(window.isShort || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
             Text(book.author)
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryInk)
@@ -187,17 +192,25 @@ struct MesaScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
-                // Las palabras y los días con `DotLine`: en una columna angosta el «·» quedaba colgando al
-                // final del renglón, y con la letra más grande se partía «pala-/bras» (ronda 3, A7 y B11).
-                AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.l) {
-                    Text(ReadingFormat.duration(week.period.readingSeconds))
-                        .font(.bookTitle)
-                    DotLine(parts: [week.period.words.counted("palabra", "palabras", shown: ReadingFormat.words(week.period.words)),
-                                    week.period.days().counted("día", "días")])
+                // Una semana sin lectura lo dice en un renglón: «0 min · 0 palabras · 0 días» sobre siete
+                // rayitas dejaba un hueco de 130 pt (ronda 5, A10). Tus sesiones siguen en el Diario.
+                if week.period.sessions.isEmpty {
+                    Text("No leíste esta semana.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondaryInk)
+                } else {
+                    // Las palabras y los días con `DotLine`: en una columna angosta el «·» quedaba colgando al
+                    // final del renglón, y con la letra más grande se partía «pala-/bras» (ronda 3, A7 y B11).
+                    AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.l) {
+                        Text(ReadingFormat.duration(week.period.readingSeconds))
+                            .font(.bookTitle)
+                        DotLine(parts: [week.period.words.counted("palabra", "palabras", shown: ReadingFormat.words(week.period.words)),
+                                        week.period.days().counted("día", "días")])
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.secondaryInk)
+                    }
+                    WeekBars(days: week.days)
                 }
-                WeekBars(days: week.days)
                 if let longest = week.period.longest, longest.readingSeconds >= 20 * 60,
                    let book = model.shelfBook(id: longest.bookID.uuidString) {
                     Text("El \(longest.start.es(.dateTime.weekday(.wide))) leíste \(ReadingFormat.duration(longest.readingSeconds)) seguidos de \(book.title.isolated): tu sesión más larga de la semana.")

@@ -90,8 +90,11 @@ struct DiaryScreen: View {
                           back: { offset += 1 }, forward: { offset -= 1 })
             PeriodTotal(period: period, days: calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 7, calendar: calendar,
                         emptyTitle: offset == 0 ? "No leíste esta semana" : "No leíste esa semana")
-            WeekBars(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
-            StageLegend { period.seconds(in: $0) }
+            // Sin lectura, el título lo dice y no quedan siete rayitas vacías (ronda 5, A10).
+            if !period.sessions.isEmpty {
+                WeekBars(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
+                StageLegend { period.seconds(in: $0) }
+            }
             if let line = comparison(period, previous) {
                 Text(line).font(.subheadline).foregroundStyle(Theme.secondaryInk)
             }

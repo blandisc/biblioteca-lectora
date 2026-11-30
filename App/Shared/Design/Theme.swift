@@ -202,7 +202,7 @@ enum Theme {
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
         /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15).
-        static let peekSheetShare: CGFloat = 0.6
+        static let peekSheetShare: CGFloat = 0.5
     }
 
     enum Space {
@@ -868,6 +868,10 @@ extension Theme {
         /// Hasta dónde crece la letra de un campo de un renglón (Buscar): con AX5 lo que escribías se
         /// cortaba en «Cortá…» (ronda 3 del Duo, A31).
         static let fieldLargest: DynamicTypeSize = .accessibility2
+        /// Hasta dónde crece el encabezado de la Mesa (la marca y la fecha): con AX5 la marca se achicaba
+        /// para caber y la fecha quedaba más grande que «GABINETE»; entre las dos se comían un tercio de
+        /// la pantalla (ronda 5, A5).
+        static let headerLargest: DynamicTypeSize = .accessibility1
     }
 }
 

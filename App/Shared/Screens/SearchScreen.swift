@@ -67,7 +67,11 @@ struct SearchScreen: View {
         FoldSplit(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeading(title: SearchWording.title)
+                    // En una ventana baja con el campo al pie, el campo es el encabezado: dice «Buscar» y la
+                    // pestaña elegida también; el título de más se comía el renglón de un resultado (ronda 5, A11).
+                    if !(window.isShort && fieldBelow) {
+                        ScreenHeading(title: SearchWording.title)
+                    }
                     // Campo propio: el del sistema (`.searchable`) quedaba escondido con la barra de
                     // navegación y no había dónde escribir. Abierto, bajo el título; si no, abajo.
                     if !fieldBelow {

@@ -235,6 +235,18 @@ public struct WindowLayout: Equatable, Sendable {
         return (left, right)
     }
 
+    /// En una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado), la mitad izquierda de un
+    /// rectángulo y la derecha, para un panel junto a lo que lo abrió: ahí iOS abre las hojas casi a todo
+    /// lo alto y «Aa» tapaba el libro entero menos el título (ronda 5, A6). `nil` si la ventana no es baja,
+    /// tiene pliegue o alguna mitad quedaría más angosta que `minPage`.
+    public func sideBySide(of frame: CGRect, minPage: CGFloat) -> (left: CGRect, right: CGRect)? {
+        guard isShort, fold == nil else { return nil }
+        let half = (frame.width / 2).rounded()
+        guard half >= minPage, frame.width - half >= minPage else { return nil }
+        let left = CGRect(x: frame.minX, y: frame.minY, width: half, height: frame.height)
+        return (left, CGRect(x: left.maxX, y: frame.minY, width: frame.width - half, height: frame.height))
+    }
+
     /// Las dos mitades de un rectángulo (en puntos de la ventana) que el pliegue de lado a lado cruza
     /// (el Duo abierto y de pie): la de arriba hasta el pliegue y la de abajo desde él; `nil` si no lo
     /// cruza o si alguna quedaría más baja que `minHalf`.

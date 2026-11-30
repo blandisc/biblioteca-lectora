@@ -225,6 +225,58 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(bars.contains("setNeedsUpdateOfVerticalBarConfiguration"))
     }
 
+    /// Con la letra más grande se ve un libro entero y la acción principal: los rótulos, filtros y menús
+    /// de una lista crecen hasta `headerLargest`, el encabezado de la Mesa también (la marca nunca más
+    /// chica que la fecha) y la Mesa pone el título y su botón antes que la portada (ronda 5, A5).
+    func testLargestTextLeavesABookInSight() {
+        for piece in ["CapsText", "SectionLabel", "SortMenu", "LetterJumpMenu", "DeskHeader"] {
+            XCTAssertTrue(DesignRulesTests.piece(piece).contains(".dynamicTypeSize(...Theme.Letter.headerLargest)"), "\(piece) sin tope de letra")
+        }
+        XCTAssertEqual(DesignRulesTests.piece("FilterBar").components(separatedBy: ".dynamicTypeSize(...Theme.Letter.headerLargest)").count - 1, 2,
+                       "El renglón de filtros y su menú, los dos con tope")
+        XCTAssertTrue(source("MesaScreen.swift").contains("} else if typeSize.isAccessibilitySize {"))
+    }
+
+    /// «Aa» en una ventana baja sin pliegue va junto al libro, no como hoja casi a todo lo alto (ronda 5, A6).
+    func testLetterPanelBesideTheBookWhenShort() {
+        let frame = CGRect(x: 0, y: 0, width: 678, height: 466)
+        let halves = window(678, 466).sideBySide(of: frame, minPage: 280)
+        XCTAssertEqual(halves?.left.width, 339)
+        XCTAssertEqual(halves?.right.maxX, 678)
+        XCTAssertNil(window(466, 678).sideBySide(of: CGRect(x: 0, y: 0, width: 466, height: 678), minPage: 280), "De pie, como hoja")
+        XCTAssertNil(window(956, 669).sideBySide(of: CGRect(x: 0, y: 0, width: 956, height: 669), minPage: 280), "Con pliegue, su página")
+        XCTAssertNil(window(500, 400).sideBySide(of: CGRect(x: 0, y: 0, width: 500, height: 400), minPage: 280), "Sin lugar para dos mitades, hoja")
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("if lowerHalf, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }"))
+        XCTAssertTrue(layout.contains("?? window.sideBySide(of: frame, minPage: Theme.Window.minPage)"))
+    }
+
+    /// La bienvenida: volver y el paso en un renglón si caben (ronda 5, A8), y la raya del pie de una
+    /// página junto a otra empieza en su columna (ronda 5, A9).
+    func testWelcomeFooterAndStepFit() {
+        XCTAssertTrue(source("WelcomeScreen.swift").contains("HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) { stepBack; Spacer(minLength: 0); stepCount }"))
+        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains("Hairline().padding(.leading, inPage ? Theme.Space.gutter : 0)"))
+        XCTAssertEqual(source("Layout.swift").components(separatedBy: "SpreadFooter(footer: footer, inPage: true)").count - 1, 2,
+                       "Las páginas lado a lado y las del pliegue")
+    }
+
+    /// Una semana sin lectura lo dice en un renglón, sin barras vacías (ronda 5, A10).
+    func testEmptyWeekHasNoEmptyBars() {
+        let mesa = source("MesaScreen.swift")
+        XCTAssertTrue(mesa.contains("if week.period.sessions.isEmpty {"))
+        XCTAssertTrue(source("DiaryScreen.swift").contains("if !period.sessions.isEmpty {\n                WeekBars("))
+    }
+
+    /// En una ventana baja, una pantalla empujada lleva su título en la barra junto al «atrás» (ronda 5,
+    /// A12) y Buscar con el campo al pie no repite «Buscar» arriba (ronda 5, A11).
+    func testShortScreensSpendNoRowOnTheTitle() {
+        let heading = DesignRulesTests.piece("ScreenHeading")
+        XCTAssertTrue(heading.contains("if window.isShort && headingInBar {"))
+        XCTAssertTrue(heading.contains(".navigationBarTitleDisplayMode(.inline)"))
+        XCTAssertTrue(source("Components.swift").contains("if bar { screen.environment(\\.headingInBar, title.isEmpty) }"))
+        XCTAssertTrue(source("SearchScreen.swift").contains("if !(window.isShort && fieldBelow) {"))
+    }
+
     /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).
     func testShortDetailTitleHasACap() {
         XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort ? Theme.Size.shortTitleLines : nil)"))

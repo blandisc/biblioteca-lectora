@@ -91,7 +91,7 @@ extension View {
             // En la página derecha de un pliego, su «atrás» arriba a la izquierda de su página (D13-B).
             .modifier(FoldBack(bar: bar, name: name ?? title))
         #if os(iOS)
-        if bar { screen } else { screen.toolbar(.hidden, for: .navigationBar) }
+        if bar { screen.environment(\.headingInBar, title.isEmpty) } else { screen.toolbar(.hidden, for: .navigationBar) }
         #else
         screen
         #endif
@@ -219,8 +219,33 @@ struct ScreenHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.windowLayout) private var window
+    @Environment(\.headingInBar) private var headingInBar
 
     var body: some View {
+        #if os(iOS)
+        if window.isShort && headingInBar {
+            // En una ventana baja, una pantalla empujada lleva su nombre en la barra, junto al «atrás»: el
+            // «atrás» solo en su renglón y el título en otro se comían un tercio del alto y al elegir en
+            // Por revisar quedaba una sola fila a la vista (ronda 5, A12). Sus acciones, a la derecha.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                trailing
+                    .font(.icon)
+                    .foregroundStyle(Theme.ink)
+                    .buttonStyle(.plain)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            heading
+        }
+        #else
+        heading
+        #endif
+    }
+
+    @ViewBuilder
+    private var heading: some View {
         #if os(macOS)
         // En la Mac el nombre de la pantalla va una sola vez, en la barra de la ventana, y sus
         // acciones suben a ella, como en toda app de Mac (MX-B, 26 nov 2026).
@@ -508,6 +533,8 @@ struct DeskHeader: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        // La marca nunca más chica que la fecha (ronda 5, A5).
+        .dynamicTypeSize(...Theme.Letter.headerLargest)
         #endif
     }
 }
@@ -526,6 +553,7 @@ struct SectionLabel: View {
             // Un título largo (o la letra más grande) no se vuelve una columna de versalitas.
             .lineLimit(Theme.Size.labelLines)
             .accessibilityAddTraits(.isHeader)
+            .dynamicTypeSize(...Theme.Letter.headerLargest)
     }
 
     /// Las letras en romanas y las cifras en la letra de la interfaz: en Cinzel «Nº 1» se leía «Nº I».
@@ -564,6 +592,9 @@ struct CapsText: View {
             .foregroundStyle(tone)
             // Con la letra más grande baja de renglón en vez de cortarse.
             .lineLimit(typeSize.isAccessibilitySize ? nil : lines)
+            // Un rótulo crece hasta AX1: con AX5 «18 LIBROS», «TÍTULO» y «LETRA» llenaban la pantalla de
+            // la Biblioteca y no se veía ningún libro (ronda 5, A5).
+            .dynamicTypeSize(...Theme.Letter.headerLargest)
     }
 }
 
@@ -1092,6 +1123,7 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+        .dynamicTypeSize(...Theme.Letter.headerLargest)
         .accessibilityLabel("Ordenar: \(title(selection))")
     }
 }
@@ -1111,7 +1143,7 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         // Con la letra más grande y muchas opciones, el elegido con su menú: la fila partida llenaba
         // la pantalla y en una ventana baja no se veía ni un libro (D6-B, ronda 1).
         if typeSize.isAccessibilitySize && items.count > Theme.Lists.filtersInline {
-            menu
+            menu.dynamicTypeSize(...Theme.Letter.headerLargest)
         } else {
             // Un renglón o el menú, nunca dos renglones: el que bajaba solo («Posibles duplicados» con
             // el Duo cerrado) se leía como un subtítulo y no como otro filtro (ronda 4, A37).
@@ -1119,6 +1151,7 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
                 row
                 menu
             }
+            .dynamicTypeSize(...Theme.Letter.headerLargest)
         }
     }
 
@@ -1696,6 +1729,7 @@ struct LetterJumpMenu: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+        .dynamicTypeSize(...Theme.Letter.headerLargest)
         .accessibilityLabel("Ir a la letra")
     }
 }
@@ -1751,6 +1785,9 @@ struct SecondaryButton: View {
 /// Lo que se queda fijo abajo de una lista mientras eliges («Mantener los datos de N libros»):
 /// sobre el papel, con su línea finísima arriba. Al final de una lista larga no se veía.
 struct BottomBar<Content: View>: View {
+    /// En una página junto a otra (la bienvenida acostada), la raya empieza en su columna: de la orilla
+    /// de la página se leía como si empezara antes que el texto (ronda 5, A9). Sola, de orilla a orilla.
+    var inPage = false
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -1761,7 +1798,7 @@ struct BottomBar<Content: View>: View {
             .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity)
             .background(Theme.paper.ignoresSafeArea(edges: .bottom))
-            .overlay(alignment: .top) { Hairline() }
+            .overlay(alignment: .top) { Hairline().padding(.leading, inPage ? Theme.Space.gutter : 0) }
     }
 }
 

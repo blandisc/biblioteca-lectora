@@ -106,17 +106,27 @@ struct WelcomeScreen: View {
         #endif
     }
 
+    /// Volver, arriba a la izquierda y en el margen de la pregunta (en la Mac va al pie).
+    @ViewBuilder private var stepBack: some View {
+        #if os(iOS)
+        TextAction(title: Self.backTitle, action: goBack)
+        #endif
+    }
+
+    private var stepCount: some View {
+        Text("Paso \(step.rawValue) de \(Step.allCases.count - 1)")
+            .font(.footnote)
+            .foregroundStyle(Theme.tertiaryInk)
+    }
+
     @ViewBuilder private func stepView(_ part: WelcomePart) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             if step != .hello, part != .answer {
-                VStack(alignment: .leading, spacing: 0) {
-                    #if os(iOS)
-                    // Volver, arriba a la izquierda y en el margen de la pregunta (en la Mac va al pie).
-                    TextAction(title: Self.backTitle, action: goBack)
-                    #endif
-                    Text("Paso \(step.rawValue) de \(Step.allCases.count - 1)")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.tertiaryInk)
+                // Volver y el paso en un renglón si caben: uno bajo otro, la tarjeta de abajo quedaba
+                // cortada por la raya del pie con el Duo cerrado (ronda 5, A8).
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) { stepBack; Spacer(minLength: 0); stepCount }
+                    VStack(alignment: .leading, spacing: 0) { stepBack; stepCount }
                 }
             }
             switch step {
