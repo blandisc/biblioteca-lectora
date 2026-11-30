@@ -77,8 +77,10 @@ struct SettingsScreen: View {
     @Environment(\.windowLayout) private var window
     /// Lo que se abre adentro (Reglas, una conexión): en un pliego, en la página derecha.
     @State private var path = NavigationPath()
-    /// Su propio pliego (D1-B) cuando ocupa la ventana entera del Duo abierto y acostado.
-    private var split: Bool { FoldSplit<EmptyView, EmptyView>.splits(window, wholePanel: true) }
+    /// Su propio pliego (D1-B) cuando ocupa la ventana entera del Duo abierto: acostado, lado a lado;
+    /// de pie, en dos mitades. En una hoja no hay pliego (`sheetWindow`): «Tu Gabinete» salía dos veces
+    /// (ronda 4, C1).
+    private var split: Bool { FoldSplit<EmptyView, EmptyView>.pair(window, in: .zero, wholePanel: true).isPaired }
     #endif
 
     var body: some View {

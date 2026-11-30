@@ -66,10 +66,10 @@ enum LaunchOptions {
     static let frozenSearches: [(text: String, count: Int)] = [("Cortázar", 3), ("Fundación", 3)]
 }
 
-/// Lo que falta decidir para el iPhone Duo (ronda 1, 27 nov 2026). Lo recomendado ya es lo que
-/// ves; la otra opción de cada decisión se prueba solo en Debug, con su argumento de arranque, para
-/// retratarlas lado a lado. Al decidir, la que no se eligió se borra de aquí y nada más: el resto
-/// lo deciden las piezas comunes por el espacio que hay (`WindowLayout`), no estas banderas.
+/// Las opciones que no se eligieron para el iPhone Duo y siguen a la mano para retratarlas (rondas 1
+/// y 2, 27–30 nov 2026). Lo elegido es lo que ves; la otra opción de cada decisión se prueba solo en
+/// Debug, con su argumento de arranque. Lo que Fernando ya cerró (R2-D1 … R2-D6) no tiene bandera: lo
+/// deciden las piezas comunes por el espacio que hay (`WindowLayout`).
 enum Duo {
     /// D2 · abierto y acostado: dos páginas, una a cada lado del pliegue (recomendado). D2-B, una
     /// página con la otra de margen, como en continuo (`-duo.book page`).
@@ -81,9 +81,6 @@ enum Duo {
     /// cualquier concha (recomendado). D2-F, el libro solo arriba del pliegue y las herramientas
     /// abajo, como en una mesa (`-duo.tall top`).
     static var bookAboveFold: Bool { chosen("duo.tall", "top") }
-    /// D3 · abierto y acostado, lista | detalle en Biblioteca, Cuaderno y Buscar (recomendado).
-    /// D3-A, una sola página que empuja la siguiente, como hoy en el iPhone (`-duo.panes one`).
-    static var onePane: Bool { chosen("duo.panes", "one") }
     /// D4 · abierto y acostado, las hojas en una página con la otra a la vista (recomendado).
     /// D4-A, la hoja de iOS al centro, encima del pliegue (`-duo.tools sheet`).
     static var toolsAsSheets: Bool { chosen("duo.tools", "sheet") }

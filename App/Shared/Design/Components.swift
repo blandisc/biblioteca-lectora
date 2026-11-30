@@ -360,12 +360,14 @@ struct RailItem<Value: Hashable>: Identifiable {
 struct FoldRail<Value: Hashable>: View {
     let items: [RailItem<Value>]
     @Binding var selection: Value
+    /// Tocar la pestaña elegida: vuelve al principio de esa pestaña, como en la barra de iOS (ronda 4, C8).
+    var reselect: (Value) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            ForEach(items) { item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 let chosen = item.value == selection
-                Button { selection = item.value } label: {
+                Button { if chosen { reselect(item.value) } else { selection = item.value } } label: {
                     VStack(spacing: Theme.Space.xs) {
                         Image(systemName: item.systemImage)
                             .font(.icon)
@@ -384,13 +386,18 @@ struct FoldRail<Value: Hashable>: View {
                     .sizeTarget()
                 }
                 .buttonStyle(PressableStyle())
+                // Con la letra tope, al dejar el dedo encima se ve en grande, como en la barra de iOS.
+                .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.systemImage) }
                 .accessibilityLabel(item.title)
+                // Como la barra de iOS: «Pestaña, 1 de 4».
+                .accessibilityValue("Pestaña, \(index + 1) de \(items.count)")
                 .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
             }
         }
         .frame(maxHeight: .infinity)
         .background(Theme.paper.ignoresSafeArea())
         .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
         .accessibilityLabel("Pestañas")
     }
 }
@@ -1308,7 +1315,7 @@ struct CoverGrid<Content: View>: View {
     /// de la ventana (`Size.gridColumns(fitting:height:large:)`).
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: Theme.Space.l, alignment: .top),
-              count: Theme.Size.gridColumns(fitting: width, height: window.size.height, large: typeSize.isAccessibilitySize))
+              count: Theme.Size.gridColumns(fitting: width, height: window.usableHeight, large: typeSize.isAccessibilitySize))
     }
 
     var body: some View {
@@ -4254,7 +4261,7 @@ private struct WordTailLayout: Layout {
                 subview.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
             } else {
                 // Fuera de la ventana: no se ven ni se leen (la etiqueta es la del texto entero).
-                subview.place(at: CGPoint(x: -10_000, y: -10_000), proposal: .zero)
+                subview.place(at: CGPoint(x: -Theme.Size.offstage, y: -Theme.Size.offstage), proposal: .zero)
             }
         }
     }
@@ -4351,7 +4358,7 @@ struct ShareCard: View {
 
     /// La tarjeta como imagen, para compartirla.
     @MainActor
-    func image(scale: CGFloat = 3) -> Image? {
+    func image(scale: CGFloat = Theme.Size.shareScale) -> Image? {
         let renderer = ImageRenderer(content: self)
         renderer.scale = scale
         #if os(iOS)

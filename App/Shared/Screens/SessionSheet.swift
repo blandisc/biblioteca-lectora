@@ -288,6 +288,12 @@ extension View {
                         }
                     }
             }
+            // No es de la pila de quien la abrió: vaciar esa pila no la olvida (ronda 4, C11).
+            .environment(\.foldKeep, nil)
+        }
+        // Al cerrarla se olvida lo que llevabas en ella; si no, se quedaba guardado para siempre (C11).
+        .onChange(of: item.wrappedValue?.token) { old, _ in
+            if let old { NotesStore.shared.closeNote(old) }
         }
     }
 

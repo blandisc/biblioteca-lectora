@@ -157,6 +157,10 @@ struct MacBookInspector: View {
                 .environmentObject(model)
                 .frame(width: Theme.Mac.sheet.width, height: Theme.Mac.sheet.height)
         }
+        // Al cerrarla se olvida lo que llevabas en ella (ronda 4, C11).
+        .onChange(of: openNote?.token) { old, _ in
+            if let old { NotesStore.shared.closeNote(old) }
+        }
         .sheet(item: $openNote) { ref in
             NavigationStack {
                 NoteScreen(ref: ref)

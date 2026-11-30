@@ -429,6 +429,10 @@ struct SessionScreen: View {
         }
         .pushedScreen()
         .navigationDestination(item: $writing) { NoteScreen(ref: $0) }
+        // Al volver de la nota se olvida lo que llevabas en ella (ronda 4, C11).
+        .onChange(of: writing?.token) { old, _ in
+            if let old { NotesStore.shared.closeNote(old) }
+        }
         .sessionNoteError($notice)
     }
 }

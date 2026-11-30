@@ -521,7 +521,9 @@ extension ReaderView {
                 .transition(.opacity)
             }
             VStack(spacing: 0) {
-                if showsChrome {
+                // A medio abrir sobre la mesa, cerrar y el marcador van con lo demás en la mitad de abajo,
+                // la que se toca; arriba solo se lee (R2-D4-B, ronda 4, C4).
+                if showsChrome && !window.tabletop {
                     TopControls(bookmarked: currentBookmark != nil, onBookmark: toggleBookmark, onClose: { dismiss() })
                         #if os(iOS)
                         .padding(.top, chromeTop)
@@ -545,6 +547,11 @@ extension ReaderView {
                         .transition(.opacity)
                 }
                 Spacer(minLength: 0)
+                if showsChrome && window.tabletop {
+                    TopControls(bookmarked: currentBookmark != nil, onBookmark: toggleBookmark, onClose: { dismiss() })
+                        .padding(.bottom, Theme.Space.s)
+                        .transition(.opacity)
+                }
                 if showsChrome {
                     BottomPanel(title: title, location: controller.location,
                                 compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.slimFooterHeight)) && !Duo.footerCard,

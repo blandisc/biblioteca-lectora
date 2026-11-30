@@ -19,9 +19,15 @@ struct LibraryScreen: View {
     /// Lo que el índice A–Z se aparta de su orilla: en la lista de un pliego, la mitad del lomo (ahí
     /// quedaba sobre el lomo, junto al pliegue); junto a la franja de la hora, su aire; si no, nada.
     private var indexEdge: CGFloat {
-        if FoldSplit<EmptyView, EmptyView>.splits(window, wholePanel: false) { return window.spineHalf }
+        if besideSpine { return window.spineHalf }
         return window.strip == .trailing ? Theme.Space.stripAir : 0
     }
+    /// Lo que las filas le dejan al índice: su columna y el aire de su orilla.
+    private var indexRows: CGFloat {
+        if besideSpine { return Theme.Space.letterIndexBySpine }
+        return window.strip == .trailing ? Theme.Space.letterIndexByStrip : Theme.Space.letterIndex
+    }
+    private var besideSpine: Bool { FoldSplit<EmptyView, EmptyView>.pair(window, in: .zero, wholePanel: false).isSideBySide }
     private static let contentSpace = "biblioteca"
 
     private var books: [ShelfBook] {
@@ -150,7 +156,7 @@ struct LibraryScreen: View {
                                 }
                             }
                         }
-                        .padding(.trailing, indexed ? Theme.Space.letterIndexRows(beside: indexEdge) : 0)
+                        .padding(.trailing, indexed ? indexRows : 0)
                     }
                     .screenContent(wide: true)
                     .coordinateSpace(.named(Self.contentSpace))

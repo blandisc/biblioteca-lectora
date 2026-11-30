@@ -92,6 +92,15 @@ struct SearchScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if fieldBelow { BottomBar { field } }
             }
+            // El campo cambia de lugar al doblar (abajo cerrado, bajo el título abierto): si escribías,
+            // sigues escribiendo, con el teclado arriba (ronda 4, C9).
+            .onChange(of: fieldBelow) { _, _ in
+                guard focused else { return }
+                Task { @MainActor in
+                    await Task.yield()
+                    focused = true
+                }
+            }
             // Al deslizar se esconde el teclado; y no se abre solo (se ven tus recientes).
             .scrollDismissesKeyboard(.immediately)
             .saveShelfAlert(query: $savingShelf) { model.library.saveShelf($0) }

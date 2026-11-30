@@ -153,6 +153,8 @@ private struct RootTabs: View {
     @Binding var place: RootView.Place
     @Environment(\.windowLayout) private var window
 
+    /// El nombre y el dibujo de cada pestaña se escriben una vez, aquí: la columna y la barra de iOS
+    /// salen de la misma lista (ronda 4, C12).
     private static let items: [RailItem<RootView.Place>] = [
         RailItem(title: "Mesa", systemImage: "book", value: .desk),
         RailItem(title: "Biblioteca", systemImage: "books.vertical", value: .library),
@@ -160,27 +162,45 @@ private struct RootTabs: View {
         RailItem(title: SearchWording.title, systemImage: "magnifyingglass", value: .search),
     ]
 
+    /// Cuántas veces se tocó otra vez cada pestaña en la columna: su `FoldSplit` vuelve al principio.
+    @State private var returns: [RootView.Place: Int] = [:]
+
     var body: some View {
         HStack(spacing: 0) {
             if window.rail > 0 {
-                FoldRail(items: Self.items, selection: $place).frame(width: window.rail)
+                FoldRail(items: Self.items, selection: $place) { returns[$0, default: 0] += 1 }
+                    .frame(width: window.rail)
             }
             if #available(iOS 18.0, *) {
                 TabView(selection: $place) {
-                    Tab("Mesa", systemImage: "book", value: RootView.Place.desk) { MesaScreen().tabPage() }
-                    Tab("Biblioteca", systemImage: "books.vertical", value: RootView.Place.library) { LibraryScreen().tabPage() }
-                    Tab("Cuaderno", systemImage: "note.text", value: RootView.Place.notebook) { NotebookScreen().tabPage() }
-                    Tab(value: RootView.Place.search, role: .search) { SearchScreen().tabPage() }
+                    ForEach(Self.items) { item in
+                        Tab(item.title, systemImage: item.systemImage, value: item.value, role: item.value == .search ? .search : nil) {
+                            page(item.value)
+                        }
+                    }
                 }
             } else {
                 TabView(selection: $place) {
-                    MesaScreen().tabItem { Label("Mesa", systemImage: "book") }.tag(RootView.Place.desk)
-                    LibraryScreen().tabItem { Label("Biblioteca", systemImage: "books.vertical") }.tag(RootView.Place.library)
-                    NotebookScreen().tabItem { Label("Cuaderno", systemImage: "note.text") }.tag(RootView.Place.notebook)
-                    SearchScreen().tabItem { Label(SearchWording.title, systemImage: "magnifyingglass") }.tag(RootView.Place.search)
+                    ForEach(Self.items) { item in
+                        page(item.value).tabItem { Label(item.title, systemImage: item.systemImage) }.tag(item.value)
+                    }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func page(_ place: RootView.Place) -> some View {
+        Group {
+            switch place {
+            case .desk: MesaScreen()
+            case .library: LibraryScreen()
+            case .notebook: NotebookScreen()
+            case .search: SearchScreen()
+            }
+        }
+        .tabPage()
+        .environment(\.tabReturn, returns[place, default: 0])
     }
 }
 #endif

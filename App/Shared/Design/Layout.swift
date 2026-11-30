@@ -29,7 +29,25 @@ extension View {
     /// Va en la raíz de lo que ocupa toda la pantalla. En la Mac no hace nada: ahí manda la ventana.
     /// `rail`: lo que mide la columna de pestañas de la app cuando la hay (abierto y acostado, R2-D2-B);
     /// solo la raíz de las pestañas la pone.
-    func measuresWindow(rail: CGFloat = Theme.Size.collapsed) -> some View { modifier(WindowReader(rail: rail)) }
+    func measuresWindow(rail: CGFloat = Theme.Window.noRail) -> some View { modifier(WindowReader(rail: rail)) }
+}
+
+extension View {
+    /// La forma de una hoja: otra ventana, del tamaño de la hoja, sin pliegue ni columna de pestañas
+    /// (`WindowLayout.ownWindow`). Sin esto heredaba la de quien la abrió: Ajustes de pie se partía en dos
+    /// mitades dentro de su hoja (ronda 4, C1 y C3).
+    func sheetWindow() -> some View { modifier(SheetWindow()) }
+}
+
+private struct SheetWindow: ViewModifier {
+    @Environment(\.windowLayout) private var window
+    @State private var size: CGSize = .zero
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.windowLayout, window.ownWindow(size: size, shortHeight: Theme.Window.shortHeight))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+    }
 }
 
 private struct WindowReader: ViewModifier {
@@ -237,7 +255,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
             case .halves(let top):
                 // Cada mitad deja libre su mitad del lomo, como las páginas: con la de arriba hasta el
                 // pliegue mismo, al desplazarse un renglón quedaba en la arista (ronda 3, B26, B28).
-                VStack(spacing: window.fold?.width ?? Theme.Size.collapsed) {
+                VStack(spacing: window.fold?.width ?? Theme.Space.joined) {
                     page("leading", measuring: true) { leading }.frame(height: max(Theme.Size.collapsed, top - window.spineHalf))
                     page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxHeight: .infinity)
                 }
@@ -512,7 +530,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             // cierra el panel (C19).
             .sheet(isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
                 // Una hoja es otra ventana: sus avisos van en ella, no en la raíz de atrás (C3).
-                inside.duoBars().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
+                // Y su propia forma: sin el pliegue ni la mitad de quien la abrió (ronda 4, C1 y C3).
+                inside.duoBars().sheetWindow().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
             }
             .overlay {
                 if isPresented && inPage && !lifts {
@@ -641,7 +660,10 @@ extension EnvironmentValues {
 }
 
 /// Le pasa al panel subido a la raíz lo de adentro cada vez que quien lo abrió se vuelve a pintar:
-/// armado una sola vez, se quedaba con los datos del momento en que se abrió.
+/// armado una sola vez, se quedaba con los datos del momento en que se abrió. Escribe solo cuando quien
+/// lo abrió se pinta (es cuando lo de adentro pudo cambiar; una vista no se compara, así que no hay
+/// cambio «de verdad» más fino que ese) y solo si el panel sigue abierto (`shown?`): no se repinta solo
+/// ni repinta a quien lo abrió (ronda 4, C10, revisado).
 private struct PanelFeed: View {
     let host: PanelHost
     let content: AnyView
@@ -1126,8 +1148,8 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     @ViewBuilder var root: Root
     @ViewBuilder var placeholder: Placeholder
     @Environment(\.windowLayout) private var window
-    /// Dónde empieza el pliego en la ventana.
-    @State private var origin: CGPoint = .zero
+    /// Dónde está el pliego en la ventana.
+    @State private var frame: CGRect = .zero
     /// Lo de cortesía, lo que tienen abierto las pantallas empujadas y lo que escriben.
     @State private var keep = FoldKeep()
     /// Si la última vez que se miró iba como pliego: lo de cortesía se abre solo al llegar.
@@ -1137,30 +1159,21 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     @State private var scroll = ScrollMemory()
     /// La memoria de desplazamiento de quien la tenga arriba (Ajustes abierto como panel trae la suya).
     @Environment(\.scrollMemory) private var inherited
+    @Environment(\.tabReturn) private var tabReturn
 
-    private var split: Bool { Self.splits(window, wholePanel: wholePanel) }
-    /// Abierto de pie o a medio abrir sobre la mesa: lo que abres arriba del pliegue y la lista abajo,
-    /// al pulgar (R2-D3-C, R2-D4-B).
-    private var stacked: Bool { halves && Self.stacks(window, wholePanel: wholePanel) }
+    /// Cómo van las dos pilas: lo cuenta la ventana (`WindowLayout.pair`) con dónde empieza el pliego,
+    /// una sola cuenta para la pieza y sus pruebas (ronda 4, C7).
+    private var pair: FoldPair { Self.pair(window, in: frame, wholePanel: wholePanel, halves: halves) }
 
-    /// Si en esta ventana va como pliego (también lo pregunta Ajustes, que cambia lo que pone a cada lado).
-    static func splits(_ window: WindowLayout, wholePanel: Bool) -> Bool {
+    /// Cómo van las dos pilas en esta ventana, en una vista que empieza en `frame` (también lo pregunta
+    /// Ajustes, que cambia lo que pone a cada lado).
+    static func pair(_ window: WindowLayout, in frame: CGRect, wholePanel: Bool, halves: Bool = true) -> FoldPair {
         #if os(iOS)
-        window.verticalFold != nil && !Duo.onePane && !(wholePanel && Duo.wholePanelsInPage)
+        let frame = frame.isEmpty ? CGRect(origin: .zero, size: window.size) : frame
+        return window.pair(in: frame, minPage: Theme.Window.minPage,
+                           sideBySide: !(wholePanel && Duo.wholePanelsInPage), halves: halves)
         #else
-        false
-        #endif
-    }
-
-    /// Si va en dos mitades, una sobre otra: el pliegue de lado a lado (el Duo abierto de pie, o a medio
-    /// abrir como laptop) y cada mitad con `Window.minPage` de alto.
-    static func stacks(_ window: WindowLayout, wholePanel: Bool) -> Bool {
-        #if os(iOS)
-        guard let fold = window.fold, fold.axis == .horizontal, !Duo.onePane else { return false }
-        return fold.position - window.spineHalf >= Theme.Window.minPage
-            && window.size.height - fold.position - window.spineHalf >= Theme.Window.minPage
-        #else
-        false
+        .alone
         #endif
     }
 
@@ -1170,29 +1183,26 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         Binding(get: { NavigationPath() }, set: { if !$0.isEmpty { path = $0 } })
     }
 
-    /// Cómo van las dos pilas en la ventana.
-    private var arrangement: FoldPairLayout.Arrangement {
-        if split, let fold = window.verticalFold { return .sideBySide(listWidth: max(Theme.Size.collapsed, fold.position - origin.x)) }
-        if stacked, let fold = window.fold {
-            return .stacked(detailHeight: max(Theme.Size.collapsed, fold.position - origin.y - window.spineHalf), gap: fold.width)
-        }
-        return .alone
-    }
-
-    /// En dos mitades, cada una es una ventana baja (unos 400 de alto): encabezado de un renglón, la
-    /// ficha con la portada junto a sus datos y su «Empezar a leer» a la vista, portadas por alto.
-    private var halfWindow: WindowLayout {
-        var half = window
-        if stacked, let fold = window.fold { half.isShort = half.isShort || fold.position - origin.y < Theme.Window.shortHeight }
-        return half
+    /// En dos mitades, cada una es una ventana baja (unos 400 de alto) con el alto de su mitad:
+    /// encabezado de un renglón, la ficha con la portada junto a sus datos y su «Empezar a leer» a la
+    /// vista, portadas por alto (ronda 4, C2).
+    private func half(_ height: CGFloat) -> WindowLayout {
+        window.pane(height: height, shortHeight: Theme.Window.shortHeight)
     }
 
     var body: some View {
-        let split = split
-        let paired = split || stacked
+        let pair = pair
+        let paired = pair.isPaired
+        let split = pair.isSideBySide
+        let listWindow: WindowLayout, detailWindow: WindowLayout
+        if case .stacked(let top, _, let bottom) = pair {
+            (listWindow, detailWindow) = (half(bottom), half(top))
+        } else {
+            (listWindow, detailWindow) = (window, window)
+        }
         // Las dos pilas siempre en el mismo orden (la lista primero): al doblar o girar no se rehace la
         // lista; la pieza solo cambia dónde va cada una (`FoldPairLayout`).
-        FoldPairLayout(arrangement: arrangement) {
+        return FoldPairLayout(pair: pair) {
             // La misma pila en las tres formas: al doblar no se rehace la lista.
             NavigationStack(path: paired ? listPath : $path) {
                 root
@@ -1204,12 +1214,12 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
                     .safeAreaPadding(.leading, split ? window.evenInset(.leading) : 0)
             }
             .environment(\.foldDepth, paired ? 0 : path.count)
-            .environment(\.windowLayout, halfWindow)
+            .environment(\.windowLayout, listWindow)
             if paired {
                 NavigationStack(path: $path) { placeholder.screen() }
                     .environment(\.inFoldDetail, true)
-                    .environment(\.foldListPlace, split ? "a la izquierda" : "abajo")
-                    .environment(\.windowLayout, halfWindow)
+                    .environment(\.foldListPlace, split ? .beside : .below)
+                    .environment(\.windowLayout, detailWindow)
                     .environment(\.foldDepth, path.count)
             }
         }
@@ -1218,16 +1228,17 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         .environment(\.foldTrail, trail)
         .environment(\.foldKeep, keep)
         .environment(\.scrollMemory, inherited ?? scroll)
-        .onGeometryChange(for: CGPoint.self) { $0.windowFrame.origin } action: { origin = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
         // Sin animar el cambio: dos pilas atadas a la misma ruta, animadas, empujaban de más (C11).
-        .onChange(of: paired, initial: true) { _, isPaired in arrive(split: isPaired) }
+        .onChange(of: pair.isPaired, initial: true) { _, isPaired in arrive(split: isPaired) }
         // Lo que tocas tú deja de ser de cortesía.
         .onChange(of: path) { _, now in
             keep.courtesy.changed(to: now)
             // Sin nada empujado, nada queda abierto para cuando vuelvas.
             if now.isEmpty { keep.reset() }
         }
-        .onChange(of: listing) { _, _ in if paired, !path.isEmpty { path = NavigationPath() } }
+        .onChange(of: listing) { _, _ in if pair.isPaired, !path.isEmpty { path = NavigationPath() } }
+        .onChange(of: tabReturn) { _, _ in path = NavigationPath() }
     }
 
     /// Al llegar al pliego, la página derecha abre lo de cortesía (una vez); al salir, lo quita si
@@ -1254,14 +1265,7 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
 /// que abres a la derecha, o lo que abres arriba del pliegue y la lista abajo (R2-D3-C), dejando el
 /// lomo libre. Es una sola pieza para las tres formas, así al girar o doblar la lista no se rehace.
 struct FoldPairLayout: Layout {
-    enum Arrangement: Equatable {
-        case alone
-        case sideBySide(listWidth: CGFloat)
-        /// `detailHeight`: lo alta que es la mitad de arriba hasta su mitad del lomo; `gap`, el lomo.
-        case stacked(detailHeight: CGFloat, gap: CGFloat)
-    }
-
-    var arrangement: Arrangement
+    var pair: FoldPair
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -1270,13 +1274,13 @@ struct FoldPairLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let list = subviews.first else { return }
         let detail = subviews.count > 1 ? subviews[1] : nil
-        switch arrangement {
+        switch pair {
         case .sideBySide(let listWidth) where detail != nil:
             let width = min(listWidth, bounds.width)
             list.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: bounds.height))
             detail?.place(at: CGPoint(x: bounds.minX + width, y: bounds.minY),
                           proposal: ProposedViewSize(width: bounds.width - width, height: bounds.height))
-        case .stacked(let detailHeight, let gap) where detail != nil:
+        case .stacked(let detailHeight, let gap, _) where detail != nil:
             let top = min(detailHeight, bounds.height)
             detail?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: top))
             let listTop = min(bounds.height, top + gap)
@@ -1371,11 +1375,14 @@ extension EnvironmentValues {
     /// los títulos de las dos páginas quedan a la misma altura (`.screen()`).
     @Entry var inFoldList = false
     /// Dónde está la lista de un pliego, para lo que la nombra (`FoldPlaceholder`).
-    @Entry var foldListPlace = "a la izquierda"
+    @Entry var foldListPlace = FoldListPlace.beside
     /// Los nombres de lo empujado (`FoldTrail`); `nil` fuera de un `FoldSplit`.
     @Entry var foldTrail: FoldTrail? = nil
     /// Cuántas pantallas hay empujadas en la pila de esta vista.
     @Entry var foldDepth = 0
+    /// Cuántas veces se tocó otra vez la pestaña que ya estaba elegida en la columna (`FoldRail`): su
+    /// `FoldSplit` vuelve al principio, como con la barra de iOS.
+    @Entry var tabReturn = 0
 }
 
 /// El «atrás» de lo empujado en la página derecha de un pliego (D13-B, ronda 1): arriba a la
@@ -1434,6 +1441,19 @@ struct FoldBack: ViewModifier {
     }
 }
 
+/// Dónde está la lista de un pliego: a la izquierda (abierto y acostado) o abajo (de pie, R2-D3-C).
+enum FoldListPlace {
+    case beside, below
+
+    /// Cómo se dice en el aviso de la página de lo que abres.
+    var words: String {
+        switch self {
+        case .beside: "a la izquierda"
+        case .below: "abajo"
+        }
+    }
+}
+
 /// Lo que dice la página derecha de un pliego mientras no tocas nada a la izquierda.
 struct FoldPlaceholder: View {
     let title: String
@@ -1448,7 +1468,7 @@ struct FoldPlaceholder: View {
     }
 
     var body: some View {
-        let text = self.message(place)
+        let text = self.message(place.words)
         // Si con la letra más grande no cabe, se desplaza: cortado a lo alto terminaba en «…a la vis…» (ronda 1).
         ViewThatFits(in: .vertical) {
             framed(EmptyState(title: title, message: text))

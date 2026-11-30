@@ -146,6 +146,15 @@ final class DesignRulesTests: XCTestCase {
         } else {
             XCTFail("No encontré Space.fold ni Space.gutter en Theme.swift")
         }
+        // Las medidas del índice A–Z son su columna más el aire de su orilla (ronda 4, C16): con nombre,
+        // pero si una cambia sin la otra, las letras pisan las filas.
+        if let index = value("letterIndex"), let strip = value("stripAir"), let fold = value("fold"),
+           let byStrip = value("letterIndexByStrip"), let bySpine = value("letterIndexBySpine") {
+            XCTAssertEqual(byStrip, index + strip, "letterIndexByStrip no es la columna del índice y el aire de la franja")
+            XCTAssertEqual(bySpine, index + fold / 2, "letterIndexBySpine no es la columna del índice y la mitad del lomo")
+        } else {
+            XCTFail("No encontré las medidas del índice A–Z en Theme.swift")
+        }
         // El libro usa ese mismo lomo (no dos márgenes por casualidad), y lo que se acomoda junto al
         // pliegue lo dice con su nombre (`spineHalf`, `spineClearance`), no con `fold.width / 2`.
         let reader = Self.ui.filter { $0.path.contains("/Reader/") || $0.path.hasSuffix("Design/Layout.swift") }
@@ -1040,7 +1049,7 @@ final class DesignRulesTests: XCTestCase {
             .map { "\($0) — a todo lo ancho solo Mesa, Biblioteca y las páginas de un pliego" }
         //     La cuadrícula pone las columnas que quepan por ancho y por alto (`CoverColumns`): en una
         //     ventana baja se ve un libro entero, no tres portadas enormes.
-        if !recipes.contains("Theme.Size.gridColumns(fitting: width, height: window.size.height") {
+        if !recipes.contains("Theme.Size.gridColumns(fitting: width, height: window.usableHeight") {
             duo.append("CoverGrid: columnas fijas o sin mirar el alto; en una pantalla baja no se ve un libro entero")
         }
         //     Lo que en un iPhone es una hoja, con el pliegue se abre en una página y se cierra con
@@ -1064,7 +1073,7 @@ final class DesignRulesTests: XCTestCase {
         //     o la encogía a 190 pt (ronda 3) y la ficha cruzaba el pliegue. Son dos pilas lado a lado, la
         //     lista del ancho hasta el pliegue, y la lista es la misma pila al doblar (no se rehace).
         if layout.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: paired ? listPath : $path)")
-            || !layout.contains("fold.position - origin.x") || !layout.contains("FoldPairLayout(arrangement:") {
+            || !layout.contains("window.pair(in: frame") || !layout.contains("FoldPairLayout(pair:") {
             duo.append("FoldSplit: la lista no llega al pliegue o se rehace al doblar")
         }
         //     Lo que se lee de un vistazo va en dos partes (`Spread`): la pregunta y su respuesta en la
@@ -1195,7 +1204,7 @@ final class DesignRulesTests: XCTestCase {
             duo.append("SettingsScreen: la ✕ queda a media hoja, junto al pliegue")
         }
         //     El índice A–Z no cae en el lomo; la hendidura usa la misma cuenta de página que el libro.
-        if !source("LibraryScreen.swift").contains("Theme.Space.letterIndexRows(beside: indexEdge)") { duo.append("LibraryScreen: el índice A–Z cae en el lomo") }
+        if !source("LibraryScreen.swift").contains("Theme.Space.letterIndexBySpine") { duo.append("LibraryScreen: el índice A–Z cae en el lomo") }
         let slit = source("SlitScreen.swift")
         if !slit.contains("@Environment(\\.windowLayout)") || !slit.contains("page(.leading, even: true)") || !slit.contains("window.halves(") {
             duo.append("SlitScreen: mide su página a su manera, no con WindowLayout")

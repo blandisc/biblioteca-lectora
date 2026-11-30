@@ -92,7 +92,7 @@ final class MetadataExtractor: NSObject, WKNavigationDelegate {
     private func makeWebView() async throws -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(schemeHandler, forURLScheme: ReaderSchemeHandler.scheme)
-        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
+        let webView = WKWebView(frame: CGRect(origin: .zero, size: Theme.Size.offscreenReader), configuration: configuration)
         webView.navigationDelegate = self
         try await withCheckedThrowingContinuation { continuation in
             loading = continuation
@@ -139,7 +139,7 @@ final class MetadataExtractor: NSObject, WKNavigationDelegate {
             metadata.tags = keywords
         }
         if let page = document.page(at: 0) {
-            metadata.cover = CoverImaging.jpeg(from: page.thumbnail(of: CGSize(width: 800, height: 1200), for: .mediaBox))
+            metadata.cover = CoverImaging.jpeg(from: page.thumbnail(of: Theme.Size.pdfCover, for: .mediaBox))
         }
         return metadata
     }

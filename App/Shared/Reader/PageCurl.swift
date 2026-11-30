@@ -1,4 +1,5 @@
 #if os(iOS)
+import SwiftUI
 import UIKit
 import WebKit
 import CoreImage
@@ -503,8 +504,8 @@ private final class MatteCurl {
     private var showThrough: (source: CIImage, image: CIImage)?
 
     func warmUp(paper: UIColor) {
-        let tiny = CIImage(color: Self.opaque).cropped(to: CGRect(x: 0, y: 0, width: 32, height: 48))
-        _ = render(tiny, over: tiny, back: paper, time: 0.5, angle: .pi)
+        let tiny = CIImage(color: Self.opaque).cropped(to: CGRect(origin: .zero, size: Theme.Reader.curlWarmup))
+        _ = render(tiny, over: tiny, back: paper, time: Theme.Reader.curlWarmupTime, angle: .pi)
         showThrough = nil
     }
 
@@ -643,8 +644,9 @@ final class SpineShade: UIView {
         paper.resolvedColor(with: traitCollection).getHue(nil, saturation: nil, brightness: &brightness, alpha: nil)
         let shade = brightness < 0.5 ? Theme.Reader.spineShadeDark : Theme.Reader.spineShadeLight
         gradient.colors = [UIColor(Theme.shade.opacity(shade)).cgColor, UIColor(Theme.shade.opacity(0)).cgColor]
-        gradient.startPoint = CGPoint(x: 0, y: 0.5)
-        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        // De la orilla izquierda a la derecha, a media altura.
+        gradient.startPoint = CGPoint(x: UnitPoint.leading.x, y: UnitPoint.leading.y)
+        gradient.endPoint = CGPoint(x: UnitPoint.trailing.x, y: UnitPoint.trailing.y)
     }
 }
 #endif

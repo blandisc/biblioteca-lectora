@@ -48,6 +48,12 @@ public struct WindowLayout: Equatable, Sendable {
     public var rail: CGFloat
     /// La bisagra a medio abrir (ni cerrada ni plana).
     public var halfOpen: Bool
+    /// El alto de la mitad donde vive lo que lee esta forma, si vive en una (`FoldPair.stacked`): lo
+    /// que cabe a lo alto se mide con él y no con toda la ventana (las portadas por alto, ronda 4, C2).
+    public var paneHeight: CGFloat?
+
+    /// El alto con el que se mide lo que cabe: el de su mitad, o el de la ventana.
+    public var usableHeight: CGFloat { paneHeight ?? size.height }
 
     public init(size: CGSize = .zero, leading: CGFloat = 0, trailing: CGFloat = 0, fold: Fold? = nil,
                 isShort: Bool = false, strip: Side? = nil, rail: CGFloat = 0, halfOpen: Bool = false) {
@@ -59,6 +65,44 @@ public struct WindowLayout: Equatable, Sendable {
         self.strip = strip
         self.rail = rail
         self.halfOpen = halfOpen
+        self.paneHeight = nil
+    }
+
+    /// La misma forma vista desde una de las dos mitades de un pliego de pie: baja si su mitad lo es
+    /// (encabezado de un renglón, la ficha con la portada junto a sus datos) y con el alto de su mitad.
+    public func pane(height: CGFloat, shortHeight: CGFloat) -> WindowLayout {
+        var pane = self
+        pane.paneHeight = height
+        pane.isShort = isShort || height < shortHeight
+        return pane
+    }
+
+    /// La forma de una hoja: otra ventana, sin pliegue ni columna de pestañas, del tamaño `size` (lo
+    /// que mide la hoja); heredaba el pliegue y se partía en dos mitades (ronda 4, C1 y C3).
+    public func ownWindow(size: CGSize, shortHeight: CGFloat) -> WindowLayout {
+        WindowLayout(size: size, isShort: size.height > 0 && size.height < shortHeight)
+    }
+
+    /// Cómo van las dos pilas de lista | detalle (`FoldSplit`) en una vista que empieza en `frame` (en
+    /// puntos de la ventana): la lista a la izquierda del pliegue y lo que abres a la derecha; lo que
+    /// abres arriba del pliegue y la lista abajo (R2-D3-C), dejando cada mitad su mitad del lomo; o la
+    /// lista sola. Cada página o mitad mide al menos `minPage`, si no, sola. Es la única cuenta: la
+    /// usan la pieza y sus pruebas (ronda 4, C7: había dos que no coincidían).
+    public func pair(in frame: CGRect, minPage: CGFloat, sideBySide: Bool = true, halves: Bool = true) -> FoldPair {
+        if sideBySide, let fold = verticalFold {
+            let list = fold.position - frame.minX
+            if list - spineHalf >= minPage, frame.maxX - fold.position - spineHalf >= minPage {
+                return .sideBySide(listWidth: list)
+            }
+        }
+        if halves, let fold, fold.axis == .horizontal {
+            let top = fold.position - frame.minY - spineHalf
+            let bottom = frame.maxY - fold.position - spineHalf
+            if top >= minPage, bottom >= minPage {
+                return .stacked(detailHeight: top, gap: fold.width, listHeight: bottom)
+            }
+        }
+        return .alone
     }
 
     /// A medio abrir con el pliegue de lado a lado, sobre la mesa como una laptop: arriba se ve, abajo
@@ -184,6 +228,19 @@ public struct WindowLayout: Equatable, Sendable {
         let width = fold.position - minX
         return width >= minPage ? width : nil
     }
+}
+
+/// Cómo van las dos pilas de lista | detalle (`WindowLayout.pair`).
+public enum FoldPair: Equatable, Sendable {
+    case alone
+    /// La lista a la izquierda, de `listWidth` (hasta el pliegue); lo que abres a la derecha.
+    case sideBySide(listWidth: CGFloat)
+    /// Lo que abres arriba, de `detailHeight`; el lomo (`gap`); la lista abajo, de `listHeight`.
+    case stacked(detailHeight: CGFloat, gap: CGFloat, listHeight: CGFloat)
+
+    public var isPaired: Bool { self != .alone }
+    /// Lado a lado: la lista a la izquierda del pliegue.
+    public var isSideBySide: Bool { if case .sideBySide = self { true } else { false } }
 }
 
 /// Las columnas de una cuadrícula de portadas (`CoverGrid`, Elegir portada): al menos `fewest` y,

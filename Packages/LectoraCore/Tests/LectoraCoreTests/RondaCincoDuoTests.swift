@@ -39,6 +39,83 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(window(951, 669, halfOpen: true).tabletop, "A medio abrir como libro: dos páginas, no mesa")
         XCTAssertFalse(window(669, 951).tabletop, "Plano no es mesa")
         XCTAssertFalse(window(466, 678, halfOpen: true).halfOpen, "Sin pliegue no hay bisagra a medias que importe")
+        let reader = source("ReaderView.swift")
+        XCTAssertTrue(reader.contains("showsChrome && !window.tabletop") && reader.contains("showsChrome && window.tabletop"),
+                      "A medio abrir, cerrar y el marcador van abajo, donde se toca (ronda 4, C4)")
+        XCTAssertTrue(reader.contains("window.tabletop ||"), "A medio abrir, el libro solo arriba del pliegue")
+    }
+
+    // MARK: R2-D3-C · Lista | detalle: lado a lado acostado, en dos mitades de pie (ronda 4, C5–C7)
+
+    func testPairFollowsTheFold() {
+        let lying = window(951, 669)
+        let fold = try! XCTUnwrap(lying.fold)
+        // La pestaña empieza después de la columna: la lista llega justo al pliegue.
+        let tab = CGRect(x: 84, y: 0, width: 951 - 84, height: 669)
+        XCTAssertEqual(lying.pair(in: tab, minPage: 280), .sideBySide(listWidth: fold.position - 84))
+        XCTAssertEqual(lying.pair(in: tab, minPage: 280, sideBySide: false), .alone,
+                       "Acostado no hay dos mitades: el pliegue va de arriba abajo")
+
+        let standing = window(669, 951)
+        let across = try! XCTUnwrap(standing.fold)
+        let whole = CGRect(origin: .zero, size: standing.size)
+        guard case .stacked(let top, let gap, let bottom) = standing.pair(in: whole, minPage: 280) else {
+            return XCTFail("De pie, lo que abres arriba y la lista abajo (R2-D3-C)")
+        }
+        XCTAssertEqual(top, across.position - standing.spineHalf, "La mitad de arriba llega al lomo, no lo cruza")
+        XCTAssertEqual(gap, across.width)
+        XCTAssertEqual(top + gap + bottom, 951, "Las dos mitades y el lomo llenan la ventana")
+        XCTAssertEqual(standing.pair(in: whole, minPage: 280, halves: false), .alone, "La Mesa de pie no se parte")
+        // Una vista que empieza más abajo (bajo una barra) cuenta desde donde empieza.
+        let lower = CGRect(x: 0, y: 100, width: 669, height: 851)
+        XCTAssertEqual(standing.pair(in: lower, minPage: 280), .stacked(detailHeight: across.position - 100 - standing.spineHalf,
+                                                                        gap: across.width, listHeight: bottom))
+        // Una mitad que no llega a una página: sola.
+        XCTAssertEqual(standing.pair(in: lower, minPage: across.position), .alone)
+        XCTAssertEqual(window(466, 678).pair(in: CGRect(x: 0, y: 0, width: 466, height: 678), minPage: 280), .alone,
+                       "Cerrado, una sola pila como en cualquier iPhone")
+    }
+
+    func testHalvesSeeTheirOwnHeight() {
+        let standing = window(669, 951)
+        let half = standing.pane(height: 400, shortHeight: 500)
+        XCTAssertTrue(half.isShort, "Una mitad de 400 es una ventana baja: encabezado de un renglón")
+        XCTAssertEqual(half.usableHeight, 400, "Las portadas se cuentan por el alto de su mitad (C2)")
+        XCTAssertEqual(standing.usableHeight, 951)
+        XCTAssertNotNil(half.fold, "La mitad sabe del pliegue: sus paneles se abren en su página")
+    }
+
+    func testSheetsAreTheirOwnWindow() {
+        let sheet = window(669, 951).pane(height: 400, shortHeight: 500).ownWindow(size: CGSize(width: 669, height: 900), shortHeight: 500)
+        XCTAssertNil(sheet.fold, "Una hoja no hereda el pliegue: Ajustes de pie se partía en dos dentro de su hoja (C1)")
+        XCTAssertFalse(sheet.isShort, "Ni lo bajo de la mitad que la abrió (C3)")
+        XCTAssertEqual(sheet.rail, 0)
+        XCTAssertEqual(sheet.usableHeight, 900)
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("inside.duoBars().sheetWindow()"), "La hoja de `.sidePanel` mide su propia ventana")
+    }
+
+    // MARK: Ronda 4, C8 · C9 · C11 · C12
+
+    func testRailBehavesLikeTheTabBar() {
+        let rail = source("Components.swift").components(separatedBy: "struct FoldRail").dropFirst().first ?? ""
+        XCTAssertTrue(rail.contains("accessibilityShowsLargeContentViewer"), "Con la letra tope, se ve en grande al dejar el dedo")
+        XCTAssertTrue(rail.contains(".isTabBar") && rail.contains("de \\(items.count)"), "VoiceOver la anuncia como pestañas, «1 de 4»")
+        XCTAssertTrue(rail.contains("if chosen { reselect(item.value) }"), "Tocar la elegida vuelve al principio")
+        XCTAssertTrue(source("Layout.swift").contains(".onChange(of: tabReturn)"), "Su FoldSplit vuelve al principio")
+        let root = source("RootView.swift")
+        XCTAssertEqual(root.components(separatedBy: "\"Biblioteca\"").count - 1, 1, "Cada pestaña se nombra una vez (C12)")
+    }
+
+    func testSearchKeepsTypingAcrossTheFold() {
+        XCTAssertTrue(source("SearchScreen.swift").contains(".onChange(of: fieldBelow)"), "Al doblar con el teclado arriba, sigues escribiendo")
+    }
+
+    func testClosedNotesAreForgotten() {
+        for file in ["SessionSheet.swift", "DiaryScreen.swift", "MacBookInspector.swift"] {
+            XCTAssertTrue(source(file).contains("NotesStore.shared.closeNote(old)"), "\(file): la nota cerrada se queda guardada para siempre")
+        }
+        XCTAssertTrue(source("SessionSheet.swift").contains(".environment(\\.foldKeep, nil)"), "La nota en hoja no es de la pila de atrás")
     }
 
     // MARK: R2-D1-B · Cerrado, la barra abajo

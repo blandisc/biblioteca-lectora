@@ -152,6 +152,8 @@ enum Theme {
     /// La forma de la ventana (`WindowLayout`): con qué medidas una pantalla es un libro abierto, es
     /// baja o tiene una franja del sistema al costado. Nunca se pregunta qué aparato es.
     enum Window {
+        /// Sin columna de pestañas: las hojas y el lector a pantalla completa (`measuresWindow()`).
+        static let noRail: CGFloat = 0
         /// Si los dos lados de la ventana miden al menos esto, es un libro abierto con pliegue a la
         /// mitad del lado largo (el iPhone Duo abierto: 669 × 951). Ningún iPhone de una pantalla
         /// llega: el más ancho mide 440.
@@ -212,9 +214,15 @@ enum Theme {
         /// Lo que algo pegado a la franja de la hora (el Duo cerrado) le deja de aire: el índice A–Z
         /// iba pegado a ella.
         static let stripAir: CGFloat = 8
-        /// Lo que las filas dejan libre a su derecha para el índice A–Z cuando el índice se aparta
-        /// `edge` de su orilla (la franja de la hora, el lomo de un pliego): su columna y ese aire.
-        static func letterIndexRows(beside edge: CGFloat) -> CGFloat { letterIndex + edge }
+        /// Lo que las filas dejan libre a su derecha para el índice A–Z junto a la franja de la hora:
+        /// su columna (`letterIndex`) y el aire de la franja (`stripAir`).
+        static let letterIndexByStrip: CGFloat = 32
+        /// Lo mismo en la lista de un pliego, con el índice junto al lomo: su columna y la mitad del lomo
+        /// (`fold / 2`). Medidas con nombre, no sumas (ronda 4, C16).
+        static let letterIndexBySpine: CGFloat = 48
+        /// Dos partes pegadas, sin aire entre ellas: las dos páginas de un pliego sin pliegue que las
+        /// separe (ronda 4, C17: se usaba `Size.collapsed`, que es un tamaño, como espaciado).
+        static let joined: CGFloat = 0
         /// El lomo de un libro abierto (el iPhone Duo abierto): lo que se deja libre a los dos lados
         /// del pliegue, en total. Nada se dibuja ahí: ni texto, ni portadas, ni hojas.
         static let fold: CGFloat = 48
@@ -272,6 +280,15 @@ enum Theme {
     // MARK: Tamaño
 
     enum Size {
+        /// La ventana sin pantalla en la que leo los datos de un libro (`MetadataExtractor`): la de un
+        /// iPhone chico, para que el lector web arme sus páginas.
+        static let offscreenReader = CGSize(width: 320, height: 480)
+        /// Lo lejos que se pone lo que no se enseña de un `ViewThatFits` hecho a mano: fuera de la ventana.
+        static let offstage: CGFloat = 10_000
+        /// A cuántos puntos por punto se dibuja la tarjeta para compartir: nítida en cualquier pantalla.
+        static let shareScale: CGFloat = 3
+        /// La portada que saco de la primera página de un PDF: del tamaño de una portada grande.
+        static let pdfCover = CGSize(width: 800, height: 1200)
         /// Área mínima de toque (HIG y SB-4).
         static let tapTarget: CGFloat = 44
         /// Renglones de una etiqueta que con la letra más grande ya no cabe en uno (un mosaico,
@@ -461,6 +478,8 @@ enum Theme {
     /// La portada dibujada para libros sin imagen se escala con su ancho: cada
     /// medida es una fracción de ese ancho, así se ve igual en la fila y en la ficha.
     enum CoverArt {
+        /// Hasta dónde sube la cola de golondrina de la cinta de lectura (`Ribbon`), por su ancho.
+        static let ribbonNotch: CGFloat = 0.9
         static let inset: CGFloat = 0.09
         static let gap: CGFloat = 0.05
         static let title: CGFloat = 0.14
@@ -526,6 +545,10 @@ enum Theme {
         static let nextZone = 1 - edgeZone
         /// Cuántas veces sigo al libro que cambió de carpeta mientras bajaba de iCloud, antes de abrirlo.
         static let followAttempts = 3
+        /// La hoja de prueba con que se calienta la vuelta de página al abrir el libro (un recorte chico
+        /// y la vuelta a la mitad), para que la primera vuelta no tropiece.
+        static let curlWarmup = CGSize(width: 32, height: 48)
+        static let curlWarmupTime: CGFloat = 0.5
         /// Margen de los controles de vidrio, igual arriba y abajo, izquierda y derecha.
         static let chromeInset: CGFloat = 16
         /// Los botones de arriba suben esto hacia la isla, sin tocarla.
