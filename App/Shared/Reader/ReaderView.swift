@@ -878,6 +878,12 @@ private struct BottomPanel: View {
         return dragValue == nil ? "Pág. \(page) de \(count)" : "Pág. \(page) · \(fraction.percentText)"
     }
 
+    /// La página en cifras, cuando «Pág. 1 de 300» no cabe junto a la barra.
+    private var positionShort: String {
+        guard let page, let count = location?.pageCount else { return fraction.percentText }
+        return "\(page)/\(count)"
+    }
+
     private func returnTitle(_ origin: ReaderController.Location) -> String {
         if let page = origin.page { return "Volver a la pág. \(page)" }
         return "Volver al \(origin.fraction.percentText)"
@@ -934,8 +940,13 @@ private struct BottomPanel: View {
             .accessibilityLabel("Índice")
             .accessibilityValue(location?.chapter ?? title)
             .layoutPriority(1)
-            scrubber.frame(minWidth: Theme.Size.tapTarget)
-            Text(position)
+            // La barra siempre se puede arrastrar: con la letra más grande se quedaba en 40 pt junto a «Pág. 1
+            // de 300»; antes de apretarla, la página dice solo sus cifras («1/300», ronda 7, A9).
+            scrubber.frame(minWidth: Theme.Size.scrubberMin)
+            ViewThatFits(in: .horizontal) {
+                Text(position)
+                Text(positionShort)
+            }
                 .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
@@ -1004,7 +1015,9 @@ private struct BottomPanel: View {
                     } label: {
                         // El dibujo del renglón que avanza: el de antes era el de Texto en vivo de iOS
                         // (ronda 3, A20), que en el iPhone quiere decir otra cosa.
-                        Image(systemName: "text.line.first.and.arrowtriangle.forward").roundInGlass()
+                        // Unos lentes: con el renglón y su flecha se confundía con el índice del otro lado
+                        // (ronda 7, A10).
+                        Image(systemName: "eyeglasses").roundInGlass()
                     }
                     .menuStyle(.button)
                     .accessibilityLabel("Lectura guiada")

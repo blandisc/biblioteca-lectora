@@ -98,7 +98,11 @@ C14 Baja · `20 * 60` (la sesión larga) suelto en MesaScreen y repetido en Comp
 - A34: el conteo de Biblioteca pegado a «Por revisar», también de pie.
 - A37: las flechas del Diario en el margen.
 - Así a propósito: A21 (el aire arriba del texto del libro es el lugar de sus botones, `Reader.pageMarginTop`); A14 (con la hora en el renglón de la barra, la acción va junto al «atrás», `ScreenAction`).
-- Quedan para la ronda 8: A9, A10, A15, A17 a A20, A22, A23, A25 a A27, A29 a A31, A33, A35, A36, A38, A39, A41 a A44.
+- A9: la barra de avance del lector mide al menos `Size.scrubberMin`; si no cabe, la página dice «1/300».
+- A10: la lectura guiada con unos lentes, distinta del índice.
+- A38: «Salir sin elegir».
+- Así a propósito: A39 (el estado y el autor bajo cada portada, y un nombre en dos renglones antes que cortado); A23 (el título de un libro en una ventana baja, hasta `Size.titleLinesShort` renglones).
+- Quedan para la ronda 8: A15, A17 a A20, A22, A25 a A27, A29 a A31, A33, A35, A36, A41 a A44.
 
 ## Pedido de Fernando: el espacio muerto de «Sesión terminada»
 

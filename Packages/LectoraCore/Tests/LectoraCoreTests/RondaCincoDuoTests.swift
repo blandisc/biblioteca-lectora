@@ -569,4 +569,12 @@ final class RondaCincoDuoTests: XCTestCase {
         let diary = source("DiaryScreen.swift")
         XCTAssertTrue(diary.contains("height: Theme.Size.tapTarget, alignment: .leading)") && diary.contains("height: Theme.Size.tapTarget, alignment: .trailing)"), "A37")
     }
+    /// La barra de avance del lector nunca se encoge a menos de lo que se arrastra, y la guía no usa un
+    /// dibujo de lista como el índice (ronda 7, A9 y A10).
+    func testReaderBarStaysUsable() {
+        let reader = source("ReaderView.swift")
+        XCTAssertTrue(reader.contains("scrubber.frame(minWidth: Theme.Size.scrubberMin)"), "A9")
+        XCTAssertTrue(reader.contains("Text(positionShort)"), "A9")
+        XCTAssertTrue(reader.contains("Image(systemName: \"eyeglasses\").roundInGlass()"), "A10")
+    }
 }

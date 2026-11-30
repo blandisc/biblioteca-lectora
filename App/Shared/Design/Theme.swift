@@ -316,6 +316,9 @@ enum Theme {
         static let pdfCover = CGSize(width: 800, height: 1200)
         /// Área mínima de toque (HIG y SB-4).
         static let tapTarget: CGFloat = 44
+        /// Lo menos que mide la barra de avance del lector en su renglón: más corta no se puede arrastrar
+        /// (con la letra más grande quedaba en 40 pt, ronda 7, A9).
+        static let scrubberMin: CGFloat = 120
         /// La franja bajo el pliegue donde lo que abres arriba pone sus botones con el Duo a medio abrir
         /// (R2-D7-B): la barra de abajo de iOS con sus botones de vidrio y su aire.
         static let bridgeBar: CGFloat = 60

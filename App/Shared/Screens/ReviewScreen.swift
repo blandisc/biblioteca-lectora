@@ -88,7 +88,7 @@ struct ReviewScreen: View {
             if choosing, !pending.isEmpty {
                 BottomBar {
                     // La única manera de terminar, como acción principal; arriba solo se sale sin hacer
-                    // nada («Dejar de elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
+                    // nada («Salir sin elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
                     PrimaryButton(title: keepTitle(chosen.count), fillsWidth: true) {
                         confirming = .keep(Array(chosen))
                     }
@@ -139,7 +139,9 @@ struct ReviewScreen: View {
                     chosen = chosen.count == pending.count ? [] : Set(pending.compactMap(\.bookID))
                 }
             }
-            TextAction(title: choosing ? "Dejar de elegir" : "Elegir varios") {
+            // «Salir sin elegir»: junto a «Elegir todos», «Dejar de elegir» se leía como quitar la elección
+            // (ronda 7, A38).
+            TextAction(title: choosing ? "Salir sin elegir" : "Elegir varios") {
                 withAnimation(Theme.Motion.standard) {
                     choosing.toggle()
                     chosen = []
