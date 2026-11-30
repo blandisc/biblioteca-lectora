@@ -110,10 +110,8 @@ struct SessionSummarySheet: View {
     private let dismiss = SheetDismiss()
     @State private var notice: String?
     @State private var writing: NoteRef?
-    @Environment(\.dynamicTypeSize) private var typeSize
-    #if os(macOS)
-    @State private var contentHeight: CGFloat = Theme.Mac.sheetMax
-    #endif
+    /// Lo que mide el resumen: la hoja abre a esa altura (`fitsSheet`; en la Mac, hasta `Mac.sheetMax`).
+    @State private var contentHeight: CGFloat = Theme.Size.collapsed
 
     private var book: ShelfBook? { model.shelfBook(id: session.bookID.uuidString) }
 
@@ -126,15 +124,16 @@ struct SessionSummarySheet: View {
                 #if os(macOS)
                 // Una hoja no tiene la barra de la ventana que deja su aire arriba.
                 .padding(.top, Theme.Space.screenTopInSheet)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 #endif
+                // La hoja mide lo que el resumen: a media pantalla fija quedaba un hueco bajo sus botones.
+                .measuresSheet($contentHeight)
         }
+        .fitsSheet(content: contentHeight)
         .pushedScreen()
         #if os(macOS)
         // Mide lo que su contenido, sin pasar de la ventana más chica: a la altura fija quedaba medio vacía.
-        .frame(width: Theme.Mac.sheet.width, height: min(contentHeight, Theme.Mac.sheetMax))
+        .frame(width: Theme.Mac.sheet.width, height: min(contentHeight > Theme.Size.collapsed ? contentHeight : Theme.Mac.sheetMax, Theme.Mac.sheetMax))
         #endif
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .noteSheet(item: $writing)
         .sessionNoteError($notice)

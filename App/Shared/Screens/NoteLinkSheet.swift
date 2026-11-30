@@ -12,6 +12,8 @@ struct NoteLinkSheet: View {
     private let dismiss = SheetDismiss()
     @State private var newTitle = ""
     @State private var errorMessage: String?
+    /// Lo que mide su contenido: la hoja abre a esa altura (`fitsSheet`).
+    @State private var contentHeight: CGFloat = Theme.Size.collapsed
 
     private var linking: [Note] { notes.notes(linking: bookTitle) }
     private var others: [Note] { notes.notes.filter { !$0.links(bookTitle: bookTitle) } }
@@ -38,7 +40,9 @@ struct NoteLinkSheet: View {
                     if !others.isEmpty { section("Otras", others) }
                 }
                 .screenContent()
+                .measuresSheet($contentHeight)
             }
+            .fitsSheet(content: contentHeight)
             .pushedScreen("Llevar a una nota")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { BarButton("Dejar el pasaje") { dismiss() } }
@@ -47,7 +51,6 @@ struct NoteLinkSheet: View {
             // El título que escribías sobrevive a doblar o girar el Duo con la hoja abierta.
             .keepsDraft($newTitle, as: "título")
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func section(_ title: String, _ items: [Note]) -> some View {

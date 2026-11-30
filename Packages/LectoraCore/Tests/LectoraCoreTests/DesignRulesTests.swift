@@ -868,16 +868,23 @@ final class DesignRulesTests: XCTestCase {
         //     a lado se apilan con la letra grande.
         var sheets: [String] = []
         for file in Self.screens + Self.pieces {
+            // Una hoja a media pantalla fija deja un hueco bajo lo suyo («Sesión terminada», ronda 7): la que no
+            // va a todo lo alto mide lo que su contenido (`fitsSheet`).
             for (index, line) in file.lines.enumerated() where line.contains(".presentationDetents(") && line.contains(".medium") {
-                if !line.contains(".large") { sheets.append("\(file.path):\(index + 1): media hoja sin .large") }
-                if !file.text.contains("ScrollView") { sheets.append("\(file.path):\(index + 1): media hoja que no se desplaza") }
+                sheets.append("\(file.path):\(index + 1): hoja a media pantalla fija: usa .fitsSheet(content:)")
             }
+            for (index, line) in file.lines.enumerated() where line.contains(".fitsSheet(") && !file.text.contains("ScrollView") {
+                sheets.append("\(file.path):\(index + 1): hoja a su medida que no se desplaza")
+            }
+        }
+        if !Self.piece("FitsSheet").contains("if typeSize.isAccessibilitySize { return [.large] }") {
+            sheets.append("FitsSheet: con la letra más grande no abre a todo lo alto")
         }
         let summary = Self.screens.first { $0.path.hasSuffix("SessionSheet.swift") }?.text ?? ""
         if let start = summary.range(of: "struct SessionSummarySheet") {
             let body = summary[start.upperBound...].components(separatedBy: "\nstruct ").first ?? ""
             if body.contains("HStack") { sheets.append("SessionSummarySheet: lo que va lado a lado no usa AdaptiveStack") }
-            if !body.contains("isAccessibilitySize ? [.large]") { sheets.append("SessionSummarySheet: con la letra más grande no abre a todo lo alto") }
+            if !body.contains(".fitsSheet(content: contentHeight)") { sheets.append("SessionSummarySheet: no mide lo que su contenido") }
         }
         // Auditoría 3: «Cerrar el resumen» se partía en dos renglones junto a «Escribir sobre ella» en
         // uno. Botones de texto lado a lado van en `ButtonPair`: del mismo ancho en un renglón, o uno

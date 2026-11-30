@@ -145,6 +145,19 @@ extension View {
         modifier(ScreenTitleFont())
     }
 
+    /// Lo de adentro de una hoja que mide lo que su contenido (`fitsSheet`): dice cuánto mide.
+    func measuresSheet(_ height: Binding<CGFloat>) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height.wrappedValue = $0 }
+    }
+
+    /// Una hoja que abre a la altura de su contenido, sin espacio muerto abajo, y se puede subir a todo lo
+    /// alto; con la letra más grande abre a todo lo alto. A media pantalla fija, «Sesión terminada»
+    /// dejaba un tercio vacío bajo sus botones (ronda 7). Va en el `ScrollView` de la hoja, que sabe lo
+    /// que ocupan su barra y la raya de inicio. `content`: lo que midió `measuresSheet`.
+    func fitsSheet(content height: CGFloat) -> some View {
+        modifier(FitsSheet(content: height))
+    }
+
     /// Contenedor de una pantalla con scroll: margen, aire arriba y abajo.
     /// En una pantalla ancha del iPhone (el Duo abierto, un iPhone acostado) el texto no corre
     /// de orilla a orilla: se queda en el renglón cómodo (`ReadingColumn`, unas 68 letras),
@@ -169,6 +182,32 @@ private struct ScreenBar: ViewModifier {
         content
         #endif
     }
+}
+
+private struct FitsSheet: ViewModifier {
+    let content: CGFloat
+    /// Lo que la hoja ocupa además del contenido: su barra arriba, si la trae, y la raya de inicio abajo.
+    @State private var chrome: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content view: Content) -> some View {
+        #if os(iOS)
+        view
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { chrome = $0 }
+            .presentationDetents(detents)
+        #else
+        view
+        #endif
+    }
+
+    #if os(iOS)
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        // Antes de medirse, a media pantalla; ya medida, a su altura (iOS no la pasa de todo lo alto).
+        guard content > 0 else { return [.medium, .large] }
+        return [.height(content + chrome), .large]
+    }
+    #endif
 }
 
 private struct ScreenContent: ViewModifier {

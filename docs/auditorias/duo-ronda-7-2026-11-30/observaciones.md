@@ -95,3 +95,9 @@ C14 Baja · `20 * 60` (la sesión larga) suelto en MesaScreen y repetido en Comp
 - Así a propósito, escrito en el documento: lo que se desplaza pasa bajo las pestañas y se alcanza deslizando (A1, A4, A5, A6); con una hoja abierta, iOS pone la hora al costado sobre lo de atrás atenuado (A8).
 - A11: «Guardar cambios» en negrita ya estaba en 6745f88, que esta captura no tenía; se revisa en la ronda 8.
 - Quedan para la ronda 8: A9, A10, A14 a A23, A25 a A27, A29 a A31, A33 a A39, A41 a A44.
+
+## Pedido de Fernando: el espacio muerto de «Sesión terminada»
+
+- Sobraba: la hoja abría siempre a media pantalla (`.medium`) aunque su contenido midiera menos. Ahora abre a la altura de su contenido y se puede subir a todo lo alto (`.fitsSheet`); con la letra más grande, a todo lo alto como antes.
+- Lo mismo en «Llevar a una nota», la otra hoja a media pantalla fija. «Aa» ya medía lo suyo; las demás hojas son pantallas completas que se desplazan.
+- Regla y prueba: ninguna hoja abre a media pantalla fija (`DesignRulesTests`, «hoja a media pantalla fija»).
