@@ -524,7 +524,7 @@ pruebas) y usa las mismas piezas, así un iPhone de pie no cambia y un iPhone ac
   - **Cerrado** (R2-D1-B): pestañas abajo y hora arriba, como en tu iPhone; las portadas usan todo el ancho.
   - **Abierto y acostado** (R2-D2-B): las pestañas en la columna de la app a la izquierda (`FoldRail`); la
     página izquierda navega y la derecha lee, y crece lo que antes era franja vacía: las dos páginas ya no
-    miden lo mismo (el libro sí, porque ahí no hay pestañas).
+    miden lo mismo (el libro sí, porque ahí no hay pestañas). La columna se queda a la izquierda y no junto al pulgar derecho: se recorre en orden, pestaña, lista y lectura (R2-D10-A, Fernando, 30 nov 2026).
   - **Abierto de pie** (R2-D3-C): en Biblioteca, Cuaderno, Buscar y Ajustes, lo que abres arriba y la lista
     abajo (`FoldSplit`); la ficha, el Diario y el libro ya ponían lo que miras arriba.
     El libro abierto de pie es una sola página alta que cruza el pliegue, sin partirla (R2-D8-A, Fernando,
