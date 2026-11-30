@@ -20,6 +20,9 @@ extension EnvironmentValues {
     /// Empujada con su barra (`pushedScreen` sin título propio): en una ventana baja, su `ScreenHeading`
     /// sube a la barra junto al «atrás» en vez de ocupar otro renglón (ronda 5, A12).
     @Entry var headingInBar = false
+    /// Un panel arriba, bajo la hora y el wifi: su barra deja ese lugar libre (`.sheetActions`). En la
+    /// mitad de abajo no hay hora (ronda 7, C7).
+    @Entry var panelBelowClock = true
 }
 
 /// Lo que cierra un `SidePanel`. Dos son iguales siempre: el panel solo cambia de visible a oculto,
@@ -636,7 +639,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         AnyView(inside
             .environment(\.closePanel, PanelClose(action: close))
             .environment(\.inFoldDetail, false)
-            .environment(\.bridgeBelow, nil)
+            .environment(\.bridgeBelow, nil).environment(\.headingInBar, false)
             .environment(\.panelHost, nil)
             .modifier(CarriesEnvironment(carried: CarriedEnvironment(typeSize: typeSize, locale: locale))))
     }
@@ -655,7 +658,11 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             }
             .overlay {
                 if isPresented && inPage && !lifts {
-                    PanelPage(frame: frame, side: side, whole: false, closeLabel: closeLabel, paper: paper, close: close) { inside }
+                    PanelPage(frame: frame, side: side, whole: false, closeLabel: closeLabel, paper: paper, close: close) {
+                        // Un panel es su propia página: ni la franja ni el título en la barra de quien lo
+                        // abrió (ronda 7, C6).
+                        inside.environment(\.bridgeBelow, nil).environment(\.headingInBar, false)
+                    }
                         .transition(.opacity)
                 }
             }
@@ -830,7 +837,7 @@ private struct PanelPage<Panel: View>: View {
             // Abierto y de pie: arriba lo que lo abrió, atenuado; el panel en la mitad de abajo.
             VStack(spacing: 0) {
                 shade.frame(height: halves.top.height)
-                sheet
+                sheet.environment(\.panelBelowClock, false)
             }
         } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage)
                     ?? window.sideBySide(of: frame, minPage: Theme.Window.minPage) {
@@ -1326,7 +1333,9 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         let paired = pair.isPaired
         let split = pair.isSideBySide
         let listWindow: WindowLayout, detailWindow: WindowLayout
-        if case .stacked(let top, _, let bottom) = placed {
+        // La de arriba mide su mitad visible, sin la franja que le toca abajo: con ella pasaba de 451 a 559
+        // y dejaba de ser ventana baja (portada grande, título sin tope; ronda 7, C1).
+        if case .stacked(let top, _, _) = pair, case .stacked(_, _, let bottom) = placed {
             (listWindow, detailWindow) = (half(bottom), half(top))
         } else {
             (listWindow, detailWindow) = (window, window)
@@ -1541,9 +1550,21 @@ extension EnvironmentValues {
 /// botones bajo el pliegue y su contenido deja libre el lomo (R2-D7-B).
 struct BridgeGap: ViewModifier {
     @Environment(\.bridgeBelow) private var bridgeBelow
+    /// Lo que ya ocupa abajo la barra de botones de la pantalla (0 si no trae ninguno).
+    @State private var barInset: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if let bridgeBelow { content.safeAreaPadding(.bottom, bridgeBelow) } else { content }
+        if let bridgeBelow {
+            // La pila llega hasta el pie de la franja: sin botones abajo, el aire de la franja también
+            // se deja libre, o el contenido bajaba hasta el lomo (ronda 7, C4).
+            content
+                .safeAreaPadding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))
+                .background {
+                    Color.clear.onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { barInset = $0 }
+                }
+        } else {
+            content
+        }
     }
 }
 

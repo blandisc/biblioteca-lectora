@@ -111,8 +111,12 @@ struct BookDetailScreen: View {
     /// De pie en un iPhone (o el Duo cerrado), «Empezar a leer» va fijo al pie, siempre a la vista: bajo
     /// una portada grande quedaba fuera de la vista o bajo las pestañas (ronda 4, A5). En una ventana
     /// baja o un pliego va en su lugar, junto al libro, porque ahí cabe; en una ventana baja con la letra
-    /// más grande no cabe y va fijo al pie (ronda 6, A1: las pestañas lo partían).
-    private var pinsAction: Bool { window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize) }
+    /// más grande no cabe y va fijo al pie (ronda 6, A1: las pestañas lo partían). A medio abrir sobre la
+    /// mesa también va al pie, que ahí es la franja bajo el pliegue, al pulgar (R2-D7-B; ronda 7, C3).
+    private var pinsAction: Bool {
+        bridgeBelow != nil || (window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize))
+    }
+    @Environment(\.bridgeBelow) private var bridgeBelow
 
     var body: some View {
         // La ficha como pliego: el libro (portada, título y «Empezar a leer») y sus datos. Una bajo

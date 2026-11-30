@@ -243,7 +243,7 @@ extension SettingsScreen {
     }
 
     private var closesSettings: some View {
-        CloseButton(label: "Cerrar Ajustes", style: .glass) { dismiss() }
+        SettingsClose { dismiss() }
     }
 
     #if os(macOS)
@@ -484,11 +484,39 @@ extension View {
                 case .connector(let connector): ConnectorScreen(connector: connector)
                 }
             }
-            .toolbar {
-                if let closing {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        CloseButton(label: "Cerrar Ajustes", style: .bar) { closing() }
-                    }
+            .modifier(SettingsPageClose(closing: closing))
+        }
+    }
+}
+
+/// La ✕ de Ajustes junto al título; a medio abrir sobre la mesa baja a la franja bajo el pliegue,
+/// con el «atrás» de lo de arriba: arriba se ve, abajo se toca (R2-D7-B; ronda 7, C5).
+private struct SettingsClose: View {
+    let close: () -> Void
+    @Environment(\.bridgeBelow) private var bridgeBelow
+
+    var body: some View {
+        if bridgeBelow == nil {
+            CloseButton(label: "Cerrar Ajustes", style: .glass, action: close)
+        } else {
+            Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).toolbar {
+                ToolbarItem(placement: .bottomBar) { CloseButton(label: "Cerrar Ajustes", style: .bar, action: close) }
+            }
+        }
+    }
+}
+
+/// La ✕ de Ajustes en una página abierta a la derecha (Reglas, una conexión): a la orilla de su barra o,
+/// a medio abrir, en la franja bajo el pliegue (ronda 7, C5).
+private struct SettingsPageClose: ViewModifier {
+    let closing: (() -> Void)?
+    @Environment(\.bridgeBelow) private var bridgeBelow
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if let closing {
+                ToolbarItem(placement: bridgeBelow != nil ? .bottomBar : .topBarTrailing) {
+                    CloseButton(label: "Cerrar Ajustes", style: .bar) { closing() }
                 }
             }
         }

@@ -284,17 +284,19 @@ final class RondaCincoDuoTests: XCTestCase {
     /// En continuo, el texto no corre detrás del pie: el papel sólido empieza antes del pie, que va
     /// centrado en su margen (ronda 5, A13).
     func testContinuousTextStopsAboveTheFooter() {
+        let drop = themeValue("folioFadeDrop") ?? .infinity, margin = themeValue("pageMarginBottom") ?? 0
+        // El pie centrado en el margen: lo más alto que mide es su botón, del área de toque (`Size.tapTarget`,
+        // su `minHeight`); con eso la cota sale del código y no de un alto inventado (ronda 7, C12).
+        XCTAssertTrue(source("ReaderView.swift").contains(".frame(minHeight: Theme.Size.tapTarget)"))
+        let footer = themeValue("tapTarget") ?? .infinity
+        XCTAssertLessThanOrEqual(drop, (margin - footer) / 2, "El sólido empieza arriba del botón del pie")
+    }
+
+    /// Un número de `Theme` por su nombre, para que las pruebas usen el de verdad.
+    private func themeValue(_ name: String) -> Double? {
         let theme = DesignRulesTests.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.text ?? ""
-        func value(_ name: String) -> Double? {
-            guard let range = theme.range(of: "static let \(name): CGFloat = ") else { return nil }
-            return Double(theme[range.upperBound...].prefix { "0123456789.".contains($0) })
-        }
-        let drop = value("folioFadeDrop") ?? .infinity, margin = value("pageMarginBottom") ?? 0
-        // El pie centrado en el margen: su orilla de arriba. Lo más alto que mide (un renglón de `.caption`
-        // con su raya) es menos de la mitad del margen; con esa cota la cuenta no depende de un alto
-        // inventado (ronda 6, C21).
-        let footer = margin / 2
-        XCTAssertLessThan(drop, (margin - footer) / 2, "El sólido empieza debajo del primer renglón del pie")
+        guard let range = theme.range(of: "static let \(name): CGFloat = ") else { return nil }
+        return Double(theme[range.upperBound...].prefix { "0123456789.".contains($0) })
     }
 
     /// La raya bajo una acción de formulario empieza donde las de las otras filas (ronda 5, A19).
@@ -370,10 +372,13 @@ final class RondaCincoDuoTests: XCTestCase {
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
     /// después (R2-D7-B); lado a lado o sola, nada cambia.
     func testHalfOpenBridgeSitsBelowTheFold() {
-        XCTAssertEqual(FoldPair.stacked(detailHeight: 451, gap: 48, listHeight: 452).bridged(56),
-                       .stacked(detailHeight: 555, gap: 0, listHeight: 396))
-        XCTAssertEqual(FoldPair.sideBySide(listWidth: 400).bridged(56), .sideBySide(listWidth: 400))
-        XCTAssertEqual(FoldPair.alone.bridged(56), .alone)
+        // Con la franja de verdad (`Size.bridgeBar`), no con un número de la prueba (ronda 7, C13).
+        let bar = CGFloat(themeValue("bridgeBar") ?? 0)
+        XCTAssertGreaterThan(bar, 0)
+        XCTAssertEqual(FoldPair.stacked(detailHeight: 451, gap: 48, listHeight: 452).bridged(bar),
+                       .stacked(detailHeight: 451 + 48 + bar, gap: 0, listHeight: 452 - bar))
+        XCTAssertEqual(FoldPair.sideBySide(listWidth: 400).bridged(bar), .sideBySide(listWidth: 400))
+        XCTAssertEqual(FoldPair.alone.bridged(bar), .alone)
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains("let bridge = window.tabletop && pair.isStacked"))
         XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, bridge ? window.fold?.width : nil)"))
@@ -499,8 +504,8 @@ final class RondaCincoDuoTests: XCTestCase {
                       "La hendidura en el pliego tapa el libro de orilla a orilla y no cruza el pliegue (B2)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("\"Libro \\($0) de la serie\""),
                       "Una serie con el nombre del libro no se lee dos veces (A40)")
-        XCTAssertTrue(source("MesaScreen.swift").contains("if !diaryBeside { weekSection }"),
-                      "Con el Diario al lado, la Mesa no repite tu semana (B11)")
+        XCTAssertTrue(source("MesaScreen.swift").contains("if !sessions.sessions.isEmpty && diaryBeside {\n            // Con tu Diario en la página derecha, la semana no se repite aquí; su «Diario ›» sí se queda,\n            // para volver a él después de abrir un libro de la mesa (ronda 7, C2).\n            SectionHeader(title: \"Esta semana\") { diaryLink }"),
+                      "Con el Diario al lado, la Mesa no repite tu semana pero conserva su «Diario ›» (B11, ronda 7 C2)")
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("room -= Theme.Window.barClock"),
                       "Con la hora en el renglón de la barra, «Guardar cambios» baja al pie en vez de esconderse (B9)")
         let library = source("LibraryScreen.swift")
@@ -515,5 +520,30 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Con la letra más grande en una ventana baja, «Empezar a leer» fijo al pie (A1)")
         XCTAssertTrue(detail.contains("if window.isShort || typeSize.isAccessibilitySize {"),
                       "Con la letra más grande, la portada chica junto al título (A3)")
+    }
+    /// A medio abrir sobre la mesa, lo de arriba sigue siendo ventana baja y sus botones bajan todos a la
+    /// franja: el de la ficha, la ✕ de Ajustes; sin botones abajo, la franja tampoco se llena; un panel no
+    /// hereda la franja ni el título en la barra; la hora solo se resta arriba (ronda 7, C1 y C3 a C7, C14).
+    func testRoundSevenKeepsTheBridgeWhole() {
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("if case .stacked(let top, _, _) = pair, case .stacked(_, _, let bottom) = placed {"),
+                      "Lo de arriba se mide con su mitad visible, sin la franja (C1)")
+        XCTAssertTrue(layout.contains(".safeAreaPadding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))"),
+                      "Sin botones abajo, la franja no se llena de contenido (C4)")
+        XCTAssertTrue(layout.contains("inside.environment(\\.bridgeBelow, nil).environment(\\.headingInBar, false)"),
+                      "El panel en su página no hereda la franja (C6)")
+        XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, nil).environment(\\.headingInBar, false)\n            .environment(\\.panelHost, nil)"),
+                      "El panel subido a la raíz tampoco (C6)")
+        XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, false)"))
+        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("(panel != nil && panelBelowClock)"),
+                      "El panel de la mitad de abajo no resta la hora (C7)")
+        XCTAssertTrue(source("BookDetailScreen.swift").contains("bridgeBelow != nil || (window.fold == nil"),
+                      "«Empezar a leer» baja a la franja (C3)")
+        let settings = source("SettingsScreen.swift")
+        XCTAssertTrue(settings.contains("ToolbarItem(placement: .bottomBar) { CloseButton(label: \"Cerrar Ajustes\", style: .bar, action: close) }"))
+        XCTAssertTrue(settings.contains("ToolbarItem(placement: bridgeBelow != nil ? .bottomBar : .topBarTrailing)"),
+                      "La ✕ de Ajustes baja con el «atrás» (C5)")
+        XCTAssertFalse(source("MesaScreen.swift").contains("20 * 60"))
+        XCTAssertFalse(source("Components.swift").contains("20 * 60"), "La sesión larga es `Reader.longSession` (C14)")
     }
 }

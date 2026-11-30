@@ -61,7 +61,7 @@ struct MesaScreen: View {
             }
             #endif
         } placeholder: {
-            FoldPlaceholder(title: "Tu Diario") { "Toca tu semana, una sesión o un libro de la mesa \($0) y aquí lo ves." }
+            FoldPlaceholder(title: "Tu Diario") { "Toca «Diario» o un libro de la mesa \($0) y aquí lo ves." }
         }
     }
 
@@ -73,7 +73,7 @@ struct MesaScreen: View {
     /// Tu semana y lo que espera en la mesa, con su aire entre las dos solo si van las dos.
     private var beside: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxl) {
-            if !diaryBeside { weekSection }
+            weekSection
 
             if !model.desk.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -201,23 +201,30 @@ struct MesaScreen: View {
         return "\(percent) · te faltan ~\(ReadingFormat.duration(remaining))"
     }
 
+    /// La entrada a tu Diario, a la orilla de «Esta semana».
+    private var diaryLink: some View {
+        NavigationLink(value: DiaryRef()) {
+            Label("Diario", systemImage: "chevron.right")
+                .labelStyle(TrailingIconLabelStyle())
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     /// «Esta semana»: tu tiempo, tus días y la entrada al diario.
     @ViewBuilder
     private var weekSection: some View {
-        if !sessions.sessions.isEmpty {
+        if !sessions.sessions.isEmpty && diaryBeside {
+            // Con tu Diario en la página derecha, la semana no se repite aquí; su «Diario ›» sí se queda,
+            // para volver a él después de abrir un libro de la mesa (ronda 7, C2).
+            SectionHeader(title: "Esta semana") { diaryLink }
+        } else if !sessions.sessions.isEmpty {
             let week = sessions.week()
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                SectionHeader(title: "Esta semana") {
-                    NavigationLink(value: DiaryRef()) {
-                        Label("Diario", systemImage: "chevron.right")
-                            .labelStyle(TrailingIconLabelStyle())
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .frame(minHeight: Theme.Size.tapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+                SectionHeader(title: "Esta semana") { diaryLink }
                 // Una semana sin lectura lo dice en un renglón: «0 min · 0 palabras · 0 días» sobre siete
                 // rayitas dejaba un hueco de 130 pt (ronda 5, A10). Tus sesiones siguen en el Diario.
                 if week.period.sessions.isEmpty {
@@ -237,7 +244,7 @@ struct MesaScreen: View {
                     }
                     WeekBars(days: week.days)
                 }
-                if let longest = week.period.longest, longest.readingSeconds >= 20 * 60,
+                if let longest = week.period.longest, longest.readingSeconds >= Theme.Reader.longSession,
                    let book = model.shelfBook(id: longest.bookID.uuidString) {
                     Text("El \(longest.start.es(.dateTime.weekday(.wide))) leíste \(ReadingFormat.duration(longest.readingSeconds)) seguidos de \(book.title.isolated): tu sesión más larga de la semana.")
                         .font(.subheadline)

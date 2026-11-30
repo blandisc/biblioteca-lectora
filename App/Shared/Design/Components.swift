@@ -2133,6 +2133,7 @@ struct SheetActions: ViewModifier {
     @State private var width: CGFloat = 0
     /// En un panel de una página o una hoja del Duo cerrado de pie, la hora va en el renglón de la barra.
     @Environment(\.closePanel) private var panel
+    @Environment(\.panelBelowClock) private var panelBelowClock
     @Environment(\.windowLayout) private var window
 
     #if os(iOS)
@@ -2144,7 +2145,9 @@ struct SheetActions: ViewModifier {
         let font = UIFont.preferredFont(forTextStyle: .body)
         let titles = [leave.title, confirm.title].map { ($0 as NSString).size(withAttributes: [.font: font]).width }
         var room = width - Theme.Window.barTextSlack
-        if panel != nil || window.clockInBar(phoneWidth: Theme.Window.phoneWidth) { room -= Theme.Window.barClock }
+        if (panel != nil && panelBelowClock) || window.clockInBar(phoneWidth: Theme.Window.phoneWidth) {
+            room -= Theme.Window.barClock
+        }
         return titles.reduce(0, +) <= room
     }
     #endif
@@ -4172,7 +4175,7 @@ extension ReadingDay {
     var level: ReadingStage? {
         switch seconds {
         case ..<60: nil
-        case ..<(20 * 60): .skimming
+        case ..<Theme.Reader.longSession: .skimming
         case ..<(40 * 60): .light
         case ..<(55 * 60): .active
         default: .immersed

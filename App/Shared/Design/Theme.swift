@@ -201,6 +201,8 @@ enum Theme {
         static let homeBar: CGFloat = 34
         /// Lo más ancha que es una pantalla de texto en una ventana baja sin pliegue: el Duo cerrado y
         /// acostado (678) la llena; un iPhone grande acostado (956) no corre la prosa de orilla a orilla.
+        /// También el ancho hasta el que una ventana sin pliegue va de orilla a orilla (una hoja con el Duo
+        /// abierto de pie, 669; `columnCap`, ronda 6, B8).
         static let shortMeasure: CGFloat = 680
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
@@ -323,7 +325,8 @@ enum Theme {
         static let labelLines = 2
         /// El título de un libro en una ventana baja (ficha, Mesa): a lo más tres renglones y luego
         /// «…» tras una palabra entera, para que su botón se vea sin desplazar. Sin tope, uno de doce
-        /// palabras corría ocho renglones y sacaba «Empezar a leer» de la vista (ronda 5, A3).
+        /// palabras corría ocho renglones y sacaba «Empezar a leer» de la vista (ronda 5, A3). También con
+        /// la letra más grande en cualquier ventana, donde un título largo empujaba el botón igual (ronda 6).
         static let titleLinesShort = 3
         /// Lo que el editor de texto del sistema deja antes de la primera letra (su `lineFragmentPadding`):
         /// se le devuelve para que lo escrito empiece en el margen, con la fecha de arriba (ronda 6, A28).
@@ -572,6 +575,9 @@ enum Theme {
     // MARK: Lector
 
     enum Reader {
+        /// Una sesión larga: desde 20 minutos seguidos. La Mesa la nombra («tu sesión más larga de la
+        /// semana») y un día con menos en el Diario es de hojear (ronda 7, C14).
+        static let longSession: TimeInterval = 20 * 60
         /// Toques en la página: izquierda (atrás) y derecha (adelante) son
         /// franjas iguales; el centro muestra los controles.
         static let edgeZone = 0.28
