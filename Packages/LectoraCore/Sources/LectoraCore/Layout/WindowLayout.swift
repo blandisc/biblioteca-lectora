@@ -28,8 +28,8 @@ public struct WindowLayout: Equatable, Sendable {
         public var axis: Axis
         /// La línea del pliegue: x (vertical) o y (horizontal).
         public var position: CGFloat
-        /// El lomo: lo que queda libre a los dos lados del pliegue, en total. Cada página parte
-        /// en el pliegue y deja la mitad con su margen (el de pantalla, `Space.gutter`).
+        /// El lomo (`Space.fold`): lo que queda libre a los dos lados del pliegue, en total. Cada
+        /// página deja su mitad (`spineHalf`) junto al pliegue.
         public var width: CGFloat
     }
 
@@ -52,14 +52,16 @@ public struct WindowLayout: Equatable, Sendable {
 
     /// La forma de una ventana de `size` (completa, con lo del sistema) que ocupa `leading` y
     /// `trailing` a los lados. `foldMinSide`, `shortHeight`, `foldWidth` y `stripMin` vienen del tema.
+    /// El pliegue cae en un punto entero (951 / 2 daba 475,5): cada página mide puntos enteros, como
+    /// lo que se acomoda junto a él (`windowFrame`), y nada se corre medio punto al medirse.
     public static func make(size: CGSize, leading: CGFloat, trailing: CGFloat,
                             foldMinSide: CGFloat, shortHeight: CGFloat, foldWidth: CGFloat,
                             stripMin: CGFloat) -> WindowLayout {
         var fold: Fold?
         if min(size.width, size.height) >= foldMinSide {
             fold = size.width >= size.height
-                ? Fold(axis: .vertical, position: size.width / 2, width: foldWidth)
-                : Fold(axis: .horizontal, position: size.height / 2, width: foldWidth)
+                ? Fold(axis: .vertical, position: (size.width / 2).rounded(), width: foldWidth)
+                : Fold(axis: .horizontal, position: (size.height / 2).rounded(), width: foldWidth)
         }
         var strip: Side?
         if trailing - leading >= stripMin { strip = .trailing } else if leading - trailing >= stripMin { strip = .leading }
@@ -69,6 +71,25 @@ public struct WindowLayout: Equatable, Sendable {
 
     /// El pliegue de arriba abajo, si lo hay (el único que parte un renglón).
     public var verticalFold: Fold? { fold?.axis == .vertical ? fold : nil }
+
+    /// Lo que cada página deja libre junto al pliegue: la mitad del lomo (`Space.fold / 2`). Sin
+    /// pliegue, nada.
+    public var spineHalf: CGFloat { (fold?.width ?? 0) / 2 }
+
+    /// Lo que algo que ya trae su propio margen (`inset`, como la tarjeta del lector) tiene que dejar
+    /// de más junto al pliegue para no pisar el lomo: la mitad del lomo menos ese margen.
+    public func spineClearance(inset: CGFloat) -> CGFloat { max(0, spineHalf - inset) }
+
+    /// La página de la ventana donde va lo que se abre desde `frame` (un aviso, un globo), sin lo que
+    /// ocupa el sistema en su orilla: la suya si cabe en una; si ocupa las dos, la de `side`. `nil`
+    /// sin pliegue de arriba abajo: entonces va al centro de la ventana, como siempre.
+    public func page(holding frame: CGRect, minPage: CGFloat, side: Side = .trailing) -> CGRect? {
+        guard let fold = verticalFold else { return nil }
+        let left = CGRect(x: leading, y: 0, width: fold.position - leading, height: size.height)
+        let right = CGRect(x: fold.position, y: 0, width: size.width - trailing - fold.position, height: size.height)
+        if pages(of: frame, minPage: minPage) != nil { return side == .leading ? left : right }
+        return frame.midX < fold.position ? left : right
+    }
 
     /// Lo que mide una página del pliegue de arriba abajo, de la orilla que deja libre el sistema
     /// hasta el pliegue: la izquierda desde lo que ocupa el sistema a ese lado y la derecha hasta la
@@ -94,13 +115,13 @@ public struct WindowLayout: Equatable, Sendable {
     }
 
     /// Las dos páginas de un rectángulo (en puntos de la ventana) que el pliegue de arriba abajo
-    /// cruza, partidas en el pliegue (cada página pone su margen junto a él: así queda el lomo);
-    /// `nil` si no lo cruza o si alguna quedaría más angosta que `minPage`.
+    /// cruza, partidas en el pliegue (cada página deja su mitad del lomo, `spineHalf`, junto a él);
+    /// `nil` si no lo cruza o si alguna, sin su mitad del lomo, quedaría más angosta que `minPage`.
     public func pages(of frame: CGRect, minPage: CGFloat) -> (left: CGRect, right: CGRect)? {
         guard let fold = verticalFold else { return nil }
         let left = CGRect(x: frame.minX, y: frame.minY, width: fold.position - frame.minX, height: frame.height)
         let right = CGRect(x: fold.position, y: frame.minY, width: frame.maxX - fold.position, height: frame.height)
-        guard left.width >= minPage, right.width >= minPage else { return nil }
+        guard left.width - spineHalf >= minPage, right.width - spineHalf >= minPage else { return nil }
         return (left, right)
     }
 
@@ -169,13 +190,16 @@ public struct ReaderSpread: Equatable, Sendable {
         let even = width - 2 * (reserve + textMargin) >= minColumn
         let leading = even ? reserve : safeLeading
         let trailing = even ? reserve : safeTrailing
+        // El lomo del libro es el del pliegue (`Space.fold`), el mismo que deja toda pantalla; sin
+        // pliegue, el espacio entre dos columnas es un margen de cada lado.
+        let spine = window.verticalFold?.width ?? 2 * textMargin
         var pages = 1
         if twoPages, window.verticalFold != nil, even {
-            // Cada página: su margen afuera y medio lomo junto al pliegue (un `textMargin`).
-            let page = (width - leading - trailing) / 2 - 2 * textMargin
+            // Cada página: su margen afuera y medio lomo junto al pliegue.
+            let page = (width - leading - trailing) / 2 - textMargin - spine / 2
             if page >= minColumn { pages = 2 }
         }
-        return ReaderSpread(leading: leading, trailing: trailing, pages: pages, spine: 2 * textMargin)
+        return ReaderSpread(leading: leading, trailing: trailing, pages: pages, spine: spine)
     }
 
     /// Con pliegue de arriba abajo y una sola página (el modo continuo, la letra más grande): el
