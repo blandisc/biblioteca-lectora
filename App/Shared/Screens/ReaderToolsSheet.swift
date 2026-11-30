@@ -22,6 +22,8 @@ struct ReaderToolsSheet: View {
     @FocusState private var searchFocused: Bool
     @Environment(\.windowLayout) private var window
     @State private var recents: [RecentSearches.Item] = []
+    /// Lo que buscabas y la parte elegida sobreviven a doblar o girar con el panel abierto.
+    @Environment(\.panelDraft) private var panelDraft
 
     private var highlights: [Annotation] {
         guard let bookID else { return [] }
@@ -57,10 +59,12 @@ struct ReaderToolsSheet: View {
                 }
             }
             .onAppear {
-                query = controller.searchedQuery
+                query = panelDraft?.value("búsqueda") ?? controller.searchedQuery
                 recents = RecentSearches.load(bookID)
                 if part == .search { searchFocused = true }
             }
+            .keepsDraft($query, as: "búsqueda")
+            .keepsDraft($part, as: "parte")
             .onChange(of: controller.searchProgress == nil) { _, done in
                 recents = RecentSearches.load(bookID)
                 // En una ventana baja el teclado tapaba todos los resultados (ronda 1, el Duo cerrado

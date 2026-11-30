@@ -24,7 +24,8 @@ struct NoteScreen: View {
     let ref: NoteRef
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var notes = NotesStore.shared
-    @Environment(\.dismiss) private var dismiss
+    /// Empujada, regresa; abierta como hoja o panel (la nota de una sesión), se cierra.
+    private let dismiss = SheetDismiss()
     /// Lo que se ve y se escribe: sin los comentarios de la nota (`hidden`).
     @State private var text = ""
     /// Los comentarios (`<!-- … -->`, como la marca de su sesión): no se ven ni se pueden borrar
@@ -52,7 +53,7 @@ struct NoteScreen: View {
 
     var body: some View {
         content
-            .pushedScreen()
+            .pushedScreen(name: note?.title)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     if editing {
@@ -84,6 +85,8 @@ struct NoteScreen: View {
             .errorAlert("No pude guardar la nota", message: $errorMessage, back: "Seguir editando")
             .onAppear(perform: load)
             .onDisappear { if editing { save() } }
+            .onChange(of: text) { _, _ in remember() }
+            .onChange(of: editing) { _, _ in remember() }
     }
 
     @ViewBuilder
@@ -146,6 +149,14 @@ struct NoteScreen: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        // La misma nota abierta en una pantalla que se rehízo (al doblar el Duo): sigue donde iba.
+        if let kept = notes.openNote(ref.token) {
+            fileName = kept.fileName
+            text = kept.text
+            hidden = kept.hidden
+            if kept.editing { startEditing() }
+            return
+        }
         if let name = ref.fileName, let existing = notes.note(fileName: name) {
             fileName = name
             (text, hidden) = NoteMarkdown.editable(existing.text)
@@ -165,6 +176,7 @@ struct NoteScreen: View {
         save()
         focused = false
         if fileName == nil {
+            notes.closeNote(ref.token)
             dismiss()
         } else {
             editing = false
@@ -174,17 +186,30 @@ struct NoteScreen: View {
     private func save() {
         do {
             // Vacía se borra, también la de una sesión: la marca no vuelve a una nota sin nada (auditoría 4).
-            let saved = try notes.save(text: NoteMarkdown.savedText(text, restoring: hidden), fileName: fileName)
+            // El archivo es el de esta nota abierta aunque otra pantalla de ella ya la haya guardado:
+            // así una nota nueva nunca queda en dos archivos.
+            let current = notes.openNote(ref.token)?.fileName ?? fileName
+            let saved = try notes.save(text: NoteMarkdown.savedText(text, restoring: hidden), fileName: current)
             fileName = saved?.fileName
+            remember(file: fileName)
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Lo que llevas, fuera de la pantalla (`NotesStore.openNote`). Sin `file`, el archivo que ya
+    /// tenga esta nota abierta (otra pantalla de ella pudo guardarla antes).
+    private func remember(file: String?? = nil) {
+        guard loaded else { return }
+        let name = file ?? (notes.openNote(ref.token)?.fileName ?? fileName)
+        notes.keepOpen(.init(fileName: name, text: text, hidden: hidden, editing: editing), for: ref.token)
     }
 
     private func deleteNote() {
         guard let fileName else { return }
         do {
             try notes.delete(fileName: fileName)
+            notes.closeNote(ref.token)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

@@ -21,7 +21,7 @@ struct NoteLinkSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     QuoteBlock(text: annotation.quote, italic: true)
-                        .lineLimit(3)
+                        .lineLimit(Theme.Size.resultLines)
 
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
                         SectionHeader("Nota nueva")
@@ -44,6 +44,8 @@ struct NoteLinkSheet: View {
                 ToolbarItem(placement: .cancellationAction) { BarButton("Dejar el pasaje") { dismiss() } }
             }
             .errorAlert("No pude guardar el pasaje", message: $errorMessage, back: "Elegir otra nota")
+            // El título que escribías sobrevive a doblar o girar el Duo con la hoja abierta.
+            .keepsDraft($newTitle, as: "título")
         }
         .presentationDetents([.medium, .large])
     }

@@ -133,6 +133,13 @@ struct MetadataEditorView: View {
                 newCover = try? Data(contentsOf: url)
             }
             .errorAlert("No pude guardar los datos", message: $saveError, back: "Volver a los datos")
+            // Lo que llevas editado sobrevive a doblar o girar el Duo con la hoja abierta (`PanelDraft`).
+            .keepsDraft($draft, as: "datos")
+            .keepsDraft($authors, as: "autores")
+            .keepsDraft($tags, as: "etiquetas")
+            .keepsDraft($seriesIndex, as: "tomo")
+            .keepsDraft($isbn, as: "isbn")
+            .keepsDraft($newCover, as: "portada")
         }
     }
 

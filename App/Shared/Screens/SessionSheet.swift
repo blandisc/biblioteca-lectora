@@ -71,10 +71,10 @@ struct SessionCard: View {
                                 Label("Escribir sobre ella", systemImage: "square.and.pencil")
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
+                                    .font(.captionStrong)
                                     .foregroundStyle(Theme.secondaryInk)
                             }
-                            .font(.subheadline.weight(.medium))
+                            .font(.subheadlineMedium)
                             .frame(minHeight: Theme.Size.tapTarget)
                             .contentShape(Rectangle())
                         }
@@ -276,9 +276,10 @@ enum SessionNote {
 }
 
 extension View {
-    /// La nota de una sesión, en su propia hoja con el editor abierto.
+    /// La nota de una sesión, en su propia hoja con el editor abierto; con el Duo abierto y acostado,
+    /// en una página (`.sidePanel`), nunca sobre el pliegue.
     func noteSheet(item: Binding<NoteRef?>) -> some View {
-        sheet(item: item) { ref in
+        sidePanel(item: item) { ref in
             NavigationStack {
                 NoteScreen(ref: ref)
                     .toolbar {

@@ -42,6 +42,23 @@ final class NotesStore: ObservableObject {
         reload()
     }
 
+    /// Lo que llevas en cada nota abierta, por pantalla (`NoteRef.token`). Vive aquí y no en la
+    /// pantalla: con el Duo abierto la nota va en la página derecha y, al doblarlo, la pantalla se
+    /// rehace; con lo suyo en la pantalla, la nota nueva se guardaba dos veces (dos archivos).
+    struct OpenNote {
+        var fileName: String?
+        var text: String
+        var hidden: [String]
+        var editing: Bool
+    }
+
+    /// No se publica: lo leen las pantallas al aparecer y al guardar, no para pintarse.
+    private var open: [UUID: OpenNote] = [:]
+
+    func openNote(_ token: UUID) -> OpenNote? { open[token] }
+    func keepOpen(_ note: OpenNote, for token: UUID) { open[token] = note }
+    func closeNote(_ token: UUID) { open[token] = nil }
+
     func note(fileName: String) -> Note? {
         notes.first { $0.fileName == fileName }
     }
