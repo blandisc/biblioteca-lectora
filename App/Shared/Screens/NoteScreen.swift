@@ -55,10 +55,11 @@ struct NoteScreen: View {
 
     var body: some View {
         content
-            .pushedScreen(name: note?.title)
             // Mientras escribes hay una sola salida y dice que guarda: con «‹» y «Terminar la nota» a la
-            // vez no se sabía cuál guardaba (ronda 4, A13).
+            // vez no se sabía cuál guardaba (ronda 4, A13). Antes de la receta: después le ganaba a la de
+            // `FoldBack` y la nota que llega sola a su página traía el «‹» del sistema (ronda 7, B16).
             .navigationBarBackButtonHidden(editing)
+            .pushedScreen(name: note?.title)
             .environment(\.hidesBack, editing)
             .toolbar {
                 ScreenAction {

@@ -265,7 +265,7 @@ extension GeometryProxy {
 ///   cada parte en su página, con su propio desplazamiento, y nada sobre el lomo;
 /// - **una en cada mitad** si el pliegue de lado a lado la cruza (el Duo abierto y de pie): lo
 ///   principal arriba del pliegue y su acompañante abajo, al alcance del pulgar, cada una con su
-///   desplazamiento; solo si lo principal cabe entero arriba (si no, una bajo otra);
+///   desplazamiento, aunque lo principal no quepa entero arriba o la letra sea la más grande;
 /// - **lado a lado** en una ventana baja (un iPhone acostado, el Duo cerrado acostado): la primera
 ///   con `Window.sideBySideShare` del ancho; con la letra más grande, una bajo otra;
 /// - **una bajo otra**, en un solo desplazamiento, en todo lo demás: el iPhone de pie no cambia.
@@ -287,8 +287,6 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
     @Environment(\.windowLayout) private var window
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var frame: CGRect = .zero
-    /// Lo que mide lo principal (con su aire), para saber si cabe arriba del pliegue.
-    @State private var leadingHeight: CGFloat = 0
     /// Dónde iba cada parte, para seguir ahí cuando la pieza se rearma al girar o doblar.
     @State private var scroll = ScrollMemory()
 
@@ -304,8 +302,10 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
         if let pages = window.pages(of: frame, minPage: Theme.Window.minPage) {
             return .pages(left: pages.left.width)
         }
-        if !typeSize.isAccessibilitySize, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage),
-           leadingHeight > 0, leadingHeight <= halves.top.height - window.spineHalf {
+        // Con el pliegue de lado a lado, siempre una por mitad, aunque lo de arriba no quepa entero o la
+        // letra sea la más grande: cada mitad se desplaza sola y nada cae en la arista (ronda 7, B6, B7, B9:
+        // el mes del Diario y la Mesa con letra grande cruzaban el pliegue).
+        if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
             return .halves(top: halves.top.height)
         }
         if window.isShort, !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
@@ -322,7 +322,6 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: gap) {
                         VStack(alignment: .leading, spacing: 0) { leading }
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measure($0) }
                         VStack(alignment: .leading, spacing: 0) { trailing }
                     }
                     .screenContent(wide: !measured)
@@ -340,7 +339,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
                 // Cada mitad deja libre su mitad del lomo, como las páginas: con la de arriba hasta el
                 // pliegue mismo, al desplazarse un renglón quedaba en la arista (ronda 3, B26, B28).
                 VStack(spacing: window.fold?.width ?? Theme.Space.joined) {
-                    page("leading", measuring: true) { leading }.frame(height: max(Theme.Size.collapsed, top - window.spineHalf))
+                    page("leading") { leading }.frame(height: max(Theme.Size.collapsed, top - window.spineHalf))
                     page("trailing") { trailing }.modifier(SpreadFooter(footer: footer)).frame(maxHeight: .infinity)
                 }
             case .sideBySide(let first):
@@ -359,19 +358,12 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
     private var evenInset: CGFloat { window.evenInset(.leading) }
 
     /// Una página: su desplazamiento (que recuerda dónde ibas), sus márgenes y, adentro, el renglón cómodo.
-    private func page(_ key: String, measuring: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+    private func page(_ key: String, @ViewBuilder _ content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if measuring { measure($0) } }
                 .screenContent(wide: true)
         }
         .keepsScroll(key, in: scroll)
-    }
-
-    /// Lo principal con el aire de la pantalla arriba y abajo (lo que ocuparía arriba del pliegue).
-    private func measure(_ height: CGFloat) {
-        let total = height + Theme.Space.screenAir
-        if abs(total - leadingHeight) > 1 { leadingHeight = total }
     }
 }
 
@@ -608,6 +600,12 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         // Las herramientas del libro, en una ventana baja sin pliegue: junto al libro, no como hoja (A6).
         if lowerHalf || beside, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }
         guard !Duo.toolsAsSheets, let fold = window.fold else { return false }
+        // Con el pliegue de lado a lado nada se abre como hoja sobre él (regla 9): lo que ocupa la ventana
+        // entera (Ajustes, su propio pliego) va lo que abres arriba y la lista abajo (R2-D3-C, ronda 7, B4),
+        // y toda hoja de la app («Editar datos», «Portada», «Por revisar») en la mitad de abajo, como las
+        // herramientas del libro (ronda 7, B8, B22). Las del libro (`beside`) deciden con `lowerHalf`:
+        // Buscar sigue en la hoja alta, por el teclado (B2).
+        if whole || !beside { return true }
         return fold.axis == .vertical || (lowerHalf && !Duo.toolsTallSheet)
         #else
         false
@@ -834,8 +832,10 @@ private struct PanelPage<Panel: View>: View {
             sheet
         } else if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
             // Abierto y de pie: arriba lo que lo abrió, atenuado; el panel en la mitad de abajo.
+            // El panel empieza donde acaba el pliegue: la mitad de arriba llega a la línea del pliegue y el
+            // panel caía en medio del lomo, con «Volver al libro» sobre la arista (ronda 7, B1).
             VStack(spacing: 0) {
-                shade.frame(height: halves.top.height)
+                shade.frame(height: halves.top.height + window.spineHalf)
                 sheet.environment(\.panelBelowClock, false)
             }
         } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage)

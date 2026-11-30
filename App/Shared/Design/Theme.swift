@@ -274,9 +274,6 @@ enum Theme {
         static let screenTopInSheet: CGFloat = 16
         /// Aire al final del contenido, antes del dock.
         static let screenBottom: CGFloat = 32
-        /// El aire de una pantalla arriba y abajo juntos (`Spread` lo suma para saber si lo principal
-        /// cabe arriba del pliegue).
-        static let screenAir: CGFloat = screenTop + screenBottom
         /// Sangría de una entrada del índice del libro: un paso por nivel, hasta `Size.indentLevels`.
         static func indent(_ depth: Int) -> CGFloat {
             l * CGFloat(min(depth, Size.indentLevels))

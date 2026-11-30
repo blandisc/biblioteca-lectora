@@ -30,6 +30,10 @@ struct ReaderView: View {
     @State private var slitting = false
     /// Lo que ocupan arriba la isla y la hora: los botones de arriba suben hacia ellas (`chromeTop`).
     @State private var safeTop: CGFloat = 0
+    /// Dónde empieza la página: lo más que ha ocupado arriba la hora en esta ventana. Al esconder los
+    /// controles se esconde la hora y, sin isla (el Duo abierto), la página subía y se volvía a paginar;
+    /// así se queda quieta (R2-D9-A, ronda 7, B3). Al cambiar la ventana (girar, doblar), vuelve a medirse.
+    @State private var pageTop: CGFloat = 0
     /// La forma de la ventana (pliegue, baja, franja): de ella sale el pliego del libro.
     @Environment(\.windowLayout) private var window
     #if DEBUG
@@ -154,13 +158,16 @@ struct ReaderView: View {
     private var page: some View {
         ZStack {
             palette.background.ignoresSafeArea()
-                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: {
+                    safeTop = $0
+                    pageTop = max(pageTop, $0)
+                }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in pageTop = safeTop }
             // Tu página entra con un fundido corto cuando el libro ya se acomodó.
             // En continuo el texto corre hasta la orilla de arriba de la pantalla. A los lados llega
             // a la orilla de la ventana: el aire de cada lado lo pone el pliego (`pageBox`), igual a
             // los dos lados, y así el lomo cae en el pliegue aunque aparezca la franja de la hora.
             ReaderWebView(controller: controller)
-                .ignoresSafeArea(edges: flow == .scrolled ? [.top, .bottom, .horizontal] : [.bottom, .horizontal])
                 // El renglón (LG-B): lo demás en penumbra, en las mismas medidas que el libro.
                 .overlay {
                     if let band = controller.guideBand {
@@ -179,6 +186,9 @@ struct ReaderView: View {
                                                    inset: Theme.Reader.textMargin))
                     }
                 }
+                // La página y lo de encima empiezan en `pageTop`, no en la franja de la hora de ahora (B3).
+                .padding(.top, flow == .scrolled ? Theme.Size.collapsed : pageTop)
+                .ignoresSafeArea(edges: [.top, .bottom, .horizontal])
                 .animation(Theme.Motion.standard, value: controller.guideBand == nil)
                 .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.

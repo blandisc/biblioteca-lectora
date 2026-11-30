@@ -61,7 +61,7 @@ mkdir -p "$OUT"
 # Las pantallas, en el orden de la hoja: nombre|título en español|espera|argumentos.
 # El lector necesita más espera: pinta el libro y luego corre su demostración (6 s).
 SCREENS=$(cat <<'EOF'
-bienvenida-1-hola|Bienvenida · hola|5|-screenshot.screen welcome
+bienvenida-1-hola|Bienvenida · hola|9|-screenshot.screen welcome
 bienvenida-2-lugar|Bienvenida · dónde vive tu Gabinete|5|-screenshot.screen welcome -screenshot.step place
 bienvenida-3-libros|Bienvenida · tus libros|5|-screenshot.screen welcome -screenshot.step books
 bienvenida-4-readwise|Bienvenida · Readwise|5|-screenshot.screen welcome -screenshot.step readwise

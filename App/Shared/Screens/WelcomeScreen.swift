@@ -313,7 +313,8 @@ private struct BooksStep: View {
     @ViewBuilder private var answer: some View {
         Group {
             Button(action: calibre) {
-                OptionRow(systemImage: "books.vertical", title: "Traer mi biblioteca de Calibre",
+                // Traer, no un estante: con el dibujo de los estantes decía dos cosas (ronda 7, A30).
+                OptionRow(systemImage: "square.and.arrow.down", title: "Traer mi biblioteca de Calibre",
                           detail: "Libros, datos, portadas, series y subrayados. No toco Calibre.")
             }
             Button(action: add) {
@@ -354,7 +355,8 @@ private struct ReadwiseStep: View {
 
     @ViewBuilder private var answer: some View {
         Button(action: connect) {
-            OptionRow(systemImage: "highlighter", title: connected ? "Readwise conectado" : "Conectar Readwise",
+            // El eslabón de las conexiones, como en Ajustes (ronda 7, A29).
+            OptionRow(systemImage: "link", title: connected ? "Readwise conectado" : "Conectar Readwise",
                       detail: "Con tu llave de readwise.io/access_token.", selected: connected)
         }
         .buttonStyle(.plain)

@@ -547,6 +547,35 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(source("MesaScreen.swift").contains("20 * 60"))
         XCTAssertFalse(source("Components.swift").contains("20 * 60"), "La sesión larga es `Reader.longSession` (C14)")
     }
+    /// Abierto de pie, nada cae en el pliegue: el panel de abajo empieza después del lomo y un pliego va
+    /// siempre una parte por mitad, aunque lo de arriba no quepa o la letra sea la más grande; y el libro no
+    /// se mueve al mostrar sus controles (ronda 7, B1, B3, B6, B7, B9).
+    func testRoundSevenNothingOnTheFold() {
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("shade.frame(height: halves.top.height + window.spineHalf)"), "B1")
+        let spread = layout.components(separatedBy: "struct Spread<").dropFirst().first?
+            .components(separatedBy: "\nextension Spread").first ?? ""
+        XCTAssertTrue(spread.contains("if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
+                      "Con el pliegue de lado a lado, siempre una por mitad (B6, B7, B9)")
+        XCTAssertFalse(spread.contains("leadingHeight"), "La mitad no depende de que lo de arriba quepa")
+        XCTAssertTrue(layout.contains("if whole || !beside { return true }"),
+                      "Con pliegue, Ajustes es su propio pliego y las hojas van en una página o mitad, no sobre el pliegue (B4, B8)")
+        let reader = source("ReaderView.swift")
+        XCTAssertTrue(reader.contains("pageTop = max(pageTop, $0)") && reader.contains(".padding(.top, flow == .scrolled ? Theme.Size.collapsed : pageTop)"),
+                      "Al mostrar u ocultar los controles la página no se mueve ni se vuelve a paginar (R2-D9-A, B3)")
+    }
+    /// Una pantalla que esconde el «atrás» del sistema lo hace antes de su receta: después le ganaba al de
+    /// `FoldBack` y lo que llega solo a la página de lo que abres traía un «‹» que no lleva a nada (ronda 7, B16).
+    func testBackHidingGoesBeforeTheRecipe() {
+        for file in DesignRulesTests.sources("App/Shared/Screens") {
+            guard let hide = file.text.range(of: ".navigationBarBackButtonHidden(") else { continue }
+            for recipe in [".pushedScreen(", ".formScreen()", ".screen("] {
+                if let place = file.text.range(of: recipe) {
+                    XCTAssertTrue(hide.lowerBound < place.lowerBound, "\(file.path): «atrás» escondido después de \(recipe)")
+                }
+            }
+        }
+    }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
     /// de cifra se parte en dos (A3, A12, A28, A32, A40).

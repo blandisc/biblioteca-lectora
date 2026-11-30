@@ -50,6 +50,61 @@ A42 Baja · lector-paginas · La tarjeta deja vacía la esquina de abajo a la de
 A43 Baja · resumen-sesion · Hueco vacío bajo los botones.
 A44 Baja · cerrado-horizontal · La barra de pestañas acostada ocupa ~78 pt con espacio muerto.
 
+## B · Duo abierto (de pie y acostado)
+
+B1 Alta · abierto-vertical/lector-indice, marcas, aa · El panel de abajo empieza en medio del pliegue; «Volver al libro» y la ✕ de «Aa» quedan sobre la arista.
+B2 Alta · abierto-vertical/lector-buscar · Buscar en el libro tapa todo el libro; Índice y Marcas abren en la mitad de abajo.
+B3 Alta · lector-paginas vs lector-pagina-limpia · Al mostrar los controles la página se mueve y se vuelve a paginar.
+B4 Alta · abierto-vertical/ajustes · Ajustes como hoja a toda la pantalla que cruza el pliegue.
+B5 Alta · por-revisar, estante, serie, buscar-otros-datos · Lo abierto desde la lista no trae «atrás» y su título queda en el renglón de la hora.
+B6 Alta · abierto-vertical/biblioteca-lista-ax5, ficha-ax5 · Con letra grande un renglón de la ficha queda cortado en el pliegue.
+B7 Alta · abierto-vertical/mesa-ax5 · «~15 h 36 min de lectura» y «Listo para leer» sobre el pliegue.
+B8 Alta · abierto-vertical/portada-internet · La segunda fila de portadas cae sobre el pliegue.
+B9 Alta · abierto-vertical/diario-mes · La primera semana del calendario cae sobre el pliegue.
+B10 Alta · abierto-vertical/buscar-resultados-ax5 · Con letra grande no se ve ni un resultado en la mitad de abajo.
+B11 Alta · abierto-vertical/biblioteca-lista, portadas, ficha, estante · En la mitad de abajo, título, filtros y conteo dejan dos filas útiles.
+B12 Alta · abierto-vertical/bienvenida-1-hola · La primera pantalla de la bienvenida sale como tarjeta gris vacía.
+B13 Media · abierto-horizontal · La pestaña elegida de la columna en tinta, no en verde.
+B14 Media · abierto-horizontal · Los títulos de las dos páginas no quedan a la misma altura.
+B15 Media · abierto-horizontal/mesa · La Mesa repite «No leíste esta semana» con el Diario al lado.
+B16 Media · cuaderno-notas · La nota que llega sola trae un «‹» sin destino; la ficha no.
+B17 Media · listas · Nada marca cuál libro, nota o estante está abierto al lado.
+B18 Media · abierto-vertical/ficha-larga · El título se corta con «…» y el autor en tres renglones.
+B19 Media · abierto-vertical/biblioteca-lista · Título y autor de la ficha partidos en una columna angosta.
+B20 Media · editar-datos, portada-internet · El botón de confirmar arriba de pie y abajo acostado.
+B21 Media · paneles · Cada panel se cierra distinto.
+B22 Media · editar-datos, portada-internet, ajustes, por-revisar · El título de la hoja no arranca en la orilla de su contenido.
+B23 Media · ajustes vs conexión, reglas · Las tarjetas brincan de orilla al entrar a una subpantalla.
+B24 Media · abierto-vertical/buscar · «LO QUE ENCUENTRES» flota a un cuarto de la pantalla.
+B25 Media · abierto-horizontal/buscar · El mismo aviso al centro con letra normal y arriba con letra grande.
+B26 Media · abierto-vertical/buscar-otros-datos, por-revisar · La última fila de arriba rebanada por el pliegue.
+B27 Media · por-revisar · «Completar los 2 muy probables» sobre filas «No lo encontré en internet».
+B28 Media · por-revisar-elegir · «Mantener los datos de 1 libro» es el botón oscuro y de pie tapa una fila.
+B29 Media · abierto-vertical/resumen-sesion · La hoja arranca sobre el pliegue y deja ~180 pt vacíos.
+B30 Media · lector-guia, hendidura · La ✕ de la guía pegada arriba y en otro lugar que el «⌄».
+B31 Media · abierto-horizontal/lector-paginas · Un renglón rebanado asoma sobre la tarjeta.
+B32 Media · abierto-horizontal/lector-pagina-limpia · Las dos páginas terminan a distinta altura.
+B33 Media · abierto-horizontal/lector-continuo · En continuo, el margen empieza ~90 pt más arriba que el texto.
+B34 Media · abierto-horizontal/lector-paginas-ax5 · Subrayados del margen cortados, barra de avance de un dedo, dos íconos de lista.
+B35 Media · lector-seleccion · No se ve texto seleccionado.
+B36 Media · abierto-vertical/lector-aa · La fila de animaciones de «Aa» bajo la raya de inicio.
+B37 Media · abierto-horizontal/mesa-ax5 · «Empezar a leer» en dos renglones.
+B38 Media · abierto-vertical/nota-edicion · Al editar, la lista baja ~85 pt y la nota sube.
+B39 Media · abierto-horizontal/biblioteca-lista · El índice A–Z apretado; rayas más cortas que la del encabezado.
+B40 Media · abierto-vertical/biblioteca-lista · Flechas antes de la orilla; tres sangrías distintas.
+B41 Media · abierto-horizontal/ajustes-ax5 · El árbol de «Tu Gabinete» chico junto a filas enormes.
+B42 Media · abierto-vertical/mesa · Pie de la tercera portada en dos renglones; hueco de una cuarta.
+B43 Media · abierto-vertical/cuaderno-subrayados · En Subrayados sigue arriba la nota de antes.
+B44 Media · mesa, resumen-sesion · Datos de avance que no coinciden (datos de prueba).
+B45 Baja · abierto-horizontal · Aire desigual entre botones de la columna.
+B46 Baja · bienvenida · La raya del pie cambia de altura; Readwise con lápiz.
+B47 Baja · ficha · Centrada acostada, a la izquierda de pie.
+B48 Baja · icloud-bajando · Aviso solo texto gris; «+» apagado poco distinto.
+B49 Baja · abierto-horizontal/editar-datos, conexión · Tarjetas más afuera que el título.
+B50 Baja · abierto-horizontal/ficha-ax5 · «& Janés» suelto.
+B51 Baja · abierto-horizontal/resumen-sesion · «PALABRAS POR MINUTO» en dos renglones.
+B52 Baja · abierto-horizontal/lector-hendidura · La página derecha casi vacía en la guía.
+
 ## C · Código y sistema de diseño
 
 C1 Alta · A medio abrir, la pila de arriba se mide con la franja (559 en vez de 451) y deja de ser ventana baja: portada grande y título sin tope en 451 pt visibles.
@@ -102,7 +157,24 @@ C14 Baja · `20 * 60` (la sesión larga) suelto en MesaScreen y repetido en Comp
 - A10: la lectura guiada con unos lentes, distinta del índice.
 - A38: «Salir sin elegir».
 - Así a propósito: A39 (el estado y el autor bajo cada portada, y un nombre en dos renglones antes que cortado); A23 (el título de un libro en una ventana baja, hasta `Size.titleLinesShort` renglones).
-- Quedan para la ronda 8: A15, A17 a A20, A22, A25 a A27, A29 a A31, A33, A35, A36, A41 a A44.
+- A29, A30: Readwise con un enlace y Calibre con una flecha que entra, cada uno su dibujo.
+- Quedan para la ronda 8: A15, A17 a A20, A22, A25 a A27, A31, A33, A35, A36, A41 a A44.
+
+## Qué se hizo con B
+
+La crítica B vio solo el Duo abierto (de pie y acostado): la captura de a medio abrir terminó después y entra completa en la ronda 8.
+
+- B1: el panel de abajo empieza donde acaba el lomo, no en medio del pliegue: «Volver al libro» y la ✕ de «Aa» ya no quedan sobre la arista.
+- B6, B7, B9: abierto de pie, un pliego (`Spread`: Mesa, ficha, Diario, bienvenida) va siempre una parte por mitad, aunque lo de arriba no quepa entero o la letra sea la más grande; cada mitad se desplaza sola. Antes, si no cabía, volvía a ir todo de corrido y cruzaba el pliegue. Se quitó la medida que ya no se usa (`Space.screenAir`).
+- B3: al mostrar los controles del libro, la página ya no baja ni se vuelve a paginar: se escondía la hora y, sin isla, la página subía. Ahora empieza siempre donde más bajó la hora en esa ventana (`pageTop`, R2-D9-A).
+- B4: Ajustes abierto de pie es su propio pliego (Tu Gabinete arriba, los ajustes abajo), no una hoja sobre el pliegue.
+- B8, B22: abierto de pie, toda hoja de la app («Editar datos», «Portada», «Por revisar») se abre en la mitad de abajo, con lo de arriba atenuado, como las herramientas del libro.
+- B16: la nota que llega sola a su página ya no trae el «‹» del sistema: escondía el «atrás» después de su receta y le ganaba a `FoldBack`. Regla y prueba: `testBackHidingGoesBeforeTheRecipe`.
+- B12: la bienvenida espera más en la captura (la tarjeta vacía era la animación de entrada).
+- Ya corregido antes de esta captura: B13 (la pestaña en verde, A3), B15 (la Mesa no repite la semana, C2), B29 (la hoja a la altura de su contenido, `fitsSheet`).
+- Así a propósito, escrito en el documento: B2 (Buscar del libro en hoja alta, el teclado tapaba la mitad de abajo); B5 (la raíz de lo que abres arriba no trae «atrás»: la lista está justo abajo).
+- B11: abierto de pie la lista ya usa el encabezado compacto; título, filtros y conteo se van al deslizar. Se revisa otra vez en la ronda 8.
+- Quedan para la ronda 8: B10, B14, B17 a B21, B23 a B28, B30 a B52.
 
 ## Pedido de Fernando: el espacio muerto de «Sesión terminada»
 
