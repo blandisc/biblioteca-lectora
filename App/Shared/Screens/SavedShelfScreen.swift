@@ -44,7 +44,7 @@ struct SavedShelfScreen: View {
         }
         .pushedScreen(name: shelf?.name)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ScreenAction {
                 BarMenu(title: "Editar") {
                     Button { renaming = shelf } label: { Label("Renombrar estante", systemImage: "character.cursor.ibeam") }
                     Button(role: .destructive) { deleting = shelf } label: {

@@ -113,6 +113,13 @@ public struct WindowLayout: Equatable, Sendable {
     /// pestañas (el Duo cerrado acostado, un iPhone acostado). La de iOS flotaba a media pantalla (ronda 4, A4).
     public var tabsAtFoot: Bool { isShort && fold == nil && rail == 0 }
 
+    /// La hora va en el mismo renglón que la barra de arriba, a la derecha: de pie, sin pliegue y más ancha
+    /// que cualquier iPhone de una pantalla (`phoneWidth`): el Duo cerrado de pie. Ahí la acción de la
+    /// pantalla va junto al «atrás»; a la derecha quedaba pegada a la hora (ronda 5, A7).
+    public func clockInBar(phoneWidth: CGFloat) -> Bool {
+        fold == nil && !isShort && size.width > phoneWidth
+    }
+
     /// Lo más ancha que es una pantalla de texto: el renglón cómodo (`measure`) o, en una ventana baja sin
     /// pliegue, hasta `shortMeasure` (el Duo cerrado acostado de orilla a orilla, ronda 4, A18; la prosa de
     /// un iPhone grande acostado sin correr 800 pt, ronda 5, C2).

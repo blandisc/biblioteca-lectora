@@ -33,3 +33,29 @@ C14 Baja · duo-estudio.sh: `timeout` no viene con macOS; check_shot toma portad
 - C11: cero donde es solo un número; `Space.joined` solo donde dos piezas van pegadas.
 - C12, C13: comentarios corregidos.
 - C14: el estudio usa `timeout` o, si no está, perl; la pantalla de inicio se reconoce porque no tiene el papel de Gabinete.
+
+## A · Duo cerrado (de pie y acostado)
+
+A1 Alta · Acostado, nota en edición: la barra de pestañas sube sobre el teclado y tapa la nota.
+A2 Alta · De pie, resumen de sesión: iOS pone la hora al costado sobre «LUN · 30 NOV» y la corta.
+A3 Alta · Acostado, ficha larga: el título en una columna de ~150 pt, ocho renglones, «Empezar a leer» fuera de la vista.
+A4 Alta · Buscar en el libro: el teclado tapa todos los resultados; los pasajes se transparentan detrás.
+A5 Alta · AX5 (Mesa, ficha, lista, Buscar): ningún libro entero ni la acción principal; en la Mesa la fecha más grande que «GABINETE».
+A6 Media · «Aa»: acostado tapa todo menos el título; de pie se ve un renglón.
+A7 Media · De pie: «Editar» y «Guardar la nota» a media barra, pegados a la hora.
+A8 Media · Bienvenida 2: la tarjeta «En iCloud Drive» cortada por la raya del pie.
+A9 Media · Bienvenida acostada: título y texto sin alinear; la raya del pie empieza antes de su columna.
+A10 Media · Semana vacía (Mesa, Diario): un hueco de ~130 pt con rayitas; el vacío no está diseñado.
+A11 Media · Buscar acostado: campo y barra se comen ~150 de 466 pt.
+A12 Media · Por revisar › Elegir acostado: una sola fila a la vista.
+A13 Media · Lector continuo de pie: el texto corre debajo de «2 min para terminar el capítulo».
+A14 Media · Diario mes de pie: el día de hoy y la leyenda bajo la barra de pestañas.
+A15 Media · Resumen de sesión acostado: hoja a todo lo alto con 40 % vacío.
+A16 Baja · Hojas: título, rótulo y contenido en márgenes distintos.
+A17 Baja · Un círculo negro (la cámara) sobre el contenido en nota-edicion y «Aa».
+A18 Baja · Herramientas del lector: los botones redondos se asoman tras la hoja; título centrado acostado y a la izquierda de pie.
+A19 Baja · «Conectar Readwise» y «Agregar regla»: una raya suelta con otra sangría.
+A20 Baja · Ajustes de pie: la tarjetita «ESTA SESIÓN» del dibujo cortada.
+A21 Baja · Biblioteca lista: el índice A–Z pisa las rayas y corre la orilla derecha respecto a portadas.
+A22 Baja · El texto de abajo se transparenta en la barra de pestañas.
+A23 Baja · Editar datos acostado: la tarjeta de portada con ~350 pt vacíos a la derecha.

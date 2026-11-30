@@ -207,6 +207,36 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("Layout.swift").contains("CGRect(x: window.rail, y: 0, width: window.size.width - window.rail"))
     }
 
+    /// La acción de una pantalla no queda pegada a la hora: en el Duo cerrado va junto al «atrás»
+    /// (ronda 5, A7). Ninguna pantalla la pone a la derecha por su cuenta; y cada hoja y aviso piden la
+    /// franja apagada en su propia clase (ronda 5, A2).
+    func testScreenActionsStayClearOfTheClock() {
+        XCTAssertTrue(DesignRulesTests.piece("ScreenAction").contains("window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction"))
+        XCTAssertTrue(window(466, 678).clockInBar(phoneWidth: 450), "El Duo cerrado de pie: la hora en el renglón de la barra")
+        XCTAssertFalse(window(440, 956).clockInBar(phoneWidth: 450), "El iPhone más ancho de pie conserva la acción a la derecha")
+        XCTAssertFalse(window(678, 466).clockInBar(phoneWidth: 450), "Acostado no hay hora en la barra")
+        XCTAssertFalse(window(669, 951).clockInBar(phoneWidth: 450), "Abierto, con pliegue, tampoco")
+        for file in DesignRulesTests.sources("App/Shared/Screens") + DesignRulesTests.sources("App/Shared/Reader") {
+            XCTAssertFalse(file.text.contains("placement: .primaryAction"), "\(file.path): la acción va en ScreenAction")
+        }
+        let components = source("Components.swift")
+        let bars = components.components(separatedBy: "enum DuoBars").last ?? ""
+        XCTAssertTrue(bars.contains("class_replaceMethod(kind, getter"), "Cada clase que aparece pide la franja apagada")
+        XCTAssertTrue(bars.contains("setNeedsUpdateOfVerticalBarConfiguration"))
+    }
+
+    /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).
+    func testShortDetailTitleHasACap() {
+        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort ? Theme.Size.shortTitleLines : nil)"))
+    }
+
+    /// El teclado no tapa los resultados de buscar en el libro (ronda 5, A4).
+    func testKeyboardLeavesBookResultsInSight() {
+        let tools = source("ReaderToolsSheet.swift")
+        XCTAssertTrue(tools.contains("if part == .search, query.isEmpty { searchFocused = true }"))
+        XCTAssertTrue(tools.contains("window.size.height < Theme.Window.keyboardRoomHeight"))
+    }
+
     /// «Aa» deja ver el libro: abre a lo más `peekSheetShare` de la ventana que la abrió (ronda 4, A15).
     func testLetterSheetLeavesTheBookInSight() {
         XCTAssertTrue(source("Layout.swift").contains(".environment(\\.openerHeight, window.size.height)"))

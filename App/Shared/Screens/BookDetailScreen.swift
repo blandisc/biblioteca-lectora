@@ -53,6 +53,7 @@ struct BookDetailScreen: View {
             // Título y autor enteros también en una ventana baja (ronda 3, A51).
             WholeWordsText(live.title)
                 .font(.bookTitle)
+                .lineLimit(window.isShort ? Theme.Size.shortTitleLines : nil)
             WholeWordsText(live.author)
                 .font(.body)
                 .foregroundStyle(Theme.secondaryInk)
@@ -119,7 +120,7 @@ struct BookDetailScreen: View {
         .pushedScreen(name: book.title)
         .toolbar {
             if record != nil {
-                ToolbarItem(placement: .primaryAction) {
+                ScreenAction {
                     BarMenu(title: "Editar") {
                         Button { editing = true } label: { Label("Escribir a mano", systemImage: "pencil") }
                         Button { searching = true } label: { Label(LibraryAction.findData.title, systemImage: LibraryAction.findData.symbol) }

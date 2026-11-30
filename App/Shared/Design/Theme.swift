@@ -158,6 +158,9 @@ enum Theme {
         /// mitad del lado largo (el iPhone Duo abierto: 669 × 951). Ningún iPhone de una pantalla
         /// llega: el más ancho mide 440.
         static let foldMinSide: CGFloat = 600
+        /// Lo más ancho de pie de un iPhone de una pantalla (440, con aire): más ancha y sin pliegue es el
+        /// Duo cerrado, con la hora en el renglón de la barra (`clockInBar`).
+        static let phoneWidth: CGFloat = 450
         /// Menos alto que esto, la ventana es baja (un iPhone acostado: 402 a 440; el Duo cerrado
         /// acostado: 466): encabezado de un renglón, el pie del libro delgado, portadas por alto.
         static let shortHeight: CGFloat = 500
@@ -193,6 +196,9 @@ enum Theme {
         /// Lo más ancha que es una pantalla de texto en una ventana baja sin pliegue: el Duo cerrado y
         /// acostado (678) la llena; un iPhone grande acostado (956) no corre la prosa de orilla a orilla.
         static let shortMeasure: CGFloat = 680
+        /// Más baja que esto, el teclado tapa los resultados de buscar en el libro: al terminar de buscar
+        /// se baja solo (el Duo cerrado de pie, 678, y acostado; ronda 5, A4). Un iPhone de pie mide más.
+        static let keyboardRoomHeight: CGFloat = 700
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
         /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15).
@@ -479,6 +485,10 @@ enum Theme {
         static let summaryLines = 2
         /// Renglones del pasaje de un resultado de buscar en el libro.
         static let resultLines = 3
+        /// Lo más que ocupa el título de la ficha junto a su portada en una ventana baja: más largo,
+        /// termina en «…» tras una palabra entera. Sin tope, uno de doce palabras corría ocho renglones y
+        /// sacaba «Empezar a leer» de la vista (ronda 5, A3).
+        static let shortTitleLines = 4
         /// Renglones de la cita en la tarjeta para compartir.
         static let shareQuoteLines = 4
         /// Proporción de toda portada: ancho entre alto (2 : 3).

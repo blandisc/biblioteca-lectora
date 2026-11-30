@@ -1995,6 +1995,23 @@ extension Text {
 
 /// Un botón de texto de la barra («Dejar como está», «Guardar cambios», «Volver al libro»), en
 /// tinta: iOS los pintaba con el verde de la app aunque la pantalla fuera en tinta (regla 1).
+/// La acción de una pantalla en su barra («Editar», «Guardar la nota», compartir). En el Duo cerrado
+/// de pie iOS pone la hora y la cámara en el mismo renglón que la barra, a la derecha: la acción quedaba
+/// a media barra, pegada a la hora (ronda 5, A7). Ahí va junto al «atrás», a la izquierda; en los demás
+/// iPhone, acostado y en la Mac, a la derecha como siempre.
+struct ScreenAction<Label: View>: ToolbarContent {
+    @Environment(\.windowLayout) private var window
+    @ViewBuilder var label: Label
+
+    var body: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
+        #else
+        ToolbarItem(placement: .primaryAction) { label }
+        #endif
+    }
+}
+
 struct BarButton: View {
     let title: String
     let action: () -> Void
@@ -4777,17 +4794,49 @@ enum Found {
 /// apaga en lo que pinta Gabinete; los avisos y las hojas del sistema son otra presentación y iOS se la
 /// pregunta a ellos: la franja volvía, la hora tapaba el «+» y la fecha, y el aviso salía corrido a un
 /// lado (ronda 4, A3, A19). Aquí todo controlador que no diga otra cosa la pide apagada; los de
-/// SwiftUI siguen diciendo lo suyo (`.duoBars()`). No se recorren sus subclases: obliga a cargar cada
-/// clase de cada librería al arrancar y no alcanza a las que se cargan después (ronda 5, C4 y C5).
+/// SwiftUI dicen lo suyo, y el controlador de una hoja de SwiftUI decía «automático» aunque su contenido
+/// llevara `.duoBars()`: la hora volvía al costado con cada hoja (ronda 5, A2). Por eso, además, cada
+/// controlador que aparece y responde por su cuenta se corrige en su propia clase, una sola vez y solo
+/// las clases que de verdad se usan: no se recorren todas al arrancar (ronda 5, C4 y C5).
 enum DuoBars {
     static func install() {
         #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return }
-        let getter = #selector(getter: UIViewController.preferredVerticalBarBehavior)
         guard let base = class_getInstanceMethod(UIViewController.self, getter) else { return }
-        let disabled: @convention(block) (UIViewController) -> Int = { _ in UIVerticalBarBehavior.disabled.rawValue }
-        method_setImplementation(base, imp_implementationWithBlock(disabled))
+        let block: @convention(block) (UIViewController) -> Int = { _ in UIVerticalBarBehavior.disabled.rawValue }
+        let off = imp_implementationWithBlock(block)
+        disabled = off
+        method_setImplementation(base, off)
+        let appear = #selector(UIViewController.viewWillAppear(_:))
+        guard let shown = class_getInstanceMethod(UIViewController.self, appear) else { return }
+        typealias Appear = @convention(c) (UIViewController, Selector, Bool) -> Void
+        let original = unsafeBitCast(method_getImplementation(shown), to: Appear.self)
+        let wrapped: @convention(block) (UIViewController, Bool) -> Void = { controller, animated in
+            original(controller, appear, animated)
+            settle(controller)
+        }
+        method_setImplementation(shown, imp_implementationWithBlock(wrapped))
         #endif
     }
+
+    #if compiler(>=6.4)
+    @available(iOS 27.1, *)
+    private static var getter: Selector { #selector(getter: UIViewController.preferredVerticalBarBehavior) }
+
+    /// La respuesta «apagada», hecha una vez al arrancar y compartida por cada clase que se corrige.
+    nonisolated(unsafe) private static var disabled: IMP?
+
+    /// La clase de `controller` (y la de quien lo presenta) pide la franja apagada aunque la suya diga otra cosa.
+    @available(iOS 27.1, *)
+    private static func settle(_ controller: UIViewController) {
+        guard let disabled else { return }
+        for item in [controller, controller.presentationController?.presentedViewController].compactMap({ $0 }) {
+            let kind: AnyClass = type(of: item)
+            guard let method = class_getInstanceMethod(kind, getter), method_getImplementation(method) != disabled else { continue }
+            class_replaceMethod(kind, getter, disabled, method_getTypeEncoding(method))
+            item.setNeedsUpdateOfVerticalBarConfiguration()
+        }
+    }
+    #endif
 }
 #endif

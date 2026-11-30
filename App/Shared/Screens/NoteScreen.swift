@@ -61,7 +61,7 @@ struct NoteScreen: View {
             .navigationBarBackButtonHidden(editing)
             .environment(\.hidesBack, editing)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ScreenAction {
                     if editing {
                         BarButton("Guardar la nota") { finishEditing() }
                             .strongWeight()

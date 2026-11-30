@@ -420,7 +420,7 @@ struct SessionScreen: View {
                 }
                 .screenContent()
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
+                    ScreenAction {
                         ShareSessionButton(card: ShareCard(session: session, title: book?.title ?? "", author: book?.author ?? "",
                                                            quote: highlights.first?.quote))
                     }

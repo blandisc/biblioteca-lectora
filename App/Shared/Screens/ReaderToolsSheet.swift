@@ -61,15 +61,18 @@ struct ReaderToolsSheet: View {
             .onAppear {
                 query = panelDraft?.value("búsqueda") ?? controller.searchedQuery
                 recents = RecentSearches.load(bookID)
-                if part == .search { searchFocused = true }
+                // El teclado solo para buscar algo nuevo: con lo de antes a la vista, tapaba todos sus
+                // resultados (ronda 5, A4).
+                if part == .search, query.isEmpty { searchFocused = true }
             }
             .keepsDraft($query, as: "búsqueda")
             .keepsDraft($part, as: "parte")
             .onChange(of: controller.searchProgress == nil) { _, done in
                 recents = RecentSearches.load(bookID)
                 // En una ventana baja el teclado tapaba todos los resultados (ronda 1, el Duo cerrado
-                // acostado): al terminar de buscar se baja solo; tocar el campo lo vuelve a abrir.
-                if done, window.isShort, !controller.searchResults.isEmpty { searchFocused = false }
+                // acostado; ronda 5, A4, también de pie): al terminar de buscar se baja solo; tocar el
+                // campo lo vuelve a abrir.
+                if done, window.size.height < Theme.Window.keyboardRoomHeight, !controller.searchResults.isEmpty { searchFocused = false }
             }
         }
         .presentationDetents([.large])
