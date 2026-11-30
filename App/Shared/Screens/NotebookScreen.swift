@@ -73,7 +73,7 @@ struct NotebookScreen: View {
             // lo que abres a la derecha (D1-B). En la página de la lista quedaba angosto y la tapaba (ronda 1).
             .sidePanel(isPresented: $showsAccount, spansWindow: true, wholeWindow: true) { SettingsScreen() }
             #endif
-            .sidePanel(item: $toNote) { highlight in
+            .sidePanel(item: $toNote, typing: true) { highlight in
                 NoteLinkSheet(annotation: highlight, bookTitle: shelfBook(highlight.bookID)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled)
                     .duoBars()
             }

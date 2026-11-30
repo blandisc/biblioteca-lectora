@@ -132,22 +132,22 @@ struct ReaderToolsSheet: View {
         }
     }
 
-    /// El primer resultado que queda después de donde vas: ahí va «Aquí vas». Nunca entre dos de la misma
-    /// página: «Aquí vas · pág. 1» entre dos resultados de la página 1 no decía nada (ronda 7, A19).
+    /// Dónde va «Aquí vas» (`SearchHere`, del paquete, con su prueba): antes de los resultados de tu
+    /// página, nunca entre ellos (ronda 7, A19; ronda 8, C10).
     private var nextAhead: Int? {
         guard let here = controller.location?.fraction else { return nil }
         let results = controller.searchResults
-        guard let first = results.first, first.fraction <= here else { return nil }
-        let page = controller.location?.page
-        return results.first { $0.fraction > here && (page == nil || $0.page == nil || $0.page != page) }?.id
+        return SearchHere.markBefore(pages: results.map(\.page), fractions: results.map(\.fraction),
+                                     here: here, page: controller.location?.page).map { results[$0].id }
     }
 
     private var searchIsEmpty: Bool {
         !controller.searchedQuery.isEmpty && controller.searchProgress == nil && controller.searchResults.isEmpty
     }
 
-    /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, como en Buscar (R2-D6-B):
-    /// en el libro iba arriba y en Buscar abajo (ronda 7, A18).
+    /// Sin pliegue (el Duo cerrado, un iPhone; también si se abre como hoja, que es su propia ventana),
+    /// el campo va abajo, al pulgar, como en Buscar (R2-D6-B): en el libro iba arriba y en Buscar abajo
+    /// (ronda 7, A18). Abierto de pie va en la mitad de arriba con el teclado abajo, y el campo arriba.
     private var fieldBelow: Bool { window.fold == nil }
 
     private var searchField: some View {

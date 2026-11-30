@@ -169,7 +169,7 @@ final class RondaCuatroDuoTests: XCTestCase {
             let text = source(file)
             for key in keys {
                 XCTAssertTrue(text.contains("@Kept private var \(key): Bool"), "\(file): «\(key)» se cierra al doblar")
-                XCTAssertTrue(text.contains(".sidePanel(isPresented: $\(key), keep:"), "\(file): lo escrito en «\(key)» se pierde al doblar")
+                XCTAssertTrue(text.contains(".sidePanel(isPresented: $\(key), keep:") || text.contains(".sidePanel(isPresented: $\(key), typing: true, keep:"), "\(file): lo escrito en «\(key)» se pierde al doblar")
             }
         }
         let settings = source("SettingsScreen.swift")

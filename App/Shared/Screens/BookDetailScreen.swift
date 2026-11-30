@@ -159,7 +159,7 @@ struct BookDetailScreen: View {
         }
         // En un pliego, en una página: la ficha sigue a la vista o, si la ficha es la página
         // derecha (lista | detalle), en esa misma.
-        .sidePanel(isPresented: $editing, keep: "ficha-editar-\(book.id)") {
+        .sidePanel(isPresented: $editing, typing: true, keep: "ficha-editar-\(book.id)") {
             if let record { MetadataEditorView(book: record) }
         }
         .sidePanel(isPresented: $choosingCover, keep: "ficha-portada-\(book.id)") {

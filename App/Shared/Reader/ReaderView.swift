@@ -30,10 +30,12 @@ struct ReaderView: View {
     @State private var slitting = false
     /// Lo que ocupan arriba la isla y la hora: los botones de arriba suben hacia ellas (`chromeTop`).
     @State private var safeTop: CGFloat = 0
-    /// Dónde empieza la página: lo más que ha ocupado arriba la hora en esta ventana. Al esconder los
-    /// controles se esconde la hora y, sin isla (el Duo abierto), la página subía y se volvía a paginar;
-    /// así se queda quieta (R2-D9-A, ronda 7, B3). Al cambiar la ventana (girar, doblar), vuelve a medirse.
+    /// Dónde empieza la página: lo más que ha ocupado arriba la hora en esta forma de ventana. Al esconder
+    /// los controles se esconde la hora y, sin isla (el Duo abierto), la página subía y se volvía a paginar;
+    /// así se queda quieta (R2-D9-A, ronda 7, B3). Cada forma recuerda el suyo: al girar o doblar con los
+    /// controles escondidos y volver, no se vuelve a paginar (ronda 8, C2).
     @State private var pageTop: CGFloat = 0
+    @State private var pageTops: [TopInset.Shape: CGFloat] = [:]
     /// La forma de la ventana (pliegue, baja, franja): de ella sale el pliego del libro.
     @Environment(\.windowLayout) private var window
     #if DEBUG
@@ -158,11 +160,14 @@ struct ReaderView: View {
     private var page: some View {
         ZStack {
             palette.background.ignoresSafeArea()
-                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: {
-                    safeTop = $0
-                    pageTop = max(pageTop, $0)
+                // El alto de arriba y la forma de la ventana en una sola medida: con dos, el orden no estaba
+                // garantizado y se quedaba con el alto de la forma anterior (ronda 8, C2).
+                .onGeometryChange(for: TopInset.self) { TopInset(shape: .init(width: $0.size.width, height: $0.size.height), top: $0.safeAreaInsets.top) } action: {
+                    safeTop = $0.top
+                    let tallest = max(pageTops[$0.shape] ?? $0.top, $0.top)
+                    pageTops[$0.shape] = tallest
+                    pageTop = tallest
                 }
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in pageTop = safeTop }
             // Tu página entra con un fundido corto cuando el libro ya se acomodó.
             // En continuo el texto corre hasta la orilla de arriba de la pantalla. A los lados llega
             // a la orilla de la ventana: el aire de cada lado lo pone el pliego (`pageBox`), igual a
@@ -187,7 +192,7 @@ struct ReaderView: View {
                     }
                 }
                 // La página y lo de encima empiezan en `pageTop`, no en la franja de la hora de ahora (B3).
-                .padding(.top, flow == .scrolled ? Theme.Size.collapsed : pageTop)
+                .padding(.top, flow == .scrolled ? Theme.Space.joined : pageTop)
                 .ignoresSafeArea(edges: [.top, .bottom, .horizontal])
                 .animation(Theme.Motion.standard, value: controller.guideBand == nil)
                 .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
@@ -233,10 +238,11 @@ struct ReaderView: View {
         .preferredColorScheme(palette.scheme)
         // Índice, buscar y marcas: en un pliego, en la página derecha con el libro a la vista; abierto
         // y de pie, en la mitad de abajo con el libro arriba (D4-B). Buscar no: ahí el teclado tapaba la
-        // mitad de abajo entera y no se veía ni un resultado (ronda 1); va en la hoja alta. En una ventana
+        // mitad de abajo entera y no se veía ni un resultado (ronda 1); va en la de arriba y el teclado
+        // abajo (`typing`, ronda 8, C3). En una ventana
         // baja sin pliegue (el Duo cerrado acostado), las tres junto al libro: Buscar iba en hoja completa
         // e Índice y Marcas en su página (ronda 6, A6).
-        .sidePanel(item: $tools, lowerHalf: tools != .search, beside: true) { part in
+        .sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search) { part in
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
         // Tras ir a un resultado: anterior y siguiente sin abrir otra vez la lista.
@@ -398,7 +404,7 @@ extension ReaderView {
     /// Notas, avisos y errores.
     fileprivate func alerts(_ content: some View) -> some View {
         content
-        .sidePanel(item: $controller.noteLinkTarget) { annotation in
+        .sidePanel(item: $controller.noteLinkTarget, typing: true) { annotation in
             NoteLinkSheet(annotation: annotation, bookTitle: catalogTitle) { saved in
                 controller.notice = "Quedó en «\(saved.title.isolated)»."
             }
@@ -1442,4 +1448,14 @@ private struct ReaderMarginPage: View {
         .padding(.top, Theme.Reader.pageMarginTop)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
+
+/// El alto que ocupa arriba el sistema y la forma de la ventana, medidos juntos (`pageTop`).
+private struct TopInset: Equatable {
+    struct Shape: Hashable {
+        var width: CGFloat
+        var height: CGFloat
+    }
+    var shape: Shape
+    var top: CGFloat
 }

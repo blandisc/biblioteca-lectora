@@ -414,7 +414,7 @@ struct CandidatesScreen: View {
         .sidePanel(item: $previewing) { candidate in
             CandidatePreview(bookID: bookID, candidate: candidate) { dismiss() }.duoBars()
         }
-        .sidePanel(isPresented: $searchingOther, keep: "candidatos-otros-\(bookID)") {
+        .sidePanel(isPresented: $searchingOther, typing: true, keep: "candidatos-otros-\(bookID)") {
             if let record = model.library.book(id: bookID) {
                 OtherSearchSheet(book: record) { title, author, isbn in
                     Task {
@@ -425,7 +425,7 @@ struct CandidatesScreen: View {
                 .duoBars()
             }
         }
-        .sidePanel(isPresented: $editing, keep: "candidatos-editar-\(bookID)") {
+        .sidePanel(isPresented: $editing, typing: true, keep: "candidatos-editar-\(bookID)") {
             if let record = model.library.book(id: bookID) { MetadataEditorView(book: record).duoBars() }
         }
     }

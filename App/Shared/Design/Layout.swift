@@ -561,14 +561,17 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     var spansWindow = false
     /// Con `spansWindow`: ocupa las dos páginas, sin nada atenuado (Ajustes como su propio pliego, D1-B).
     var wholeWindow = false
-    /// Abierto y de pie (el pliegue de lado a lado): en la mitad de abajo, al pulgar, con lo de arriba
-    /// a la vista (las herramientas del libro, D4-B: como hoja tapaban tres cuartos de la página). En una
-    /// ventana baja sin pliegue, en la mitad derecha junto al libro (`sideBySide`, ronda 5, A6).
+    /// Las herramientas del libro y «Aa»: en una ventana baja sin pliegue, en la mitad derecha junto al libro
+    /// (`sideBySide`, ronda 5, A6); con `-duo.half sheet`, de pie como hoja alta (D4-A). Abierto y de pie
+    /// todo panel va en una mitad, este también (D4-B).
     var lowerHalf = false
     /// En una ventana baja sin pliegue, en la mitad derecha junto a lo que lo abrió (`sideBySide`): ahí
     /// iOS abre toda hoja casi a todo lo alto y el resumen de la sesión quedaba con 40 % vacío (ronda 5,
     /// A15). Lo que va en la mitad de abajo (`lowerHalf`) también.
     var beside = false
+    /// Se escribe en él (un campo, un formulario): con el pliegue de lado a lado va en la mitad de arriba y
+    /// el teclado en la de abajo, como una laptop. En la de abajo el teclado lo tapaba entero (ronda 8, C3).
+    var typing = false
     /// El papel del panel cuando no es el de la app («Aa» en Noche o Negro): como hoja lo pone la hoja
     /// (`presentationBackground`); en una página, el panel.
     var paper: PanelPaper? = nil
@@ -595,22 +598,19 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         return ownDraft
     }
 
-    private var inPage: Bool {
+    /// Dónde se abre (`PanelPlacement`, del paquete, con su prueba): regla 9, nada sobre el pliegue.
+    private var placement: PanelPlacement {
         #if os(iOS)
-        // Las herramientas del libro, en una ventana baja sin pliegue: junto al libro, no como hoja (A6).
-        if lowerHalf || beside, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }
-        guard !Duo.toolsAsSheets, let fold = window.fold else { return false }
-        // Con el pliegue de lado a lado nada se abre como hoja sobre él (regla 9): lo que ocupa la ventana
-        // entera (Ajustes, su propio pliego) va lo que abres arriba y la lista abajo (R2-D3-C, ronda 7, B4),
-        // y toda hoja de la app («Editar datos», «Portada», «Por revisar») en la mitad de abajo, como las
-        // herramientas del libro (ronda 7, B8, B22). Las del libro (`beside`) deciden con `lowerHalf`:
-        // Buscar sigue en la hoja alta, por el teclado (B2).
-        if whole || !beside { return true }
-        return fold.axis == .vertical || (lowerHalf && !Duo.toolsTallSheet)
+        PanelPlacement.choose(fold: window.fold?.axis,
+                              sideBySide: window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil,
+                              lowerHalf: lowerHalf, beside: beside, typing: typing,
+                              toolsTallSheet: Duo.toolsTallSheet, toolsAsSheets: Duo.toolsAsSheets)
         #else
-        false
+        .sheet
         #endif
     }
+
+    private var inPage: Bool { placement != .sheet }
 
     private var lifts: Bool { (pushed || spansWindow) && host != nil }
 
@@ -656,7 +656,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             }
             .overlay {
                 if isPresented && inPage && !lifts {
-                    PanelPage(frame: frame, side: side, whole: false, closeLabel: closeLabel, paper: paper, close: close) {
+                    PanelPage(frame: frame, side: side, whole: false, upperHalf: placement == .upperHalf, closeLabel: closeLabel, paper: paper, close: close) {
                         // Un panel es su propia página: sin la franja de quien lo abrió (ronda 7, C6).
                         inside.environment(\.bridgeBelow, nil)
                     }
@@ -685,7 +685,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     private func lift() {
         guard let host else { return }
         lifted = true
-        host.show(PanelHost.Shown(frame: panelFrame, side: side, whole: whole, closeLabel: closeLabel,
+        host.show(PanelHost.Shown(frame: panelFrame, side: side, whole: whole, upperHalf: placement == .upperHalf, closeLabel: closeLabel,
                                   paper: paper, close: close, content: liftedContent))
     }
 
@@ -751,6 +751,7 @@ final class PanelHost {
         var frame: CGRect
         var side: WindowLayout.Side
         var whole: Bool
+        var upperHalf: Bool
         var closeLabel: String?
         var paper: PanelPaper?
         var close: () -> Void
@@ -821,6 +822,8 @@ private struct PanelPage<Panel: View>: View {
     let side: WindowLayout.Side
     /// Las dos páginas, sin nada atenuado (Ajustes como su propio pliego).
     let whole: Bool
+    /// De pie, en la mitad de arriba: el teclado ocupa la de abajo (`PanelPlacement.upperHalf`).
+    var upperHalf = false
     let closeLabel: String?
     var paper: PanelPaper? = nil
     let close: () -> Void
@@ -834,9 +837,17 @@ private struct PanelPage<Panel: View>: View {
             // Abierto y de pie: arriba lo que lo abrió, atenuado; el panel en la mitad de abajo.
             // El panel empieza donde acaba el pliegue: la mitad de arriba llega a la línea del pliegue y el
             // panel caía en medio del lomo, con «Volver al libro» sobre la arista (ronda 7, B1).
-            VStack(spacing: 0) {
-                shade.frame(height: halves.top.height + window.spineHalf)
-                sheet.environment(\.panelBelowClock, false)
+            if upperHalf {
+                // Lo que se escribe, arriba hasta el lomo; abajo, lo de atrás atenuado y luego el teclado.
+                VStack(spacing: 0) {
+                    sheet.frame(height: halves.top.height - window.spineHalf)
+                    shade
+                }
+            } else {
+                VStack(spacing: 0) {
+                    shade.frame(height: halves.top.height + window.spineHalf)
+                    sheet.environment(\.panelBelowClock, false)
+                }
             }
         } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage)
                     ?? window.sideBySide(of: frame, minPage: Theme.Window.minPage) {
@@ -895,7 +906,7 @@ private struct PanelHostLayer: View {
         GeometryReader { proxy in
             let origin = proxy.windowFrame.origin
             if let shown = host.shown {
-                PanelPage(frame: shown.frame, side: shown.side, whole: shown.whole, closeLabel: shown.closeLabel,
+                PanelPage(frame: shown.frame, side: shown.side, whole: shown.whole, upperHalf: shown.upperHalf, closeLabel: shown.closeLabel,
                           paper: shown.paper, close: shown.close) { shown.content }
                     .frame(width: shown.frame.width, height: shown.frame.height)
                     .offset(x: shown.frame.minX - origin.x, y: shown.frame.minY - origin.y)
@@ -926,13 +937,14 @@ private struct SidePanelItem<Item: Identifiable, Panel: View>: ViewModifier {
     let side: WindowLayout.Side
     var lowerHalf = false
     var beside = false
+    var typing = false
     var paper: PanelPaper? = nil
     @ViewBuilder let panel: (Item) -> Panel
     @State private var shown: Item?
 
     func body(content: Content) -> some View {
         content.modifier(SidePanelModifier(isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }),
-                                           side: side, closeLabel: nil, lowerHalf: lowerHalf, beside: beside, paper: paper) {
+                                           side: side, closeLabel: nil, lowerHalf: lowerHalf, beside: beside, typing: typing, paper: paper) {
             if let current = item ?? shown { panel(current) }
         })
         // Lo último que se enseñó, mientras el panel se va.
@@ -942,22 +954,23 @@ private struct SidePanelItem<Item: Identifiable, Panel: View>: ViewModifier {
 
 extension View {
     /// Una hoja que, con el Duo abierto y acostado, se abre en una página (ver `SidePanelModifier`).
-    /// `wholeWindow` (con `spansWindow`): las dos páginas. `lowerHalf`: abierto y de pie, en la mitad de abajo.
+    /// `wholeWindow` (con `spansWindow`): las dos páginas. `lowerHalf`: en una ventana baja, junto a quien lo
+    /// abre. `typing`: se escribe en él; abierto de pie, en la mitad de arriba con el teclado abajo.
     /// `paper`: el papel del panel cuando no es el de la app («Aa» en Noche). `keep`: dónde guarda su
     /// borrador en el pliego, para lo que se abre desde una pantalla que se rehace al doblar (la ficha).
     func sidePanel(isPresented: Binding<Bool>, side: WindowLayout.Side = .trailing, closeLabel: String? = nil,
                    spansWindow: Bool = false, wholeWindow: Bool = false, lowerHalf: Bool = false,
-                   paper: PanelPaper? = nil, keep: String? = nil,
+                   typing: Bool = false, paper: PanelPaper? = nil, keep: String? = nil,
                    @ViewBuilder content: @escaping () -> some View) -> some View {
         modifier(SidePanelModifier(isPresented: isPresented, side: side, closeLabel: closeLabel,
                                    spansWindow: spansWindow, wholeWindow: wholeWindow, lowerHalf: lowerHalf,
-                                   paper: paper, keep: keep, panel: content))
+                                   typing: typing, paper: paper, keep: keep, panel: content))
     }
 
     func sidePanel<Item: Identifiable>(item: Binding<Item?>, side: WindowLayout.Side = .trailing, lowerHalf: Bool = false,
-                                       beside: Bool = false, paper: PanelPaper? = nil,
+                                       beside: Bool = false, typing: Bool = false, paper: PanelPaper? = nil,
                                        @ViewBuilder content: @escaping (Item) -> some View) -> some View {
-        modifier(SidePanelItem(item: item, side: side, lowerHalf: lowerHalf, beside: beside, paper: paper, panel: content))
+        modifier(SidePanelItem(item: item, side: side, lowerHalf: lowerHalf, beside: beside, typing: typing, paper: paper, panel: content))
     }
 }
 

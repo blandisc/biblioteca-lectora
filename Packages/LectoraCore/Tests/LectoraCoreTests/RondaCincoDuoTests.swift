@@ -248,7 +248,8 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertNil(window(956, 669).sideBySide(of: CGRect(x: 0, y: 0, width: 956, height: 669), minPage: 280), "Con pliegue, su página")
         XCTAssertNil(window(500, 400).sideBySide(of: CGRect(x: 0, y: 0, width: 500, height: 400), minPage: 280), "Sin lugar para dos mitades, hoja")
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("if lowerHalf || beside, window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil { return true }"))
+        XCTAssertTrue(layout.contains("sideBySide: window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil,"),
+                      "Junto al libro en una ventana baja: `PanelPlacement` (su prueba, testOtherShapes)")
         XCTAssertTrue(source("RootView.swift").contains(".sidePanel(item: $sessions.justFinished, beside: true)"),
                       "El resumen de la sesión, junto a la Mesa: como hoja quedaba con 40 % vacío (A15)")
         XCTAssertTrue(layout.contains("?? window.sideBySide(of: frame, minPage: Theme.Window.minPage)"))
@@ -474,7 +475,7 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Abierto de pie, la bienvenida no deja un título solo arriba (B17)")
         XCTAssertTrue(DesignRulesTests.readerScript.contains("body > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter])"),
                       "Las dos páginas empiezan a la misma altura (B16)")
-        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: tools != .search, beside: true)"),
+        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search)"),
                       "Las tres herramientas del libro se abren igual junto al libro (A6)")
         XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains(".padding(.bottom, Theme.Space.l)"),
                       "Lo fijo al pie no queda pegado a las pestañas (A18)")
@@ -558,21 +559,24 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(spread.contains("if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
                       "Con el pliegue de lado a lado, siempre una por mitad (B6, B7, B9)")
         XCTAssertFalse(spread.contains("leadingHeight"), "La mitad no depende de que lo de arriba quepa")
-        XCTAssertTrue(layout.contains("if whole || !beside { return true }"),
-                      "Con pliegue, Ajustes es su propio pliego y las hojas van en una página o mitad, no sobre el pliegue (B4, B8)")
+        XCTAssertTrue(layout.contains("PanelPlacement.choose(fold: window.fold?.axis,"),
+                      "Dónde se abre un panel lo decide `PanelPlacement` (B4, B8; su prueba: PanelPlacementTests)")
         let reader = source("ReaderView.swift")
-        XCTAssertTrue(reader.contains("pageTop = max(pageTop, $0)") && reader.contains(".padding(.top, flow == .scrolled ? Theme.Size.collapsed : pageTop)"),
+        XCTAssertTrue(reader.contains("let tallest = max(pageTops[$0.shape] ?? $0.top, $0.top)")
+                      && reader.contains(".onGeometryChange(for: TopInset.self)")
+                      && reader.contains(".padding(.top, flow == .scrolled ? Theme.Space.joined : pageTop)"),
                       "Al mostrar u ocultar los controles la página no se mueve ni se vuelve a paginar (R2-D9-A, B3)")
     }
     /// Una pantalla que esconde el «atrás» del sistema lo hace antes de su receta: después le ganaba al de
     /// `FoldBack` y lo que llega solo a la página de lo que abres traía un «‹» que no lleva a nada (ronda 7, B16).
     func testBackHidingGoesBeforeTheRecipe() {
-        for file in DesignRulesTests.sources("App/Shared/Screens") {
-            guard let hide = file.text.range(of: ".navigationBarBackButtonHidden(") else { continue }
-            for recipe in [".pushedScreen(", ".formScreen()", ".screen("] {
-                if let place = file.text.range(of: recipe) {
-                    XCTAssertTrue(hide.lowerBound < place.lowerBound, "\(file.path): «atrás» escondido después de \(recipe)")
-                }
+        let recipes = [".pushedScreen(", ".formScreen()", ".screen("]
+        for file in DesignRulesTests.sources("App/Shared") where !file.path.hasSuffix("Design/Layout.swift") {
+            let lines = file.text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            for (index, line) in lines.enumerated() where line.hasPrefix(".navigationBarBackButtonHidden(") {
+                let next = lines[(index + 1)...].first { !$0.isEmpty && !$0.hasPrefix("//") } ?? ""
+                XCTAssertTrue(recipes.contains { next.hasPrefix($0) },
+                              "\(file.path):\(index + 1): el «atrás» se esconde justo antes de la receta")
             }
         }
     }
@@ -582,7 +586,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let tools = source("ReaderToolsSheet.swift")
         XCTAssertTrue(tools.contains("if part == .search && fieldBelow { BottomBar { searchField } }"), "A18")
         XCTAssertTrue(tools.contains("private var fieldBelow: Bool { window.fold == nil }"), "A18")
-        XCTAssertTrue(tools.contains("$0.page != page"), "A19")
+        XCTAssertTrue(tools.contains("SearchHere.markBefore("), "A19: su prueba en PanelPlacementTests")
     }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
