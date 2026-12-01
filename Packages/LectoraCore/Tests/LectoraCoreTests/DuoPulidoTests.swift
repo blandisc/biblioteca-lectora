@@ -147,6 +147,8 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(spread.contains("var halves: Bool? = nil"), "Por omisión, Spread sigue la regla")
         XCTAssertTrue(spread.contains("if halves ?? window.tabletop,"), "Dos mitades solo a medio abrir")
         XCTAssertFalse(spread.contains("halves: Bool = true"), "Ninguna entrada a Spread fuerza las dos mitades")
+        XCTAssertTrue(source("BookDetailScreen.swift").contains("if window.isShort || window.tabletop || typeSize.isAccessibilitySize {"),
+                      "A medio abrir, la ficha pone la portada chica junto al título, que cabe arriba del pliegue")
         for screen in ["MesaScreen.swift", "BookDetailScreen.swift", "DiaryScreen.swift", "WelcomeScreen.swift"] {
             XCTAssertFalse(source(screen).contains("halves: true"), "\(screen) no fuerza las dos mitades")
         }
