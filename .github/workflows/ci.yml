@@ -22,7 +22,7 @@ jobs:
 
   app:
     name: App (iPhone y Mac)
-    # La bisagra del Duo (ReservedRegion) es de iOS 27: hace falta la máquina con Xcode 27 (1 dic 2026).
+    # La máquina con el Xcode más nuevo que tiene GitHub (26.6 al 1 dic 2026; Xcode 27 aún no llega).
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7

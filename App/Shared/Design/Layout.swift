@@ -96,10 +96,16 @@ private struct WindowReader: ViewModifier {
                 let insets = proxy.safeAreaInsets
                 // La bisagra, plana o doblada, en puntos de la ventana (la vista empieza dentro de los
                 // márgenes seguros).
+                // `ReservedRegion` es del SDK de iOS 27: la máquina de GitHub todavía trae Xcode 26 y ahí
+                // solo se comprueba que compile; la app que llega al Duo sale de Xcode 27.
+                #if compiler(>=6.4)
                 let division = proxy.reservedRegions(kind: .division, options: .includeInactive,
                                                      layoutDirectionBehavior: .fixed).first.map {
                     WindowLayout.Division(frame: $0.frame.offsetBy(dx: insets.leading, dy: insets.top), isActive: $0.isActive)
                 }
+                #else
+                let division: WindowLayout.Division? = nil
+                #endif
                 return Measured(size: CGSize(width: proxy.size.width + insets.leading + insets.trailing,
                                              height: proxy.size.height + insets.top + insets.bottom),
                                 leading: insets.leading, trailing: insets.trailing, division: division)
