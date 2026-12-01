@@ -284,7 +284,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("Components.swift").contains(".toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)"),
                       "Una pantalla sin título no deja el hueco del título grande")
         XCTAssertFalse(source("Layout.swift").contains("headingInBar"))
-        XCTAssertTrue(source("SearchScreen.swift").contains("if !((window.isShort || typeSize.isAccessibilitySize) && fieldBelow) {"))
+        XCTAssertTrue(source("SearchScreen.swift").contains("if !((inner.isShort || typeSize.isAccessibilitySize) && fieldBelow) {"))
     }
 
     /// En continuo, el texto no corre detrás del pie: el papel sólido empieza antes del pie, que va
@@ -806,7 +806,10 @@ final class RondaCincoDuoTests: XCTestCase {
         let layout = flat(source("Layout.swift"))
         XCTAssertTrue(layout.contains(flat(".background(formPaper.ignoresSafeArea())\n        .environment(\\.foldTrail, trail)")), "B2")
         XCTAssertFalse(layout.contains(flat("paper: paper, close: close")), "B8: el panel en una página usa pagePaper")
-        XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat(".settingsPages(closing: { dismiss() })\n        }\n        // El lomo")), "B2")
+        // Ronda 12, C3: el papel hondo va sobre todo Ajustes, también afuera del panel de Calibre, así su marco lo hereda.
+        let settings = flat(source("SettingsScreen.swift"))
+        let calibre = settings.components(separatedBy: "$migratingCalibre){").dropFirst().first?.components(separatedBy: ".fileImporter").first ?? ""
+        XCTAssertTrue(calibre.contains(flat(".environment(\\.formPaper, Theme.sunken)")), "B2, C3")
     }
 
     /// Ronda 10, B5: abierto de pie, escribir en la nota de arriba no mueve el pliego.
@@ -842,6 +845,13 @@ final class RondaCincoDuoTests: XCTestCase {
                 for key in ["inFoldList", "inFoldDetail", "bridgeBelow", "foldListPlace"] {
                     XCTAssertFalse(body.contains("@Environment(\\.\(key))"), "\(file.path): \(key) leído afuera del pliego")
                 }
+                // En dos mitades cada pila tiene su ventana: su alto se lee adentro (`InsideFold { inner, … }`),
+                // nunca con la `window` de quien arma el pliego (ronda 11, C2; ronda 12, C7 y C8).
+                if !body.contains("halves: false") {
+                    for read in ["window.isShort", "window.usableHeight", "window.pane"] {
+                        XCTAssertFalse(body.contains(read), "\(file.path): \(read) leído afuera del pliego")
+                    }
+                }
             }
         }
     }
@@ -854,16 +864,20 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 10, A25: las acciones sobre la lista de Por revisar llevan su dibujo.
     func testReviewBulkActionsLookLikeActions() {
         let review = flat(source("ReviewScreen.swift"))
-        XCTAssertTrue(review.contains(flat("systemImage: \"wand.and.stars\")")))
+        XCTAssertTrue(review.contains(flat("systemImage: \"text.badge.checkmark\")")))
         XCTAssertTrue(review.contains(flat("systemImage: choosing ? \"checklist.unchecked\" : \"checklist\")")))
         // Toda la fila lleva dibujo (ronda 11, C15).
         let bulk = review.components(separatedBy: "privatevarbulkActions").dropFirst().first?.components(separatedBy: "@ViewBuilder").first ?? ""
         XCTAssertEqual(bulk.components(separatedBy: "TextAction(").count, bulk.components(separatedBy: "systemImage:").count)
         // Los dibujos de un estado del libro tienen un solo significado (ronda 11, C3).
-        for file in DesignRulesTests.sources("App/Shared") where !file.path.hasSuffix("Wording.swift") {
+        // Cualquier aparición, no solo `systemImage:` (también en un `? :` o en un `var symbol`): los estados
+        // viven en LectoraCore (Wording.swift), y en la app no se escriben (ronda 12, C2).
+        for file in DesignRulesTests.sources("App/Shared") {
             for symbol in ["\"checkmark.circle\"", "\"xmark.circle\"", "\"book.pages\"", "\"text.book.closed\""] {
-                XCTAssertFalse(file.text.contains("systemImage: \(symbol)") || file.text.contains("systemName: \(symbol)"), "\(file.path): \(symbol) es un estado del libro")
+                XCTAssertFalse(file.text.contains(symbol), "\(file.path): \(symbol) es un estado del libro")
             }
         }
+        // Ni el de otra acción: la varita es «Buscar datos» (ronda 12, C1).
+        XCTAssertFalse(review.contains("wand.and.stars"))
     }
 }

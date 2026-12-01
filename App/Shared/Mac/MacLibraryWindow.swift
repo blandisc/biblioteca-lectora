@@ -122,7 +122,7 @@ private struct MacBatchBar: View {
     var body: some View {
         HStack(spacing: Theme.Space.l) {
             if progress.finished {
-                Image(systemName: progress.stopped ? "stop.circle" : "checkmark.circle")
+                Image(systemName: progress.stopped ? "stop.circle" : "checkmark")
                     .foregroundStyle(Theme.secondaryInk)
                 Text(progress.stopped ? "Detenido · \(progress.summary)" : progress.summary)
                 Spacer()

@@ -127,16 +127,17 @@ struct ReviewScreen: View {
         AdaptiveStack(spacing: Theme.Space.l) {
             if !choosing, !safe.isEmpty {
                 TextAction(title: safe.count == 1 ? "Completar el muy probable" : "Completar los \(safe.count) muy probables",
-                           systemImage: "wand.and.stars") {
+                           systemImage: "text.badge.checkmark") {
                     confirming = .completeSafe(safe)
                 }
             }
             Spacer(minLength: 0)
             if choosing {
                 // Con su dibujo, como las otras de la fila (ronda 11, C15); ninguno es el de un estado del
-                // libro («Leído» es `checkmark.circle`, ronda 11, C3).
+                // libro («Leído» es `checkmark.circle`, ronda 11, C3) ni el de otra acción (la varita es buscar
+                // datos, ronda 12, C1). «Elegir todos» lleva la marca de la fila elegida (`ChoiceMark`, C6).
                 TextAction(title: chosen.count == pending.count ? "Quitar la elección" : "Elegir todos",
-                           systemImage: chosen.count == pending.count ? "square" : "checkmark.square") {
+                           systemImage: chosen.count == pending.count ? "circle.slash" : "largecircle.fill.circle") {
                     chosen = chosen.count == pending.count ? [] : Set(pending.compactMap(\.bookID))
                 }
             }

@@ -20,6 +20,7 @@ struct SearchScreen: View {
 
     /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, sobre las pestañas
     /// (R2-D6-B, 30 nov 2026); con el Duo abierto, bajo el título de su página.
+    /// Del teléfono entero, a propósito: sin pliego (cerrado), el campo va abajo (R2-D6-B).
     private var fieldBelow: Bool { window.fold == nil }
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -72,8 +73,11 @@ struct SearchScreen: View {
                     // pestaña elegida también; el título de más se comía el renglón de un resultado (ronda 5, A11).
                     // Con la letra más grande tampoco: el título, los conteos y el estante no dejaban ver
                     // ni un libro (ronda 9, A1).
-                    if !((window.isShort || typeSize.isAccessibilitySize) && fieldBelow) {
-                        ScreenHeading(title: SearchWording.title)
+                    // La ventana baja se lee adentro del pliego (`InsideFold`, ronda 12, C8).
+                    InsideFold { inner, _ in
+                        if !((inner.isShort || typeSize.isAccessibilitySize) && fieldBelow) {
+                            ScreenHeading(title: SearchWording.title)
+                        }
                     }
                     // Campo propio: el del sistema (`.searchable`) quedaba escondido con la barra de
                     // navegación y no había dónde escribir. Abierto, bajo el título; si no, abajo.

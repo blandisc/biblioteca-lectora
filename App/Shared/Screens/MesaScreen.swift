@@ -222,11 +222,11 @@ struct MesaScreen: View {
     /// ronda 6, B11). Se lee adentro del pliego (`InsideFold`): afuera siempre era `false` (ronda 10, B11).
     @ViewBuilder
     private var weekSection: some View {
-        InsideFold { _, diaryBeside in week(diaryBeside: diaryBeside) }
+        InsideFold { inner, diaryBeside in week(diaryBeside: diaryBeside, short: inner.isShort) }
     }
 
     @ViewBuilder
-    private func week(diaryBeside: Bool) -> some View {
+    private func week(diaryBeside: Bool, short: Bool) -> some View {
         if !sessions.sessions.isEmpty && diaryBeside {
             // Con tu Diario en la página derecha, la semana no se repite aquí; su «Diario ›» sí se queda,
             // para volver a él después de abrir un libro de la mesa (ronda 7, C2).
@@ -247,7 +247,7 @@ struct MesaScreen: View {
                     AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.l) {
                         // En una ventana baja, la cifra de la ventana baja, como `StatTrio` (ronda 11, C11).
                         Text(ReadingFormat.duration(week.period.readingSeconds))
-                            .font(window.isShort ? .bookTitleShort : .bookTitle)
+                            .font(short ? .bookTitleShort : .bookTitle)
                         DotLine(parts: [week.period.words.counted("palabra", "palabras", shown: ReadingFormat.words(week.period.words)),
                                         week.period.days().counted("día", "días")])
                             .font(.subheadline)

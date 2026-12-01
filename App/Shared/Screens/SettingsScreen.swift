@@ -86,8 +86,11 @@ struct SettingsScreen: View {
     var body: some View {
         pages
         .sidePanel(isPresented: $migratingCalibre) {
-            CalibreMigrationScreen().environmentObject(model).duoBars().environment(\.formPaper, Theme.sunken)
+            CalibreMigrationScreen().environmentObject(model).duoBars()
         }
+        // Todo Ajustes en su papel hondo: el lomo del pliego (ronda 11, B2) y el panel de Calibre, su marco
+        // y lo de adentro (ronda 12, C3).
+        .environment(\.formPaper, Theme.sunken)
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url): chosenFolder = url
@@ -128,7 +131,7 @@ extension SettingsScreen {
             tab("Apariencia", "circle.lefthalf.filled") { appearanceCard }.tag(0)
             tab("Lectura", "book") { readingCard }.tag(1)
             tab("Gabinete", "archivebox") { cabinetSection }.tag(2)
-            tab("Datos", "text.book.closed") { bookDataCard }.tag(3)
+            tab("Datos", "info.circle") { bookDataCard }.tag(3)
             tab("Conexiones", "point.3.connected.trianglepath.dotted") {
                 connectionsCard
                 Colophon(version: Self.version)
@@ -241,8 +244,6 @@ extension SettingsScreen {
             // derecha, sin «atrás», y Ajustes se quedaba sin salida (ronda 6, B6).
             .settingsPages(closing: { dismiss() })
         }
-        // El lomo y los paneles del pliego en el papel hondo de Ajustes, no en el claro (ronda 11, B2).
-        .environment(\.formPaper, Theme.sunken)
         #endif
     }
 

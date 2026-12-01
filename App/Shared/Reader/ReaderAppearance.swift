@@ -42,7 +42,7 @@ enum ReaderTurnStyle: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .matte: "book.pages"
+        case .matte: "rectangle.portrait"
         case .slide: "rectangle.portrait.on.rectangle.portrait"
         case .fade: "circle.lefthalf.filled"
         case .none: "bolt"
@@ -88,7 +88,7 @@ enum ReaderFlow: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .paged: "book.pages"
+        case .paged: "doc.plaintext"
         case .scrolled: "scroll"
         }
     }
