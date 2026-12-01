@@ -1424,6 +1424,9 @@ struct DuplicateMark: View {
         ViewThatFits(in: .horizontal) {
             Label(Duplicates.one, systemImage: Duplicates.symbol).lineLimit(1)
             Label(Duplicates.short, systemImage: Duplicates.symbol).lineLimit(1)
+            // Ni el corto cabe (la portada angosta del Duo abierto de pie): solo su marca, entera, nunca
+            // «¿Duplicad…» (ronda 10, B20). VoiceOver sigue diciendo «Posible duplicado».
+            Image(systemName: Duplicates.symbol)
         }
         .font(.caption)
         .foregroundStyle(Theme.secondaryInk)

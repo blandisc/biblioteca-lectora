@@ -806,4 +806,26 @@ final class RondaCincoDuoTests: XCTestCase {
     func testStackedPairIgnoresTheKeyboard() {
         XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(pair.isStacked ? .keyboard : [], edges: .bottom)"))
     }
+
+    /// Ronda 10, B20: la marca de duplicado nunca se corta; si ni el nombre corto cabe, va solo su ícono.
+    func testDuplicateMarkNeverTruncates() {
+        let mark = DesignRulesTests.piece("DuplicateMark")
+        let short = mark.range(of: "Label(Duplicates.short")
+        let icon = mark.range(of: "Image(systemName: Duplicates.symbol)")
+        XCTAssertNotNil(short); XCTAssertNotNil(icon)
+        if let short, let icon { XCTAssertLessThan(short.lowerBound, icon.lowerBound, "El ícono solo es lo último que prueba") }
+    }
+
+    /// Ronda 10, B11: quien arma un pliego (`FoldSplit`) no lee lo del pliego desde afuera: ahí siempre
+    /// valía lo de afuera y la Mesa repetía tu semana junto al Diario.
+    func testFoldBuildersDoNotReadFoldEnvironmentFromOutside() {
+        for file in DesignRulesTests.sources("App/Shared/Screens") {
+            for part in file.text.components(separatedBy: "\nstruct ").dropFirst() where part.contains("FoldSplit(") {
+                let body = part.components(separatedBy: "\n}\n").first ?? part
+                for key in ["inFoldList", "inFoldDetail", "bridgeBelow", "foldListPlace"] {
+                    XCTAssertFalse(body.contains("@Environment(\\.\(key))"), "\(file.path): \(key) leído afuera del pliego")
+                }
+            }
+        }
+    }
 }

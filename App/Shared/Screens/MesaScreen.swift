@@ -72,8 +72,8 @@ struct MesaScreen: View {
 
     /// Con el Duo abierto y acostado tu Diario va en la página derecha, con tu semana: aquí se repetía
     /// («No leíste esta semana» dos veces lado a lado) y «Diario ›» llevaba a lo que ya estaba abierto
-    /// (ronda 6, B11).
-    @Environment(\.inFoldList) private var diaryBeside
+    /// (ronda 6, B11). Se lee adentro del pliego (`FoldListReader`): leído aquí, afuera, siempre era
+    /// `false` y la semana se repetía (ronda 10, B11).
 
     /// Tu semana y lo que espera en la mesa, con su aire entre las dos solo si van las dos.
     private var beside: some View {
@@ -225,6 +225,11 @@ struct MesaScreen: View {
     /// «Esta semana»: tu tiempo, tus días y la entrada al diario.
     @ViewBuilder
     private var weekSection: some View {
+        FoldListReader { diaryBeside in week(diaryBeside: diaryBeside) }
+    }
+
+    @ViewBuilder
+    private func week(diaryBeside: Bool) -> some View {
         if !sessions.sessions.isEmpty && diaryBeside {
             // Con tu Diario en la página derecha, la semana no se repite aquí; su «Diario ›» sí se queda,
             // para volver a él después de abrir un libro de la mesa (ronda 7, C2).
@@ -261,4 +266,12 @@ struct MesaScreen: View {
             }
         }
     }
+}
+
+/// Lee si está en la lista de un pliego desde adentro de él: la pantalla que arma el pliego lo leía
+/// desde afuera (ronda 10, B11).
+private struct FoldListReader<Content: View>: View {
+    @Environment(\.inFoldList) private var inFoldList
+    @ViewBuilder let content: (Bool) -> Content
+    var body: some View { content(inFoldList) }
 }
