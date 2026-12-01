@@ -29,7 +29,9 @@ struct BookDetailScreen: View {
     /// también: la portada entera llenaba la pantalla y el autor quedaba cortado (ronda 6, A3).
     private func bookPart(withAction: Bool) -> some View {
         VStack(spacing: Theme.Space.l) {
-            if window.isShort || typeSize.isAccessibilitySize {
+            // A medio abrir sobre la mesa también: arriba del pliegue la portada grande no dejaba ver el
+            // título entero (1 dic 2026), como la Mesa (`compact`).
+            if window.isShort || window.tabletop || typeSize.isAccessibilitySize {
                 HStack(alignment: .top, spacing: Theme.Space.l) {
                     ShelfCover(book: live).frame(width: Theme.Size.coverHeroShort)
                     names(alignment: .leading)
@@ -56,8 +58,8 @@ struct BookDetailScreen: View {
             }
             // Título y autor enteros también en una ventana baja (ronda 3, A51).
             WholeWordsText(live.title)
-                .font(window.isShort ? .bookTitleShort : .bookTitle)
-                .lineLimit(window.isShort || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
+                .font(window.isShort || window.tabletop ? .bookTitleShort : .bookTitle)
+                .lineLimit(window.isShort || window.tabletop || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
             WholeWordsText(live.author)
                 .font(.body)
                 .foregroundStyle(Theme.secondaryInk)

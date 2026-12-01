@@ -349,7 +349,7 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// En una ventana baja, el título de la ficha tiene tope y «Empezar a leer» se ve (ronda 5, A3).
     func testShortDetailTitleHasACap() {
-        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)"))
+        XCTAssertTrue(source("BookDetailScreen.swift").contains(".lineLimit(window.isShort || window.tabletop || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)"))
     }
 
     /// El teclado no tapa los resultados de buscar en el libro (ronda 5, A4).
@@ -467,7 +467,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let detail = source("BookDetailScreen.swift")
         XCTAssertTrue(detail.contains("window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize)"),
                       "Con la letra más grande en una ventana baja, «Empezar a leer» fijo al pie (A1)")
-        XCTAssertTrue(detail.contains("if window.isShort || typeSize.isAccessibilitySize {"),
+        XCTAssertTrue(detail.contains("if window.isShort || window.tabletop || typeSize.isAccessibilitySize {"),
                       "Con la letra más grande, la portada chica junto al título (A3)")
     }
     /// A medio abrir sobre la mesa, lo de arriba sigue siendo ventana baja y sus botones bajan todos a la
@@ -501,8 +501,8 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(layout.contains("shade.frame(height: halves.top.height + window.spineHalf)"), "B1")
         let spread = layout.components(separatedBy: "struct Spread<").dropFirst().first?
             .components(separatedBy: "\nextension Spread").first ?? ""
-        XCTAssertTrue(spread.contains("if halves, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
-                      "Con el pliegue de lado a lado, siempre una por mitad (B6, B7, B9)")
+        XCTAssertTrue(spread.contains("if halves ?? window.tabletop, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
+                      "A medio abrir, una por mitad (B6, B7, B9); abierto de pie, un solo desplazamiento (M-2)")
         XCTAssertFalse(spread.contains("leadingHeight"), "La mitad no depende de que lo de arriba quepa")
         XCTAssertTrue(layout.contains("PanelPlacement.choose(fold: window.fold?.axis,"),
                       "Dónde se abre un panel lo decide `PanelPlacement` (B4, B8; su prueba: PanelPlacementTests)")
@@ -637,9 +637,9 @@ final class RondaCincoDuoTests: XCTestCase {
                       "A18, A19: un formulario en el margen de toda la app (y fuera de las franjas del sistema, D-10C)")
         XCTAssertTrue(flat(parts).contains(flat(".buttonStyle(.glassProminent)\n.tint(Theme.action)")),
                       "A20: lo que confirma, en la cápsula llena")
-        for name in ["BookDetailScreen.swift", "MesaScreen.swift"] {
-            XCTAssertTrue(flat(source(name)).contains(flat(".font(window.isShort ? .bookTitleShort : .bookTitle)")), "\(name): A13")
-        }
+        XCTAssertTrue(flat(source("MesaScreen.swift")).contains(flat(".font(window.isShort ? .bookTitleShort : .bookTitle)")), "MesaScreen.swift: A13")
+        // La ficha también a medio abrir sobre la mesa, donde va arriba del pliegue (1 dic 2026).
+        XCTAssertTrue(flat(source("BookDetailScreen.swift")).contains(flat(".font(window.isShort || window.tabletop ? .bookTitleShort : .bookTitle)")), "BookDetailScreen.swift: A13")
         XCTAssertTrue(flat(source("SessionSheet.swift")).contains(flat("if closePanel != nil { BottomBar { buttons } }")),
                       "A10: en su página, los botones del resumen al pie")
         XCTAssertTrue(source("WelcomeScreen.swift").contains("private var textWithTitle: Bool { window.fold?.axis == .horizontal || window.isShort }"),

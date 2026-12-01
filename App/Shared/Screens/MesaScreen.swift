@@ -23,7 +23,7 @@ struct MesaScreen: View {
                 if let book = model.currentBook {
                     // El libro que lees y, de acompañante, tu semana y la mesa: una bajo otra en un
                     // iPhone; lado a lado acostado; en el Duo abierto, cada una en su página.
-                    Spread(measured: false, gap: Theme.Space.deskGap, halves: window.tabletop) {
+                    Spread(measured: false, gap: Theme.Space.deskGap) {
                         DeskHeader()
                             .padding(.bottom, window.isShort ? Theme.Space.l : Theme.Space.xl)
                         reading(book)

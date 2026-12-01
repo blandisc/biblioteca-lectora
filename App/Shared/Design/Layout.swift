@@ -278,10 +278,11 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
     var measured = true
     /// El aire entre las dos partes cuando van una bajo otra: `Space.spreadGap`, o `Space.deskGap` en la Mesa.
     var gap: CGFloat = Theme.Space.spreadGap
-    /// Con el pliegue de lado a lado (el Duo abierto de pie), una parte en cada mitad. La Mesa no: ahí
-    /// eran dos pantallas pegadas, cada una con su desplazamiento, y la de arriba se cortaba en el pliegue
-    /// (decisión M-2, 1 dic 2026); va en un solo desplazamiento, como en el iPhone.
-    var halves = true
+    /// Una parte en cada mitad solo a medio abrir (arriba se ve, abajo se toca). Abierto de pie, un solo
+    /// desplazamiento, como en el iPhone: en dos mitades eran dos pantallas pegadas y lo de arriba se cortaba
+    /// en el pliegue, en la Mesa (decisión M-2) y en la ficha junto a la lista (título y autor tapados,
+    /// 1 dic 2026). `nil` sigue esa regla; `true` o `false` la fuerzan.
+    var halves: Bool? = nil
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var footer: Footer
@@ -306,7 +307,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
         // Con el pliegue de lado a lado, siempre una por mitad, aunque lo de arriba no quepa entero o la
         // letra sea la más grande: cada mitad se desplaza sola y nada cae en la arista (ronda 7, B6, B7, B9:
         // el mes del Diario y la Mesa con letra grande cruzaban el pliegue).
-        if halves, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
+        if halves ?? window.tabletop, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
             return .halves(top: halves.top.height)
         }
         if window.isShort, !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
@@ -366,7 +367,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
 }
 
 extension Spread where Footer == EmptyView {
-    init(measured: Bool = true, gap: CGFloat = Theme.Space.spreadGap, halves: Bool = true,
+    init(measured: Bool = true, gap: CGFloat = Theme.Space.spreadGap, halves: Bool? = nil,
          @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
         self.init(measured: measured, gap: gap, halves: halves, leading: leading, trailing: trailing, footer: { EmptyView() })
     }
