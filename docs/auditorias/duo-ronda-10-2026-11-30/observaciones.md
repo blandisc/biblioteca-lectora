@@ -87,3 +87,18 @@ C13 Baja · SearchScreen.swift + sistema-diseno.md · El catálogo no dice que c
 - C8: el «atrás» de una pantalla de toda la ventana vuelve arriba (abajo no se veía, B4), y bajo un panel nada de la franja se ofrece (`panelCovers`).
 - C12: las pruebas miran `formScreen` mismo, la cápsula de lo que confirma y cualquier `BottomBar` con un `PrimaryButton`.
 - C13: el catálogo lo dice.
+
+## Qué se hizo con A y B
+
+- A1, A2: capturadas con la versión de dos botones; la nota volvió a una sola salida (ver C1).
+- A3, B14: lo que confirma apagado lleva la letra en gris de texto, que se lee; la portada dice «Toca la que quieras usar».
+- A4: «Aa» como hoja trae su ✕ («Volver al libro»).
+- A6, A7: Ajustes con un solo margen (rótulos y ayuda a la orilla de la tarjeta) y el mismo papel hondo en Readwise, Reglas y Traer de Calibre (`formPaper`).
+- A21: las cifras de `StatTrio` van en `.bookTitleShort` en una ventana baja.
+- A25: «Completar los muy probables» y «Elegir varios» llevan su dibujo (`TextAction(systemImage:)`).
+- B1, B4: el «atrás» de una pantalla de toda la ventana vuelve arriba (el que bajaba aparecía en las herramientas del libro y no se veía en el Diario).
+- B3, B9: bajo un panel, ningún botón de la franja se ofrece (`panelCovers`).
+- B5: de pie, el pliego no se mueve con el teclado.
+- B11: la Mesa lee el pliego desde adentro y no repite tu semana; la regla y su prueba en `FoldSplit`.
+- B20: la marca de duplicado nunca se corta: si no cabe, solo su ícono.
+- Lo demás sigue en la ronda 11.

@@ -126,7 +126,8 @@ struct ReviewScreen: View {
     private var bulkActions: some View {
         AdaptiveStack(spacing: Theme.Space.l) {
             if !choosing, !safe.isEmpty {
-                TextAction(title: safe.count == 1 ? "Completar el muy probable" : "Completar los \(safe.count) muy probables") {
+                TextAction(title: safe.count == 1 ? "Completar el muy probable" : "Completar los \(safe.count) muy probables",
+                           systemImage: "checkmark.circle") {
                     confirming = .completeSafe(safe)
                 }
             }
@@ -138,7 +139,8 @@ struct ReviewScreen: View {
             }
             // «Salir sin elegir»: junto a «Elegir todos», «Dejar de elegir» se leía como quitar la elección
             // (ronda 7, A38).
-            TextAction(title: choosing ? "Salir sin elegir" : "Elegir varios") {
+            TextAction(title: choosing ? "Salir sin elegir" : "Elegir varios",
+                       systemImage: choosing ? "xmark.circle" : "checklist") {
                 withAnimation(Theme.Motion.standard) {
                     choosing.toggle()
                     chosen = []

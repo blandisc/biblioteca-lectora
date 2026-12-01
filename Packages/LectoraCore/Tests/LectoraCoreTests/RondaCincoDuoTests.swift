@@ -828,4 +828,16 @@ final class RondaCincoDuoTests: XCTestCase {
             }
         }
     }
+
+    /// Ronda 10, A21: en una ventana baja las cifras de una sesión van en la letra de la ventana baja.
+    func testStatTrioShrinksInShortWindows() {
+        XCTAssertTrue(DesignRulesTests.piece("StatTrio").contains(".font(window.isShort ? .bookTitleShort : .bookTitle)"))
+    }
+
+    /// Ronda 10, A25: las acciones sobre la lista de Por revisar llevan su dibujo.
+    func testReviewBulkActionsLookLikeActions() {
+        let review = flat(source("ReviewScreen.swift"))
+        XCTAssertTrue(review.contains(flat("systemImage: \"checkmark.circle\")")))
+        XCTAssertTrue(review.contains(flat("systemImage: choosing ? \"xmark.circle\" : \"checklist\")")))
+    }
 }

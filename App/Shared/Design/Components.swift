@@ -1098,12 +1098,17 @@ struct RoundIconButton: View {
 /// acciones no van en verde (SD-1). Responde en 44 aunque se dibuje chica.
 struct TextAction: View {
     let title: String
+    /// Su dibujo, cuando la acción va sola sobre una lista y sin él se leía como un rótulo
+    /// («Elegir varios», «Completar los muy probables»; ronda 10, A25).
+    var systemImage: String? = nil
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Group {
+                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+            }
                 .font(.subheadlineMedium)
                 .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
                 .frame(minHeight: Theme.Size.tapTarget)
@@ -3814,6 +3819,7 @@ struct StatTrio: View {
 
     let items: [Item]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.windowLayout) private var window
 
     var body: some View {
         // Con la letra más grande, una cifra bajo otra: en un tercio de pantalla «6,5 mil» se
@@ -3824,8 +3830,10 @@ struct StatTrio: View {
         AdaptiveStack(rowAlignment: .top, spacing: stacked ? Theme.Space.l : Theme.Space.s) {
             ForEach(items) { item in
                 VStack(alignment: stacked ? .leading : .center, spacing: Theme.Space.xs) {
+                    // En una ventana baja, la cifra de la ventana baja: en la columna del Duo cerrado
+                    // acostado «6,5 mil», «13 min» y «231» casi se tocaban (ronda 10, A21).
                     Text(item.value)
-                        .font(.bookTitle)
+                        .font(window.isShort ? .bookTitleShort : .bookTitle)
                         .monospacedDigit()
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
