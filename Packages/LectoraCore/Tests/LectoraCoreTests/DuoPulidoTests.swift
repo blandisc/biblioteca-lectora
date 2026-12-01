@@ -168,4 +168,15 @@ final class DuoPulidoTests: XCTestCase {
             .appendingPathComponent("../../Sources/LectoraCore/Layout/WindowLayout.swift").standardized, encoding: .utf8)
         XCTAssertFalse(core?.contains("foldMinSide") ?? true, "WindowLayout no deduce el pliegue del tamaño")
     }
+
+    /// Pieza de Apple (1 dic 2026): con la barra apretada (Duo cerrado, nombre largo), iOS manda al «…»
+    /// lo que sobra; la acción de la pantalla («Editar», «Guardar la nota») se queda a la vista.
+    func testScreenActionStaysInBar() {
+        let components = flat(source("Components.swift"))
+        let action = components.components(separatedBy: "structScreenAction").dropFirst().first?
+            .components(separatedBy: "extensionToolbarContent").first ?? ""
+        XCTAssertEqual(action.components(separatedBy: ".staysInBar()").count - 1, 2,
+                       "La acción de la pantalla se queda en la barra en el iPhone y en la Mac")
+        XCTAssertTrue(components.contains("visibilityPriority(.high)"), "Se queda con la prioridad de Apple")
+    }
 }

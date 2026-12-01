@@ -2170,9 +2170,28 @@ struct ScreenAction<Label: View>: ToolbarContent {
         if !(below && covered) {
             ToolbarItem(placement: below ? .bottomBar
                         : window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
+                .staysInBar()
         }
         #else
-        ToolbarItem(placement: .primaryAction) { label }
+        ToolbarItem(placement: .primaryAction) { label }.staysInBar()
+        #endif
+    }
+}
+
+extension ToolbarContent {
+    /// Lo que no se va al «…» cuando la barra no alcanza (iOS 27, la prioridad de Apple): la acción de
+    /// la pantalla se queda a la vista aunque el nombre largo o el Duo cerrado le quiten lugar.
+    @ToolbarContentBuilder
+    func staysInBar() -> some ToolbarContent {
+        // `visibilityPriority` es del SDK 27: la máquina de GitHub aún trae Xcode 26 y ahí solo compila.
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 26.1, *) {
+            visibilityPriority(.high)
+        } else {
+            self
+        }
+        #else
+        self
         #endif
     }
 }
