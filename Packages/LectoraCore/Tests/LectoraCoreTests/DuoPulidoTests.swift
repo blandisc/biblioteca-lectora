@@ -179,4 +179,12 @@ final class DuoPulidoTests: XCTestCase {
                        "La acción de la pantalla se queda en la barra en el iPhone y en la Mac")
         XCTAssertTrue(components.contains("visibilityPriority(.high)"), "Se queda con la prioridad de Apple")
     }
+
+    /// Pieza de Apple (1 dic 2026): «En la mesa» se acomoda manteniendo apretada una portada y
+    /// arrastrándola (`reorderable()` de iOS 27); el orden lo guarda `DeskOrder`.
+    func testDeskCanBeArrangedByDragging() {
+        let mesa = flat(source("MesaScreen.swift"))
+        XCTAssertTrue(mesa.contains(".reorderableItems()"), "Las portadas de la Mesa se arrastran")
+        XCTAssertTrue(mesa.contains("model.moveOnDesk("), "Al soltar, la Mesa guarda tu orden")
+    }
 }

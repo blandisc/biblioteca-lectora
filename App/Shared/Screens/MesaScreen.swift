@@ -78,12 +78,15 @@ struct MesaScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader("En la mesa")
                         .padding(.bottom, Theme.Space.l)
+                    // Mantén apretada una portada y arrástrala para acomodar la Mesa a tu gusto.
                     CoverGrid {
                         ForEach(model.desk.prefix(Theme.Size.gridColumns)) { item in
                             NavigationLink(value: item) { CoverCell(book: item, caption: item.caption) }
                                 .buttonStyle(PressableStyle())
                         }
+                        .reorderableItems()
                     }
+                    .reorderingItems(of: ShelfBook.self) { ids, target in model.moveOnDesk(ids, before: target) }
                 }
             }
         }

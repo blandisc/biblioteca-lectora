@@ -123,10 +123,21 @@ final class AppModel: ObservableObject {
         shelf.filter { $0.lastReadAt != nil }.max { $0.lastReadAt! < $1.lastReadAt! } ?? recent.first
     }
 
-    /// Lo siguiente en la pila: los más recientes, sin el actual.
+    /// Lo siguiente en la pila: los más recientes, sin el actual, en el orden que les diste
+    /// arrastrando (`DeskOrder`: lo nuevo va primero).
     var desk: [ShelfBook] {
         let current = currentBook?.id
-        return Array(recent.filter { $0.id != current }.prefix(Theme.Lists.desk))
+        return DeskOrder.arrange(Array(recent.filter { $0.id != current }.prefix(Theme.Lists.desk)), id: \.id, order: deskOrder)
+    }
+
+    /// Cómo acomodaste «En la mesa», en este dispositivo.
+    @Published private(set) var deskOrder = UserDefaults.standard.stringArray(forKey: DeskKeys.order) ?? [] {
+        didSet { UserDefaults.standard.set(deskOrder, forKey: DeskKeys.order) }
+    }
+
+    /// Soltaste libros de la Mesa antes de otro (o al final, con `nil`).
+    func moveOnDesk(_ ids: [String], before target: String?) {
+        deskOrder = DeskOrder.move(desk.map(\.id), moving: ids, before: target)
     }
 
     func book(for shelfBook: ShelfBook) -> Book? {
@@ -309,4 +320,9 @@ final class AppModel: ObservableObject {
             try? annotations.save(Annotation(bookID: book.id, cfi: nil, quote: quote, color: "pencil", note: note))
         }
     }
+}
+
+enum DeskKeys {
+    /// El orden de «En la mesa» que dejaste arrastrando.
+    static let order = "mesa.orden"
 }

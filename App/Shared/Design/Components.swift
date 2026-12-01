@@ -1415,6 +1415,49 @@ struct DuplicateMark: View {
 }
 
 /// Cuadrícula de portadas con el espaciado del sistema.
+// MARK: - Arrastrar para ordenar (iOS 27)
+
+// `reorderable()` y `reorderContainer(for:)` son de Apple (SDK 27): mantén apretado y arrastra para
+// cambiar el orden, en cualquier cuadrícula. La máquina de GitHub aún trae Xcode 26 y ahí solo compila;
+// la Mac con macOS 26 todavía no lo tiene y se queda en el orden de siempre.
+
+extension ForEach where Data.Element: Identifiable, Content: View {
+    /// Cada elemento se puede arrastrar a otro lugar del contenedor (`reorderingItems`).
+    @ViewBuilder
+    func reorderableItems() -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            reorderable()
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+extension View {
+    /// El contenedor que acomoda lo que arrastras: te dice qué soltaste y antes de cuál (`nil`, al final).
+    @ViewBuilder
+    func reorderingItems<Item: Identifiable>(of type: Item.Type, move: @escaping ([Item.ID], Item.ID?) -> Void) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            reorderContainer(for: type) { difference in
+                switch difference.destination.position {
+                case .before(let id): move(difference.sources, id)
+                case .end: move(difference.sources, nil)
+                }
+            }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
 struct CoverGrid<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
