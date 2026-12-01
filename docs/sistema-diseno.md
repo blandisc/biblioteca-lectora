@@ -684,6 +684,7 @@ su fecha. Lo que se entrega se reporta como dice [entrega.md](entrega.md).
 | fuente del lector | Lector › «Aa» | La muestra de cada fuente es la fuente que vas a leer, al tamaño que elegiste |
 | portadas generadas | `CoverStyle.generated` | Las doce cubiertas de los libros sin portada son colores de libro, no acentos: una de ellas es verde a propósito |
 | paleta del lector | `ReaderPalette` | Los fondos del lector son sus propios tokens: el texto viaja como color CSS a la página |
+| nombre fijo para Siri | `GabineteIntents` | Siri y Atajos leen los nombres de un atajo al compilar: tienen que ir escritos tal cual, no pueden salir de `ReadingState` |
 
 ### Lectura guiada (26 nov 2026: LG-B, AV-1, HE-A y HE-B, EN-1)
 

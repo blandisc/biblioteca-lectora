@@ -845,6 +845,8 @@ enum Theme {
     // MARK: Movimiento
 
     enum Motion {
+        /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
+        static let spotlightSettle: Duration = .seconds(2)
         static let standard = Animation.snappy(duration: 0.25)
         static let press = Animation.easeOut(duration: 0.15)
         /// Elegir una opción: un resorte corto, con un rebote apenas visible.

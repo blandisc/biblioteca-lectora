@@ -30,7 +30,11 @@ final class AppModel: ObservableObject {
     @Published var welcomeRequested = false
     /// Libro que suena en el mini reproductor. Por ahora solo la interfaz: el audio llega con el modo audiolibro.
     @Published var listening: ShelfBook?
+    /// Una nota que pidieron abrir Siri o Spotlight (su archivo): la raíz va al Cuaderno y la abre.
+    @Published var requestedNote: String?
     private var observations: [AnyCancellable] = []
+    /// Spotlight se pone al día una vez por racha de cambios, no en cada uno.
+    private var indexing: Task<Void, Never>?
 
     init(library: LibraryStore? = nil, annotations: AnnotationStore? = nil, notes: NotesStore? = nil) {
         self.library = library ?? .shared
@@ -40,7 +44,10 @@ final class AppModel: ObservableObject {
             // La estantería se recalcula una vez por cambio de la biblioteca, no en cada vista.
             self.library.objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() },
             self.annotations.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
-            self.notes.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            self.notes.objectWillChange.sink { [weak self] _ in
+                self?.objectWillChange.send()
+                self?.scheduleSpotlight()
+            },
             // Otro Gabinete (Ajustes › Gabinete): sus notas van con él.
             self.library.$root.dropFirst().sink { [weak self] root in
                 self?.notes.use(cabinet: root.deletingLastPathComponent())
@@ -49,6 +56,9 @@ final class AppModel: ObservableObject {
         ]
         // Los subrayados de un libro que se juntó en otro (también en otro dispositivo) lo siguen.
         self.annotations.mergedIDs = { [weak library = self.library] id in library?.booksMerged(into: id) ?? [] }
+        #if os(iOS)
+        SpotlightIndex.register(self)
+        #endif
         rebuildShelf()
         if Features.audiobook, LaunchOptions.listening { listening = currentBook }
     }
@@ -80,6 +90,25 @@ final class AppModel: ObservableObject {
         }
         shelfByID = Dictionary(uniqueKeysWithValues: shelf.map { ($0.id, $0) })
         recent = LibrarySort.recent.sorted(shelf)
+        scheduleSpotlight()
+    }
+
+    /// Tus libros y notas en la búsqueda del iPhone (Spotlight), al día con lo que hay.
+    private func scheduleSpotlight() {
+        #if os(iOS)
+        indexing?.cancel()
+        indexing = Task { [weak self] in
+            try? await Task.sleep(for: Theme.Motion.spotlightSettle)
+            guard !Task.isCancelled, let self else { return }
+            SpotlightIndex.update(books: shelf, notes: notes.notes)
+        }
+        #endif
+    }
+
+    /// Abre una nota en el Cuaderno (Siri, Spotlight).
+    func requestNote(_ fileName: String) {
+        openBook = nil
+        requestedNote = fileName
     }
 
     func shelfBook(id: String) -> ShelfBook? { shelfByID[id] }
@@ -218,6 +247,9 @@ final class AppModel: ObservableObject {
         seedSampleSessions()
         // Un estante guardado de muestra, para la pantalla del estante (`-screenshot.screen shelf`).
         if library.shelves.isEmpty { library.saveShelf(SavedShelf(name: "Cortázar", query: "Cortázar")) }
+        #if os(iOS)
+        SpotlightIndex.register(self)
+        #endif
         rebuildShelf()
         if Features.audiobook, LaunchOptions.listening { listening = currentBook }
     }

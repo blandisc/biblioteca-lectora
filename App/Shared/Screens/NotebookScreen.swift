@@ -77,6 +77,8 @@ struct NotebookScreen: View {
                 NoteLinkSheet(annotation: highlight, bookTitle: shelfBook(highlight.bookID)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled)
             }
             .onAppear(perform: openForScreenshots)
+            .onAppear { openRequested(model.requestedNote) }
+            .onChange(of: model.requestedNote) { _, note in openRequested(note) }
         } placeholder: {
             FoldPlaceholder(title: "Elige una nota") { "Toca una nota o un subrayado \($0) y aquí lo lees o lo escribes, con tu lista a la vista." }
         }
@@ -113,6 +115,14 @@ struct NotebookScreen: View {
                 }
             }
         }
+    }
+
+    /// La nota que pidieron Siri o Spotlight: sola en la pila, como si la tocaras en la lista.
+    private func openRequested(_ fileName: String?) {
+        guard let fileName, model.notes.note(fileName: fileName) != nil else { return }
+        part = .notes
+        path = NavigationPath([NoteRef(fileName: fileName)])
+        model.requestedNote = nil
     }
 
     /// Capturas automáticas: `-screenshot.screen note` abre la primera nota (`noteEdit`, ya escribiendo).
