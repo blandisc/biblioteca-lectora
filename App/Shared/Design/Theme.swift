@@ -414,9 +414,11 @@ enum Theme {
                                       heightShare: Window.coverHeightShare, aspect: coverAspect)
             #endif
         }
-        /// Renglones del pie de una portada (título y autor); con la letra más grande, tres.
-        static let coverCaptionLines = 2
-        static let coverCaptionLinesLarge = 3
+        /// Renglones del nombre bajo una portada: tres, para que un título de cuatro o cinco palabras
+        /// («Don Quijote de la Mancha») no termine en «…» con el Duo cerrado (1 dic 2026); con la letra
+        /// más grande, cuatro. Los mosaicos de una fila igual miden lo mismo: la cuadrícula toma el más alto.
+        static let coverCaptionLines = 3
+        static let coverCaptionLinesLarge = 4
         /// Columnas de las letras en «Aa» (una sola con la letra más grande).
         static let fontColumns = 2
         static let hairline: CGFloat = 0.5

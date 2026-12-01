@@ -382,7 +382,7 @@ private struct BookFacts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            if let summary = book.summary.map(Self.plainText), !summary.isEmpty {
+            if let summary = book.summary.map(MetadataCleaner.readableSummary), !summary.isEmpty {
                 Text(summary)
                     .font(.prose)
                     .lineSpacing(Theme.Space.xs)
@@ -396,12 +396,4 @@ private struct BookFacts: View {
         }
     }
 
-    /// Las sinopsis de Calibre y de los EPUB suelen traer HTML.
-    static func plainText(_ html: String) -> String {
-        html.replacingOccurrences(of: "<br\\s*/?>|</p>", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 }

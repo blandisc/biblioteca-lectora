@@ -556,7 +556,7 @@ struct CandidatePreview: View {
                     }
 
                     if let summary = candidate.summary {
-                        QuoteBlock(label: "Sinopsis", text: summary)
+                        QuoteBlock(label: "Sinopsis", text: MetadataCleaner.readableSummary(summary))
                             .padding(.top, Theme.Space.xl)
                     } else if candidate.workKey != nil {
                         LoadingLine(text: "Buscando la sinopsis…").padding(.top, Theme.Space.xl)
