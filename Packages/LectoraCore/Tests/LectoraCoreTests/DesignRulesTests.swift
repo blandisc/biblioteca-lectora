@@ -1084,7 +1084,10 @@ final class DesignRulesTests: XCTestCase {
         //     Con `NavigationSplitView`, iOS decidía el ancho de la lista: la topaba en un tercio (ronda 1)
         //     o la encogía a 190 pt (ronda 3) y la ficha cruzaba el pliegue. Son dos pilas lado a lado, la
         //     lista del ancho hasta el pliegue, y la lista es la misma pila al doblar (no se rehace).
-        if layout.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: paired ? listPath : $path)")
+        //     D-9B (1 dic 2026): la Biblioteca pasó a la pieza de Apple (`NativeSplit`, que sí mide la lista);
+        //     la regla sigue para `FoldSplit`.
+        let foldSplit = layout.components(separatedBy: "struct FoldSplit").dropFirst().first?.components(separatedBy: "\nstruct ").first ?? ""
+        if foldSplit.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: paired ? listPath : $path)")
             || !layout.contains("window.pair(in: frame") || !layout.contains("FoldPairLayout(pair:") {
             duo.append("FoldSplit: la lista no llega al pliegue o se rehace al doblar")
         }

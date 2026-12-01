@@ -90,4 +90,20 @@ final class DuoPulidoTests: XCTestCase {
             }
         }
     }
+
+    /// D-9B: la Biblioteca usa la lista | detalle de Apple (`NavigationSplitView`), no nuestras dos pilas. La
+    /// lista llega a su página (al pliegue), sin el botón de esconderla, y en una columna (un iPhone, el Duo
+    /// cerrado) es la pila de siempre: al volver de un libro se ve la lista, nunca el aviso «Elige un libro».
+    func testLibraryUsesAppleSplit() {
+        let library = source("LibraryScreen.swift")
+        XCTAssertTrue(library.contains("NativeSplit("), "La Biblioteca va con la pieza de Apple")
+        XCTAssertFalse(library.contains("FoldSplit("), "La Biblioteca volvió a nuestras dos pilas")
+        let layout = source("Layout.swift")
+        let split = layout.components(separatedBy: "struct NativeSplit").dropFirst().first?
+            .components(separatedBy: "\nstruct ").first ?? ""
+        XCTAssertTrue(split.contains("NavigationSplitView("))
+        XCTAssertTrue(split.contains(".navigationSplitViewColumnWidth(Self.listWidth(window))"), "La lista mide su página")
+        XCTAssertTrue(split.contains(".toolbar(removing: .sidebarToggle)"), "Sin el botón de esconder la lista")
+        XCTAssertTrue(split.contains("if split {"), "En una columna, la pila de siempre")
+    }
 }

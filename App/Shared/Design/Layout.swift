@@ -1561,6 +1561,149 @@ struct FoldPairLayout: Layout {
     }
 }
 
+// MARK: - NativeSplit: lista | detalle con la pieza de Apple (D-9B)
+
+/// La raíz de una pestaña con la lista | detalle de Apple (`NavigationSplitView`), en lugar de nuestras
+/// dos pilas (`FoldSplit`). D-9B (1 dic 2026): dejamos de mantener nuestra pieza y usamos la de iOS,
+/// pantalla por pantalla, empezando por la Biblioteca. iOS decide cuándo van dos columnas (la ventana
+/// ancha, el Duo abierto) y cuándo una pila (un iPhone, el Duo cerrado): no la armamos con el pliegue.
+/// Lo que sí le decimos:
+/// - la lista mide su página: hasta el pliegue si lo hay, la mitad si no (`listWidth`); con el ancho
+///   que iOS escogía, la lista medía 190 pt y la ficha cruzaba el pliegue (ronda 3 del Duo);
+/// - las dos columnas siempre a la vista: sin el botón de esconder la lista, como un pliego abierto;
+/// - en una columna (un iPhone, el Duo cerrado), la pila de siempre: la lista y lo abierto encima,
+///   como antes; la pieza de Apple plegada dejaba el aviso de la derecha al volver de un libro;
+/// - lo de cortesía (`opens:`, la ficha del libro que lees) y el aviso cuando cambia la lista
+///   (`listing:`), igual que en `FoldSplit`.
+/// Las barras son las de iOS: la de la lista vacía (así su título va a la altura del de la derecha) y en
+/// la derecha el «atrás» de `FoldBack` desde la segunda pantalla.
+struct NativeSplit<Root: View, Placeholder: View>: View {
+    @Binding var path: NavigationPath
+    /// Lo que abre la derecha al llegar a dos columnas, para que no se quede vacía (D2-B).
+    var opens: ((inout NavigationPath) -> Void)? = nil
+    /// Lo que la lista enseña (el filtro): si cambia, la derecha vuelve a su aviso (B21).
+    var listing: AnyHashable? = nil
+    @ViewBuilder var root: Root
+    @ViewBuilder var placeholder: Placeholder
+    @Environment(\.windowLayout) private var window
+    @Environment(\.formPaper) private var formPaper
+    @Environment(\.scrollMemory) private var inherited
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+    @State private var keep = FoldKeep()
+    @State private var trail = FoldTrail()
+    @State private var scroll = ScrollMemory()
+    @State private var wasSplit: Bool?
+
+    /// Si iOS la pone en dos columnas: con la ventana ancha (`regular`). Lo mismo pregunta la pantalla
+    /// que la arma para saber si su lista termina junto al pliegue.
+    static func isSplit(_ sizeClass: UserInterfaceSizeClass?) -> Bool { sizeClass == .regular }
+
+    /// La lista termina en el pliegue (abierto y acostado): lo que va a su orilla deja la mitad del lomo.
+    /// Con un pliegue de arriba abajo la ventana siempre es ancha, así que iOS ya puso dos columnas: la
+    /// forma de la ventana basta y la pantalla no pregunta el aparato.
+    static func listBesideFold(_ window: WindowLayout) -> Bool { window.verticalFold != nil }
+
+    /// El ancho de la lista: su página, hasta el pliegue; sin pliegue de arriba abajo, la mitad.
+    static func listWidth(_ window: WindowLayout) -> CGFloat {
+        window.verticalFold?.position ?? window.size.width / 2
+    }
+
+    /// La pila de la lista: siempre vacía; lo que se toca en ella reemplaza lo de la derecha.
+    private var listPath: Binding<NavigationPath> {
+        Binding(get: { NavigationPath() }, set: { if !$0.isEmpty { path = $0 } })
+    }
+
+    private var split: Bool {
+        #if os(iOS)
+        Self.isSplit(sizeClass)
+        #else
+        false
+        #endif
+    }
+
+    var body: some View {
+        content
+            .background(formPaper.ignoresSafeArea())
+            .environment(\.foldTrail, trail)
+            .environment(\.foldKeep, keep)
+            .environment(\.scrollMemory, inherited ?? scroll)
+            .onChange(of: split, initial: true) { _, isSplit in arrive(split: isSplit) }
+            .onChange(of: path) { _, now in
+                keep.courtesy.changed(to: now)
+                if now.isEmpty { keep.reset() }
+            }
+            .onChange(of: listing) { _, _ in if split, !path.isEmpty { path = NavigationPath() } }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        #if os(iOS)
+        if split {
+            columns
+        } else {
+            // En una columna (un iPhone, el Duo cerrado), la pila de siempre: la lista y lo abierto encima.
+            // Con la pieza de Apple plegada, volver de un libro dejaba el aviso «Elige un libro» en lugar
+            // de la lista (Duo cerrado, D-9B).
+            NavigationStack(path: $path) { root }
+                .environment(\.foldDepth, path.count)
+        }
+        #else
+        NavigationStack(path: $path) { root }
+            .environment(\.foldDepth, path.count)
+        #endif
+    }
+
+    #if os(iOS)
+    private var columns: some View {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            // La lista en su pila, que nunca crece: lo que se toca en ella va a la pila de la derecha (`path`).
+            // Sin ella iOS ponía lo tocado en la derecha por fuera de `path`, y lo que se abría desde ahí
+            // («Por revisar» › un libro) no hacía nada.
+            NavigationStack(path: listPath) {
+                root
+                    // Los títulos de las dos columnas a la misma altura: la lista lleva su barra (vacía).
+                    .environment(\.inFoldList, true)
+            }
+            // Sin el botón de esconder la lista: abierto, las dos páginas siempre a la vista.
+            .toolbar(removing: .sidebarToggle)
+            // Fijo en su página: con un ancho «ideal» iOS la dejaba en 320 pt, lejos del pliegue.
+            .navigationSplitViewColumnWidth(Self.listWidth(window))
+        } detail: {
+            NavigationStack(path: $path) { placeholder.screen() }
+                // La derecha acepta medir una página: si no, iOS no cabía las dos lado a lado y ponía la
+                // lista encima de la ficha, atenuándola.
+                .navigationSplitViewColumnWidth(min: Theme.Window.minPage, ideal: window.size.width - Self.listWidth(window))
+        }
+        // Las dos columnas lado a lado; con el estilo automático, la lista tapaba la derecha y la atenuaba.
+        .navigationSplitViewStyle(.balanced)
+        // En las dos columnas: iOS arma lo que se abre con lo que declara la lista (`.screen()`), y ahí
+        // también tiene que saber que va en la derecha (la ficha traía el «atrás» de iOS hacia el aviso).
+        .environment(\.inFoldDetail, true)
+        .environment(\.foldDepth, path.count)
+    }
+    #endif
+
+    /// Al llegar a dos columnas, la derecha abre lo de cortesía (una vez); al volver a una, lo quita si
+    /// sigue ahí tal cual, para que en un iPhone no quede como pantalla empujada.
+    private func arrive(split isSplit: Bool) {
+        defer { wasSplit = isSplit }
+        if isSplit {
+            guard wasSplit != true, !Duo.rightAsks, let opens else { return }
+            let path = $path, keep = keep
+            Task { @MainActor in
+                await Task.yield()
+                guard path.wrappedValue.isEmpty else { return }
+                opens(&path.wrappedValue)
+                keep.courtesy.opened(path.wrappedValue)
+            }
+        } else if keep.courtesy.leave(path) {
+            path = NavigationPath()
+        }
+    }
+}
+
 /// Lo que guarda un pliego para las pantallas que se rehacen al doblar (lo empujado pasa de una pila a
 /// la otra): qué tienen abierto (`Kept`), lo que escriben en sus paneles y lo de cortesía. Así doblar
 /// con «Editar datos» abierto y a medio escribir lo deja abierto y escrito (C1).

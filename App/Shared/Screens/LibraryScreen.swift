@@ -27,7 +27,7 @@ struct LibraryScreen: View {
         if besideSpine { return Theme.Space.letterIndexBySpine }
         return window.strip == .trailing ? Theme.Space.letterIndexByStrip : Theme.Space.letterIndex
     }
-    private var besideSpine: Bool { FoldSplit<EmptyView, EmptyView>.pair(window, in: .zero, wholePanel: false).isSideBySide }
+    private var besideSpine: Bool { NativeSplit<EmptyView, EmptyView>.listBesideFold(window) }
     private static let contentSpace = "biblioteca"
 
     private var books: [ShelfBook] {
@@ -73,9 +73,9 @@ struct LibraryScreen: View {
     var body: some View {
         let books = self.books
         let indexed = showsLetterIndex(books)
-        // Con el Duo abierto y acostado, la biblioteca a la izquierda y el libro que tocas a la derecha.
-        // Al llegar, la derecha ya trae la ficha del libro que lees (D2-B).
-        return FoldSplit(path: $path, opens: { path in if let book = model.currentBook { path.append(book) } }, listing: filter) {
+        // Con el Duo abierto, la biblioteca a la izquierda y el libro que tocas a la derecha, con la lista |
+        // detalle de iOS (D-9B). Al llegar, la derecha ya trae la ficha del libro que lees (D2-B).
+        return NativeSplit(path: $path, opens: { path in if let book = model.currentBook { path.append(book) } }, listing: filter) {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
