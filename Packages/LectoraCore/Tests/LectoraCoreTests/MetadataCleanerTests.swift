@@ -57,4 +57,12 @@ final class MetadataCleanerTests: XCTestCase {
         let empty = MetadataRules(authors: [.init(from: "Gabo", to: "")])
         XCTAssertEqual(empty.apply(to: book).authors, book.authors, "Un autor no se borra")
     }
+    /// Las sinopsis de Google Books llegan pegadas y recortadas con « ...» (barrida del Duo, 1 dic 2026).
+    func testSummariesReadLikeProse() {
+        XCTAssertEqual(MetadataCleaner.readableSummary("posee dos prólogos.La crítica lo ha aclamado como uno de los ..."),
+                       "posee dos prólogos. La crítica lo ha aclamado como uno de los…")
+        XCTAssertEqual(MetadataCleaner.readableSummary("<p>Uno.</p><p>Dos &amp; tres</p>"), "Uno.\nDos & tres")
+        XCTAssertEqual(MetadataCleaner.readableSummary("De J.R.R. Tolkien. Fin."), "De J.R.R. Tolkien. Fin.", "Las iniciales no se tocan")
+        XCTAssertEqual(MetadataCleaner.readableSummary("Termina así…"), "Termina así…")
+    }
 }

@@ -154,6 +154,20 @@ public enum MetadataCleaner {
         return [10, 13].contains(digits.count) ? digits : isbn
     }
 
+    /// Una sinopsis lista para leer. Las de Calibre y los EPUB traen HTML, y las de Google Books
+    /// llegan pegadas («dos prólogos.La crítica») y recortadas con « ...»: se separan las frases
+    /// y el corte se vuelve «…», como en el resto de la app (barrida del Duo, 1 dic 2026).
+    public static func readableSummary(_ html: String) -> String {
+        html.replacingOccurrences(of: "<br\\s*/?>|</p>", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            // Una frase que termina pegada a la siguiente: minúscula, punto y mayúscula.
+            .replacingOccurrences(of: "(\\p{Ll}{2})([.!?])(\\p{Lu}\\p{Ll})", with: "$1$2 $3", options: .regularExpression)
+            .replacingOccurrences(of: "\\s*(\\.\\.\\.|…)\\s*$", with: "…", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func collapseSpaces(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }

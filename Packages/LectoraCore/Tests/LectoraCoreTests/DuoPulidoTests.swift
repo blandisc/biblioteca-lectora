@@ -59,6 +59,10 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(tile.contains("maxHeight: .infinity"), "Llena el alto de su fila")
         XCTAssertTrue(DesignRulesTests.piece("AdaptiveStack").contains(".fixedSize(horizontal: false, vertical: true)"),
                       "La fila mide lo que su mosaico más alto")
+        // El nombre de un libro bajo su portada, también: «Don Quijote de la…» con el Duo cerrado (1 dic 2026).
+        let theme = source("Theme.swift")
+        XCTAssertTrue(theme.contains("static let coverCaptionLines = 3"), "Un título de cinco palabras cabe bajo su portada")
+        XCTAssertTrue(DesignRulesTests.piece("CoverCell").contains("Theme.Size.coverCaptionLines"))
     }
 
     /// Regla: mientras un panel tapa una página, la barra de pestañas se hace a un lado, como con una hoja
