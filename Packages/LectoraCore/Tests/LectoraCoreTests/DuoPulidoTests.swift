@@ -153,4 +153,19 @@ final class DuoPulidoTests: XCTestCase {
             XCTAssertFalse(source(screen).contains("halves: true"), "\(screen) no fuerza las dos mitades")
         }
     }
+
+    /// E-1B, pieza 1 (1 dic 2026): dónde está la bisagra y si está doblada lo dice iOS
+    /// (`ReservedRegion` de tipo `.division`); nada lo deduce del tamaño ni escucha la bisagra aparte.
+    func testHingeComesFromApple() {
+        let layout = source("Layout.swift")
+        XCTAssertTrue(flat(layout).contains("reservedRegions(kind:.division"), "El pliegue sale de la división de iOS")
+        for guess in ["UIHingeInteraction", "ScreenProbe", "foldMinSide"] {
+            for file in DesignRulesTests.sources("App/Shared") where file.text.contains(guess) {
+                XCTFail("\(file.path) vuelve a adivinar la bisagra con \(guess)")
+            }
+        }
+        let core = try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/LectoraCore/Layout/WindowLayout.swift").standardized, encoding: .utf8)
+        XCTAssertFalse(core?.contains("foldMinSide") ?? true, "WindowLayout no deduce el pliegue del tamaño")
+    }
 }

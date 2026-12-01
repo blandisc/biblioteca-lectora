@@ -3,7 +3,7 @@ name: Lectora
 options:
   bundleIdPrefix: mx.iracheta
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "27.1"
     macOS: "14.0"
   createIntermediateGroups: true
   # La app está en español: fechas, números y textos del sistema también.

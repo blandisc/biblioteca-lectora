@@ -17,8 +17,8 @@ final class RondaCincoDuoTests: XCTestCase {
     private func window(_ width: CGFloat, _ height: CGFloat, leading: CGFloat = 0, trailing: CGFloat = 0,
                         halfOpen: Bool = false) -> WindowLayout {
         WindowLayout.make(size: CGSize(width: width, height: height), leading: leading, trailing: trailing,
-                          foldMinSide: 600, shortHeight: 500, foldWidth: 48, stripMin: 24,
-                          halfOpen: halfOpen)
+                          shortHeight: 500, foldWidth: 48, stripMin: 24,
+                          division: duoDivision(width, height, active: halfOpen))
     }
 
     // MARK: T-1 · La barra de pestañas de iOS en todos los modos (1 dic 2026; reemplaza R2-D2-B)

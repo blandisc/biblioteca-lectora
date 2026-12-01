@@ -22,7 +22,8 @@ jobs:
 
   app:
     name: App (iPhone y Mac)
-    runs-on: macos-15
+    # La máquina con el Xcode más nuevo que tiene GitHub (26.6 al 1 dic 2026; Xcode 27 aún no llega).
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       # La app usa lo de iOS 26 (vidrio, marcas en la barra): el Xcode de fábrica

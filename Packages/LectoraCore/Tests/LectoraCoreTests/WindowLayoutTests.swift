@@ -7,7 +7,7 @@ import XCTest
 final class WindowLayoutTests: XCTestCase {
     private func window(_ width: CGFloat, _ height: CGFloat, leading: CGFloat = 0, trailing: CGFloat = 0) -> WindowLayout {
         WindowLayout.make(size: CGSize(width: width, height: height), leading: leading, trailing: trailing,
-                          foldMinSide: 600, shortHeight: 500, foldWidth: 48, stripMin: 24)
+                          shortHeight: 500, foldWidth: 48, stripMin: 24, division: duoDivision(width, height))
     }
 
     func testFoldOnlyWhenBothSidesAreLarge() {

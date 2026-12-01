@@ -64,28 +64,23 @@ private struct SheetWindow: ViewModifier {
 
 private struct WindowReader: ViewModifier {
     @State private var measured = Measured()
-    @State private var screen: ScreenPlace?
-    /// La bisagra a medio abrir (`UIHingeInteraction`, R2-D4-B).
-    @State private var halfOpen = false
     @State private var host = PanelHost()
 
-    /// Lo que mide la ventana completa y lo que ocupa el sistema a cada lado.
+    /// Lo que mide la ventana completa, lo que ocupa el sistema a cada lado y la bisagra que da iOS.
     private struct Measured: Equatable {
         var size: CGSize = .zero
         var leading: CGFloat = 0
         var trailing: CGFloat = 0
+        var division: WindowLayout.Division?
     }
 
-    /// La forma de la ventana. El pliegue sale de la pantalla (dónde está la ventana en ella), solo si
-    /// lo que dice la pantalla de la ventana coincide con lo que se midió: al girar llegan un momento
-    /// distintos (ronda 3 del Duo, C32).
+    /// La forma de la ventana. El pliegue es la división que da iOS (`ReservedRegion`, E-1B): Apple
+    /// sabe dónde está la bisagra y si está doblada, también en multitarea; antes se deducía del tamaño
+    /// de la pantalla y se escuchaba la bisagra aparte.
     private var layout: WindowLayout {
-        let fits = screen.map { abs($0.window.width - measured.size.width) < 1 && abs($0.window.height - measured.size.height) < 1 } ?? false
-        return WindowLayout.make(size: measured.size, leading: measured.leading, trailing: measured.trailing,
-                                 foldMinSide: Theme.Window.foldMinSide, shortHeight: Theme.Window.shortHeight,
-                                 foldWidth: Theme.Space.fold, stripMin: Theme.Window.stripMin,
-                                 screen: fits ? screen.map { ($0.window, $0.size) } : nil,
-                                 halfOpen: halfOpen)
+        WindowLayout.make(size: measured.size, leading: measured.leading, trailing: measured.trailing,
+                          shortHeight: Theme.Window.shortHeight, foldWidth: Theme.Space.fold,
+                          stripMin: Theme.Window.stripMin, division: measured.division)
     }
 
     func body(content: Content) -> some View {
@@ -97,12 +92,23 @@ private struct WindowReader: ViewModifier {
             .environment(\.cardHost, host)
             .overlay { PanelHostLayer(host: host).environment(\.windowLayout, layout) }
             .environment(\.windowLayout, layout)
-            .background { ScreenProbe { screen = $0 } hinge: { halfOpen = $0 }.accessibilityHidden(true) }
             .onGeometryChange(for: Measured.self) { proxy in
                 let insets = proxy.safeAreaInsets
+                // La bisagra, plana o doblada, en puntos de la ventana (la vista empieza dentro de los
+                // márgenes seguros).
+                // `ReservedRegion` es del SDK de iOS 27: la máquina de GitHub todavía trae Xcode 26 y ahí
+                // solo se comprueba que compile; la app que llega al Duo sale de Xcode 27.
+                #if compiler(>=6.4)
+                let division = proxy.reservedRegions(kind: .division, options: .includeInactive,
+                                                     layoutDirectionBehavior: .fixed).first.map {
+                    WindowLayout.Division(frame: $0.frame.offsetBy(dx: insets.leading, dy: insets.top), isActive: $0.isActive)
+                }
+                #else
+                let division: WindowLayout.Division? = nil
+                #endif
                 return Measured(size: CGSize(width: proxy.size.width + insets.leading + insets.trailing,
                                              height: proxy.size.height + insets.top + insets.bottom),
-                                leading: insets.leading, trailing: insets.trailing)
+                                leading: insets.leading, trailing: insets.trailing, division: division)
             } action: { measured = $0 }
         #else
         content
@@ -174,67 +180,6 @@ private struct BottomProbe: UIViewRepresentable {
             last = excess
             let report = report
             DispatchQueue.main.async { report?(excess) }
-        }
-    }
-}
-#endif
-
-/// Dónde está la ventana en la pantalla y cuánto mide la pantalla (`ScreenProbe`).
-private struct ScreenPlace: Equatable {
-    var window: CGRect
-    var size: CGSize
-}
-
-#if os(iOS)
-/// Lee de UIKit dónde está la ventana en su pantalla: SwiftUI no lo dice, y el pliegue es de la
-/// pantalla (C32).
-private struct ScreenProbe: UIViewRepresentable {
-    let report: (ScreenPlace) -> Void
-    /// Si la bisagra está a medio abrir; iOS solo lo dice a quien escucha la bisagra.
-    let hinge: (Bool) -> Void
-
-    func makeUIView(context: Context) -> Probe {
-        let probe = Probe()
-        probe.isUserInteractionEnabled = false
-        probe.report = report
-        probe.hinge = hinge
-        #if compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            probe.addInteraction(UIHingeInteraction { [weak probe] _, update in
-                probe?.hinge?(update.hinge?.status == .partiallyOpen)
-            })
-        }
-        #endif
-        return probe
-    }
-
-    func updateUIView(_ probe: Probe, context: Context) {
-        probe.report = report
-        probe.hinge = hinge
-    }
-
-    final class Probe: UIView {
-        var report: ((ScreenPlace) -> Void)?
-        var hinge: ((Bool) -> Void)?
-        private var last: ScreenPlace?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            send()
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            send()
-        }
-
-        private func send() {
-            guard let window, let screen = window.windowScene?.screen else { return }
-            let place = ScreenPlace(window: window.convert(window.bounds, to: screen.coordinateSpace), size: screen.bounds.size)
-            guard place != last else { return }
-            last = place
-            let report = report
-            DispatchQueue.main.async { report?(place) }
         }
     }
 }
