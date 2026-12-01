@@ -5,16 +5,16 @@ import CoreGraphics
 /// completa y lo que ocupa el sistema a cada lado, y la leen las piezas comunes (`Spread`,
 /// `ReadingColumn`, `CoverGrid`, `SidePanel`, el pliego del lector).
 ///
-/// - **Pliegue** (`fold`): una pantalla cuyos dos lados miden al menos `foldMinSide` es un libro
-///   abierto (el iPhone Duo abierto, 669 × 951): el pliegue la parte a la mitad del lado largo.
-///   Ningún iPhone de una pantalla llega (el más ancho mide 440). iOS no dice dónde está el
-///   pliegue (`UIHingeInteraction` solo dice si está abierto), así que se deduce del tamaño.
+/// - **Pliegue** (`fold`): donde iOS dice que la pantalla se divide (`ReservedRegion` de tipo
+///   `.division`, iOS 27.1): la bisagra del iPhone Duo abierto, en puntos de esta ventana. Ya no se
+///   deduce del tamaño: lo dice Apple, también en multitarea y con la ventana en una sola mitad (E-1B,
+///   1 dic 2026).
 /// - **Baja** (`isShort`): menos alto que `shortHeight` (un iPhone acostado, el Duo cerrado
 ///   acostado): encabezados de un renglón, el pie del lector delgado, portadas por alto.
 /// - **Franja al costado** (`strip`): el sistema ocupa más de un lado que del otro (en el Duo
 ///   cerrado iOS pone la hora y las pestañas en una franja): lo que va pegado a esa orilla le
 ///   deja su aire.
-/// - **A medio abrir** (`halfOpen`): la bisagra entre cerrada y plana (`UIHingeInteraction`). Con el
+/// - **A medio abrir** (`halfOpen`): la bisagra entre cerrada y plana (la división activa). Con el
 ///   pliegue de lado a lado es una mesa (`tabletop`): arriba lo que miras, abajo lo que tocas (R2-D4-B).
 public struct WindowLayout: Equatable, Sendable {
     public enum Side: Sendable { case leading, trailing }
@@ -33,6 +33,19 @@ public struct WindowLayout: Equatable, Sendable {
         /// El lomo (`Space.fold`): lo que queda libre a los dos lados del pliegue, en total. Cada
         /// página deja su mitad (`spineHalf`) junto al pliegue.
         public var width: CGFloat
+    }
+
+    /// La bisagra tal como la da iOS (`ReservedRegion` de tipo `.division`), en puntos de la ventana.
+    public struct Division: Equatable, Sendable {
+        /// Dónde está, con el margen que iOS le deja alrededor.
+        public var frame: CGRect
+        /// Doblada (a medio abrir); plana, no.
+        public var isActive: Bool
+
+        public init(frame: CGRect, isActive: Bool) {
+            self.frame = frame
+            self.isActive = isActive
+        }
     }
 
     public var size: CGSize
@@ -110,36 +123,29 @@ public struct WindowLayout: Equatable, Sendable {
     }
 
     /// La forma de una ventana de `size` (completa, con lo del sistema) que ocupa `leading` y
-    /// `trailing` a los lados. `foldMinSide`, `shortHeight`, `foldWidth` y `stripMin` vienen del tema.
-    /// El pliegue cae en un punto entero (951 / 2 daba 475,5): cada página mide puntos enteros, como
-    /// lo que se acomoda junto a él (`windowFrame`), y nada se corre medio punto al medirse.
-    /// `screen`: dónde está la ventana en la pantalla (su rectángulo en puntos de la pantalla) y lo que
-    /// mide la pantalla. El pliegue es de la pantalla, no de la ventana: en multitarea, con la ventana
-    /// en media pantalla, «la mitad de la ventana» caía lejos de la bisagra (ronda 3 del Duo, C32). Sin
-    /// él, la ventana ocupa la pantalla entera.
+    /// `trailing` a los lados. `shortHeight`, `foldWidth` y `stripMin` vienen del tema.
+    /// `division`: la bisagra que da iOS, en puntos de esta ventana (`nil` si no hay o no la cruza).
+    /// Más ancha que alta corre de lado a lado (abierto y de pie); si no, de arriba abajo. El pliegue
+    /// cae en un punto entero a la mitad de ella: cada página mide puntos enteros, como lo que se
+    /// acomoda junto a él (`windowFrame`), y nada se corre medio punto al medirse.
     public static func make(size: CGSize, leading: CGFloat, trailing: CGFloat,
-                            foldMinSide: CGFloat, shortHeight: CGFloat, foldWidth: CGFloat,
-                            stripMin: CGFloat, screen: (window: CGRect, size: CGSize)? = nil,
-                            halfOpen: Bool = false) -> WindowLayout {
-        let screenSize = screen?.size ?? size
-        let origin = screen?.window.origin ?? .zero
+                            shortHeight: CGFloat, foldWidth: CGFloat, stripMin: CGFloat,
+                            division: Division? = nil) -> WindowLayout {
         var fold: Fold?
-        if min(screenSize.width, screenSize.height) >= foldMinSide {
-            // El pliegue a la mitad del lado largo de la pantalla, en puntos de esta ventana; si no la
-            // cruza (la ventana en una sola mitad), no hay pliegue para ella.
-            if screenSize.width >= screenSize.height {
-                let position = (screenSize.width / 2).rounded() - origin.x
-                if position > 0, position < size.width { fold = Fold(axis: .vertical, position: position, width: foldWidth) }
-            } else {
-                let position = (screenSize.height / 2).rounded() - origin.y
+        if let division {
+            if division.frame.width >= division.frame.height {
+                let position = division.frame.midY.rounded()
                 if position > 0, position < size.height { fold = Fold(axis: .horizontal, position: position, width: foldWidth) }
+            } else {
+                let position = division.frame.midX.rounded()
+                if position > 0, position < size.width { fold = Fold(axis: .vertical, position: position, width: foldWidth) }
             }
         }
         var strip: Side?
         if trailing - leading >= stripMin { strip = .trailing } else if leading - trailing >= stripMin { strip = .leading }
         return WindowLayout(size: size, leading: leading, trailing: trailing, fold: fold,
                             isShort: size.height > 0 && size.height < shortHeight, strip: strip,
-                            halfOpen: halfOpen && fold != nil)
+                            halfOpen: (division?.isActive ?? false) && fold != nil)
     }
 
     /// El pliegue de arriba abajo, si lo hay (el único que parte un renglón).

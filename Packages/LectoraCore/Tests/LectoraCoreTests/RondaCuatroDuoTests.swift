@@ -62,28 +62,31 @@ final class RondaCuatroDuoTests: XCTestCase {
         XCTAssertTrue(row.contains("WordTailText(Found.marked(preview"), "La vista previa de una nota se corta entre palabras")
     }
 
-    // MARK: C32 · El pliegue es de la pantalla, no de la ventana
+    // MARK: C32 · El pliegue es el que da iOS, no la mitad de la ventana
 
     private func window(_ width: CGFloat, _ height: CGFloat, leading: CGFloat = 0, trailing: CGFloat = 0,
-                        screen: (window: CGRect, size: CGSize)? = nil) -> WindowLayout {
+                        division: WindowLayout.Division?? = nil) -> WindowLayout {
         WindowLayout.make(size: CGSize(width: width, height: height), leading: leading, trailing: trailing,
-                          foldMinSide: 600, shortHeight: 500, foldWidth: 48, stripMin: 24, screen: screen)
+                          shortHeight: 500, foldWidth: 48, stripMin: 24,
+                          division: division ?? duoDivision(width, height))
     }
 
-    func testFoldFollowsTheScreenInMultitasking() {
-        let screen = CGSize(width: 951, height: 669)
+    func testFoldFollowsTheHingeInMultitasking() {
         // La ventana entera: el pliegue a la mitad, como siempre.
-        XCTAssertEqual(window(951, 669, screen: (CGRect(origin: .zero, size: screen), screen)).fold?.position, 476)
-        // La ventana en dos tercios desde la izquierda: el pliegue sigue en la bisagra (476), no a la mitad de la ventana (317).
-        let wide = window(634, 669, screen: (CGRect(x: 0, y: 0, width: 634, height: 669), screen))
+        XCTAssertEqual(window(951, 669, division: duoDivision(951, 669)).fold?.position, 476)
+        // La ventana en dos tercios desde la izquierda: el pliegue en la bisagra que da iOS (476), no a la mitad (317).
+        let hinge = WindowLayout.Division(frame: CGRect(x: 466, y: 0, width: 20, height: 669), isActive: false)
+        let wide = window(634, 669, division: hinge)
         XCTAssertEqual(wide.fold?.axis, .vertical)
         XCTAssertEqual(wide.fold?.position, 476)
-        // Una ventana a la derecha: el pliegue en sus puntos.
-        XCTAssertEqual(window(634, 669, screen: (CGRect(x: 317, y: 0, width: 634, height: 669), screen)).fold?.position, 159)
-        // Una ventana en una sola mitad no tiene pliegue.
-        XCTAssertNil(window(470, 669, screen: (CGRect(x: 481, y: 0, width: 470, height: 669), screen)).fold)
-        // Un iPhone no tiene pliegue aunque se diga su pantalla.
-        XCTAssertNil(window(402, 874, screen: (CGRect(x: 0, y: 0, width: 402, height: 874), CGSize(width: 402, height: 874))).fold)
+        // Una ventana a la derecha: iOS da la bisagra en sus puntos.
+        let right = WindowLayout.Division(frame: CGRect(x: 149, y: 0, width: 20, height: 669), isActive: false)
+        XCTAssertEqual(window(634, 669, division: right).fold?.position, 159)
+        // Una bisagra que no cruza la ventana no es pliegue.
+        let outside = WindowLayout.Division(frame: CGRect(x: -15, y: 0, width: 20, height: 669), isActive: false)
+        XCTAssertNil(window(470, 669, division: outside).fold)
+        // Sin bisagra (un iPhone), sin pliegue aunque la ventana sea grande.
+        XCTAssertNil(window(700, 900, division: .some(nil)).fold)
     }
 
     // MARK: B7 · Abierto y de pie, el aviso entero en una mitad

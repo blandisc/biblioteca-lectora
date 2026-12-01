@@ -149,13 +149,9 @@ enum Theme {
 
     // MARK: La ventana (iPhone Duo y cualquier iPhone)
 
-    /// La forma de la ventana (`WindowLayout`): con qué medidas una pantalla es un libro abierto, es
+    /// La forma de la ventana (`WindowLayout`): con qué medidas una pantalla es
     /// baja o tiene una franja del sistema al costado. Nunca se pregunta qué aparato es.
     enum Window {
-        /// Si los dos lados de la ventana miden al menos esto, es un libro abierto con pliegue a la
-        /// mitad del lado largo (el iPhone Duo abierto: 669 × 951). Ningún iPhone de una pantalla
-        /// llega: el más ancho mide 440.
-        static let foldMinSide: CGFloat = 600
         /// Lo más ancho de pie de un iPhone de una pantalla (440, con aire): más ancha y sin pliegue es el
         /// Duo cerrado, con la hora en el renglón de la barra (`clockInBar`).
         static let phoneWidth: CGFloat = 450

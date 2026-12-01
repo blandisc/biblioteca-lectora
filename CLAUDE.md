@@ -14,7 +14,7 @@
   pasan el contraste mínimo sobre el papel; todo porcentaje sale de `percentText`.
 - Pulida del 1 dic 2026 (Duo usado a mano, `DuoPulidoTests`): el nombre de un mosaico nunca termina en «…»
   (dos renglones, y los de una fila miden lo mismo); con un panel abierto en una página, la barra de pestañas
-  se hace a un lado; las pestañas son una sola pieza, la `TabView` de iOS sin tocar (como Al Día y la guía de Apple para el Duo); una portada en una fila nunca toca la raya de abajo.
+  se hace a un lado; las pestañas son una sola pieza, la `TabView` de iOS sin tocar (como Al Día y la guía de Apple para el Duo); dónde está la bisagra y si está doblada lo dice iOS (`ReservedRegion`), nunca se deduce del tamaño; una portada en una fila nunca toca la raya de abajo.
 - Antes de decir «listo»: `docs/entrega.md` (medir, claro y oscuro, y el informe con
   «comprobado», «hecho sin comprobar» y «no hecho»).
 - Nombre visible: **Gabinete**. El código interno conserva «Lectora» (`LectoraCore`,

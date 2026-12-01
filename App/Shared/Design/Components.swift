@@ -2349,8 +2349,7 @@ struct HelpText: View {
             if let more {
                 // «Más» va pegado al final de la línea; toda la ayuda se toca para abrirla.
                 Button { withAnimation(Theme.Motion.standard) { expanded.toggle() } } label: {
-                    (Text(expanded ? "\(text) \(more)" : text)
-                        + Text(expanded ? "" : " Más").foregroundStyle(Theme.ink))
+                    Text("\(Text(expanded ? "\(text) \(more)" : text))\(Text(expanded ? "" : " Más").foregroundStyle(Theme.ink))")
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .topLeading)
                         .contentShape(Rectangle())
@@ -2610,7 +2609,7 @@ struct ReadingArt: View {
                     .frame(height: Theme.Size.ghostLine)
                 }
                 Spacer(minLength: 0)
-                (Text("1 248").foregroundStyle(Theme.accent).strongWeight() + Text(" palabras"))
+                Text("\(Text("1 248").foregroundStyle(Theme.accent).strongWeight())\(Text(" palabras"))")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondaryInk)
@@ -2997,7 +2996,7 @@ struct CandidateRow: View {
         let sure = candidate.confidence >= MetadataMatcher.autoApplyThreshold
         let verdict = Text(candidate.verdict).foregroundStyle(sure ? Theme.ink : Theme.secondaryInk)
         guard !candidate.reasons.isEmpty else { return verdict }
-        return verdict + Text(" · \(candidate.reasons)").foregroundStyle(Theme.tertiaryInk)
+        return Text("\(verdict)\u{00A0}· \(Text(candidate.reasons))").foregroundStyle(Theme.tertiaryInk)
     }
 
     private var detail: String {
@@ -3248,15 +3247,15 @@ struct NoteRow: View {
     private var meta: Text {
         let date = Text(NoteRow.day(note.modifiedAt).uppercased()).foregroundStyle(Theme.secondaryInk)
         if let detail {
-            return date + Text(" · \(detail)".uppercased()).foregroundStyle(Theme.secondaryInk)
+            return Text("\(date)\u{00A0}· \(Text(detail.uppercased()))").foregroundStyle(Theme.secondaryInk)
         }
         let links = note.bookLinks
         guard !links.isEmpty else { return date }
         // En verde solo los libros que están en tu biblioteca: uno que no está no es enlace (RB-7b).
         return links.enumerated().reduce(date) { text, link in
             let found = isInLibrary(link.element)
-            return text + Text(" · ").foregroundStyle(Theme.secondaryInk)
-                + Text(link.element.uppercased()).foregroundStyle(found ? Theme.highlight : Theme.secondaryInk)
+            let linked = Text(link.element.uppercased()).foregroundStyle(found ? Theme.highlight : Theme.secondaryInk)
+            return Text("\(text)\u{00A0}· \(linked)").foregroundStyle(Theme.secondaryInk)
         }
     }
 
@@ -4033,8 +4032,7 @@ struct SessionLine: View {
             HStack(spacing: Theme.Space.s) {
                 // Sin punto: el verde solo en el dato, las palabras de esta sesión.
                 // En la tarjeta del lector, en gris como la página; en la hoja de la sesión, el dato en verde.
-                (Text(compact ? "" : "Esta sesión · ")
-                 + Text(tracker.words.counted("palabra", "palabras", shown: ReadingFormat.words(tracker.words))).foregroundStyle(compact ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.accent))
+                Text("\(Text(compact ? "" : "Esta sesión · "))\(Text(tracker.words.counted("palabra", "palabras", shown: ReadingFormat.words(tracker.words))).foregroundStyle(compact ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.accent))")
                     .monospacedDigit()
                     .lineLimit(1)
                 if !compact { Spacer(minLength: 0) }
