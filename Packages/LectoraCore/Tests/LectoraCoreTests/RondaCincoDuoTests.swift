@@ -793,7 +793,9 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 10, A3, A4, A6, A7: Ajustes en un solo margen y un solo papel; «Aa» con su ✕; lo apagado se lee.
     func testRoundTenClosedDuo() {
         let card = DesignRulesTests.piece("SettingsCard")
-        XCTAssertFalse(card.contains("CapsText(text: title)\n                .padding(.horizontal"), "A6")
+        // Sin espacios: con otra sangría también falla (ronda 11, C16).
+        let header = flat(card).components(separatedBy: "CapsText(text:title)").dropFirst().first?.prefix(80) ?? ""
+        XCTAssertFalse(header.contains(".padding(.horizontal"), "A6")
         XCTAssertFalse(flat(card).contains(flat("HelpText(text: help, more: more).padding(.horizontal")), "A6")
         XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat(".environment(\\.formPaper, Theme.sunken)")), "A7")
         XCTAssertTrue(flat(source("Components.swift")).contains(flat(".modifier(FormPaper())")), "A7")
@@ -804,7 +806,17 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// Ronda 10, B5: abierto de pie, escribir en la nota de arriba no mueve el pliego.
     func testStackedPairIgnoresTheKeyboard() {
-        XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(pair.isStacked ? .keyboard : [], edges: .bottom)"))
+        XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(pair.isStacked && !typesInList ? .keyboard : [], edges: .bottom)"))
+        // Buscar se escribe en la lista: ahí la lista sí se encoge con el teclado (ronda 11, C1).
+        XCTAssertTrue(source("SearchScreen.swift").contains("FoldSplit(path: $path, typesInList: true)"))
+        // La Biblioteca lee la ventana de su lista adentro del pliego (ronda 11, C2): ningún `window.isShort`
+        // antes del primer `InsideFold`.
+        let library = source("LibraryScreen.swift")
+        if let inside = library.range(of: "InsideFold {") {
+            XCTAssertFalse(library[..<inside.lowerBound].contains("window.isShort"), "C2")
+        } else {
+            XCTFail("C2: la Biblioteca no usa InsideFold")
+        }
     }
 
     /// Ronda 10, B20: la marca de duplicado nunca se corta; si ni el nombre corto cabe, va solo su ícono.
@@ -837,7 +849,16 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 10, A25: las acciones sobre la lista de Por revisar llevan su dibujo.
     func testReviewBulkActionsLookLikeActions() {
         let review = flat(source("ReviewScreen.swift"))
-        XCTAssertTrue(review.contains(flat("systemImage: \"checkmark.circle\")")))
-        XCTAssertTrue(review.contains(flat("systemImage: choosing ? \"xmark.circle\" : \"checklist\")")))
+        XCTAssertTrue(review.contains(flat("systemImage: \"wand.and.stars\")")))
+        XCTAssertTrue(review.contains(flat("systemImage: choosing ? \"checklist.unchecked\" : \"checklist\")")))
+        // Toda la fila lleva dibujo (ronda 11, C15).
+        let bulk = review.components(separatedBy: "privatevarbulkActions").dropFirst().first?.components(separatedBy: "@ViewBuilder").first ?? ""
+        XCTAssertEqual(bulk.components(separatedBy: "TextAction(").count, bulk.components(separatedBy: "systemImage:").count)
+        // Los dibujos de un estado del libro tienen un solo significado (ronda 11, C3).
+        for file in DesignRulesTests.sources("App/Shared") where !file.path.hasSuffix("Wording.swift") {
+            for symbol in ["\"checkmark.circle\"", "\"xmark.circle\"", "\"book.pages\"", "\"text.book.closed\""] {
+                XCTAssertFalse(file.text.contains("systemImage: \(symbol)") || file.text.contains("systemName: \(symbol)"), "\(file.path): \(symbol) es un estado del libro")
+            }
+        }
     }
 }

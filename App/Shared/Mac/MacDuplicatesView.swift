@@ -43,7 +43,7 @@ struct MacDuplicatesView: View {
         .macPaper()
         .overlay {
             if groups.isEmpty {
-                MacEmptyState(title: EmptyCopy.noDuplicates.title, message: EmptyCopy.noDuplicates.message, systemImage: "checkmark.circle")
+                MacEmptyState(title: EmptyCopy.noDuplicates.title, message: EmptyCopy.noDuplicates.message, systemImage: Duplicates.symbol)
             }
         }
         .navigationTitle(Duplicates.title)

@@ -20,6 +20,7 @@ struct CalibreMigrationScreen: View {
     @EnvironmentObject private var model: AppModel
     /// Hoja o, con el Duo abierto y acostado, panel en una página: se cierra igual (`SheetDismiss`).
     private let dismiss = SheetDismiss()
+    @Environment(\.formPaper) private var paper
     @State private var step: Step = .choose
     @State private var choosing = false
     @State private var errorMessage: String?
@@ -44,8 +45,9 @@ struct CalibreMigrationScreen: View {
                 }
                 .screenContent()
             }
-            // Sobre el papel hondo de Ajustes, de donde se abre (ronda 10, A7).
-            .background(Theme.sunken.ignoresSafeArea())
+            // Sobre el papel de quien lo abre: el hondo de Ajustes, el de la app en la bienvenida (ronda 10,
+            // A7; ronda 11, C7).
+            .background(paper.ignoresSafeArea())
             // Título grande bajo la barra, como toda hoja: chico, iba pegado a «Cerrar la importación» (A44, A45).
             .pushedScreen("Traer de Calibre", sheet: true)
             .toolbar {

@@ -270,7 +270,8 @@ struct ReaderAppearanceSheet: View {
     /// de un alto al otro (como al arrastrarla); asignado directo, iOS lo cambia de golpe.
     /// Abierta como panel en una página (`SidePanel`), no como hoja.
     @Environment(\.closePanel) private var inPanel
-    @Environment(\.dismiss) private var dismiss
+    /// Se abre como hoja o como panel: `SheetDismiss` cierra los dos (ronda 11, C5).
+    private let dismiss = SheetDismiss()
     @Environment(\.openerHeight) private var openerHeight
     /// Si el contenido pasa de `Window.peekSheetShare` de la ventana: entonces se desplaza.
     @State private var tall = false
@@ -455,8 +456,8 @@ struct ReaderAppearanceSheet: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 // Como hoja también trae su ✕, como las herramientas y como «Aa» en su página: solo se
                 // cerraba arrastrándola (ronda 10, A4). En su página la pone el panel.
-                HStack(alignment: .firstTextBaseline) {
-                    SectionHeader("Letra")
+                // En el lugar de la derecha de su rótulo, como toda acción de una sección (ronda 11, C4).
+                SectionHeader(title: "Letra") {
                     if inPanel == nil {
                         CloseButton(label: "Volver al libro", style: .glass) { dismiss() }
                     }

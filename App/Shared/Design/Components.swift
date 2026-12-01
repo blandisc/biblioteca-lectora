@@ -54,8 +54,8 @@ extension View {
         #endif
     }
 
-    /// Receta de formulario (Ajustes, Conexiones, Reglas, Editar datos): el mismo papel
-    /// que el resto de la app, no el gris frío del sistema. Sus botones en tinta, como toda
+    /// Receta de formulario (Ajustes, Conexiones, Reglas, Editar datos): el papel de la app
+    /// (`formPaper`; dentro de Ajustes, su papel hondo), no el gris frío del sistema. Sus botones en tinta, como toda
     /// acción (regla 1: «Elegir de Fotos» y «Elegir archivo» salían en verde); los interruptores
     /// prendidos sí en verde, porque dicen lo tuyo (`AccentSwitchStyle`).
     func formScreen() -> some View {

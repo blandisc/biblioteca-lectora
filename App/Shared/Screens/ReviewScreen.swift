@@ -127,20 +127,23 @@ struct ReviewScreen: View {
         AdaptiveStack(spacing: Theme.Space.l) {
             if !choosing, !safe.isEmpty {
                 TextAction(title: safe.count == 1 ? "Completar el muy probable" : "Completar los \(safe.count) muy probables",
-                           systemImage: "checkmark.circle") {
+                           systemImage: "wand.and.stars") {
                     confirming = .completeSafe(safe)
                 }
             }
             Spacer(minLength: 0)
             if choosing {
-                TextAction(title: chosen.count == pending.count ? "Quitar la elección" : "Elegir todos") {
+                // Con su dibujo, como las otras de la fila (ronda 11, C15); ninguno es el de un estado del
+                // libro («Leído» es `checkmark.circle`, ronda 11, C3).
+                TextAction(title: chosen.count == pending.count ? "Quitar la elección" : "Elegir todos",
+                           systemImage: chosen.count == pending.count ? "square" : "checkmark.square") {
                     chosen = chosen.count == pending.count ? [] : Set(pending.compactMap(\.bookID))
                 }
             }
             // «Salir sin elegir»: junto a «Elegir todos», «Dejar de elegir» se leía como quitar la elección
             // (ronda 7, A38).
             TextAction(title: choosing ? "Salir sin elegir" : "Elegir varios",
-                       systemImage: choosing ? "xmark.circle" : "checklist") {
+                       systemImage: choosing ? "checklist.unchecked" : "checklist") {
                 withAnimation(Theme.Motion.standard) {
                     choosing.toggle()
                     chosen = []

@@ -65,7 +65,7 @@ struct SearchScreen: View {
 
     var body: some View {
         // Con el Duo abierto y acostado, los resultados a la izquierda y lo que tocas a la derecha.
-        FoldSplit(path: $path) {
+        FoldSplit(path: $path, typesInList: true) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     // En una ventana baja con el campo al pie, el campo es el encabezado: dice «Buscar» y la

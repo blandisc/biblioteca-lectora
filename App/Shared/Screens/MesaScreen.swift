@@ -70,11 +70,6 @@ struct MesaScreen: View {
         }
     }
 
-    /// Con el Duo abierto y acostado tu Diario va en la página derecha, con tu semana: aquí se repetía
-    /// («No leíste esta semana» dos veces lado a lado) y «Diario ›» llevaba a lo que ya estaba abierto
-    /// (ronda 6, B11). Se lee adentro del pliego (`FoldListReader`): leído aquí, afuera, siempre era
-    /// `false` y la semana se repetía (ronda 10, B11).
-
     /// Tu semana y lo que espera en la mesa, con su aire entre las dos solo si van las dos.
     private var beside: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxl) {
@@ -222,10 +217,12 @@ struct MesaScreen: View {
         .buttonStyle(.plain)
     }
 
-    /// «Esta semana»: tu tiempo, tus días y la entrada al diario.
+    /// «Esta semana»: tu tiempo, tus días y la entrada al diario. Con el Duo abierto y acostado tu Diario va
+    /// en la página derecha, con tu semana: aquí se repetía («No leíste esta semana» dos veces lado a lado;
+    /// ronda 6, B11). Se lee adentro del pliego (`InsideFold`): afuera siempre era `false` (ronda 10, B11).
     @ViewBuilder
     private var weekSection: some View {
-        FoldListReader { diaryBeside in week(diaryBeside: diaryBeside) }
+        InsideFold { _, diaryBeside in week(diaryBeside: diaryBeside) }
     }
 
     @ViewBuilder
@@ -248,8 +245,9 @@ struct MesaScreen: View {
                     // Las palabras y los días con `DotLine`: en una columna angosta el «·» quedaba colgando al
                     // final del renglón, y con la letra más grande se partía «pala-/bras» (ronda 3, A7 y B11).
                     AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.l) {
+                        // En una ventana baja, la cifra de la ventana baja, como `StatTrio` (ronda 11, C11).
                         Text(ReadingFormat.duration(week.period.readingSeconds))
-                            .font(.bookTitle)
+                            .font(window.isShort ? .bookTitleShort : .bookTitle)
                         DotLine(parts: [week.period.words.counted("palabra", "palabras", shown: ReadingFormat.words(week.period.words)),
                                         week.period.days().counted("día", "días")])
                             .font(.subheadline)
@@ -268,10 +266,3 @@ struct MesaScreen: View {
     }
 }
 
-/// Lee si está en la lista de un pliego desde adentro de él: la pantalla que arma el pliego lo leía
-/// desde afuera (ronda 10, B11).
-private struct FoldListReader<Content: View>: View {
-    @Environment(\.inFoldList) private var inFoldList
-    @ViewBuilder let content: (Bool) -> Content
-    var body: some View { content(inFoldList) }
-}

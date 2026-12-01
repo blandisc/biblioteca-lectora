@@ -130,7 +130,9 @@ struct LibraryScreen: View {
                             // En una ventana baja, «Por revisar» y los estantes lado a lado: uno bajo otro
                             // se comían más de la mitad del alto antes del primer libro (ronda 3 del Duo, A33).
                             if filter == .all, hasLinks {
-                                Group {
+                                // La ventana de la lista, leída adentro del pliego: de pie es la mitad de abajo,
+                                // baja, y leída afuera se armaba como alta (ronda 11, C2).
+                                InsideFold { window, _ in
                                     if window.isShort, !typeSize.isAccessibilitySize {
                                         ViewThatFits(in: .horizontal) {
                                             HStack(spacing: Theme.Space.gutter) { links }
@@ -155,7 +157,10 @@ struct LibraryScreen: View {
                                            actionTitle: EmptyCopy.showAll) { filter = .all }
                             } else {
                                 switch layout {
-                                case .covers: grid(coverItems(books)).padding(.top, window.isShort ? Theme.Space.s : Theme.Space.l)
+                                case .covers:
+                                    InsideFold { window, _ in
+                                        grid(coverItems(books)).padding(.top, window.isShort ? Theme.Space.s : Theme.Space.l)
+                                    }
                                 case .list: list(books).padding(.top, Theme.Space.s)
                                 }
                             }

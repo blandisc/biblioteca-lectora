@@ -85,7 +85,9 @@ struct SettingsScreen: View {
 
     var body: some View {
         pages
-        .sidePanel(isPresented: $migratingCalibre) { CalibreMigrationScreen().environmentObject(model).duoBars() }
+        .sidePanel(isPresented: $migratingCalibre) {
+            CalibreMigrationScreen().environmentObject(model).duoBars().environment(\.formPaper, Theme.sunken)
+        }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url): chosenFolder = url

@@ -601,7 +601,6 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     @Environment(\.isPresented) private var pushed
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
-    @Environment(\.bridgeBelow) private var bridgeBelow
     @State private var frame: CGRect = .zero
     @State private var lifted = false
     @State private var ownDraft = PanelDraft()
@@ -1353,6 +1352,9 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     /// Si abierto de pie va en dos mitades (R2-D3-C). La Mesa no: ahí su `Spread` ya pone el libro que
     /// lees arriba y tu semana abajo, y lo que abres se empuja encima, como en el iPhone.
     var halves = true
+    /// Se escribe en la lista (Buscar): de pie, la lista sí se encoge con el teclado, o la tapaba entera
+    /// con el campo y los resultados (ronda 11, C1). Lo demás se escribe arriba y el teclado tapa la lista.
+    var typesInList = false
     @ViewBuilder var root: Root
     @ViewBuilder var placeholder: Placeholder
     @Environment(\.windowLayout) private var window
@@ -1450,7 +1452,7 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         // De pie, las dos mitades no se mueven con el teclado: el teclado tapa la lista de abajo. Sin esto,
         // la mitad de arriba se estiraba más allá del pliegue y la lista quedaba aplastada bajo las pestañas
         // al escribir una nota (ronda 10, B5).
-        .ignoresSafeArea(pair.isStacked ? .keyboard : [], edges: .bottom)
+        .ignoresSafeArea(pair.isStacked && !typesInList ? .keyboard : [], edges: .bottom)
         // El papel de la app de orilla a orilla: entre la lista y el pliegue se veía el gris del sistema (B1).
         .background(Theme.paper.ignoresSafeArea())
         .environment(\.foldTrail, trail)
@@ -1634,10 +1636,23 @@ extension EnvironmentValues {
     @Entry var panelCovers = false
 }
 
+/// Lee la ventana y el lugar de un pliego desde adentro de él: `FoldSplit` le pone a cada pila su
+/// ventana (la mitad, de pie) y su lugar, y la pantalla que arma el pliego los leía desde afuera (la
+/// Mesa repetía tu semana, ronda 10, B11; la Biblioteca de abajo se armaba como ventana alta, ronda 11, C2).
+struct InsideFold<Content: View>: View {
+    @Environment(\.windowLayout) private var window
+    @Environment(\.inFoldList) private var inFoldList
+    @ViewBuilder let content: (WindowLayout, Bool) -> Content
+    var body: some View { content(window, inFoldList) }
+}
+
 /// Lo de arriba del pliego a medio abrir se queda arriba del lomo: su pila llega hasta la franja de
 /// botones bajo el pliegue y su contenido deja libre el lomo (R2-D7-B).
 struct BridgeGap: ViewModifier {
     @Environment(\.bridgeBelow) private var bridgeBelow
+    /// El papel de la pantalla: en Ajustes, el hondo; con el de la app, el lomo y la franja salían de
+    /// otro tono (ronda 11, C6).
+    @Environment(\.formPaper) private var formPaper
     /// Lo que ya ocupa abajo la barra de botones de la pantalla (0 si no trae ninguno).
     @State private var barInset: CGFloat = 0
 
@@ -1649,7 +1664,7 @@ struct BridgeGap: ViewModifier {
             // pliegue y bajo la franja (ronda 8, B1). El papel cubre el lomo.
             content
                 .padding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))
-                .background(Theme.paper.ignoresSafeArea())
+                .background(formPaper.ignoresSafeArea())
                 .background {
                     Color.clear.onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { barInset = $0 }
                 }
