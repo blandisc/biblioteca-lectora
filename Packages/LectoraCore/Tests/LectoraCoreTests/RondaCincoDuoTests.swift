@@ -389,7 +389,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(layout.contains("let bridge = window.tabletop && pair.isStacked"))
         XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, bridge ? window.fold?.width : nil)"))
         let components = source("Components.swift")
-        XCTAssertTrue(components.contains("!typing && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: inFoldDetail, pushed: pushed) ? .bottomBar"))
+        XCTAssertTrue(components.contains("private var below: Bool { !typing && bridgeBelow != nil }"))
         XCTAssertTrue(layout.contains("ToolbarItem(placement: below ? .bottomBar : .topBarLeading)"))
     }
 
@@ -742,9 +742,15 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 9, B2 a B5: a medio abrir, lo que se toca va abajo y nada ofrece botones de lo que no se ve.
     func testTabletopTouchesBelow() {
         let layout = flat(source("Layout.swift"))
-        XCTAssertTrue(layout.contains(flat(".toolbar(isPresented && inPage && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: false, pushed: pushed) ? .hidden : .automatic, for: .bottomBar)")), "B2, B9, C8")
-        XCTAssertTrue(layout.contains(flat("bridge != nil || (tabletop && !inFoldDetail && pushed)")), "B3")
-        XCTAssertTrue(layout.contains(flat("if bar, inFoldDetail || below, !Duo.systemBack {")), "B3")
+        // Bajo un panel, nada de la franja se ofrece: el «atrás», la acción, el pie y la ✕ de Ajustes
+        // (ronda 10, B3 y B9; con `.toolbar(.hidden)` seguían asomando).
+        XCTAssertTrue(layout.contains(flat(".transformEnvironment(\\.panelCovers) { if isPresented && inPage { $0 = true } }")), "B2, B9")
+        XCTAssertTrue(layout.contains(flat("if showsBack && !(covered && below) {")), "B3")
+        XCTAssertTrue(layout.contains(flat("if shown && !covered {")), "B3")
+        XCTAssertTrue(flat(source("Components.swift")).contains(flat("if !(below && covered) {")), "B3")
+        XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat("if let closing, !(covered && bridgeBelow != nil) {")), "B9")
+        // Una pantalla de toda la ventana (el Diario) deja el «atrás» de iOS arriba: abajo no se veía (ronda 10, B4).
+        XCTAssertTrue(layout.contains(flat("if bar, inFoldDetail, !Duo.systemBack {")), "B4")
         XCTAssertTrue(flat(source("NoteScreen.swift")).contains(flat("ScreenAction(typing: editing)")), "C3 de la ronda 10")
         XCTAssertTrue(flat(source("ReviewScreen.swift")).contains(flat(".pinnedFooter(shown: choosing && !pending.isEmpty)")), "B5")
         // Un botón fijo que confirma va con `.pinnedFooter`: puesto a mano en `BottomBar` no baja a la franja.
@@ -794,5 +800,10 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(flat(source("Components.swift")).contains(flat(".readingColumn().background(Theme.paper.ignoresSafeArea())")), "A7")
         XCTAssertTrue(flat(source("ReaderAppearance.swift")).contains(flat("if inPanel == nil { CloseButton(label: \"Volver al libro\", style: .glass) { dismiss() } }")), "A4")
         XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
+    }
+
+    /// Ronda 10, B5: abierto de pie, escribir en la nota de arriba no mueve el pliego.
+    func testStackedPairIgnoresTheKeyboard() {
+        XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(pair.isStacked ? .keyboard : [], edges: .bottom)"))
     }
 }

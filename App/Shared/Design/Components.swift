@@ -2167,18 +2167,22 @@ extension Text {
 struct ScreenAction<Label: View>: ToolbarContent {
     @Environment(\.windowLayout) private var window
     @Environment(\.bridgeBelow) private var bridgeBelow
-    @Environment(\.inFoldDetail) private var inFoldDetail
-    @Environment(\.isPresented) private var pushed
+    @Environment(\.panelCovers) private var covered
     /// Mientras escribes (la nota), arriba: abajo va el teclado y la tapaba (ronda 10, C3; como los
     /// paneles, ronda 9, C5).
     var typing = false
     @ViewBuilder var label: Label
 
+    /// A medio abrir, en la franja bajo el pliegue (R2-D7-B), salvo mientras escribes.
+    private var below: Bool { !typing && bridgeBelow != nil }
+
     var body: some ToolbarContent {
         #if os(iOS)
-        // A medio abrir, abajo con el «atrás» (`touchesBelow`, R2-D7-B); con la hora en la barra, a la izquierda.
-        ToolbarItem(placement: !typing && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: inFoldDetail, pushed: pushed) ? .bottomBar
-                    : window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
+        // Tapada por un panel, la franja no la ofrece; con la hora en la barra, a la izquierda.
+        if !(below && covered) {
+            ToolbarItem(placement: below ? .bottomBar
+                        : window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
+        }
         #else
         ToolbarItem(placement: .primaryAction) { label }
         #endif

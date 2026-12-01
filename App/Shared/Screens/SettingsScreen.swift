@@ -496,10 +496,11 @@ extension View {
 private struct SettingsPageClose: ViewModifier {
     let closing: (() -> Void)?
     @Environment(\.bridgeBelow) private var bridgeBelow
+    @Environment(\.panelCovers) private var covered
 
     func body(content: Content) -> some View {
         content.toolbar {
-            if let closing {
+            if let closing, !(covered && bridgeBelow != nil) {
                 // En la franja, a la derecha como todo cierre: sola iba al centro (ronda 9, B7).
                 if bridgeBelow != nil, #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
                 ToolbarItem(placement: bridgeBelow != nil ? .bottomBar : .topBarTrailing) {
@@ -516,13 +517,17 @@ private struct SettingsPageClose: ViewModifier {
 private struct SettingsClose: View {
     let close: () -> Void
     @Environment(\.bridgeBelow) private var bridgeBelow
+    @Environment(\.panelCovers) private var covered
 
     var body: some View {
         #if os(iOS)
         if bridgeBelow != nil {
+            // Tapada por un panel (Traer de Calibre), la franja no la ofrece: asomaba como media luna (ronda 10, B9).
             Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).toolbar {
-                if #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
-                ToolbarItem(placement: .bottomBar) { CloseButton(label: "Cerrar Ajustes", style: .bar, action: close) }
+                if !covered {
+                    if #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
+                    ToolbarItem(placement: .bottomBar) { CloseButton(label: "Cerrar Ajustes", style: .bar, action: close) }
+                }
             }
         } else {
             CloseButton(label: "Cerrar Ajustes", style: .glass, action: close)

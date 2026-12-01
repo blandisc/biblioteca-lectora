@@ -33,6 +33,35 @@ A26 Baja · cerrado-horizontal/mesa.png · El pie de «El Aleph» baja a tres re
 A27 Baja · cerrado-vertical/portada-internet.png · La cuadrícula de portadas empieza bastante más adentro que el título «Portada» y su nota: dos orillas en la misma hoja.
 A28 Baja · cerrado-vertical/ajustes.png y cerrado-horizontal/ajustes.png · La ilustración de «Lectura» queda cortada a la mitad por la fila de interruptores: parece un error de recorte, no un dibujo.
 
+## B · Duo abierto y a medio abrir
+
+B1 Alta · entreabierto-medio/lector-indice.png, lector-marcas.png, lector-buscar.png · Un «‹» sin texto flota al centro del panel de herramientas aunque no hay a dónde volver; en Buscar tapa la palabra «nombre» del tercer resultado. Es el «atrás» de la pila que baja a la barra de abajo (Layout.swift:1707-1710).
+B2 Alta · entreabierto-medio/lector-buscar.png · Buscar en el libro ocupa la mitad de arriba, que es donde está el libro, y la de abajo queda como un velo gris vacío: no ves la página ni dónde cae lo que buscas.
+B3 Alta · entreabierto-medio/editar-datos.png · «Dejar como está» y «Guardar cambios» se quedan arriba, lejos del pulgar, y la franja bajo el pliegue sigue mostrando «Editar» y «Empezar a leer» de la ficha que quedó tapada.
+B4 Alta · entreabierto-medio/diario-mes.png · El Diario no tiene «atrás» ni arriba ni abajo: solo se sale tocando la pestaña Mesa. Además, diario-semana.png muestra la Mesa y no el Diario.
+B5 Alta · abierto-vertical/nota-edicion.png · Al escribir, la nota se estira más allá del pliegue y aplasta la lista: «Subrayados» queda encimado con «4 NOTAS» detrás de las pestañas.
+B6 Media · abierto-vertical/lector-guia.png, lector-hendidura.png (igual acostado y a medio abrir) · La ✕ de la guía y de la hendidura queda pegada a la orilla de arriba, a unos 4 pt del borde, y el «⌄» del libro está a unos 95 pt. No están en el mismo lugar, y en entreabierto-medio el «⌄» baja al pie mientras la ✕ se queda arriba.
+B7 Media · abierto-vertical/lector-aa.png vs lector-indice.png · Las dos «Volver al libro» no son iguales: la de «Aa» es un círculo y la de Índice y Marcas es una cápsula más ancha y unos 8 pt más a la izquierda.
+B8 Media · abierto-horizontal/lector-guia.png · Detrás de la ✕ asoma un bloque gris degradado en la esquina de arriba a la izquierda, de unos 23 × 82 pt.
+B9 Media · entreabierto-medio/ajustes-calibre.png · La ✕ de Ajustes asoma como media luna por encima de «Cerrar la importación».
+B10 Media · abierto-horizontal y entreabierto-libro/editar-datos.png, portada-internet.png, ajustes-conexion.png, ajustes-calibre.png · Los títulos de la página derecha («Editar datos», «Portada», «Readwise», «Traer de Calibre») quedan unos 30 pt más arriba que el de la izquierda y casi pegados al botón de la barra. En mesa.png, «GABINETE» y su raya tampoco cuadran con «Diario» y su raya.
+B11 Media · abierto-horizontal/mesa.png, diario-semana.png · La Mesa repite «No leíste esta semana», que el Diario de al lado ya dice en grande.
+B12 Media · entreabierto-medio/biblioteca-portadas.png · Arriba sale el aviso vacío «ELIGE UN LIBRO», mientras que biblioteca-lista.png, en el mismo modo, trae la ficha del libro que lees.
+B13 Media · abierto-vertical/ajustes.png vs ajustes-conexion.png y ajustes-reglas.png · La ✕ cambia de lugar: en Tu Gabinete va sola en un renglón bajo la hora y en Readwise y Reglas va junto a la hora. Readwise se abre arriba sin velar los ajustes, y Calibre se abre abajo y vela lo de arriba (ajustes-calibre.png).
+B14 Media · abierto-vertical/portada-internet.png, entreabierto-medio/portada-internet.png · «Usar esta portada» apagado es casi invisible sobre el papel: no se lee qué hace ni que existe.
+B15 Media · entreabierto-medio/lector-paginas.png, lector-pagina-limpia.png, lector-paginas-ax5.png · En páginas, el libro deja vacíos unos 80 pt antes del pliegue, mientras que en continuo (lector-continuo.png) la página sí llega hasta el pliegue.
+B16 Media · entreabierto-medio/mesa.png vs ficha.png, nota.png, estante.png · La franja bajo el pliegue pone «Empezar a leer» a la izquierda en la Mesa, pero centra los botones en la ficha, la nota y el estante.
+B17 Media · entreabierto-medio/biblioteca-portadas.png vs ficha.png · Al abrir una ficha, las portadas de abajo pasan de 6 a 7 columnas y se encogen.
+B18 Media · abierto-horizontal/lector-paginas-ax5.png · Con la letra más grande, los subrayados del margen se cortan a una línea («En un lugar de l…», «Así presenta C…») y la barra flotante tapa el último.
+B19 Media · abierto-vertical/buscar-vacio.png, buscar-resultados.png, entreabierto-medio/buscar-resultados.png · La mitad de arriba de Buscar es solo el aviso «Lo que encuentres», suelto a media altura: casi media pantalla sin nada, aun con resultados abajo.
+B20 Media · abierto-vertical/biblioteca-duplicados.png · «¿Duplicado?» sale cortado como «¿Duplicad…» bajo cada portada.
+B21 Media · abierto-horizontal/bienvenida-1-hola.png · El título queda a la izquierda y su texto a la derecha, y el texto arranca a la altura de «GABINETE», no del título. En abierto-vertical/bienvenida-1-hola.png la mitad de abajo queda vacía.
+B22 Baja · abierto-vertical/serie.png, estante.png, por-revisar.png vs abierto-horizontal/serie.png · El título de la serie, el estante y Por revisar va chico junto a la hora de pie y grande bajo la hora acostado; el Diario de pie también va grande.
+B23 Baja · abierto-vertical/ajustes.png, ajustes-oscuro.png, entreabierto-medio/ajustes.png · La franja del pliegue sale de otro tono que el papel de Ajustes, así que una banda clara cruza la pantalla.
+B24 Baja · entreabierto-medio/por-revisar.png, serie.png · Bajo el pliegue queda una franja vacía de unos 60 pt sin ningún botón, y la Biblioteca baja sin razón visible.
+B25 Baja · abierto-vertical/ajustes-ax5.png · El dibujo de carpetas de Tu Gabinete («En este iPhone», «18 libros») no crece con la letra más grande, aunque todo lo demás sí.
+B26 Baja · abierto-vertical/bienvenida-4-readwise.png · La raya del pie queda unos 50 px más abajo que en los pasos anteriores.
+
 ## C · Código y sistema de diseño
 
 C1 Alta · NoteScreen.swift · «Dejar como está» no deja la nota como estaba si doblas o giras mientras escribes: la pantalla vieja guarda al desaparecer.
@@ -55,6 +84,6 @@ C13 Baja · SearchScreen.swift + sistema-diseno.md · El catálogo no dice que c
 - C4: `(item:)` también suma su lugar; la prueba revisa los dos.
 - C5: `SpreadFooter` decide `shown` adentro de cada rama.
 - C7, C9, C10, C11: comentarios y documento corregidos.
-- C8: `WindowLayout.touchesBelow` es la regla para el «atrás», la acción y la barra escondida bajo un panel.
+- C8: el «atrás» de una pantalla de toda la ventana vuelve arriba (abajo no se veía, B4), y bajo un panel nada de la franja se ofrece (`panelCovers`).
 - C12: las pruebas miran `formScreen` mismo, la cápsula de lo que confirma y cualquier `BottomBar` con un `PrimaryButton`.
 - C13: el catálogo lo dice.
