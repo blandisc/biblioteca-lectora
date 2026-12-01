@@ -19,6 +19,8 @@ struct CandidatesRef: Hashable {
 /// Es la misma pantalla en el iPhone y en la Mac.
 struct ReviewScreen: View {
     @EnvironmentObject private var model: AppModel
+    /// A medio abrir, la franja bajo el pliegue: ahí van sus acciones (R2-D7-B).
+    @Environment(\.bridgeBelow) private var bridgeBelow
     /// Elegir varios para mantener sus datos.
     @State private var choosing = false
     @State private var chosen = Set<UUID>()
@@ -70,7 +72,8 @@ struct ReviewScreen: View {
                 if pending.isEmpty && filled.isEmpty {
                     EmptyState(title: "Todo en orden", message: "No hay libros pendientes de revisar.")
                 } else if !pending.isEmpty {
-                    bulkActions.padding(.top, Theme.Space.s)
+                    // A medio abrir van en la franja bajo el pliegue, al pulgar (ronda 12, B6).
+                    if bridgeBelow == nil { bulkActions.padding(.top, Theme.Space.s) }
                     LazyVStack(spacing: 0) {
                         ForEach(pending) { book in
                             if let id = book.bookID { row(book, id) }
@@ -85,13 +88,17 @@ struct ReviewScreen: View {
         // «Mantener los datos de N libros» fijo abajo mientras eliges: al final de una lista
         // larga no se veía y había que bajar hasta él.
         // A medio abrir, en la franja bajo el pliegue: arriba tapaba la tercera fila (ronda 9, B5).
-        .pinnedFooter(shown: choosing && !pending.isEmpty) {
-            // La única manera de terminar, como acción principal; arriba solo se sale sin hacer
-            // nada («Salir sin elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
-            PrimaryButton(title: keepTitle(chosen.count), fillsWidth: true) {
-                confirming = .keep(Array(chosen))
+        .pinnedFooter(shown: !pending.isEmpty && (choosing || bridgeBelow != nil)) {
+            if bridgeBelow != nil {
+                // A medio abrir, todas las acciones de la lista en la franja: arriba se ve, abajo se toca
+                // (R2-D7-B); se quedaban arriba y la franja iba vacía (ronda 12, B6).
+                HStack(spacing: Theme.Space.l) {
+                    bulkActions
+                    if choosing { keepButton(fills: false) }
+                }
+            } else {
+                keepButton(fills: true)
             }
-            .disabled(chosen.isEmpty)
         }
         .pushedScreen()
         .disabled(working)
@@ -120,6 +127,15 @@ struct ReviewScreen: View {
             }
         }
         #endif
+    }
+
+    /// La única manera de terminar, como acción principal; arriba solo se sale sin hacer nada («Salir sin
+    /// elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
+    private func keepButton(fills: Bool) -> some View {
+        PrimaryButton(title: keepTitle(chosen.count), fillsWidth: fills) {
+            confirming = .keep(Array(chosen))
+        }
+        .disabled(chosen.isEmpty)
     }
 
     /// Completar los muy probables y elegir varios, sobre la lista.

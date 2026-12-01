@@ -371,6 +371,9 @@ enum Theme {
         static let swatchLines: [CGFloat] = [1, 0.8, 0.55]
         /// Punto de estado (conectado o no) y de pendiente.
         static let statusDot: CGFloat = 6
+        /// El lugar del punto o del dibujo antes del nombre de una fila (`LinkRow`): dos filas lado a lado
+        /// empiezan su nombre a la misma distancia, con punto o con estante (ronda 12, A9).
+        static let rowMark: CGFloat = 28
         /// Renglones que puede ocupar el conteo de una lista antes de cortarse.
         static let countLines = 2
         /// Filo del punto de estado hueco.

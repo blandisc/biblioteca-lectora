@@ -309,8 +309,18 @@ struct ReaderAppearanceSheet: View {
             // En una página (o en la mitad de abajo) el alto es el que hay: siempre se desplaza. Sin
             // desplazarse, lo de abajo se cortaba en la mitad de abajo del Duo abierto de pie. Con aire al
             // final: la última fila tocaba la orilla y la raya de inicio pasaba encima (ronda 5, B28).
-            ScrollView { content }
-                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
+            // Con su barra y su ✕ en ella, igual que las herramientas del libro en la misma página: la ✕ del
+            // panel era más chica y estaba más arriba (ronda 12, A4).
+            NavigationStack {
+                ScrollView { content }
+                    .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            CloseButton(label: "Volver al libro", style: .bar) { dismiss() }
+                        }
+                    }
+                    .background(palette.background.ignoresSafeArea())
+            }
         } else if typeSize.isAccessibilitySize {
             // Con la letra más grande no cabe en una hoja a su medida: va a todo lo alto y se desplaza.
             ScrollView { content }

@@ -1366,6 +1366,8 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     @ViewBuilder var placeholder: Placeholder
     @Environment(\.windowLayout) private var window
     @Environment(\.formPaper) private var formPaper
+    /// Lo de arriba se está escribiendo (`WritingAbove`).
+    @State private var writingAbove = false
     /// Dónde está el pliego en la ventana.
     @State private var frame: CGRect = .zero
     /// Lo de cortesía, lo que tienen abierto las pantallas empujadas y lo que escriben.
@@ -1442,6 +1444,12 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
                     // izquierda empieza después de ella (R2-D2-B): ya no hay franja que emparejar.
                     .safeAreaPadding(.leading, split ? window.evenInset(.leading) : 0)
             }
+            // Mientras escribes arriba (una nota), la mitad de abajo es del teclado: queda en papel. Con el
+            // teclado de la Mac o una barra de atajos, iOS corría la lista de abajo a media escritura
+            // (ronda 12, B1); en pantalla, el teclado la tapaba de todos modos.
+            .opacity(pair.isStacked && writingAbove ? 0 : Theme.Emphasis.rest)
+            .allowsHitTesting(!(pair.isStacked && writingAbove))
+            .accessibilityHidden(pair.isStacked && writingAbove)
             .environment(\.foldDepth, paired ? 0 : path.count)
             .environment(\.windowLayout, listWindow)
             // Al armarse el pliego, lo que estaba empujado en la lista pasa a su página sin animar: con una
@@ -1464,6 +1472,7 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         // El papel de orilla a orilla: entre la lista y el pliegue se veía el gris del sistema (B1). El de
         // quien lo arma (`formPaper`): en Ajustes, su papel hondo también en el lomo (ronda 11, B2).
         .background(formPaper.ignoresSafeArea())
+        .onPreferenceChange(WritingAbove.self) { writingAbove = $0 }
         .environment(\.foldTrail, trail)
         .environment(\.foldKeep, keep)
         .environment(\.scrollMemory, inherited ?? scroll)
@@ -1511,6 +1520,13 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
 /// Dónde van las dos pilas de un `FoldSplit`: la lista (la primera) sola, la lista a la izquierda y lo
 /// que abres a la derecha, o lo que abres arriba del pliegue y la lista abajo (R2-D3-C), dejando el
 /// lomo libre. Es una sola pieza para las tres formas, así al girar o doblar la lista no se rehace.
+/// Lo que se abre en un pliego avisa que se está escribiendo en él: de pie, la lista de abajo se
+/// queda en papel mientras tanto, como bajo el teclado (`FoldSplit`, ronda 12, B1).
+struct WritingAbove: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct FoldPairLayout: Layout {
     var pair: FoldPair
 
@@ -1729,6 +1745,8 @@ struct FoldBack: ViewModifier {
                         ToolbarItem(placement: below ? .bottomBar : .topBarLeading) {
                             CloseButton(label: label, style: .bar, mark: .back) { dismiss() }
                         }
+                        // En la franja, a la izquierda como arriba: solo iba al centro, un «‹» suelto (ronda 12, B7).
+                        if below, #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
                     }
                 }
                 .onAppear(perform: remember)

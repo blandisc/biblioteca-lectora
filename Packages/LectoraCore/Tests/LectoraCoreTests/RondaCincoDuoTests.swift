@@ -372,7 +372,7 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// «Aa» en una página o en la mitad de abajo deja aire bajo su última fila (ronda 5, B28).
     func testAppearancePanelEndsWithAir() {
-        XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
+        XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                    .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
     }
 
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
@@ -752,7 +752,7 @@ final class RondaCincoDuoTests: XCTestCase {
         // Una pantalla de toda la ventana (el Diario) deja el «atrás» de iOS arriba: abajo no se veía (ronda 10, B4).
         XCTAssertTrue(layout.contains(flat("if bar, inFoldDetail, !Duo.systemBack {")), "B4")
         XCTAssertTrue(flat(source("NoteScreen.swift")).contains(flat("ScreenAction(typing: editing)")), "C3 de la ronda 10")
-        XCTAssertTrue(flat(source("ReviewScreen.swift")).contains(flat(".pinnedFooter(shown: choosing && !pending.isEmpty)")), "B5")
+        XCTAssertTrue(flat(source("ReviewScreen.swift")).contains(flat(".pinnedFooter(shown: !pending.isEmpty && (choosing || bridgeBelow != nil))")), "B5")
         // Un botón fijo que confirma va con `.pinnedFooter`: puesto a mano en `BottomBar` no baja a la franja.
         // (La búsqueda y «Sesión terminada» ponen ahí un campo o los botones de su panel, que no van a la franja.)
         for file in DesignRulesTests.sources("App/Shared/Screens") {
@@ -780,7 +780,9 @@ final class RondaCincoDuoTests: XCTestCase {
     func testReaderToolsCloseLikeAppearance() {
         XCTAssertTrue(flat(source("ReaderToolsSheet.swift")).contains(flat("CloseButton(label: \"Volver al libro\", style: .bar)")))
         XCTAssertFalse(source("ReaderToolsSheet.swift").contains("BarButton(\"Volver al libro\")"))
-        XCTAssertTrue(source("ReaderView.swift").contains("closeLabel: \"Volver al libro\""))
+        // En su página, «Aa» lleva la misma ✕ en su barra, no la del panel (ronda 12, A4).
+        XCTAssertFalse(source("ReaderView.swift").contains("closeLabel: \"Volver al libro\""))
+        XCTAssertEqual(source("ReaderAppearance.swift").components(separatedBy: "CloseButton(label: \"Volver al libro\", style: .bar)").count, 2)
     }
 
     /// Ronda 9, A10 y B14; ronda 10, C1: la nota se guarda sola, con una sola salida mientras escribes.
@@ -804,7 +806,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
         // Ronda 11, B2 y B8: el lomo del pliego y los paneles abiertos en él llevan el papel de quien los arma.
         let layout = flat(source("Layout.swift"))
-        XCTAssertTrue(layout.contains(flat(".background(formPaper.ignoresSafeArea())\n        .environment(\\.foldTrail, trail)")), "B2")
+        XCTAssertTrue(layout.contains(flat(".background(formPaper.ignoresSafeArea())\n        .onPreferenceChange(WritingAbove.self) { writingAbove = $0 }")), "B2")
         XCTAssertFalse(layout.contains(flat("paper: paper, close: close")), "B8: el panel en una página usa pagePaper")
         // Ronda 12, C3: el papel hondo va sobre todo Ajustes, también afuera del panel de Calibre, así su marco lo hereda.
         let settings = flat(source("SettingsScreen.swift"))
@@ -879,5 +881,27 @@ final class RondaCincoDuoTests: XCTestCase {
         }
         // Ni el de otra acción: la varita es «Buscar datos» (ronda 12, C1).
         XCTAssertFalse(review.contains("wand.and.stars"))
+    }
+
+    /// Ronda 12: Duo cerrado (A) y a medio abrir o abierto (B).
+    func testRoundTwelve() {
+        let layout = flat(source("Layout.swift"))
+        // B1: mientras escribes arriba, la lista de abajo queda en papel (la nota lo avisa).
+        XCTAssertTrue(layout.contains(flat(".opacity(pair.isStacked && writingAbove ? 0 : Theme.Emphasis.rest)")), "B1")
+        XCTAssertTrue(flat(source("NoteScreen.swift")).contains(flat(".preference(key: WritingAbove.self, value: editing)")), "B1")
+        // B7: el «atrás» en la franja va a la izquierda, no solo al centro.
+        XCTAssertTrue(layout.contains(flat("if below, #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }")), "B7")
+        // B6: a medio abrir, las acciones de Por revisar van en la franja.
+        let review = flat(source("ReviewScreen.swift"))
+        XCTAssertTrue(review.contains(flat("if bridgeBelow == nil { bulkActions")), "B6")
+        XCTAssertTrue(review.contains(flat(".pinnedFooter(shown: !pending.isEmpty && (choosing || bridgeBelow != nil))")), "B6")
+        // A6, B2: toda receta de pantalla pinta el papel de quien la abre (hondo en Ajustes), también bajo su barra.
+        let components = source("Components.swift")
+        XCTAssertEqual(components.components(separatedBy: ".modifier(FormPaper())").count - 1, 3, "A6")
+        XCTAssertFalse(flat(components).contains(flat("let screen = self\n            .background(Theme.paper.ignoresSafeArea())")), "A6")
+        // A2: la hoja que mide su contenido no suma la raya de inicio.
+        XCTAssertTrue(components.contains("{ $0.safeAreaInsets.top } action: { chrome = $0 }"), "A2")
+        // A9: el punto y el dibujo de una fila ocupan el mismo lugar.
+        XCTAssertEqual(DesignRulesTests.piece("LinkRow").components(separatedBy: "markSlot").count - 1, 3, "A9")
     }
 }

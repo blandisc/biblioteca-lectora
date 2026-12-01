@@ -22,3 +22,42 @@ Tres críticos: A (Duo cerrado), B (abierto y a medio abrir), C (código y siste
 - C7, C8: en un pliego en dos mitades, la ventana se lee adentro (`InsideFold { inner, … }`), y la prueba falla si `window.isShort`, `usableHeight` o `pane` se leen afuera; Buscar y la Mesa, corregidas.
 - C9: el documento dice dónde va cada «Volver al libro»: en la barra de las herramientas y en el renglón del primer rótulo de «Aa», que a media altura no tiene barra.
 - C4: se revisa con las capturas del crítico A (ninguna hoja lo mostraba en la ronda 11).
+
+## A · Duo cerrado
+
+- A1 Alta · Acostado con la letra más grande, la tarjeta del libro dice solo «primero» del capítulo.
+- A2 Media · De pie, la hoja de la sesión deja ~100 pt vacíos bajo sus botones.
+- A3 Media · Acostado, el panel de la sesión deja aire entre las cifras y el pie, y ~50 pt bajo «Cerrar resumen».
+- A4 Media · La ✕ de «Aa» en su página no está en el mismo lugar ni mide lo mismo que la de las herramientas.
+- A5 Media · En «Aa» acostado, un círculo negro tapa la raya de «PÁGINA».
+- A6 Media · Reglas y Traer de Calibre: la franja del título en papel claro sobre lo hondo.
+- A7 Media · Acostado, la tarjeta del libro toca el último renglón y no trae el título del libro.
+- A8 Baja · La hoja «Portada» acostada deja ~155 pt vacíos bajo portadas chicas.
+- A9 Baja · «Por revisar» (punto) y un estante (dibujo) empiezan su nombre a distinta distancia.
+- A10 Baja · En «En la mesa», un pie de portada baja a tres renglones y los otros a dos.
+- A11 Baja · Con la hoja de la sesión abierta, la cápsula de la hora corta la fecha de la Mesa de atrás.
+
+## B · Abierto y a medio abrir
+
+- B1 Alta · Abierto de pie, al editar la nota la lista baja ~110 pt y lo de arriba cruza el pliegue.
+- B2 Media · Readwise y Reglas: la franja del título en papel claro (lo mismo que A6).
+- B3 Media · Acostado, el título de la derecha va ~30 pt más arriba que el de la izquierda; la ✕ de Readwise en el renglón de la hora.
+- B4 Media · De pie, «Tu Gabinete» termina cortada contra el pliegue, sin pista de que hay más.
+- B5 Media · A medio abrir y de pie, el «⌄» y la ✕ de la guía y la hendidura no van en el mismo lugar.
+- B6 Media · A medio abrir, las acciones de Por revisar se quedan arriba y la franja va vacía.
+- B7 Media · A medio abrir, el «atrás» de «Elige los datos» baja como un «‹» suelto al centro.
+- B8 Media · De pie con la letra más grande, el último renglón de arriba queda rebanado por el pliegue.
+- B9 Media · De pie, un renglón del libro atenuado queda partido sobre el pliegue.
+- B10 Media · De pie, la ficha larga corta el título aunque sobra espacio; la portada generada corta el autor.
+- B11 Media · Buscar llega con la página de lo que abres vacía.
+- B12 Media · La captura de Reglas a medio abrir muestra el Cuaderno con su mitad de arriba vacía.
+- B13 Baja · Los títulos de lo que abres arriba siguen dos patrones.
+- B14 Baja · A medio abrir, la página de arriba termina ~60 pt antes del pliegue.
+- B15 Baja · En «En la mesa», El Aleph dice solo «Nuevo» y su autor baja.
+- B16 Baja · Acostado con la letra más grande, «Empezar a leer» y la semana se parten.
+- B17 Baja · Acostado con la letra más grande, «Plaza & Janés» y «Libro 1 de la serie» se parten.
+- B18 Baja · El aviso «Falta parte de tu biblioteca» deja asomar letras por sus orillas.
+- B19 Baja · En la bienvenida acostada, el título y su párrafo no comparten renglón.
+- B20 Baja · En el último paso de la bienvenida, la raya del pie baja ~50 pt.
+- B21 Baja · «Editar datos» cambia de forma al girar.
+- B22 Baja · Acostado, el teclado cubre las dos páginas y de la nota quedan tres renglones.

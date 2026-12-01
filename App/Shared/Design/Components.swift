@@ -12,7 +12,8 @@ extension View {
     /// barra de navegación (el título va en el contenido con `ScreenHeading`).
     func screen() -> some View {
         self
-            .background(Theme.paper.ignoresSafeArea())
+            // El papel de la app; dentro de Ajustes, su papel hondo (`formPaper`), también bajo la barra.
+            .modifier(FormPaper())
             // A medio abrir, arriba del lomo; sus botones bajan a la franja bajo el pliegue (R2-D7-B).
             .modifier(BridgeGap())
             .navigationDestination(for: ShelfBook.self) { BookDetailScreen(book: $0) }
@@ -104,7 +105,9 @@ extension View {
     @ViewBuilder
     func pushedScreen(_ title: String = "", sheet: Bool = false, bar: Bool = true, name: String? = nil) -> some View {
         let screen = self
-            .background(Theme.paper.ignoresSafeArea())
+            // Dentro de Ajustes, el título también en su papel hondo: la franja de arriba de Reglas y de
+            // Traer de Calibre iba clara sobre lo hondo (ronda 12, A6).
+            .modifier(FormPaper())
             .barTitle(title, large: sheet)
             .tint(Theme.ink)
             .toggleStyle(AccentSwitchStyle())
@@ -192,14 +195,16 @@ private struct ScreenBar: ViewModifier {
 
 private struct FitsSheet: ViewModifier {
     let content: CGFloat
-    /// Lo que la hoja ocupa además del contenido: su barra arriba, si la trae, y la raya de inicio abajo.
+    /// Lo que la hoja ocupa además del contenido: su barra arriba, si la trae.
     @State private var chrome: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content view: Content) -> some View {
         #if os(iOS)
         view
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { chrome = $0 }
+            // Sin la raya de inicio: iOS 26 deja la hoja a media altura flotando sobre ella, y sumarla dejaba
+            // 100 pt vacíos bajo los botones del resumen (ronda 12, A2).
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { chrome = $0 }
             .presentationDetents(detents)
         #else
         view
@@ -2002,6 +2007,7 @@ struct LinkRow: View {
     /// «Ordenar» seguían en tinta aunque no se podían tocar.
     @Environment(\.isEnabled) private var isEnabled
     @ScaledMetric(relativeTo: .body) private var markSize = Theme.Size.statusDot
+    @ScaledMetric(relativeTo: .body) private var markSlot = Theme.Size.rowMark
 
     var body: some View {
         // El punto va a la altura del primer renglón del nombre: con la letra más grande, centrado
@@ -2013,6 +2019,8 @@ struct LinkRow: View {
                 Text(verbatim: "X").hidden()
                     .frame(width: markSize)
                     .overlay { StatusDot(on: true, size: markSize) }
+                    // En el lugar del dibujo de un estante: los nombres empiezan igual (ronda 12, A9).
+                    .frame(width: typeSize.isAccessibilitySize ? nil : markSlot, alignment: .leading)
                     .accessibilityHidden(true)
             }
             // Con la letra más grande el dibujo se quita: le comía al nombre el ancho de una palabra y
@@ -2020,6 +2028,7 @@ struct LinkRow: View {
             if let symbol, !typeSize.isAccessibilitySize {
                 Image(systemName: symbol)
                     .foregroundStyle(Theme.secondaryInk)
+                    .frame(width: markSlot, alignment: .leading)
                     .accessibilityHidden(true)
             }
             // Con la letra más grande, un valor largo baja bajo el nombre (antes «Fuent / e  Open…»);
@@ -2484,8 +2493,8 @@ extension EnvironmentValues {
     @Entry var formPaper = Theme.paper
 }
 
-/// El fondo de `formScreen()`: al entrar de Ajustes a Readwise o a Reglas el fondo cambiaba de tono
-/// (ronda 10, A7).
+/// El fondo de toda pantalla (`screen()`, `pushedScreen()`, `formScreen()`): al entrar de Ajustes a
+/// Readwise o a Reglas el fondo cambiaba de tono (ronda 10, A7), y su título iba claro (ronda 12, A6).
 private struct FormPaper: ViewModifier {
     @Environment(\.formPaper) private var paper
     func body(content: Content) -> some View { content.background(paper.ignoresSafeArea()) }

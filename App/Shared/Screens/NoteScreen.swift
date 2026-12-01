@@ -93,6 +93,8 @@ struct NoteScreen: View {
             .errorAlert("No pude guardar la nota", message: $errorMessage, back: "Seguir editando")
             .onAppear(perform: load)
             .onDisappear { if editing { save() } }
+            // De pie en un pliego, la lista de abajo se queda en papel mientras escribes (ronda 12, B1).
+            .preference(key: WritingAbove.self, value: editing)
             .onChange(of: text) { _, _ in remember() }
             .onChange(of: editing) { _, now in
                 remember()

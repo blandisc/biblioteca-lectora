@@ -356,7 +356,7 @@ extension ReaderView {
         // «Aa»: en un pliego, en la página derecha; abierto y de pie, en la mitad de abajo. El libro
         // cambia a la vista mientras eliges.
         // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
-        .sidePanel(isPresented: $showsAppearance, closeLabel: "Volver al libro", lowerHalf: true,
+        .sidePanel(isPresented: $showsAppearance, lowerHalf: true,
                    paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
             ReaderAppearanceSheet()
         }
