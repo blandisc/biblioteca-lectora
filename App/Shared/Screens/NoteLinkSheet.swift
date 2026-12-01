@@ -45,7 +45,7 @@ struct NoteLinkSheet: View {
             .fitsSheet(content: contentHeight)
             .pushedScreen("Llevar a una nota")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { BarButton("Dejar el pasaje") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton(label: "Dejar el pasaje", style: .bar) { dismiss() } }
             }
             .errorAlert("No pude guardar el pasaje", message: $errorMessage, back: "Elegir otra nota")
             // El título que escribías sobrevive a doblar o girar el Duo con la hoja abierta.

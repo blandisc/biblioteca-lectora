@@ -219,6 +219,9 @@ enum Theme {
         static let hair: CGFloat = 1 // sistema-base: ignora separación de un punto entre las letras del índice A–Z
         /// Aire arriba y abajo de una fila de lista (libro, dato, sesión, resultado).
         static let rowY: CGFloat = 8
+        /// Aire arriba y abajo de una fila con portada: la portada y su sombra nunca tocan la raya de abajo
+        /// («Don Quijote» en Buscar casi la pisaba, 1 dic 2026).
+        static let coverRowY: CGFloat = 16
         /// Entre la portada (o la raya de una cita) y su texto.
         static let rowGap: CGFloat = 16
         /// Interior horizontal de un botón principal.

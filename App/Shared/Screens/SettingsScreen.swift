@@ -148,7 +148,7 @@ extension SettingsScreen {
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { BarButton("Volver a Ajustes") { macPage = nil } }
+                    ToolbarItem(placement: .cancellationAction) { CloseButton(label: "Volver a Ajustes", style: .bar, mark: .back) { macPage = nil } }
                 }
             }
             .environmentObject(model)

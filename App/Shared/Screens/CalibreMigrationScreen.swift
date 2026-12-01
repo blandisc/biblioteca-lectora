@@ -52,7 +52,7 @@ struct CalibreMigrationScreen: View {
             .pushedScreen("Traer de Calibre", sheet: true)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    if !isMigrating { BarButton("Cerrar la importación") { dismiss() } }
+                    if !isMigrating { CloseButton(label: "Cerrar la importación", style: .bar) { dismiss() } }
                 }
             }
             .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in

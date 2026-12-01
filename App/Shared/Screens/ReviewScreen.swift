@@ -573,7 +573,7 @@ struct CandidatePreview: View {
             .pushedScreen("Vista previa")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    BarButton("Cerrar la vista previa") { dismiss() }
+                    CloseButton(label: "Cerrar la vista previa", style: .bar) { dismiss() }
                 }
             }
         }

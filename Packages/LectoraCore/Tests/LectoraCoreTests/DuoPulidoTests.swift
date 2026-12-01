@@ -68,4 +68,26 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(components.contains(flat(".toolbar(covered || host?.shown != nil ? .hidden : .automatic, for: .tabBar)")))
         XCTAssertTrue(source("Layout.swift").contains(".transformPreference(PanelCoversKey.self)"))
     }
+
+    /// Regla: una fila con portada deja aire para la portada y su sombra; con el de una fila de texto la
+    /// portada de «Don Quijote» casi pisaba la raya en Buscar (1 dic 2026).
+    func testCoverRowsBreathe() {
+        let components = source("Components.swift")
+        for row in components.components(separatedBy: "\nstruct ").dropFirst()
+        where (row.contains("CoverView(") || row.contains("CandidateCover(")) && row.contains("Hairline()") {
+            XCTAssertFalse(row.contains("Space.rowY)"), "\(row.prefix(30)): una fila con portada usa coverRowY")
+            XCTAssertTrue(row.contains("Space.coverRowY"), "\(row.prefix(30))")
+        }
+    }
+
+    /// Regla (guía de Apple para el Duo): salir de algo desde una barra es la ✕ o la flecha con su nombre,
+    /// nunca solo texto; un botón de solo texto no pasa a la columna de iOS.
+    func testBarExitsCarryASymbol() {
+        XCTAssertTrue(DesignRulesTests.piece("CloseButton").contains("Label(label, systemImage: symbol)"))
+        for file in DesignRulesTests.sources("App/Shared") {
+            for exit in ["BarButton(\"Cerrar", "BarButton(\"Volver", "BarButton(\"Dejar"] {
+                XCTAssertFalse(file.text.contains(exit), "\(file.path): \(exit)…» va como CloseButton(style: .bar)")
+            }
+        }
+    }
 }

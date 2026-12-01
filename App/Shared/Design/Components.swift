@@ -1453,7 +1453,7 @@ struct BookRow<Trailing: View>: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.secondaryInk)
         }
-        .padding(.vertical, Theme.Space.rowY)
+        .padding(.vertical, Theme.Space.coverRowY)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) { Hairline() }
     }
@@ -2993,7 +2993,7 @@ struct CandidateRow: View {
                 .font(.footnoteStrong)
                 .foregroundStyle(Theme.tertiaryInk)
         }
-        .padding(.vertical, Theme.Space.rowY)
+        .padding(.vertical, Theme.Space.coverRowY)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) { Hairline() }
         .accessibilityElement(children: .combine)
@@ -3352,19 +3352,28 @@ struct CloseButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            switch style {
-            case .glass: glyph.font(.bodyStrong).foregroundStyle(Theme.ink).glassCircle()
-            case .bar: glyph.font(.bodyStrong).foregroundStyle(Theme.ink)
-            case .plain: glyph.font(.footnoteStrong).foregroundStyle(Theme.secondaryInk)
+        if style == .bar {
+            // En una barra, un `Label` con su nombre y su símbolo: así iOS la pone en la columna del Duo y
+            // usa el nombre en su «•••» (guía de Apple para el Duo: título y símbolo en cada botón de barra).
+            Button(action: action) { Label(label, systemImage: symbol) }
+                .labelStyle(.iconOnly)
+                .tint(Theme.ink)
+        } else {
+            Button(action: action) {
+                switch style {
+                case .glass: glyph.font(.bodyStrong).foregroundStyle(Theme.ink).glassCircle()
+                default: glyph.font(.footnoteStrong).foregroundStyle(Theme.secondaryInk)
+                }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
+    private var symbol: String { mark == .close ? "xmark" : "chevron.backward" }
+
     private var glyph: some View {
-        Image(systemName: mark == .close ? "xmark" : "chevron.backward")
+        Image(systemName: symbol)
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
             .contentShape(Rectangle())
     }

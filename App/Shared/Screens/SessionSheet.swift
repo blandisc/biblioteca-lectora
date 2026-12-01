@@ -299,7 +299,7 @@ extension View {
                     .toolbar {
                         // A la izquierda aunque solo cierra: la derecha es de la nota («Editar», «Guardar la nota»).
                         ToolbarItem(placement: .cancellationAction) {
-                            BarButton("Cerrar la nota") { item.wrappedValue = nil }
+                            CloseButton(label: "Cerrar la nota", style: .bar) { item.wrappedValue = nil }
                         }
                     }
             }
