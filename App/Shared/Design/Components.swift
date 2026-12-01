@@ -64,6 +64,12 @@ extension View {
             // se salían de la ventana de Ajustes y cortaban sus nombres (27 nov 2026).
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            #if os(iOS)
+            // Las tarjetas en el margen de toda la app (`gutter`), no en el de iOS: el título de la hoja iba
+            // 8 pt más adentro que sus tarjetas y, al entrar de Ajustes a una conexión, todo brincaba
+            // (ronda 8, A18, A19, A30).
+            .contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)
+            #endif
             // En una pantalla ancha (el Duo abierto), los campos en el renglón cómodo, nunca sobre el pliegue.
             .readingColumn()
             .background(Theme.paper.ignoresSafeArea())
@@ -2243,10 +2249,20 @@ struct SheetActions: ViewModifier {
                     ToolbarItem(placement: quiet ? .primaryAction : .confirmationAction) {
                         // Lo que confirma pesa más que salir, como en iOS: «Guardar cambios» se leía igual
                         // que «Dejar como está» (ronda 6, A42).
-                        BarButton(confirm.title, action: confirm.action)
-                            .strongWeight(!quiet)
-                            .foregroundStyle(quiet ? Theme.secondaryInk : Theme.ink)
-                            .disabled(confirm.disabled)
+                        if #available(iOS 26.0, *), !quiet {
+                            // La cápsula llena del color de la acción, como el «listo» de iOS 26: con la
+                            // misma cápsula clara que «Dejar como está» solo la letra los distinguía (ronda 8, A20).
+                            Button(confirm.title, action: confirm.action)
+                                .fontWeight(.semibold)
+                                .buttonStyle(.glassProminent)
+                                .tint(Theme.action)
+                                .disabled(confirm.disabled)
+                        } else {
+                            BarButton(confirm.title, action: confirm.action)
+                                .strongWeight(!quiet)
+                                .foregroundStyle(quiet ? Theme.secondaryInk : Theme.ink)
+                                .disabled(confirm.disabled)
+                        }
                     }
                 }
             }

@@ -676,6 +676,11 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(reader.contains("@State private var showsChrome = true"), "B4")
         XCTAssertTrue(reader.contains("if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }"), "B4")
         XCTAssertTrue(source("MesaScreen.swift").contains("if window.tabletop { actions(book) }"), "B9: a medio abrir, «Empezar a leer» abajo")
+        let parts = source("Components.swift")
+        XCTAssertTrue(parts.contains(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)"),
+                      "A18, A19: un formulario en el margen de toda la app")
+        XCTAssertTrue(flat(parts).contains(flat(".buttonStyle(.glassProminent)\n.tint(Theme.action)")),
+                      "A20: lo que confirma, en la cápsula llena")
     }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo

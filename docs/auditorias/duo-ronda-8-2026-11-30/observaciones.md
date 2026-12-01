@@ -140,3 +140,8 @@ C12 Baja · RondaCincoDuoTests · `testBackHidingGoesBeforeTheRecipe` solo mira 
 - B8: medido en el simulador, la nota llega a su mitad y la lista empieza bajo el pliegue. Lo que crecía era la hoja que se veía bajo la franja (B1).
 - B9: en la Mesa a medio abrir, «Empezar a leer» va primero en la mitad de abajo.
 - Junto al «atrás», el título de la barra se ve entero: sin «atrás» al lado, iOS lo encogía a «P…».
+
+## Qué se hizo con A, segunda parte
+
+- A18, A19, A30: los formularios llevan sus tarjetas en el margen de toda la app (`gutter`): el título de la hoja, sus botones y sus tarjetas tienen una sola orilla, y entrar de Ajustes a una conexión ya no brinca.
+- A20: «Guardar cambios» y «Usar esta portada» van en la cápsula llena del color de la acción; «Dejar como está», en la clara.
