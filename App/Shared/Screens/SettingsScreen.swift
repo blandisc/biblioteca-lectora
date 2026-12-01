@@ -86,7 +86,7 @@ struct SettingsScreen: View {
     var body: some View {
         pages
         .sidePanel(isPresented: $migratingCalibre) {
-            CalibreMigrationScreen().environmentObject(model).duoBars()
+            CalibreMigrationScreen().environmentObject(model)
         }
         // Todo Ajustes en su papel hondo: el lomo del pliego (ronda 11, B2) y el panel de Calibre, su marco
         // y lo de adentro (ronda 12, C3).

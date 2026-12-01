@@ -33,12 +33,21 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(reader.contains("flow != .scrolled"), "L-2: en continuo, sin pie fijo")
     }
 
-    /// A-1: «Aa» se abre completa. En un panel ancho y bajo (abierto de pie) va en dos columnas; en un
-    /// panel, la barra de su ✕ da el aire de arriba. Al tocar «Páginas» nada queda bajo la orilla.
+    /// A-1: «Aa» es una sola columna; ancha, se extiende (las letras en un renglón, la muestra sobre el
+    /// nombre) en vez de partirse en dos. La ✕ va en el renglón de «Letra», sin barra vacía arriba.
     func testAppearanceOpensWhole() {
         let appearance = source("ReaderAppearance.swift")
-        XCTAssertTrue(appearance.contains("panelWidth >= Theme.Size.appearanceTwoColumns"))
-        XCTAssertTrue(appearance.contains(".padding(.top, inPanel != nil ? 0 : Theme.Space.xl)"))
+        XCTAssertTrue(appearance.contains("panelWidth >= Theme.Size.appearanceWide"))
+        XCTAssertFalse(appearance.contains("HStack(alignment: .top, spacing: Theme.Space.xl)"), "Dos columnas otra vez")
+        XCTAssertFalse(appearance.contains("NavigationStack"), "Una barra vacía sobre «Letra»")
+    }
+
+    /// Abierto, nada reserva el ancho de la columna de iOS en la página de la izquierda, y la lista llega
+    /// hasta el pliegue (iOS le daba 84 pt de margen de su columna).
+    func testOpenPagesReachTheFold() {
+        let layout = source("Layout.swift")
+        XCTAssertFalse(layout.contains("evenInset"))
+        XCTAssertTrue(layout.contains(".ignoresSafeArea(.container, edges: split ? .trailing : [])"))
     }
 
     /// Regla: el nombre de un mosaico nunca termina en «…» (va en dos renglones) y los mosaicos de una fila

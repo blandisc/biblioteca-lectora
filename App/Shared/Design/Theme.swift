@@ -431,8 +431,8 @@ enum Theme {
         static let ribbon = CGSize(width: 12, height: 64)
         /// Alto de la hoja «Aa» mientras se mide (luego mide lo que su contenido).
         static let appearanceSheet: CGFloat = 584
-        /// Desde este ancho, «Aa» en un panel va en dos columnas (A-1): la mitad de abajo del Duo abierto de pie.
-        static let appearanceTwoColumns: CGFloat = 600
+        /// Desde este ancho, «Aa» en un panel extiende su columna: las cuatro letras en un renglón (A-1).
+        static let appearanceWide: CGFloat = 600
         /// La hoja chiquita que enseña cada estilo de pasar la hoja en «Aa».
         static let turnPreview = CGSize(width: 18, height: 24)
         /// Barra de etapas de una sesión.

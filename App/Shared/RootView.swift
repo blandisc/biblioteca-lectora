@@ -30,7 +30,6 @@ struct RootView: View {
 
     var body: some View {
         tabs
-            .duoBars()
             .modifier(MiniPlayerAccessory(book: model.listening))
             .environmentObject(model)
             .environment(\.bookOpeningNamespace, opening)
@@ -114,7 +113,7 @@ struct RootView: View {
             .fullScreenCover(item: $model.openBook) { book in
                 ReaderView(bookFile: book.url, bookID: book.bookID, startCFI: book.startCFI)
                     .bookOpeningDestination(in: opening, enabled: book.fromCover)
-                    .duoBars()
+                    .bookBars()
                     .measuresWindow()
             }
             #else
@@ -204,10 +203,10 @@ private struct WelcomeCover: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.fullScreenCover(isPresented: $isPresented) { WelcomeScreen().environmentObject(model).duoBars().measuresWindow() }
+        content.fullScreenCover(isPresented: $isPresented) { WelcomeScreen().environmentObject(model).measuresWindow() }
         #else
         // Mide lo que mide su paso (`Theme.Mac.welcome` de ancho), sin pasar de la ventana más chica.
-        content.sheet(isPresented: $isPresented) { WelcomeScreen().environmentObject(model).duoBars() }
+        content.sheet(isPresented: $isPresented) { WelcomeScreen().environmentObject(model) }
         #endif
     }
 }

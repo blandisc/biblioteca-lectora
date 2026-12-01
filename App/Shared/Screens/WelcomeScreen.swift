@@ -65,9 +65,9 @@ struct WelcomeScreen: View {
             .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
                 if case .success(let folder) = result { useFolder(folder) }
             }
-            .sidePanel(isPresented: $migratingCalibre) { CalibreMigrationScreen(finishTitle: "Seguir con la bienvenida").environmentObject(model).duoBars() }
+            .sidePanel(isPresented: $migratingCalibre) { CalibreMigrationScreen(finishTitle: "Seguir con la bienvenida").environmentObject(model) }
             .sidePanel(isPresented: $connectingReadwise, closeLabel: "Volver a la bienvenida", typing: true) {
-                NavigationStack { ConnectorScreen(connector: .readwise) }.duoBars()
+                NavigationStack { ConnectorScreen(connector: .readwise) }
             }
             .errorAlert("No pude usar esa carpeta", message: $errorMessage, back: "Elegir otra carpeta")
         }

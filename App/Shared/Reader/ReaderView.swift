@@ -256,7 +256,9 @@ struct ReaderView: View {
             if shown { withAnimation(Theme.Motion.standard) { showsChrome = false } }
         }
         #if os(iOS)
-        .statusBarHidden(!showsChrome)
+        // Con el Duo abierto, sin la hora (L-3, 1 dic 2026): ahí no hay isla que reserve su lugar, y al salir
+        // con los controles el libro se rearmaba 77 pt más abajo, con la página derecha a medias.
+        .statusBarHidden(!showsChrome || window.fold != nil)
         #endif
         // Siempre un modo, nunca `nil`: con `nil` iOS deja puesto el último y el lector se
         // quedaba en claro (o en oscuro) aunque cambiara el sistema (UX-1b).
@@ -434,7 +436,6 @@ extension ReaderView {
             NoteLinkSheet(annotation: annotation, bookTitle: catalogTitle) { saved in
                 controller.notice = "Quedó en «\(saved.title.isolated)»."
             }
-            .duoBars()
         }
         .pageAlert("Tu nota sobre el pasaje", isPresented: Binding(
             get: { controller.noteTarget != nil },
@@ -545,7 +546,7 @@ extension ReaderView {
         // Otra forma de ventana (abrir o cerrar el Duo, girar): el pliego se rehace.
         // El aire de los lados es el de ahora: el libro guardaba lo más que había ocupado la franja de
         // la hora, y con el Duo cerrado se quedaba con 76 pt de una franja que ya no está (ronda 4, A10:
-        // una columna de 250 de 466 pt). Con `DuoBars` la franja ya no aparece y se va con los controles.
+        // una columna de 250 de 466 pt). El libro apaga la columna de iOS (`bookBars()`) y, abierto, la hora (L-3).
         .onChange(of: window) { _, _ in applyStyle() }
     }
 

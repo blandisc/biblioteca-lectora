@@ -431,7 +431,7 @@ struct CandidatesScreen: View {
             show(await run(ask), asked: ask)
         }
         .sidePanel(item: $previewing) { candidate in
-            CandidatePreview(bookID: bookID, candidate: candidate) { dismiss() }.duoBars()
+            CandidatePreview(bookID: bookID, candidate: candidate) { dismiss() }
         }
         .sidePanel(isPresented: $searchingOther, typing: true, keep: "candidatos-otros-\(bookID)") {
             if let record = model.library.book(id: bookID) {
@@ -441,11 +441,10 @@ struct CandidatesScreen: View {
                         show(await run(ask), asked: ask)
                     }
                 }
-                .duoBars()
             }
         }
         .sidePanel(isPresented: $editing, typing: true, keep: "candidatos-editar-\(bookID)") {
-            if let record = model.library.book(id: bookID) { MetadataEditorView(book: record).duoBars() }
+            if let record = model.library.book(id: bookID) { MetadataEditorView(book: record) }
         }
     }
 

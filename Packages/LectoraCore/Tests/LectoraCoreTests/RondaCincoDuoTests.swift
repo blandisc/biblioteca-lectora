@@ -94,7 +94,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(sheet.isShort, "Ni lo bajo de la mitad que la abrió (C3)")
         XCTAssertEqual(sheet.usableHeight, 900)
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("inside.duoBars().sheetWindow()"), "La hoja de `.sidePanel` mide su propia ventana")
+        XCTAssertTrue(layout.contains("inside.sheetWindow()"), "La hoja de `.sidePanel` mide su propia ventana")
     }
 
     // MARK: Ronda 4, C8 · C9 · C11 · C12
@@ -142,12 +142,11 @@ final class RondaCincoDuoTests: XCTestCase {
     // MARK: R2-D1-B · Cerrado, la barra abajo
 
     func testBarsAlwaysBelow() {
-        let bars = source("Components.swift").components(separatedBy: "func duoBars()").dropFirst().first ?? ""
-        let body = bars.components(separatedBy: "\n    }\n").first ?? ""
-        XCTAssertTrue(body.contains("toolbarVerticalBehavior(.disabled)"), "La columna de iOS al costado se apaga")
-        XCTAssertFalse(body.contains("Duo."), "Ya no depende de una bandera: Fernando eligió la barra abajo")
-        XCTAssertTrue(source("LectoraApp.swift").contains("DuoBars.install()"),
-                      "Los avisos y hojas del sistema traían de vuelta la franja al costado (ronda 4, A3)")
+        let book = source("Components.swift").components(separatedBy: "func bookBars()").dropFirst().first ?? ""
+        XCTAssertTrue(book.contains("toolbarVerticalBehavior(.disabled)"), "El libro, sin la columna de iOS (L-3)")
+        XCTAssertTrue(source("RootView.swift").contains(".bookBars()"))
+        XCTAssertFalse(source("LectoraApp.swift").contains("DuoBars"), "Barras nativas, como Al Día")
+        XCTAssertTrue(source("ReaderView.swift").contains("window.fold != nil"), "Abierto, el libro sin hora")
         XCTAssertTrue(source("DiaryScreen.swift").contains("func glued("), "Una fecha nunca se parte (ronda 4, A27)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("footer: { action }"), "De pie, «Empezar a leer» siempre a la vista (A5)")
     }
@@ -208,10 +207,7 @@ final class RondaCincoDuoTests: XCTestCase {
             // Cualquier forma de pedir la derecha de la barra (`placement:` o sin nombre), no solo un texto (ronda 6, C22).
             XCTAssertFalse(file.text.contains(".primaryAction"), "\(file.path): la acción va en ScreenAction")
         }
-        let components = source("Components.swift")
-        let bars = components.components(separatedBy: "enum DuoBars").last ?? ""
-        XCTAssertTrue(bars.contains("class_replaceMethod(kind, getter"), "Cada clase que aparece pide la franja apagada")
-        XCTAssertTrue(bars.contains("setNeedsUpdateOfVerticalBarConfiguration"))
+        XCTAssertFalse(source("Components.swift").contains("enum DuoBars"), "Sin trucos sobre las barras de iOS")
     }
 
     /// Con la letra más grande se ve un libro entero y la acción principal: los rótulos, filtros y menús
@@ -352,7 +348,7 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// «Aa» en una página o en la mitad de abajo deja aire bajo su última fila (ronda 5, B28).
     func testAppearancePanelEndsWithAir() {
-        XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                    .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
+        XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
     }
 
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
@@ -502,8 +498,8 @@ final class RondaCincoDuoTests: XCTestCase {
         let indexStack = library.range(of: "// Bajo el conteo, todo deja libre la columna del índice A–Z")!.lowerBound
         XCTAssertLessThan(count, indexStack, "El orden va a la orilla de las acciones, fuera del margen del índice (A14)")
         let appearance = source("ReaderAppearance.swift")
-        XCTAssertTrue(appearance.contains("fontGrid(stacked: false)\n                    fontGrid(stacked: true)"),
-                      "En el panel angosto, los nombres de las letras enteros, la muestra arriba (A39)")
+        XCTAssertTrue(appearance.contains("wide ? AnyLayout(VStackLayout"),
+                      "Ancha, la muestra va sobre el nombre y los nombres van enteros (A39, A-1)")
         let detail = source("BookDetailScreen.swift")
         XCTAssertTrue(detail.contains("window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize)"),
                       "Con la letra más grande en una ventana baja, «Empezar a leer» fijo al pie (A1)")
@@ -759,9 +755,9 @@ final class RondaCincoDuoTests: XCTestCase {
     func testReaderToolsCloseLikeAppearance() {
         XCTAssertTrue(flat(source("ReaderToolsSheet.swift")).contains(flat("CloseButton(label: \"Volver al libro\", style: .bar)")))
         XCTAssertFalse(source("ReaderToolsSheet.swift").contains("BarButton(\"Volver al libro\")"))
-        // En su página, «Aa» lleva la misma ✕ en su barra, no la del panel (ronda 12, A4).
+        // «Aa» lleva una sola ✕, la de su rótulo, en hoja y en su página (1 dic 2026).
         XCTAssertFalse(source("ReaderView.swift").contains("closeLabel: \"Volver al libro\""))
-        XCTAssertEqual(source("ReaderAppearance.swift").components(separatedBy: "CloseButton(label: \"Volver al libro\", style: .bar)").count, 2)
+        XCTAssertEqual(source("ReaderAppearance.swift").components(separatedBy: "CloseButton(label: \"Volver al libro\"").count, 2)
     }
 
     /// Ronda 9, A10 y B14; ronda 10, C1: la nota se guarda sola, con una sola salida mientras escribes.
@@ -781,7 +777,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat(".environment(\\.formPaper, Theme.sunken)")), "A7")
         XCTAssertTrue(flat(source("Components.swift")).contains(flat(".modifier(FormPaper())")), "A7")
         XCTAssertFalse(flat(source("Components.swift")).contains(flat(".readingColumn().background(Theme.paper.ignoresSafeArea())")), "A7")
-        XCTAssertTrue(flat(source("ReaderAppearance.swift")).contains(flat("if inPanel == nil { CloseButton(label: \"Volver al libro\", style: .glass) { dismiss() } }")), "A4")
+        XCTAssertTrue(flat(source("ReaderAppearance.swift")).contains(flat("SectionHeader(title: \"Letra\") { CloseButton(label: \"Volver al libro\", style: .glass) { dismiss() } }")), "A4")
         XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
         // Ronda 11, B2 y B8: el lomo del pliego y los paneles abiertos en él llevan el papel de quien los arma.
         let layout = flat(source("Layout.swift"))

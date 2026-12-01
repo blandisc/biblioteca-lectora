@@ -75,7 +75,6 @@ struct NotebookScreen: View {
             #endif
             .sidePanel(item: $toNote, typing: true) { highlight in
                 NoteLinkSheet(annotation: highlight, bookTitle: shelfBook(highlight.bookID)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled)
-                    .duoBars()
             }
             .onAppear(perform: openForScreenshots)
         } placeholder: {

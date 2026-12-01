@@ -946,7 +946,7 @@ final class DesignRulesTests: XCTestCase {
         let appearance = Self.ui.first { $0.path.hasSuffix("Reader/ReaderAppearance.swift") }!
         var aa = hits(#"minimumScaleFactor"#, in: [appearance])
         if !appearance.text.contains(#"Text("Aa")"#) || appearance.text.components(separatedBy: #"Text("Aa")"#)[1]
-            .prefix(400).range(of: "frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)") == nil {
+            .prefix(400).range(of: "frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget") == nil {
             aa.append("ReaderAppearance: la muestra «Aa» de cada letra no va en la misma caja")
         }
         // Una fuente propia con `size:` crece con la letra de iOS y la del sistema no: Charter salía
@@ -1135,23 +1135,14 @@ final class DesignRulesTests: XCTestCase {
         if !(pieces.first { $0.name == "SheetActions" }?.body.contains("fitsInBar") ?? false) {
             duo.append("SheetActions: no mide si sus dos botones caben en la barra")
         }
-        //     Cada hoja y cada pantalla completa del iPhone declara `duoBars()`: iOS le pregunta a lo
-        //     que va hasta arriba de cada presentación, y una que no lo diga regresa la franja (DUO-1).
-        for file in Self.ui where !file.path.contains("/Mac/") {
-            var macOnly = 0
-            for (index, line) in file.lines.enumerated() {
-                let code = line.trimmingCharacters(in: .whitespaces)
-                if code.hasPrefix("#if os(macOS)") { macOnly += 1 }
-                if code.hasPrefix("#endif") || code.hasPrefix("#else"), macOnly > 0 { macOnly -= 1 }
-                guard macOnly == 0, !code.hasPrefix("//"),
-                      line.contains(".sheet(") || line.contains(".fullScreenCover(") else { continue }
-                var depth = 0, body = ""
-                for next in file.lines[index...] {
-                    body += next
-                    depth += next.filter { $0 == "{" }.count - next.filter { $0 == "}" }.count
-                    if depth <= 0 && next.contains("}") { break }
-                }
-                if !body.contains("duoBars()") { duo.append("\(file.path):\(index + 1): \(code.prefix(100))") }
+        //     Las barras de iOS van nativas, como en Al Día: nada apaga la columna salvo `bookBars()`,
+        //     y solo el libro lo usa (1 dic 2026).
+        for file in Self.ui where !file.path.hasSuffix("/Components.swift") {
+            if file.text.contains("toolbarVerticalBehavior(") || file.text.contains("class_replaceMethod") {
+                duo.append("\(file.path): apaga las barras nativas de iOS por su cuenta")
+            }
+            if file.text.contains(".bookBars()") && !file.path.hasSuffix("/RootView.swift") {
+                duo.append("\(file.path): solo el libro apaga la columna")
             }
         }
         //     Ronda 1: con la letra más grande, la Mesa del Duo abierto salía en blanco (la página se

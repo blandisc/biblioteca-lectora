@@ -326,18 +326,11 @@ struct ReaderAppearanceSheet: View {
             // En una página (o en la mitad de abajo) el alto es el que hay: siempre se desplaza. Sin
             // desplazarse, lo de abajo se cortaba en la mitad de abajo del Duo abierto de pie. Con aire al
             // final: la última fila tocaba la orilla y la raya de inicio pasaba encima (ronda 5, B28).
-            // Con su barra y su ✕ en ella, igual que las herramientas del libro en la misma página: la ✕ del
-            // panel era más chica y estaba más arriba (ronda 12, A4).
-            NavigationStack {
-                ScrollView { content }
-                    .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            CloseButton(label: "Volver al libro", style: .bar) { dismiss() }
-                        }
-                    }
-                    .background(palette.background.ignoresSafeArea())
-            }
+            // Sin barra propia: su ✕ va en el renglón de «Letra», como en la hoja; la barra vacía dejaba
+            // 40 pt de aire muerto arriba (1 dic 2026).
+            ScrollView { content }
+                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
+                .background(palette.background.ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {
             // Con la letra más grande no cabe en una hoja a su medida: va a todo lo alto y se desplaza.
             ScrollView { content }
@@ -418,21 +411,20 @@ struct ReaderAppearanceSheet: View {
     /// renglones de una `Grid`: los dos mosaicos de un renglón miden lo mismo aunque uno diga más
     /// (Iowan y San Francisco salían de alto distinto, ronda 3, A23).
     private var fontRows: [[ReaderFont]] {
-        let count = typeSize.isAccessibilitySize ? 1 : Theme.Size.fontColumns
+        let count = typeSize.isAccessibilitySize ? 1 : wide ? ReaderFont.allCases.count : Theme.Size.fontColumns
         let fonts = ReaderFont.allCases
         return stride(from: 0, to: fonts.count, by: count).map { Array(fonts[$0..<min($0 + count, fonts.count)]) }
     }
 
     /// Un mosaico de «Letra»: su muestra, su nombre y qué la hace distinta. Llena el alto de su
     /// renglón, así los dos de un renglón miden lo mismo.
-    private func fontTile(_ item: ReaderFont, stacked: Bool) -> some View {
+    private func fontTile(_ item: ReaderFont) -> some View {
         Button { font = item } label: {
-            Group {
-                if stacked {
-                    VStack(alignment: .leading, spacing: Theme.Space.xs) { fontSample(item); fontNames(item) }
-                } else {
-                    HStack(spacing: Theme.Space.s) { fontSample(item); fontNames(item) }
-                }
+            // Cuatro en un renglón (`wide`): la muestra arriba y el nombre debajo, entero; junto a ella,
+            // «San Francisco» se cortaba en «San Francis…». Dos por renglón: lado a lado, sin medio mosaico
+            // vacío (Fernando, 1 dic 2026).
+            fontLayout {
+                fontSample(item); fontNames(item)
             }
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.s)
@@ -448,11 +440,15 @@ struct ReaderAppearanceSheet: View {
         .accessibilityAddTraits(item == font ? .isSelected : [])
     }
 
-    private func fontGrid(stacked: Bool) -> some View {
+    private var fontLayout: AnyLayout {
+        wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+    }
+
+    private var fontGrid: some View {
         Grid(horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.s) {
             ForEach(fontRows, id: \.self) { row in
                 GridRow {
-                    ForEach(row) { item in fontTile(item, stacked: stacked) }
+                    ForEach(row) { item in fontTile(item) }
                 }
             }
         }
@@ -464,7 +460,8 @@ struct ReaderAppearanceSheet: View {
         Text("Aa")
             .font(item.preview(size: Theme.Space.xl))
             .lineLimit(1)
-            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+            // Alineada con su nombre: centrada en su caja de 44 quedaba más adentro que él.
+            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget, alignment: .leading)
     }
 
     /// Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
@@ -476,55 +473,36 @@ struct ReaderAppearanceSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// En un panel ancho y bajo (la mitad de abajo del Duo abierto de pie), dos columnas: Letra a la
-    /// izquierda y Página y Fondo a la derecha. En una sola, al tocar «Páginas» la fila de la hoja
-    /// quedaba bajo la orilla y había que desplazar (decisión A-1).
-    private var twoColumns: Bool { inPanel != nil && panelWidth >= Theme.Size.appearanceTwoColumns }
+    /// Una sola columna siempre; en un panel ancho (la mitad de abajo del Duo abierto de pie) se
+    /// extiende: las cuatro letras en un renglón. Dos columnas partían la hoja en dos (Fernando, 1 dic 2026).
+    private var wide: Bool { inPanel != nil && panelWidth >= Theme.Size.appearanceWide }
     @State private var panelWidth: CGFloat = 0
 
     private var content: some View {
-        Group {
-            if twoColumns {
-                HStack(alignment: .top, spacing: Theme.Space.xl) {
-                    VStack(alignment: .leading, spacing: Theme.Space.xl) { letterSection; togglesSection }
-                        .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: Theme.Space.xl) { pageSection; backgroundSection }
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } else {
-                // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
-                VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    letterSection; pageSection; backgroundSection; togglesSection
-                }
-            }
+        // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            letterSection; pageSection; backgroundSection; togglesSection
         }
         .foregroundStyle(Theme.ink)
-        // Abajo ya hay la orilla del iPhone: sin margen extra, sin espacio muerto.
-        // En un panel, la barra de su ✕ ya da el aire de arriba: con más, abierto y acostado lo último
-        // quedaba bajo la orilla (#6).
         .padding(.horizontal, Theme.Space.xl)
-        .padding(.top, inPanel != nil ? 0 : Theme.Space.xl)
+        .padding(.top, Theme.Space.xl)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
     }
 
     private var letterSection: some View {
             // Letra: cuatro mosaicos 2×2 con su «Aa», su nombre y qué la hace distinta.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                // Como hoja también trae su ✕, como las herramientas y como «Aa» en su página: solo se
-                // cerraba arrastrándola (ronda 10, A4). En su página la pone el panel.
+                // Siempre trae su ✕, en hoja y en su página: solo se cerraba arrastrándola (ronda 10, A4).
                 // En el lugar de la derecha de su rótulo, como toda acción de una sección (ronda 11, C4).
                 SectionHeader(title: "Letra") {
-                    if inPanel == nil {
-                        CloseButton(label: "Volver al libro", style: .glass) { dismiss() }
-                    }
+                    CloseButton(label: "Volver al libro", style: .glass) { dismiss() }
                 }
-                // La muestra junto al nombre; si los nombres no caben así (el panel angosto con el Duo
-                // cerrado y acostado), en los cuatro la muestra arriba y el nombre debajo, entero: se
-                // cortaba en «San Franci…» (ronda 6, A39).
-                ViewThatFits(in: .horizontal) {
-                    fontGrid(stacked: false)
-                    fontGrid(stacked: true)
-                }
+                // La ✕ cuelga sobre el renglón del rótulo: su aire, para no rozar el primer mosaico.
+                .padding(.bottom, Theme.Space.s)
+                // La muestra junto al nombre, siempre: arriba dejaba medio mosaico vacío a la derecha
+                // (Fernando, 1 dic 2026). El nombre usa dos renglones si no cabe; con la letra más grande,
+                // un mosaico por renglón.
+                fontGrid
                 sizeRow
             }
     }

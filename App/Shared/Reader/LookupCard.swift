@@ -79,7 +79,7 @@ struct LookupCard: View {
         // Como toda hoja: con el Duo abierto y acostado, en la página de la derecha, con el libro a la
         // vista; como hoja al centro caía sobre el pliegue.
         .sidePanel(isPresented: $showsDictionary, closeLabel: "Cerrar el diccionario", spansWindow: true) {
-            DictionarySheet(term: term).ignoresSafeArea().duoBars()
+            DictionarySheet(term: term).ignoresSafeArea()
         }
         #endif
     }

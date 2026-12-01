@@ -35,24 +35,22 @@ extension View {
             .toggleStyle(AccentSwitchStyle())
     }
 
-    /// Margen lateral de pantalla, igual a ambos lados.
-    func gutter() -> some View {
-        padding(.horizontal, Theme.Space.gutter)
-    }
-
-    /// Las barras en el iPhone Duo (R2-D1-B y R2-D2-B, 30 nov 2026): iOS pone las pestañas y la hora
-    /// en una columna al costado que la app no elige de qué lado va (`UIVerticalBarEdge` solo se lee).
-    /// Gabinete la apaga siempre: cerrado, las pestañas van abajo y la hora arriba, como en cualquier
-    /// iPhone; abierto, la misma barra de pestañas de iOS abajo (T-1, 1 dic 2026).
-    /// iOS le pregunta a lo que se ve en cada presentación: cada pestaña (puesto en la `TabView` misma
-    /// no lo lee), el lector, la bienvenida y cada hoja lo declaran. En los demás iPhone no hace nada.
+    /// El libro sin la columna de iOS (L-3, 1 dic 2026). Toda la app deja que iOS ponga sus barras en el
+    /// Duo, como Centavo: la `TabView` y la hora en una columna a la derecha. El libro no: es de pantalla
+    /// completa y sin pestañas, la hora sale y se va con sus controles, y si salía en columna la página
+    /// cambiaba de ancho y el libro se rearmaba con la página derecha vacía. Así la hora va arriba.
     @ViewBuilder
-    func duoBars() -> some View {
+    func bookBars() -> some View {
         #if os(iOS) && compiler(>=6.4)
         if #available(iOS 27.1, *) { toolbarVerticalBehavior(.disabled) } else { self }
         #else
-        self // El Xcode de GitHub todavía no conoce el Duo: ahí no hay franja que quitar.
+        self
         #endif
+    }
+
+    /// Margen lateral de pantalla, igual a ambos lados.
+    func gutter() -> some View {
+        padding(.horizontal, Theme.Space.gutter)
     }
 
     /// Receta de formulario (Ajustes, Conexiones, Reglas, Editar datos): el papel de la app
@@ -500,7 +498,7 @@ struct TabItem<Value: Hashable>: Identifiable {
 }
 
 extension View {
-    /// Lo de adentro de una pestaña del iPhone: declara las barras del Duo (`duoBars()`) y esconde la
+    /// Lo de adentro de una pestaña del iPhone: esconde la
     /// barra de pestañas mientras un panel tapa una página.
     func tabPage() -> some View { modifier(TabPage()) }
 }
@@ -512,7 +510,7 @@ private struct TabPage: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.duoBars()
+        content
             // Con un panel en una página, la barra de pestañas se hace a un lado, como con una hoja de iOS:
             // si no, media barra quedaba en la página atenuada, cortada por el pliegue (#6).
             .toolbar(covered || host?.shown != nil ? .hidden : .automatic, for: .tabBar)
@@ -5025,58 +5023,6 @@ enum Found {
         text.excerpt(around: terms(match), reach: Theme.Size.excerptReach)
     }
 }
-
-#if os(iOS)
-/// La franja de la hora al costado del iPhone Duo, apagada para toda la app (R2-D1-B). `.duoBars()` la
-/// apaga en lo que pinta Gabinete; los avisos y las hojas del sistema son otra presentación y iOS se la
-/// pregunta a ellos: la franja volvía, la hora tapaba el «+» y la fecha, y el aviso salía corrido a un
-/// lado (ronda 4, A3, A19). Aquí todo controlador que no diga otra cosa la pide apagada; los de
-/// SwiftUI dicen lo suyo, y el controlador de una hoja de SwiftUI decía «automático» aunque su contenido
-/// llevara `.duoBars()`: la hora volvía al costado con cada hoja (ronda 5, A2). Por eso, además, cada
-/// controlador que aparece y responde por su cuenta se corrige en su propia clase, una sola vez y solo
-/// las clases que de verdad se usan: no se recorren todas al arrancar (ronda 5, C4 y C5).
-enum DuoBars {
-    static func install() {
-        #if compiler(>=6.4)
-        guard #available(iOS 27.1, *) else { return }
-        guard let base = class_getInstanceMethod(UIViewController.self, getter) else { return }
-        let block: @convention(block) (UIViewController) -> Int = { _ in UIVerticalBarBehavior.disabled.rawValue }
-        let off = imp_implementationWithBlock(block)
-        disabled = off
-        method_setImplementation(base, off)
-        let appear = #selector(UIViewController.viewWillAppear(_:))
-        guard let shown = class_getInstanceMethod(UIViewController.self, appear) else { return }
-        typealias Appear = @convention(c) (UIViewController, Selector, Bool) -> Void
-        let original = unsafeBitCast(method_getImplementation(shown), to: Appear.self)
-        let wrapped: @convention(block) (UIViewController, Bool) -> Void = { controller, animated in
-            original(controller, appear, animated)
-            settle(controller)
-        }
-        method_setImplementation(shown, imp_implementationWithBlock(wrapped))
-        #endif
-    }
-
-    #if compiler(>=6.4)
-    @available(iOS 27.1, *)
-    private static var getter: Selector { #selector(getter: UIViewController.preferredVerticalBarBehavior) }
-
-    /// La respuesta «apagada», hecha una vez al arrancar y compartida por cada clase que se corrige.
-    nonisolated(unsafe) private static var disabled: IMP?
-
-    /// La clase de `controller` (y la de lo que presenta encima, si lo hay) pide la franja apagada aunque la suya diga otra cosa.
-    @available(iOS 27.1, *)
-    private static func settle(_ controller: UIViewController) {
-        guard let disabled else { return }
-        for item in [controller, controller.presentationController?.presentedViewController].compactMap({ $0 }) {
-            let kind: AnyClass = type(of: item)
-            guard let method = class_getInstanceMethod(kind, getter), method_getImplementation(method) != disabled else { continue }
-            class_replaceMethod(kind, getter, disabled, method_getTypeEncoding(method))
-            item.setNeedsUpdateOfVerticalBarConfiguration()
-        }
-    }
-    #endif
-}
-#endif
 
 /// Lo que mide algo de ancho sin importar lo que le ofrezcan, hasta `cap`: el nombre de la barra junto al
 /// «atrás» (`ScreenHeading`), que iOS ofrecía casi sin ancho.

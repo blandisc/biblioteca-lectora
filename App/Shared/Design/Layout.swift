@@ -330,10 +330,10 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
                 .keepsScroll("leading", in: scroll)
                 .modifier(SpreadFooter(footer: footer))
             case .pages(let left):
-                // Las dos páginas del mismo ancho, como el libro (D8-A): la izquierda deja también
-                // el ancho de la franja de la hora.
+                // Cada página usa lo suyo: la columna de pestañas de iOS va a la derecha y copiarla a la
+                // izquierda dejaba 84 pt de aire muerto (1 dic 2026). Solo el libro empareja sus páginas.
                 HStack(alignment: .top, spacing: 0) {
-                    page("leading") { leading }.padding(.leading, evenInset).frame(width: left)
+                    page("leading") { leading }.frame(width: left)
                     page("trailing") { trailing }.modifier(SpreadFooter(footer: footer, inPage: true)).frame(maxWidth: .infinity)
                 }
             case .halves(let top):
@@ -354,9 +354,6 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
         .animation(Theme.Motion.standard, value: arrangement)
         .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
     }
-
-    /// Lo que la página izquierda deja de más para medir lo mismo que la derecha (D8-A).
-    private var evenInset: CGFloat { window.evenInset(.leading) }
 
     /// Una página: su desplazamiento (que recuerda dónde ibas), sus márgenes y, adentro, el renglón cómodo.
     private func page(_ key: String, @ViewBuilder _ content: () -> some View) -> some View {
@@ -690,7 +687,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             .sheet(isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
                 // Una hoja es otra ventana: sus avisos van en ella, no en la raíz de atrás (C3).
                 // Y su propia forma: sin el pliegue ni la mitad de quien la abrió (ronda 4, C1 y C3).
-                inside.duoBars().sheetWindow().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
+                inside.sheetWindow().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
                     // Sin la franja bajo el pliegue de quien la abrió (ronda 6, C1).
                     .environment(\.bridgeBelow, nil)
             }
@@ -1446,9 +1443,10 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
                     // Los títulos de las dos páginas a la misma altura: la lista lleva la barra (vacía)
                     // que trae lo empujado a la derecha.
                     .environment(\.inFoldList, split)
-                    // Con el Duo abierto y acostado, la columna de pestañas va a la izquierda y la página
-                    // izquierda empieza después de ella (R2-D2-B): ya no hay franja que emparejar.
-                    .safeAreaPadding(.leading, split ? window.evenInset(.leading) : 0)
+                    // iOS le da a la lista el margen de su columna de pestañas (84 pt a la derecha) aunque la
+                    // lista termina en el pliegue, lejos de ella: quedaba un hueco entre las portadas y el
+                    // pliegue (1 dic 2026). Junto a la ficha, la lista llega a su mitad del lomo.
+                    .ignoresSafeArea(.container, edges: split ? .trailing : [])
             }
             // Mientras escribes arriba (una nota), la mitad de abajo es del teclado: queda en papel. Con el
             // teclado de la Mac o una barra de atajos, iOS corría la lista de abajo a media escritura
