@@ -33,6 +33,8 @@ struct NoteScreen: View {
     @State private var hidden: [String] = []
     @State private var fileName: String?
     @State private var editing = false
+    /// Lo que decía la nota al empezar a escribir, para «Dejar como está».
+    @State private var before: String?
     /// Empezar a escribir en la nota que abrió sola la página derecha la vuelve tuya: al doblar ya no se quita (C2).
     @Environment(\.foldKeep) private var foldKeep
     @State private var loaded = false
@@ -62,6 +64,13 @@ struct NoteScreen: View {
             .pushedScreen(name: note?.title)
             .environment(\.hidesBack, editing)
             .toolbar {
+                // Salir sin guardar, a la izquierda como en toda hoja: solo había «Guardar la nota» y lo
+                // escrito no tenía vuelta atrás (ronda 9, A10 y B14).
+                if editing {
+                    ToolbarItem(placement: .cancellationAction) {
+                        BarButton("Dejar como está") { discardEditing() }
+                    }
+                }
                 ScreenAction {
                     if editing {
                         BarButton("Guardar la nota") { finishEditing() }
@@ -186,8 +195,20 @@ struct NoteScreen: View {
     }
 
     private func startEditing() {
+        before = text
         editing = true
         focused = true
+    }
+
+    /// «Dejar como está»: la nota vuelve a como estaba al empezar a escribir; una nueva no se guarda.
+    private func discardEditing() {
+        focused = false
+        text = before ?? text
+        editing = false
+        if fileName == nil {
+            notes.closeNote(ref.token)
+            dismiss()
+        }
     }
 
     private func finishEditing() {

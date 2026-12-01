@@ -58,8 +58,10 @@ struct ReaderToolsSheet: View {
             .pushedScreen(name: controller.title ?? "Libro")
             .inlineTitle(controller.title ?? "Libro")
             .toolbar {
+                // La misma ✕ que «Aa», en el mismo lugar: las herramientas del libro se cierran igual
+                // (ronda 9, A9 y B19); el nombre ocupaba un renglón entero (A28).
                 ToolbarItem(placement: .confirmationAction) {
-                    BarButton("Volver al libro") { dismiss() }
+                    CloseButton(label: "Volver al libro", style: .bar) { dismiss() }
                 }
             }
             .onAppear {

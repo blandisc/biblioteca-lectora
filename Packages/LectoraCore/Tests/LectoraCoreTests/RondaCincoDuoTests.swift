@@ -756,4 +756,18 @@ final class RondaCincoDuoTests: XCTestCase {
             }
         }
     }
+
+    /// Ronda 9, A9 y B19: «Aa» y las herramientas del libro se cierran con la misma ✕.
+    func testReaderToolsCloseLikeAppearance() {
+        XCTAssertTrue(flat(source("ReaderToolsSheet.swift")).contains(flat("CloseButton(label: \"Volver al libro\", style: .bar)")))
+        XCTAssertFalse(source("ReaderToolsSheet.swift").contains("BarButton(\"Volver al libro\")"))
+        XCTAssertTrue(source("ReaderView.swift").contains("closeLabel: \"Volver al libro\""))
+    }
+
+    /// Ronda 9, A10 y B14: mientras escribes una nota, también puedes salir sin guardar.
+    func testNoteEditingCanBeDiscarded() {
+        let note = flat(source("NoteScreen.swift"))
+        XCTAssertTrue(note.contains(flat("ToolbarItem(placement: .cancellationAction) { BarButton(\"Dejar como está\") { discardEditing() } }")))
+        XCTAssertTrue(note.contains(flat("text = before ?? text")))
+    }
 }

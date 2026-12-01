@@ -498,6 +498,8 @@ private struct SettingsPageClose: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
             if let closing {
+                // En la franja, a la derecha como todo cierre: sola iba al centro (ronda 9, B7).
+                if bridgeBelow != nil, #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
                 ToolbarItem(placement: bridgeBelow != nil ? .bottomBar : .topBarTrailing) {
                     CloseButton(label: "Cerrar Ajustes", style: .bar) { closing() }
                 }
@@ -517,6 +519,7 @@ private struct SettingsClose: View {
         #if os(iOS)
         if bridgeBelow != nil {
             Color.clear.frame(width: Theme.Size.collapsed, height: Theme.Size.collapsed).toolbar {
+                if #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
                 ToolbarItem(placement: .bottomBar) { CloseButton(label: "Cerrar Ajustes", style: .bar, action: close) }
             }
         } else {
