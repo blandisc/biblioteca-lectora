@@ -139,4 +139,16 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertFalse(components.contains(flat(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)")),
                        "El margen de un formulario sin las franjas del sistema")
     }
+
+    /// Abierto de pie, ninguna pantalla se parte en dos mitades pegadas: la ficha junto a la lista tapaba su
+    /// título y su autor en el pliegue (1 dic 2026), como la Mesa antes de M-2. Solo a medio abrir.
+    func testOpenStandingIsOneScroll() {
+        let spread = source("Layout.swift")
+        XCTAssertTrue(spread.contains("var halves: Bool? = nil"), "Por omisión, Spread sigue la regla")
+        XCTAssertTrue(spread.contains("if halves ?? window.tabletop,"), "Dos mitades solo a medio abrir")
+        XCTAssertFalse(spread.contains("halves: Bool = true"), "Ninguna entrada a Spread fuerza las dos mitades")
+        for screen in ["MesaScreen.swift", "BookDetailScreen.swift", "DiaryScreen.swift", "WelcomeScreen.swift"] {
+            XCTAssertFalse(source(screen).contains("halves: true"), "\(screen) no fuerza las dos mitades")
+        }
+    }
 }

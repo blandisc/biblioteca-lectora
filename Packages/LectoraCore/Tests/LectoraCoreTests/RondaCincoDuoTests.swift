@@ -501,8 +501,8 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(layout.contains("shade.frame(height: halves.top.height + window.spineHalf)"), "B1")
         let spread = layout.components(separatedBy: "struct Spread<").dropFirst().first?
             .components(separatedBy: "\nextension Spread").first ?? ""
-        XCTAssertTrue(spread.contains("if halves, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
-                      "Con el pliegue de lado a lado, siempre una por mitad (B6, B7, B9)")
+        XCTAssertTrue(spread.contains("if halves ?? window.tabletop, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
+                      "A medio abrir, una por mitad (B6, B7, B9); abierto de pie, un solo desplazamiento (M-2)")
         XCTAssertFalse(spread.contains("leadingHeight"), "La mitad no depende de que lo de arriba quepa")
         XCTAssertTrue(layout.contains("PanelPlacement.choose(fold: window.fold?.axis,"),
                       "Dónde se abre un panel lo decide `PanelPlacement` (B4, B8; su prueba: PanelPlacementTests)")
