@@ -173,8 +173,8 @@ struct ReaderView: View {
                     safeTop = $0.top
                     // Con los controles a la vista, la hora también: ese es el alto de verdad de esta forma.
                     // Escondidos, se queda el que ya tenía; en una forma nueva (doblar o girar con los
-                    // controles escondidos), el de la forma más alta vista, así no brinca al mostrarlos
-                    // (ronda 9, C3).
+                    // controles escondidos), el mayor de las formas de su mismo tipo ya vistas, así no
+                    // brinca al mostrarlos (ronda 9, C3).
                     if showsChrome {
                         pageTops[$0.shape] = $0.top
                     } else if pageTops[$0.shape] == nil {

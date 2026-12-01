@@ -389,8 +389,8 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(layout.contains("let bridge = window.tabletop && pair.isStacked"))
         XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, bridge ? window.fold?.width : nil)"))
         let components = source("Components.swift")
-        XCTAssertTrue(components.contains("bridgeBelow != nil ? .bottomBar"))
-        XCTAssertTrue(layout.contains("bridgeBelow != nil || tabletopWhole ? .bottomBar : .topBarLeading"))
+        XCTAssertTrue(components.contains("!typing && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: inFoldDetail, pushed: pushed) ? .bottomBar"))
+        XCTAssertTrue(layout.contains("ToolbarItem(placement: below ? .bottomBar : .topBarLeading)"))
     }
 
     /// Las herramientas del libro: su título siempre a la izquierda y sin los círculos del lector
@@ -487,6 +487,9 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Un campo se ve campo, no valor (A49)")
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains(".strongWeight(true)"),
                       "Lo que confirma una hoja pesa más que salir (A42)")
+        // La cápsula llena es lo que confirma, no la salida (ronda 10, C12).
+        XCTAssertTrue(flat(DesignRulesTests.piece("SheetActions")).contains(flat("Text(confirm.title).foregroundStyle(Theme.onAction)\n}\n.strongWeight(true)\n.buttonStyle(.glassProminent)")),
+                      "A20: lo que confirma, en la cápsula llena")
         // Todo editor de texto del iPhone empieza en la orilla de lo de arriba (A28).
         for file in DesignRulesTests.sources("App/Shared/Screens") where file.text.contains("TextEditor(") {
             XCTAssertEqual(file.text.components(separatedBy: "TextEditor(").count,
@@ -690,7 +693,9 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(reader.contains("if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }"), "B4")
         XCTAssertTrue(source("MesaScreen.swift").contains("if window.tabletop { actions(book) }"), "B9: a medio abrir, «Empezar a leer» abajo")
         let parts = source("Components.swift")
-        XCTAssertTrue(flat(parts).contains(flat(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)")),
+        // En `formScreen` mismo, no en cualquier parte del archivo (ronda 10, C12).
+        let form = parts.range(of: "func formScreen()").map { String(parts[$0.lowerBound...].prefix(1200)) } ?? ""
+        XCTAssertTrue(flat(form).contains(flat(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)")),
                       "A18, A19: un formulario en el margen de toda la app")
         XCTAssertTrue(flat(parts).contains(flat(".buttonStyle(.glassProminent)\n.tint(Theme.action)")),
                       "A20: lo que confirma, en la cápsula llena")
@@ -737,19 +742,27 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 9, B2 a B5: a medio abrir, lo que se toca va abajo y nada ofrece botones de lo que no se ve.
     func testTabletopTouchesBelow() {
         let layout = flat(source("Layout.swift"))
-        XCTAssertTrue(layout.contains(flat(".toolbar(isPresented && inPage && bridgeBelow != nil ? .hidden : .automatic, for: .bottomBar)")), "B2, B9")
-        XCTAssertTrue(layout.contains(flat("private var tabletopWhole: Bool { window.tabletop && !inFoldDetail && isPushed }")), "B3")
-        XCTAssertTrue(layout.contains(flat("placement: bridgeBelow != nil || tabletopWhole ? .bottomBar : .topBarLeading")), "B3")
+        XCTAssertTrue(layout.contains(flat(".toolbar(isPresented && inPage && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: false, pushed: pushed) ? .hidden : .automatic, for: .bottomBar)")), "B2, B9, C8")
+        XCTAssertTrue(layout.contains(flat("bridge != nil || (tabletop && !inFoldDetail && pushed)")), "B3")
+        XCTAssertTrue(layout.contains(flat("if bar, inFoldDetail || below, !Duo.systemBack {")), "B3")
+        XCTAssertTrue(flat(source("NoteScreen.swift")).contains(flat("ScreenAction(typing: editing)")), "C3 de la ronda 10")
         XCTAssertTrue(flat(source("ReviewScreen.swift")).contains(flat(".pinnedFooter(shown: choosing && !pending.isEmpty)")), "B5")
         // Un botón fijo que confirma va con `.pinnedFooter`: puesto a mano en `BottomBar` no baja a la franja.
         // (La búsqueda y «Sesión terminada» ponen ahí un campo o los botones de su panel, que no van a la franja.)
         for file in DesignRulesTests.sources("App/Shared/Screens") {
-            XCTAssertFalse(flat(file.text).contains(flat("BottomBar { PrimaryButton")), "\(file.path): B5")
+            // Ninguna pantalla junta `BottomBar` con un `PrimaryButton`, con cualquier botón o salto de línea en medio.
+            let text = flat(file.text)
+            var rest = Substring(text)
+            while let range = rest.range(of: "BottomBar{") {
+                let body = rest[range.upperBound...].prefix(300)
+                XCTAssertFalse(body.prefix(while: { $0 != "}" }).contains("PrimaryButton"), "\(file.path): B5")
+                rest = rest[range.upperBound...]
+            }
         }
-        // Todo `navigationDestination(isPresented:)` dice su lugar en la pila.
+        // Todo `navigationDestination(isPresented:)` o `(item:)` dice su lugar en la pila (ronda 10, C4).
         for file in DesignRulesTests.sources("App/Shared") {
             var rest = Substring(file.text)
-            while let range = rest.range(of: ".navigationDestination(isPresented:") {
+            while let range = rest.firstRange(of: #/\.navigationDestination\((isPresented|item):/#) {
                 let call = rest[range.lowerBound...].prefix(500)
                 XCTAssertTrue(call.contains(".environment(\\.foldDepth, depth + 1)"), "\(file.path): B4")
                 rest = rest[range.upperBound...]
@@ -764,10 +777,10 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("ReaderView.swift").contains("closeLabel: \"Volver al libro\""))
     }
 
-    /// Ronda 9, A10 y B14: mientras escribes una nota, también puedes salir sin guardar.
-    func testNoteEditingCanBeDiscarded() {
-        let note = flat(source("NoteScreen.swift"))
-        XCTAssertTrue(note.contains(flat("ToolbarItem(placement: .cancellationAction) { BarButton(\"Dejar como está\") { discardEditing() } }")))
-        XCTAssertTrue(note.contains(flat("text = before ?? text")))
+    /// Ronda 9, A10 y B14; ronda 10, C1: la nota se guarda sola, con una sola salida mientras escribes.
+    func testNoteHasOneWayOutWhileWriting() {
+        let note = source("NoteScreen.swift")
+        XCTAssertFalse(note.contains("Dejar como está"))
+        XCTAssertTrue(note.contains(".onDisappear { if editing { save() } }"))
     }
 }

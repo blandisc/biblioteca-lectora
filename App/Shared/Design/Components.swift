@@ -2167,12 +2167,17 @@ extension Text {
 struct ScreenAction<Label: View>: ToolbarContent {
     @Environment(\.windowLayout) private var window
     @Environment(\.bridgeBelow) private var bridgeBelow
+    @Environment(\.inFoldDetail) private var inFoldDetail
+    @Environment(\.isPresented) private var pushed
+    /// Mientras escribes (la nota), arriba: abajo va el teclado y la tapaba (ronda 10, C3; como los
+    /// paneles, ronda 9, C5).
+    var typing = false
     @ViewBuilder var label: Label
 
     var body: some ToolbarContent {
         #if os(iOS)
-        // A medio abrir, en la franja bajo el pliegue (R2-D7-B); con la hora en la barra, a la izquierda.
-        ToolbarItem(placement: bridgeBelow != nil ? .bottomBar
+        // A medio abrir, abajo con el «atrás» (`touchesBelow`, R2-D7-B); con la hora en la barra, a la izquierda.
+        ToolbarItem(placement: !typing && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: inFoldDetail, pushed: pushed) ? .bottomBar
                     : window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
         #else
         ToolbarItem(placement: .primaryAction) { label }
@@ -2180,7 +2185,7 @@ struct ScreenAction<Label: View>: ToolbarContent {
     }
 }
 
-/// Un botón de texto de la barra («Dejar como está», «Guardar cambios», «Volver al libro»), en
+/// Un botón de texto de la barra («Dejar como está», «Guardar cambios», «Guardar la nota»), en
 /// tinta: iOS los pintaba con el verde de la app aunque la pantalla fuera en tinta (regla 1).
 struct BarButton: View {
     let title: String
@@ -2203,8 +2208,9 @@ struct SheetAction {
     let action: () -> Void
 }
 
-/// Las dos salidas de texto de una hoja («Dejar como está» y «Guardar cambios», «Volver al paso
-/// anterior» e «Ir a la biblioteca»). Con la letra de siempre van en la barra; con la de
+/// Las dos salidas de texto de una hoja: descartar y confirmar («Dejar como está» y «Guardar
+/// cambios»). Saltar o no hacer nada no va aquí, porque la segunda sale en la cápsula llena: va en
+/// `QuietButton` (ronda 10, C10). Con la letra de siempre van en la barra; con la de
 /// accesibilidad (AX1–AX5) iOS guardaba la segunda en su «•••» y la hoja quedaba sin cómo
 /// guardar (auditoría 3): la de salir se queda arriba y la otra baja, entera, a `BottomBar`.
 struct SheetActions: ViewModifier {
@@ -2220,8 +2226,8 @@ struct SheetActions: ViewModifier {
 
     #if os(iOS)
     /// Si los dos botones caben en la barra con el aire que iOS les deja (`Window.barTextSlack`):
-    /// si no, iOS escondía el segundo en su «•••» aun con la letra de siempre («Ir a la biblioteca»
-    /// en el Duo cerrado, ronda 0).
+    /// si no, iOS escondía el segundo en su «•••» aun con la letra de siempre (en el Duo cerrado,
+    /// ronda 0).
     private var fitsInBar: Bool {
         guard let leave, let confirm, width > 0 else { return true }
         let font = UIFont.preferredFont(forTextStyle: .body)

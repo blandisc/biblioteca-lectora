@@ -392,7 +392,9 @@ struct SpreadFooter<Footer: View>: ViewModifier {
     @Environment(\.bridgeBelow) private var bridgeBelow
 
     func body(content: Content) -> some View {
-        if Footer.self == EmptyView.self || !shown {
+        // `shown` decide adentro de cada rama: cambiar de rama rehacía la lista de «Por revisar», que
+        // volvía arriba al tocar «Elegir varios» (ronda 10, C5).
+        if Footer.self == EmptyView.self {
             content
         } else if bridgeBelow != nil {
             // A medio abrir, lo principal («Empezar a leer») baja a la franja bajo el pliegue (R2-D7-B), con
@@ -400,18 +402,20 @@ struct SpreadFooter<Footer: View>: ViewModifier {
             // pantalla, no uno de la barra (ronda 6, C9).
             #if os(iOS)
             content.toolbar {
-                if #available(iOS 26.0, *) {
-                    ToolbarItem(placement: .bottomBar) { cappedFooter }
-                        .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .bottomBar) { cappedFooter }
+                if shown {
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .bottomBar) { cappedFooter }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .bottomBar) { cappedFooter }
+                    }
                 }
             }
             #else
             content
             #endif
         } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) { BottomBar(inPage: inPage) { footer } }
+            content.safeAreaInset(edge: .bottom, spacing: 0) { if shown { BottomBar(inPage: inPage) { footer } } }
         }
     }
 
@@ -688,7 +692,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             // A medio abrir, mientras el panel tapa a quien lo abrió, la franja bajo el pliegue no ofrece
             // sus botones («Editar», «Empezar a leer» de una ficha que no se ve; ronda 9, B2 y B9).
             #if os(iOS)
-            .toolbar(isPresented && inPage && bridgeBelow != nil ? .hidden : .automatic, for: .bottomBar)
+            .toolbar(isPresented && inPage && window.touchesBelow(bridge: bridgeBelow, inFoldDetail: false, pushed: pushed) ? .hidden : .automatic, for: .bottomBar)
             #endif
             // Subido a la raíz, lo de adentro se rehace cada vez que quien lo abrió cambia.
             .background { if lifted, let host { PanelFeed(host: host, content: liftedContent) } }
@@ -1624,6 +1628,15 @@ extension EnvironmentValues {
     @Entry var bridgeBelow: CGFloat? = nil
 }
 
+extension WindowLayout {
+    /// A medio abrir sobre la mesa, lo que se toca de una pantalla («atrás», su acción) va abajo: en la
+    /// franja bajo el pliegue si es lo de arriba de un pliego, o al pie si ocupa toda la ventana y la
+    /// empujaste (el Diario, una sesión; R2-D4-B, ronda 9, B3; ronda 10, C8).
+    func touchesBelow(bridge: CGFloat?, inFoldDetail: Bool, pushed: Bool) -> Bool {
+        bridge != nil || (tabletop && !inFoldDetail && pushed)
+    }
+}
+
 /// Lo de arriba del pliego a medio abrir se queda arriba del lomo: su pila llega hasta la franja de
 /// botones bajo el pliegue y su contenido deja libre el lomo (R2-D7-B).
 struct BridgeGap: ViewModifier {
@@ -1652,7 +1665,9 @@ struct BridgeGap: ViewModifier {
 /// El «atrás» de lo empujado en la página derecha de un pliego (D13-B, ronda 1): arriba a la
 /// izquierda de su página, donde lo buscas, y no en la franja de la hora del otro lado de la pantalla.
 /// La primera pantalla de la derecha no lo trae (atrás solo había una página vacía); las demás dicen a
-/// dónde vuelves («Volver a «Rayuela»»). `-duo.back system` deja el de iOS (D13-A).
+/// dónde vuelves («Volver a «Rayuela»»). A medio abrir va abajo (`touchesBelow`), también el de una
+/// pantalla de toda la ventana (el Diario), que fuera de un pliego no sabe el nombre de la anterior y
+/// dice «Volver a la pantalla anterior» (ronda 10, C11). `-duo.back system` deja el de iOS (D13-A).
 struct FoldBack: ViewModifier {
     /// Sin barra (la raíz de Ajustes) no hay nada a dónde volver.
     var bar = true
@@ -1675,9 +1690,9 @@ struct FoldBack: ViewModifier {
     @Environment(\.windowLayout) private var window
     @Environment(\.isPresented) private var isPushed
 
-    /// A medio abrir sobre la mesa, una pantalla de toda la ventana (el Diario) también baja su «atrás»
-    /// al pie, al pulgar: arriba se ve, abajo se toca (R2-D4-B; ronda 9, B3).
-    private var tabletopWhole: Bool { window.tabletop && !inFoldDetail && isPushed }
+    /// A medio abrir, su «atrás» abajo (`touchesBelow`); fuera de un pliego, también en una pantalla de
+    /// toda la ventana (el Diario).
+    private var below: Bool { window.touchesBelow(bridge: bridgeBelow, inFoldDetail: inFoldDetail, pushed: isPushed) }
 
     private var label: String {
         if let previous = trail?.names[place - 1], !previous.isEmpty { return "Volver a «\(previous.isolated)»" }
@@ -1686,12 +1701,12 @@ struct FoldBack: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if bar, inFoldDetail || tabletopWhole, !Duo.systemBack {
+        if bar, inFoldDetail || below, !Duo.systemBack {
             content
                 .navigationBarBackButtonHidden(true)
                 .toolbar {
                     if showsBack {
-                        ToolbarItem(placement: bridgeBelow != nil || tabletopWhole ? .bottomBar : .topBarLeading) {
+                        ToolbarItem(placement: below ? .bottomBar : .topBarLeading) {
                             CloseButton(label: label, style: .bar, mark: .back) { dismiss() }
                         }
                     }

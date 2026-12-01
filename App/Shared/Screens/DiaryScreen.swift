@@ -400,6 +400,7 @@ private struct PeriodTotal: View {
 /// Una sesión pasada: sus números, sus etapas y lo que subrayaste en ella.
 struct SessionScreen: View {
     let ref: SessionRef
+    @Environment(\.foldDepth) private var depth
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var store = SessionStore.shared
     @State private var notice: String?
@@ -445,7 +446,7 @@ struct SessionScreen: View {
             }
         }
         .pushedScreen()
-        .navigationDestination(item: $writing) { NoteScreen(ref: $0) }
+        .navigationDestination(item: $writing) { NoteScreen(ref: $0).environment(\.foldDepth, depth + 1) }
         // Al volver de la nota se olvida lo que llevabas en ella (ronda 4, C11).
         .onChange(of: writing?.token) { old, _ in
             if let old { NotesStore.shared.closeNote(old) }
