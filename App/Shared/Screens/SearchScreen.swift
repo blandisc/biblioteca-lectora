@@ -1,0 +1,267 @@
+import LectoraCore
+import SwiftUI
+
+/// Buscar, en su propio espacio del dock (y en la barra lateral de la Mac). Mismo título y
+/// margen que las demás pantallas. Busca en tus libros, tus subrayados y tus notas (SG-3):
+/// cada palabra, en cualquier orden y sin acentos; «autor:» o «serie:» acotan los libros y
+/// sus subrayados, como en la tabla de la Mac.
+struct SearchScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var query = ""
+    @FocusState private var focused: Bool
+    @State private var recents: [RecentSearches.Item] = []
+    /// Lo que abres desde los resultados (en el pliego, en la página derecha).
+    @State private var path = NavigationPath()
+    /// «Ver los 12 subrayados»: de inicio solo los primeros.
+    @State private var showsAllHighlights = false
+    /// «Guardar como estante» con esta búsqueda (CB-1).
+    @State private var savingShelf: String?
+    @Environment(\.windowLayout) private var window
+
+    /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, sobre las pestañas
+    /// (R2-D6-B, 30 nov 2026); con el Duo abierto, bajo el título de su página.
+    /// Del teléfono entero, a propósito: sin pliego (cerrado), el campo va abajo (R2-D6-B).
+    private var fieldBelow: Bool { window.fold == nil }
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var field: some View {
+        SearchField(prompt: SearchWording.prompt, shortPrompt: SearchWording.title, text: $query, focused: $focused,
+                    onSubmit: remember)
+    }
+
+    private var term: String { query.trimmingCharacters(in: .whitespaces) }
+    private var parsed: LibraryQuery { LibraryQuery(term) }
+
+    private var books: [ShelfBook] {
+        let parsed = parsed
+        guard !parsed.isEmpty else { return [] }
+        let found = Set(model.library.books.filter(parsed.matches).map(\.id.uuidString))
+        return model.shelf.filter { found.contains($0.id) }
+    }
+
+    private var highlights: [Annotation] {
+        let parsed = parsed
+        guard term.count >= 2, !parsed.isEmpty else { return [] }
+        // Con filtros, primero los libros que los cumplen (una vez, no por cada subrayado).
+        let allowed = parsed.filters.isEmpty ? nil : Set(model.library.books.filter(parsed.matchesFilters).map(\.id))
+        return model.annotations.allAnnotations().filter { highlight in
+            if let allowed, !allowed.contains(highlight.bookID) { return false }
+            return parsed.words.isEmpty || parsed.matches(text: [highlight.quote, highlight.note])
+        }
+    }
+
+    /// Las notas no son de un libro: con `autor:` y compañía no salen.
+    private var notes: [Note] {
+        let parsed = parsed
+        guard term.count >= 2, parsed.filters.isEmpty else { return [] }
+        return model.notes.notes.filter { parsed.matches(text: [NoteMarkdown.searchText($0.text), $0.fileName]) }
+    }
+
+    /// Los últimos libros que abriste, con su avance.
+    private var recentlyOpened: [ShelfBook] {
+        model.shelf.filter { $0.lastReadAt != nil }
+            .sorted { ($0.lastReadAt ?? .distantPast) > ($1.lastReadAt ?? .distantPast) }
+            .prefix(Theme.Reader.recentBooks).map { $0 }
+    }
+
+    var body: some View {
+        // Con el Duo abierto, los resultados a la izquierda y lo que tocas a la derecha, con la lista |
+        // detalle de iOS (D-10C).
+        NativeSplit(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    // En una ventana baja con el campo al pie, el campo es el encabezado: dice «Buscar» y la
+                    // pestaña elegida también; el título de más se comía el renglón de un resultado (ronda 5, A11).
+                    // Con la letra más grande tampoco: el título, los conteos y el estante no dejaban ver
+                    // ni un libro (ronda 9, A1).
+                    // La ventana baja se lee adentro del pliego (`InsideFold`, ronda 12, C8).
+                    InsideFold { inner, _ in
+                        if !((inner.isShort || typeSize.isAccessibilitySize) && fieldBelow) {
+                            ScreenHeading(title: SearchWording.title)
+                        }
+                    }
+                    // Campo propio: el del sistema (`.searchable`) quedaba escondido con la barra de
+                    // navegación y no había dónde escribir. Abierto, bajo el título; si no, abajo.
+                    if !fieldBelow {
+                        field.padding(.top, Theme.Space.l)
+                    }
+                    if term.isEmpty {
+                        start
+                    } else {
+                        let found = (books: books, highlights: highlights, notes: notes)
+                        if found.books.isEmpty && found.highlights.isEmpty && found.notes.isEmpty {
+                            EmptyState(title: "Sin resultados para «\(term.isolated)»",
+                                       message: "Busqué cada palabra en títulos, autores, series y etiquetas, en tus subrayados y en tus notas. Para buscar dentro de un libro, ábrelo y toca la lupa.")
+                        } else {
+                            results(found)
+                        }
+                    }
+                }
+                .screenContent()
+            }
+            // Al doblar o desdoblar, la lista sigue donde ibas.
+            .keepsScroll()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if fieldBelow { BottomBar { field } }
+            }
+            // El campo cambia de lugar al doblar (abajo cerrado, bajo el título abierto): si escribías,
+            // sigues escribiendo, con el teclado arriba (ronda 4, C9).
+            .onChange(of: fieldBelow) { _, _ in
+                guard focused else { return }
+                Task { @MainActor in
+                    await Task.yield()
+                    focused = true
+                }
+            }
+            // Al deslizar se esconde el teclado; y no se abre solo (se ven tus recientes).
+            .scrollDismissesKeyboard(.immediately)
+            .saveShelfAlert(query: $savingShelf) { model.library.saveShelf($0) }
+            .screen()
+            .onAppear {
+                recents = RecentSearches.load(nil)
+                #if DEBUG
+                // Capturas: `-screenshot.query palabra` escribe la búsqueda.
+                if let preset = UserDefaults.standard.string(forKey: "screenshot.query") { query = preset }
+                // `-screenshot.demo saveShelf` abre «Guardar como estante» con esa búsqueda.
+                if LaunchOptions.demo == "saveShelf" { savingShelf = query }
+                #endif
+            }
+            // Lo que buscaste queda entre tus recientes al dejar de escribir.
+            .task(id: term) {
+                guard term.count >= 2 else { return }
+                try? await Task.sleep(for: .seconds(Theme.Reader.searchRemember))
+                guard !Task.isCancelled else { return }
+                remember()
+            }
+        } placeholder: {
+            FoldPlaceholder(title: "Lo que encuentres") { "Toca un libro, un subrayado o una nota \($0) y aquí lo ves, sin perder tu búsqueda." }
+        }
+    }
+
+    private func remember() {
+        guard term.count >= 2 else { return }
+        recents = RecentSearches.add(term, count: books.count + highlights.count + notes.count, for: nil)
+    }
+
+    // MARK: Vacía
+
+    @ViewBuilder
+    private var start: some View {
+        if recents.isEmpty && recentlyOpened.isEmpty {
+            EmptyState(title: "Busca en tu Gabinete",
+                       message: "Encuentra un libro por su título, su autor o su serie, o una idea entre tus subrayados y tus notas. Para ver solo los de un autor o una serie, escribe «autor» o «serie», dos puntos y su nombre.")
+        }
+        if !recents.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Búsquedas recientes")
+                    .padding(.bottom, Theme.Space.xs)
+                ForEach(recents) { item in
+                    RecentSearchRow(text: item.text, count: item.count) { query = item.text }
+                }
+                TextAction(title: "Borrar recientes") {
+                    RecentSearches.clear(nil)
+                    recents = []
+                }
+            }
+            .padding(.top, Theme.Space.xl)
+        }
+        if !recentlyOpened.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Abiertos hace poco")
+                    .padding(.bottom, Theme.Space.xs)
+                ForEach(recentlyOpened) { book in
+                    NavigationLink(value: book) {
+                        BookRow(book: book, detail: "\(book.author.isolated) · \(book.progress.percentText) leído")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, Theme.Space.xl)
+        }
+    }
+
+    // MARK: Resultados
+
+    private func results(_ found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // El conteo como los de toda la app, en versalitas (ronda 7, A40).
+            CountLine(text: summary(found))
+                .padding(.top, Theme.Space.l)
+            // Con la letra más grande, el estante después de los libros: antes, no dejaba ver ninguno (ronda 9, A1).
+            if !typeSize.isAccessibilitySize { shelfLink(found) }
+            if !found.books.isEmpty {
+                section("Libros") {
+                    ForEach(found.books) { book in
+                        NavigationLink(value: book) { BookRow(book: book) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+            if typeSize.isAccessibilitySize { shelfLink(found).padding(.top, Theme.Space.l) }
+            if !found.highlights.isEmpty {
+                section("Tus subrayados") {
+                    let shown = showsAllHighlights ? found.highlights : Array(found.highlights.prefix(Theme.Reader.foundHighlights))
+                    VStack(alignment: .leading, spacing: Theme.Space.l) {
+                        ForEach(shown) { highlight in
+                            Button { model.openPassage(annotationID: highlight.id) } label: {
+                                QuoteBlock(label: label(for: highlight), text: highlight.quote, note: highlight.note, match: term)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Abre el libro en este pasaje")
+                        }
+                    }
+                    .padding(.top, Theme.Space.s)
+                    if found.highlights.count > shown.count {
+                        TextAction(title: "Ver \(found.highlights.count.counted("subrayado", "subrayados"))") { showsAllHighlights = true }
+                    }
+                }
+            }
+            if !found.notes.isEmpty {
+                section("Tus notas") {
+                    ForEach(found.notes) { note in
+                        NavigationLink(value: NoteRef(fileName: note.fileName)) { NoteRow(note: note, match: term, isInLibrary: { model.shelfBook(titled: $0) != nil }) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .onChange(of: term) { _, _ in showsAllHighlights = false }
+    }
+
+    /// Guardado una vez, ya no se ofrece otra vez: digo dónde quedó y te llevo a él (auditoría 8).
+    @ViewBuilder
+    private func shelfLink(_ found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])) -> some View {
+        if let shelf = SavedShelf.saved(term, in: model.library.shelves) {
+            NavigationLink(value: ShelfRef(id: shelf.id)) {
+                LinkRow(title: "Guardados en tu estante «\(shelf.name.isolated)»")
+            }
+            .buttonStyle(.plain)
+        } else if !found.books.isEmpty {
+            TextAction(title: "Guardar estos libros como estante") { savingShelf = term }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title)
+                .padding(.bottom, Theme.Space.xs)
+            content()
+        }
+        .padding(.top, Theme.Space.xl)
+    }
+
+    /// «1 libro · 4 subrayados · 1 nota».
+    private func summary(_ found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])) -> String {
+        return [found.books.count.countedIfAny("libro", "libros"),
+                found.highlights.count.countedIfAny("subrayado", "subrayados"),
+                found.notes.count.countedIfAny("nota", "notas")].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// «Agentes del imperio · 12 nov».
+    private func label(for highlight: Annotation) -> String {
+        let title = model.shelfBook(id: highlight.bookID.uuidString)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled
+        return "\(title.isolated) · \(highlight.createdAt.esDayMonth)"
+    }
+}

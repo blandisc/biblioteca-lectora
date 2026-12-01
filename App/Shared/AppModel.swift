@@ -1,0 +1,280 @@
+import Combine
+import LectoraCore
+import SwiftUI
+
+/// Libro abierto en el lector.
+struct OpenBook: Identifiable, Hashable, Codable {
+    let url: URL
+    var bookID: UUID?
+    /// Pasaje donde abrir (un subrayado enlazado desde una nota) en vez de donde lo dejaste.
+    var startCFI: String?
+    /// Si se abrió desde la portada de la Mesa: el libro «sale» de esa portada.
+    var fromCover = false
+    var id: URL { url }
+}
+
+/// Estado compartido de la app, sobre la biblioteca real (`LibraryStore`).
+@MainActor
+final class AppModel: ObservableObject {
+    let library: LibraryStore
+    let annotations: AnnotationStore
+    let notes: NotesStore
+    @Published var importing = false
+    @Published var openBook: OpenBook?
+    /// Las ventanas de libro que abriste en esta sesión (en la Mac): no se revisan como las que la
+    /// Mac restaura al arrancar (auditoría 8, A1).
+    var openedWindows: Set<OpenBook> = []
+    /// Resumen de una importación con duplicados o errores.
+    @Published var importReport: String?
+    /// «Volver a la bienvenida» desde una biblioteca que no bajó de iCloud (auditoría 4): la raíz la abre.
+    @Published var welcomeRequested = false
+    /// Libro que suena en el mini reproductor. Por ahora solo la interfaz: el audio llega con el modo audiolibro.
+    @Published var listening: ShelfBook?
+    private var observations: [AnyCancellable] = []
+
+    init(library: LibraryStore? = nil, annotations: AnnotationStore? = nil, notes: NotesStore? = nil) {
+        self.library = library ?? .shared
+        self.annotations = annotations ?? .shared
+        self.notes = notes ?? .shared
+        observations = [
+            // La estantería se recalcula una vez por cambio de la biblioteca, no en cada vista.
+            self.library.objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            self.annotations.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            self.notes.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            // Otro Gabinete (Ajustes › Gabinete): sus notas van con él.
+            self.library.$root.dropFirst().sink { [weak self] root in
+                self?.notes.use(cabinet: root.deletingLastPathComponent())
+                SessionStore.shared.use(root: root)
+            },
+        ]
+        // Los subrayados de un libro que se juntó en otro (también en otro dispositivo) lo siguen.
+        self.annotations.mergedIDs = { [weak library = self.library] id in library?.booksMerged(into: id) ?? [] }
+        rebuildShelf()
+        if Features.audiobook, LaunchOptions.listening { listening = currentBook }
+    }
+
+    /// Todos los libros, en el orden del catálogo.
+    @Published private(set) var shelf: [ShelfBook] = []
+    private var shelfByID: [String: ShelfBook] = [:]
+    /// Los más recientes primero (lo último que añadiste).
+    private var recent: [ShelfBook] = []
+
+    private var shelfRebuildPending = false
+
+    /// Muchos cambios seguidos (un lote, una página que se asienta) rehacen la estantería una sola vez.
+    private func scheduleShelfRebuild() {
+        guard !shelfRebuildPending else { return }
+        shelfRebuildPending = true
+        DispatchQueue.main.async { [weak self] in
+            self?.shelfRebuildPending = false
+            self?.rebuildShelf()
+        }
+    }
+
+    private func rebuildShelf() {
+        let duplicates = Set(library.duplicateGroups().joined().map(\.id))
+        shelf = library.books.map { book in
+            var shelfBook = ShelfBook(book: book, library: library)
+            shelfBook.possibleDuplicate = duplicates.contains(book.id)
+            return shelfBook
+        }
+        shelfByID = Dictionary(uniqueKeysWithValues: shelf.map { ($0.id, $0) })
+        recent = LibrarySort.recent.sorted(shelf)
+    }
+
+    func shelfBook(id: String) -> ShelfBook? { shelfByID[id] }
+
+    /// El libro de un enlace `[[Título]]`, sin distinguir mayúsculas ni acentos.
+    func shelfBook(titled title: String) -> ShelfBook? {
+        shelf.first { $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+    }
+
+    /// El libro de la Mesa: el último que abriste o, si aún no lees ninguno, el último que añadiste.
+    var currentBook: ShelfBook? {
+        shelf.filter { $0.lastReadAt != nil }.max { $0.lastReadAt! < $1.lastReadAt! } ?? recent.first
+    }
+
+    /// Lo siguiente en la pila: los más recientes, sin el actual.
+    var desk: [ShelfBook] {
+        let current = currentBook?.id
+        return Array(recent.filter { $0.id != current }.prefix(Theme.Lists.desk))
+    }
+
+    func book(for shelfBook: ShelfBook) -> Book? {
+        shelfBook.bookID.flatMap(library.book(id:))
+    }
+
+    /// Abre el libro si está en este dispositivo; si no, devuelve `false`.
+    @discardableResult
+    func open(_ book: ShelfBook, fromCover: Bool = false) -> Bool {
+        guard let file = book.file else { return false }
+        openBook = OpenBook(url: file, bookID: book.bookID, fromCover: fromCover)
+        return true
+    }
+
+    /// «Ir al pasaje» de una nota: abre el libro en ese subrayado.
+    func openPassage(annotationID: UUID) {
+        guard let annotation = annotations.allAnnotations().first(where: { $0.id == annotationID }),
+              let book = shelfBook(id: annotation.bookID.uuidString),
+              let file = book.file
+        else { return }
+        openBook = OpenBook(url: file, bookID: book.bookID, startCFI: annotation.cfi)
+    }
+
+    func continueReading() {
+        if let book = currentBook, open(book, fromCover: true) { return }
+        addBooks()
+    }
+
+    /// Por qué no puedo añadir libros ahora (nil si puedo): mientras bajo tu biblioteca de iCloud,
+    /// añadirlos los duplicaría (auditoría 5). Lo dicen el «+», la barra de la Mac y el menú.
+    var addBooksBlocked: String? {
+        library.waitingForCloud ? EmptyCopy.addWhileDownloading : nil
+    }
+
+    /// Por qué no puedo mover tu Gabinete ni cambiar de carpeta ahora (nil si puedo): mientras bajo
+    /// tu biblioteca de iCloud (auditoría 8, A2). Lo dicen Ajustes y la biblioteca misma.
+    var cabinetChangeBlocked: String? {
+        library.waitingForCloud ? EmptyCopy.cabinetWhileDownloading : nil
+    }
+
+    /// El único camino para elegir libros que añadir (auditoría 5): el «+» de la Biblioteca, el de
+    /// la Mac, Archivo › Añadir libros…, los vacíos y «Seguir leyendo» sin libro pasan por aquí.
+    func addBooks() {
+        // Nunca en silencio (auditoría 6): «Seguir leyendo» sin libro también llega aquí.
+        if let reason = addBooksBlocked {
+            library.explain(EmptyCopy.addWhileDownloadingTitle, reason)
+            return
+        }
+        importing = true
+    }
+
+    func finishImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            importReport = error.localizedDescription
+        case .success(let urls):
+            Task { await importBooks(urls) }
+        }
+    }
+
+    func importBooks(_ urls: [URL]) async {
+        let results = await library.importFiles(urls)
+        var duplicates: [String] = []
+        var failures: [Error] = []
+        for result in results {
+            switch result {
+            case .success(.duplicate(let book)): duplicates.append(book.title)
+            case .failure(let error): failures.append(error)
+            default: break
+            }
+        }
+        var lines: [String] = []
+        if !duplicates.isEmpty {
+            lines.append(duplicates.count == 1
+                ? "«\(duplicates[0].isolated)» ya estaba en tu biblioteca."
+                : "\(duplicates.count.counted("libro", "libros")) ya estaban en tu biblioteca.")
+        }
+        // Qué archivo no entró y por qué (RB-4), no solo cuántos.
+        if failures.count == 1, let failure = failures.first {
+            lines.append(failure.localizedDescription)
+        } else if !failures.isEmpty {
+            // Agrupados por su porqué (auditoría 7): no todo lo que no entró es un libro que no abrí.
+            lines += ImportFailure.lines(failures.map(Self.importFailure), preview: Theme.Lists.preview)
+        }
+        if !lines.isEmpty { importReport = lines.joined(separator: " ") }
+    }
+
+    /// Por qué no entró un archivo, para agruparlo con los que no entraron por lo mismo.
+    static func importFailure(_ error: Error) -> ImportFailure {
+        switch error {
+        case LibraryStore.LibraryError.unreadable(let name, _): .unreadable(name: name)
+        case LibraryStore.LibraryError.stillDownloading(let title): .stillDownloading(title: title)
+        default: .refused(reason: error.localizedDescription)
+        }
+    }
+
+    /// Capturas automáticas: importa los libros de `Documents/Semilla` si la biblioteca está vacía.
+    func seedForScreenshotsIfNeeded() async {
+        #if DEBUG
+        // `-screenshot.import Carpeta`: los libros de `Documents/Carpeta`, aunque ya haya otros.
+        if let name = LaunchOptions.importFolder {
+            let folder = URL.documentsDirectory.appendingPathComponent(name, isDirectory: true)
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            await library.importFiles(files)
+            try? FileManager.default.removeItem(at: folder)
+            rebuildShelf()
+        }
+        #endif
+        guard LaunchOptions.seed, library.books.isEmpty else { return }
+        let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Semilla", isDirectory: true)
+        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        await library.importFiles(files)
+        try? FileManager.default.removeItem(at: folder)
+        seedSampleHighlights()
+        seedSampleNotes()
+        seedSampleSessions()
+        // Un estante guardado de muestra, para la pantalla del estante (`-screenshot.screen shelf`).
+        if library.shelves.isEmpty { library.saveShelf(SavedShelf(name: "Cortázar", query: "Cortázar")) }
+        rebuildShelf()
+        if Features.audiobook, LaunchOptions.listening { listening = currentBook }
+    }
+
+    /// Sesiones de muestra de esta semana para las capturas de la Mesa y el diario.
+    private func seedSampleSessions() {
+        guard let book = currentBook?.bookID ?? library.books.first?.id else { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        // (días atrás, hora, minutos, cada cuánto te interrumpes)
+        let plan: [(Int, Int, Int, Int)] = [(6, 21, 22, 9), (4, 22, 41, 18), (3, 8, 12, 4), (1, 21, 58, 30), (0, 18, 20, 7)]
+        var fraction = 0.12
+        for (daysAgo, hour, minutes, every) in plan {
+            guard let start = calendar.date(byAdding: .day, value: -daysAgo, to: today)
+                .flatMap({ calendar.date(bySettingHour: hour, minute: 10, second: 0, of: $0) }) else { continue }
+            var pages: [PageView] = []
+            var cursor = start
+            for index in 0..<(minutes * 60 / 65) {
+                let end = cursor.addingTimeInterval(65)
+                pages.append(PageView(start: cursor, end: end, words: 250, fraction: fraction))
+                fraction += 0.0012
+                cursor = index > 0 && index % (every * 60 / 65) == 0 ? end.addingTimeInterval(90) : end
+            }
+            if let session = SessionClassifier().session(bookID: book, device: AnnotationStore.deviceID, pages: pages) {
+                SessionStore.shared.add(session)
+            }
+        }
+    }
+
+    /// Notas de muestra (en Gabinete/Notas) para las capturas del Cuaderno.
+    private func seedSampleNotes() {
+        let quote = annotations.allAnnotations().first { $0.note != nil }
+        let cervantes = quote.map {
+            "\n\n" + NoteMarkdown.quote($0.quote, bookTitle: "Don Quijote de la Mancha", annotationID: $0.id)
+        } ?? ""
+        let samples = [
+            "# Ideas sueltas\n\nEl cuento como máquina: Cortázar y Borges lo piensan igual, pero lo cierran distinto. Releer [[Ficciones]] con eso en mente.",
+            "# Lecturas de noviembre\n\nTerminar [[Bestiario]] antes de empezar [[Rayuela]]. Releer «Casa tomada».",
+            "# Cervantes y la ironía\n\nAsí presenta Cervantes a su héroe: sin épica. La distancia entre lo que Alonso Quijano cree y lo que ve el lector es todo el libro." + cervantes,
+            "# El silencio en Rulfo\n\nComala no se describe: se oye. Los murmullos hacen el trabajo que en otra novela haría el narrador. En [[Pedro Páramo]] nadie explica nada.",
+        ]
+        // Una vez: si la biblioteca se vació y se siembra otra vez, las notas que ya están se
+        // quedan (antes salía «El silencio en Rulfo» dos veces en el Cuaderno).
+        _ = try? notes.folder.seed(samples)
+        notes.reload()
+    }
+
+    /// Subrayados de muestra para que el Cuaderno no salga vacío en las capturas.
+    private func seedSampleHighlights() {
+        let samples: [(String, String, String?)] = [
+            ("Don Quijote de la Mancha", "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero.", nil),
+            ("Don Quijote de la Mancha", "Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza.", "Así presenta Cervantes a su héroe: sin épica."),
+            ("Rayuela", "Una olla de algo más vaca que carnero, salpicón las más noches.", nil),
+        ]
+        for (title, quote, note) in samples {
+            guard let book = library.books.first(where: { $0.title == title }) else { continue }
+            try? annotations.save(Annotation(bookID: book.id, cfi: nil, quote: quote, color: "pencil", note: note))
+        }
+    }
+}
