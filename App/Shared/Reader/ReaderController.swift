@@ -196,6 +196,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     #endif
     /// En páginas (no en continuo) se pasa como una hoja que da vuelta.
     private var isScrolled = false
+    /// Si el libro corre en continuo ahora (tocar solo muestra u oculta los controles).
+    var scrolls: Bool { isScrolled }
     /// Con texto seleccionado no se dobla la hoja: el dedo está moviendo la selección.
     private var isSelecting = false
     private var atStart = false

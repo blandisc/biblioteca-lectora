@@ -93,9 +93,18 @@ enum ReaderFlow: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Leer el modo fuera de una vista (los toques en la página).
+    /// Leer el modo fuera de una vista.
     static var current: ReaderFlow {
         UserDefaults.standard.string(forKey: ReaderKeys.flow).flatMap(ReaderFlow.init) ?? .paged
+    }
+
+    /// Si la ventana pone el libro en dos páginas sin preguntar: el Duo abierto y acostado (el pliegue
+    /// de arriba abajo). Ahí continuo era una columna con la otra página vacía (decisión L-1, 1 dic 2026).
+    static func spreadOnly(in window: WindowLayout) -> Bool { window.fold?.axis == .vertical }
+
+    /// El modo que se ve: el elegido, o páginas donde la ventana pone el libro abierto.
+    static func shown(_ chosen: ReaderFlow, in window: WindowLayout) -> ReaderFlow {
+        spreadOnly(in: window) ? .paged : chosen
     }
 }
 
@@ -255,6 +264,14 @@ final class SystemAppearance: ObservableObject {
 
 /// Hoja «Aa»: tipografía, páginas o continuo, tamaño, fondo y noche cálida automática.
 struct ReaderAppearanceSheet: View {
+    /// El libro va en dos páginas sin preguntar (el Duo abierto y acostado): en vez de elegir entre
+    /// páginas y continuo, la hoja lo dice (decisión L-1).
+    let spreadOnly: Bool
+
+    init(spreadOnly: Bool = false) {
+        self.spreadOnly = spreadOnly
+        _turnsShown = State(initialValue: ReaderFlow.current == .paged || spreadOnly)
+    }
     @AppStorage(ReaderKeys.font) private var font: ReaderFont = .newYork
     @AppStorage(ReaderKeys.scale) private var scale = 1.0
     @AppStorage(ReaderKeys.theme) private var theme: ReaderTheme = .auto
@@ -281,7 +298,7 @@ struct ReaderAppearanceSheet: View {
     /// Ya se abrió la hoja: lo que aparezca de aquí en adelante entra animado.
     @State private var opened = false
     /// La fila de la hoja ocupa su lugar / ya se desvaneció (se va en dos tiempos).
-    @State private var turnsShown = ReaderFlow.current == .paged
+    @State private var turnsShown: Bool
     @State private var turnsFaded = false
 
     private var palette: ReaderPalette {
@@ -390,7 +407,7 @@ struct ReaderAppearanceSheet: View {
 
     private var showsTurns: Bool {
         #if os(iOS)
-        flow == .paged
+        flow == .paged || spreadOnly
         #else
         false
         #endif
@@ -459,9 +476,38 @@ struct ReaderAppearanceSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// En un panel ancho y bajo (la mitad de abajo del Duo abierto de pie), dos columnas: Letra a la
+    /// izquierda y Página y Fondo a la derecha. En una sola, al tocar «Páginas» la fila de la hoja
+    /// quedaba bajo la orilla y había que desplazar (decisión A-1).
+    private var twoColumns: Bool { inPanel != nil && panelWidth >= Theme.Size.appearanceTwoColumns }
+    @State private var panelWidth: CGFloat = 0
+
     private var content: some View {
-        // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
-        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+        Group {
+            if twoColumns {
+                HStack(alignment: .top, spacing: Theme.Space.xl) {
+                    VStack(alignment: .leading, spacing: Theme.Space.xl) { letterSection; togglesSection }
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: Theme.Space.xl) { pageSection; backgroundSection }
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    letterSection; pageSection; backgroundSection; togglesSection
+                }
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        // Abajo ya hay la orilla del iPhone: sin margen extra, sin espacio muerto.
+        // En un panel, la barra de su ✕ ya da el aire de arriba: con más, abierto y acostado lo último
+        // quedaba bajo la orilla (#6).
+        .padding(.horizontal, Theme.Space.xl)
+        .padding(.top, inPanel != nil ? 0 : Theme.Space.xl)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
+    }
+
+    private var letterSection: some View {
             // Letra: cuatro mosaicos 2×2 con su «Aa», su nombre y qué la hace distinta.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 // Como hoja también trae su ✕, como las herramientas y como «Aa» en su página: solo se
@@ -481,8 +527,9 @@ struct ReaderAppearanceSheet: View {
                 }
                 sizeRow
             }
+    }
 
-
+    private var pageSection: some View {
             // Página: páginas o continuo y, en páginas, cómo se pasa la hoja. La
             // hoja «Aa» cambia de alto con la misma curva que se abre o cierra el
             // hueco, así lo de abajo no se mueve en la pantalla. Al irse, la fila se
@@ -490,8 +537,15 @@ struct ReaderAppearanceSheet: View {
             // primero se abre su lugar y luego entran los mosaicos en cascada.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionHeader("Página")
-                SegmentedChoice(options: ReaderFlow.allCases, selection: $flow) { item in
-                    Label(item.name, systemImage: item.symbol)
+                if spreadOnly {
+                    Text("Abierto, el libro va en dos páginas, como un libro. Continuo vuelve al doblarlo o girarlo.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    SegmentedChoice(options: ReaderFlow.allCases, selection: $flow) { item in
+                        Label(item.name, systemImage: item.symbol)
+                    }
                 }
                 VStack(spacing: 0) {
                     if turnsShown && showsTurnsHere {
@@ -502,7 +556,9 @@ struct ReaderAppearanceSheet: View {
                 }
             }
             .onChange(of: showsTurns) { _, shows in moveTurns(shows) }
+    }
 
+    private var backgroundSection: some View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader("Fondo")
             // Con la letra más grande, un fondo bajo otro, con su nombre al lado. Lado a lado, los
@@ -534,7 +590,9 @@ struct ReaderAppearanceSheet: View {
             }
 
             }
+    }
 
+    private var togglesSection: some View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             Toggle("Noche cálida al atardecer", isOn: $autoNight)
                 .disabled(theme != .auto)
@@ -546,10 +604,6 @@ struct ReaderAppearanceSheet: View {
                 .tint(Theme.accent)
             #endif
             }
-        }
-        .foregroundStyle(Theme.ink)
-        // Abajo ya hay la orilla del iPhone: sin margen extra, sin espacio muerto.
-        .padding([.horizontal, .top], Theme.Space.xl)
     }
 
 

@@ -15,24 +15,24 @@ final class RondaCincoDuoTests: XCTestCase {
     private func flat(_ text: String) -> String { text.filter { !$0.isWhitespace } }
 
     private func window(_ width: CGFloat, _ height: CGFloat, leading: CGFloat = 0, trailing: CGFloat = 0,
-                        rail: CGFloat = 84, halfOpen: Bool = false) -> WindowLayout {
+                        halfOpen: Bool = false) -> WindowLayout {
         WindowLayout.make(size: CGSize(width: width, height: height), leading: leading, trailing: trailing,
                           foldMinSide: 600, shortHeight: 500, foldWidth: 48, stripMin: 24,
-                          rail: rail, halfOpen: halfOpen)
+                          halfOpen: halfOpen)
     }
 
-    // MARK: R2-D2-B · Abierto y acostado, la columna de pestañas a la izquierda
+    // MARK: T-1 · La barra de pestañas de iOS en todos los modos (1 dic 2026; reemplaza R2-D2-B)
 
-    func testRailOnlyWhenOpenLyingDown() {
+    func testTabsAreTheNativeBarEverywhere() {
         let open = window(951, 669)
-        XCTAssertEqual(open.rail, 84, "Abierto y acostado, las pestañas van en la columna de la app")
-        XCTAssertEqual(open.leading, 84, "La página izquierda empieza después de la columna")
-        XCTAssertEqual(open.page(.leading), 476 - 84)
-        XCTAssertEqual(open.page(.trailing), 951 - 476, "La derecha llega a la orilla: crece lo que antes era franja vacía")
-        XCTAssertEqual(open.evenInset(.leading), 0, "Ya no se reserva una franja vacía para emparejar las páginas")
-        XCTAssertEqual(window(669, 951).rail, 0, "Abierto de pie, las pestañas van abajo (R2-D3-C)")
-        XCTAssertEqual(window(466, 678).rail, 0, "Cerrado, las pestañas van abajo (R2-D1-B)")
-        XCTAssertEqual(window(678, 466).rail, 0)
+        XCTAssertEqual(open.leading, 0, "Abierto y acostado ya no hay columna de la app: la página izquierda empieza en la orilla")
+        XCTAssertEqual(open.page(.leading), 476, "Las dos páginas del pliego vuelven a medir casi lo mismo")
+        let root = source("RootView.swift")
+        XCTAssertTrue(root.contains("TabView(selection: $place)"), "Las pestañas son la TabView de iOS")
+        for gone in ["FoldRail", "tabsAtFoot", "strip", "keyboardWillShowNotification"] {
+            XCTAssertFalse(root.contains(gone), "Una sola barra para iPhone y Duo: \(gone) era la pieza propia")
+        }
+        XCTAssertFalse(source("Components.swift").contains("struct FoldRail"), "Sin la columna propia")
     }
 
     // MARK: R2-D4-B · A medio abrir sobre la mesa
@@ -92,7 +92,6 @@ final class RondaCincoDuoTests: XCTestCase {
         let sheet = window(669, 951).pane(height: 400, shortHeight: 500).ownWindow(size: CGSize(width: 669, height: 900), shortHeight: 500)
         XCTAssertNil(sheet.fold, "Una hoja no hereda el pliegue: Ajustes de pie se partía en dos dentro de su hoja (C1)")
         XCTAssertFalse(sheet.isShort, "Ni lo bajo de la mitad que la abrió (C3)")
-        XCTAssertEqual(sheet.rail, 0)
         XCTAssertEqual(sheet.usableHeight, 900)
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains("inside.duoBars().sheetWindow()"), "La hoja de `.sidePanel` mide su propia ventana")
@@ -100,12 +99,7 @@ final class RondaCincoDuoTests: XCTestCase {
 
     // MARK: Ronda 4, C8 · C9 · C11 · C12
 
-    func testRailBehavesLikeTheTabBar() {
-        let rail = source("Components.swift").components(separatedBy: "struct FoldRail").dropFirst().first ?? ""
-        XCTAssertTrue(rail.contains("accessibilityShowsLargeContentViewer"), "Con la letra tope, se ve en grande al dejar el dedo")
-        XCTAssertTrue(rail.contains(".isTabBar") && rail.contains("de \\(items.count)"), "VoiceOver la anuncia como pestañas, «1 de 4»")
-        XCTAssertTrue(rail.contains("if chosen { reselect(item.value) }"), "Tocar la elegida vuelve al principio")
-        XCTAssertTrue(source("Layout.swift").contains(".onChange(of: tabReturn)"), "Su FoldSplit vuelve al principio")
+    func testEachTabIsNamedOnce() {
         let root = source("RootView.swift")
         XCTAssertEqual(root.components(separatedBy: "\"Biblioteca\"").count - 1, 1, "Cada pestaña se nombra una vez (C12)")
     }
@@ -154,15 +148,6 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(body.contains("Duo."), "Ya no depende de una bandera: Fernando eligió la barra abajo")
         XCTAssertTrue(source("LectoraApp.swift").contains("DuoBars.install()"),
                       "Los avisos y hojas del sistema traían de vuelta la franja al costado (ronda 4, A3)")
-        let root = source("RootView.swift")
-        XCTAssertTrue(window(678, 466).tabsAtFoot, "Cerrado y acostado, la barra pegada al pie y no la de iOS flotando (ronda 4, A4)")
-        XCTAssertTrue(window(874, 402).tabsAtFoot, "Un iPhone acostado, igual")
-        XCTAssertFalse(window(466, 678).tabsAtFoot, "Cerrado de pie, la de iOS abajo")
-        XCTAssertFalse(window(951, 669).tabsAtFoot, "Abierto acostado, la columna (R2-D2-B)")
-        XCTAssertFalse(window(669, 951).tabsAtFoot, "Abierto de pie, la de iOS abajo (R2-D3-C)")
-        XCTAssertTrue(root.contains("window.tabsAtFoot") && root.contains("axis: .horizontal"))
-        XCTAssertTrue(root.contains("if strip && !typing") && root.contains("keyboardWillShowNotification"),
-                      "Con el teclado arriba, la barra del pie se esconde (ronda 5, C3)")
         XCTAssertTrue(source("DiaryScreen.swift").contains("func glued("), "Una fecha nunca se parte (ronda 4, A27)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("footer: { action }"), "De pie, «Empezar a leer» siempre a la vista (A5)")
     }
@@ -207,7 +192,7 @@ final class RondaCincoDuoTests: XCTestCase {
         for piece in ["SortMenu", "LetterJumpMenu"] {
             XCTAssertFalse(DesignRulesTests.piece(piece).contains(".fixedSize("), "\(piece) con ancho fijo se sale de la orilla")
         }
-        XCTAssertTrue(source("Layout.swift").contains("CGRect(x: window.rail, y: 0, width: window.size.width - window.rail"))
+        XCTAssertTrue(source("Layout.swift").contains("frame.isEmpty ? CGRect(origin: .zero, size: window.size) : frame"))
     }
 
     /// La acción de una pantalla no queda pegada a la hora: en el Duo cerrado va junto al «atrás»
@@ -355,18 +340,13 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(DesignRulesTests.piece("LinkRow").contains("if let symbol, !typeSize.isAccessibilitySize {"))
     }
 
-    /// La columna de pestañas no se mueve con el teclado y sus nombres no tocan la orilla (ronda 5, B20 y B21).
-    func testRailStaysPutAndKeepsItsAir() {
-        let rail = DesignRulesTests.piece("FoldRail")
-        XCTAssertTrue(rail.contains(".ignoresSafeArea(.keyboard, edges: axis == .vertical ? .bottom : [])"))
-        XCTAssertTrue(rail.contains(".padding(.horizontal, Theme.Space.xs)"))
-    }
-
     /// Con el Duo abierto de pie, el libro que lees va en su forma corta y cabe arriba del pliegue
     /// (ronda 5, B8, B18).
     func testDeskBookFitsAboveTheFold() {
         let mesa = source("MesaScreen.swift")
-        XCTAssertTrue(mesa.contains("private var compact: Bool { window.isShort || window.fold?.axis == .horizontal }"))
+        // M-2 (1 dic 2026): abierto de pie la Mesa es una sola hoja que se desplaza, ya no dos mitades: la
+        // forma corta queda para lo bajo y para sobre la mesa, donde el libro sí vive arriba del pliegue.
+        XCTAssertTrue(mesa.contains("private var compact: Bool { window.isShort || window.tabletop }"))
         XCTAssertTrue(mesa.contains("if compact {\n                HStack(alignment: .top, spacing: Theme.Space.l) {"))
     }
 
@@ -563,7 +543,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(layout.contains("shade.frame(height: halves.top.height + window.spineHalf)"), "B1")
         let spread = layout.components(separatedBy: "struct Spread<").dropFirst().first?
             .components(separatedBy: "\nextension Spread").first ?? ""
-        XCTAssertTrue(spread.contains("if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
+        XCTAssertTrue(spread.contains("if halves, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),
                       "Con el pliegue de lado a lado, siempre una por mitad (B6, B7, B9)")
         XCTAssertFalse(spread.contains("leadingHeight"), "La mitad no depende de que lo de arriba quepa")
         XCTAssertTrue(layout.contains("PanelPlacement.choose(fold: window.fold?.axis,"),
@@ -712,7 +692,6 @@ final class RondaCincoDuoTests: XCTestCase {
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
     /// de cifra se parte en dos (A3, A12, A28, A32, A40).
     func testRoundSevenClosedReadsTheSame() {
-        XCTAssertTrue(DesignRulesTests.piece("FoldRail").contains(".foregroundStyle(chosen ? Theme.accent : Theme.secondaryInk)"), "A3")
         XCTAssertTrue(flat(source("Layout.swift")).contains(flat("message: { message() }\n.tint(Theme.ink)")) || flat(source("Layout.swift")).contains("}.tint(Theme.ink)"), "A12, A7 de la ronda 8: quien presenta el aviso va en tinta")
         XCTAssertTrue(source("SearchScreen.swift").contains("CountLine(text: summary(found))"), "A40")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("SectionLabel(text: \"Ficha Nº \\(number)\")"), "A32")

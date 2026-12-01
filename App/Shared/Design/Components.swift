@@ -43,7 +43,7 @@ extension View {
     /// Las barras en el iPhone Duo (R2-D1-B y R2-D2-B, 30 nov 2026): iOS pone las pestañas y la hora
     /// en una columna al costado que la app no elige de qué lado va (`UIVerticalBarEdge` solo se lee).
     /// Gabinete la apaga siempre: cerrado, las pestañas van abajo y la hora arriba, como en cualquier
-    /// iPhone; abierto y acostado, la columna de pestañas es la de la app, a la izquierda (`FoldRail`).
+    /// iPhone; abierto, la misma barra de pestañas de iOS abajo (T-1, 1 dic 2026).
     /// iOS le pregunta a lo que se ve en cada presentación: cada pestaña (puesto en la `TabView` misma
     /// no lo lee), el lector, la bienvenida y cada hoja lo declaran. En los demás iPhone no hace nada.
     @ViewBuilder
@@ -186,7 +186,9 @@ private struct ScreenBar: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.toolbar(inFoldList ? .visible : .hidden, for: .navigationBar)
+        content
+            .toolbar(inFoldList ? .visible : .hidden, for: .navigationBar)
+            .modifier(ClockFade(shown: !inFoldList))
         #else
         content
         #endif
@@ -409,14 +411,18 @@ struct AdaptiveStack<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if typeSize.isAccessibilitySize, stacks {
-            ViewThatFits(in: .horizontal) {
+        Group {
+            if typeSize.isAccessibilitySize, stacks {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: rowAlignment, spacing: spacing) { content }
+                    VStack(alignment: columnAlignment, spacing: spacing) { content }
+                }
+            } else {
                 HStack(alignment: rowAlignment, spacing: spacing) { content }
-                VStack(alignment: columnAlignment, spacing: spacing) { content }
             }
-        } else {
-            HStack(alignment: rowAlignment, spacing: spacing) { content }
         }
+        // Mide lo que su parte más alta: los mosaicos de una fila (`IconTile`) la llenan y miden lo mismo.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -486,98 +492,31 @@ struct IconButton: View {
 // MARK: - Columna de pestañas
 
 /// Una pestaña de la app: su nombre, su dibujo y el lugar al que lleva.
-struct RailItem<Value: Hashable>: Identifiable {
+struct TabItem<Value: Hashable>: Identifiable {
     let title: String
     let systemImage: String
     let value: Value
     var id: Value { value }
 }
 
-/// Las pestañas en una columna a la izquierda, con el Duo abierto y acostado (R2-D2-B, 30 nov 2026):
-/// en la franja que iOS dejaba vacía, al pulgar izquierdo, como pasar de capítulo con la mano que
-/// sostiene el libro. Al centro de lo alto, como la columna de iOS; la elegida en tinta con su raya
-/// verde (`Size.tabMark`), las demás en gris; cada una se toca en 44. La pone la raíz de las
-/// pestañas cuando la ventana tiene `rail` y entonces esconde la barra de iOS (`.tabPage()`).
-struct FoldRail<Value: Hashable>: View {
-    let items: [RailItem<Value>]
-    @Binding var selection: Value
-    /// `.vertical`: la columna del Duo abierto y acostado. `.horizontal`: la barra de la app pegada al pie
-    /// en una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado, R2-D1-B): la de iOS flotaba
-    /// a media pantalla y tapaba «Empezar a leer» (ronda 4, A4, A5, A19, A36).
-    var axis: Axis = .vertical
-    /// Tocar la pestaña elegida: vuelve al principio de esa pestaña, como en la barra de iOS (ronda 4, C8).
-    var reselect: (Value) -> Void = { _ in }
-
-    var body: some View {
-        let layout = axis == .vertical ? AnyLayout(VStackLayout(spacing: Theme.Space.l)) : AnyLayout(HStackLayout(spacing: Theme.Space.joined))
-        layout {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                button(item, index: index)
-            }
-        }
-        .frame(maxHeight: axis == .vertical ? .infinity : nil)
-        // La columna se queda donde está con el teclado arriba: subía con él y las pestañas cambiaban de
-        // sitio al escribir una nota (ronda 5, B21).
-        .ignoresSafeArea(.keyboard, edges: axis == .vertical ? .bottom : [])
-        .background {
-            Theme.paper.ignoresSafeArea()
-                .overlay(alignment: .top) { if axis == .horizontal { Hairline() } }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)
-        .accessibilityLabel("Pestañas")
-    }
-
-    private func button(_ item: RailItem<Value>, index: Int) -> some View {
-        let chosen = item.value == selection
-        let label = axis == .vertical ? AnyLayout(VStackLayout(spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
-        return Button { if chosen { reselect(item.value) } else { selection = item.value } } label: {
-            VStack(spacing: Theme.Space.xs) {
-                label {
-                    Image(systemName: item.systemImage)
-                        .font(.icon)
-                        .symbolVariant(chosen ? .fill : .none)
-                    Text(item.title)
-                        .font(chosen ? .captionStrong : .captionMedium)
-                        .lineLimit(1)
-                        .minimumScaleFactor(Theme.Emphasis.labelMinScale)
-                        // El nombre con aire a los lados: con la letra más grande
-                        // «Biblioteca» tocaba la orilla de la pantalla (ronda 5, B20).
-                        .padding(.horizontal, Theme.Space.xs)
-                }
-                Capsule()
-                    .fill(chosen ? Theme.accent : Color.clear)
-                    .frame(width: Theme.Size.tabMark.width, height: Theme.Size.tabMark.height)
-            }
-            // La elegida en verde, ícono y nombre, como en la barra de iOS de pie: acostado iba en tinta y
-            // lo que dice «aquí estás» cambiaba al girar el teléfono (ronda 7, A3).
-            .foregroundStyle(chosen ? Theme.accent : Theme.secondaryInk)
-            .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
-            .frame(maxWidth: .infinity)
-            .sizeTarget()
-        }
-        .buttonStyle(PressableStyle())
-        // Con la letra tope, al dejar el dedo encima se ve en grande, como en la barra de iOS.
-        .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.systemImage) }
-        .accessibilityLabel(item.title)
-        // Como la barra de iOS: «Pestaña, 1 de 4».
-        .accessibilityValue("Pestaña, \(index + 1) de \(items.count)")
-        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
 extension View {
-    /// Lo de adentro de una pestaña del iPhone: declara las barras del Duo (`duoBars()`) y, cuando la
-    /// raíz pone su columna de pestañas (`FoldRail`), esconde la barra de iOS, que si no saldría abajo.
+    /// Lo de adentro de una pestaña del iPhone: declara las barras del Duo (`duoBars()`) y esconde la
+    /// barra de pestañas mientras un panel tapa una página.
     func tabPage() -> some View { modifier(TabPage()) }
 }
 
 private struct TabPage: ViewModifier {
-    @Environment(\.ownTabs) private var ownTabs
+    @Environment(\.panelHost) private var host
+    /// Un panel de esta pestaña tapa una página (`PanelCoversKey`).
+    @State private var covered = false
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.duoBars().toolbar(ownTabs ? .hidden : .automatic, for: .tabBar)
+        content.duoBars()
+            // Con un panel en una página, la barra de pestañas se hace a un lado, como con una hoja de iOS:
+            // si no, media barra quedaba en la página atenuada, cortada por el pliegue (#6).
+            .toolbar(covered || host?.shown != nil ? .hidden : .automatic, for: .tabBar)
+            .onPreferenceChange(PanelCoversKey.self) { covered = $0 }
         #else
         content
         #endif
@@ -808,11 +747,16 @@ struct IconTile<Icon: View>: View {
             icon.frame(height: Theme.Space.xl)
             Text(title)
                 .font(.captionMedium)
-                .lineLimit(large ? Theme.Size.labelLines : 1)
+                // Dos renglones antes que «…»: en la columna angosta de «Aa» salía «Sin anim…» (A-1).
+                .lineLimit(Theme.Size.labelLines)
+                .multilineTextAlignment(large ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
                 .minimumScaleFactor(large ? Theme.Emphasis.rest : Theme.Emphasis.labelMinScale)
         }
         .foregroundStyle(prominent ? Theme.onInk : Theme.ink)
-        .frame(maxWidth: .infinity, alignment: large ? .leading : .center)
+        // Los mosaicos de una fila miden lo mismo, con el ícono arriba a la misma altura, aunque un
+        // nombre vaya en dos renglones («Sin animación», A-1). Quien los pone en fila fija su alto.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: large ? .leading : .top)
         // Su nombre nunca toca la orilla del mosaico («Sin animación», ronda 3, A23).
         .padding(.horizontal, large ? Theme.Space.l : Theme.Space.s)
         .padding(.vertical, Theme.Space.l)
@@ -2510,6 +2454,50 @@ extension EnvironmentValues {
 
 /// El fondo de toda pantalla (`screen()`, `pushedScreen()`, `formScreen()`): al entrar de Ajustes a
 /// Readwise o a Reglas el fondo cambiaba de tono (ronda 10, A7), y su título iba claro (ronda 12, A6).
+/// Lo que sube al desplazarse se pierde en el papel bajo la hora, como arriba en el lector: sin barra,
+/// la portada y el título de la Mesa pasaban nítidos bajo la hora y el wifi (Fernando, 1 dic 2026). La
+/// franja de la hora va en papel y debajo un fundido de `Size.clockFade`. No toca nada: solo se ve.
+private struct ClockFade: ViewModifier {
+    let shown: Bool
+    @Environment(\.formPaper) private var paper
+    /// Lo que mide la franja de la hora (el área segura de arriba).
+    @State private var clock: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { clock = $0 }
+            .overlay(alignment: .top) {
+                if shown {
+                    VStack(spacing: Theme.Space.joined) {
+                        paper.frame(height: clock)
+                        PaperFade(paper: paper, toward: .bottom, height: Theme.Size.clockFade)
+                    }
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+    }
+}
+
+/// El papel que se desvanece hacia `toward` en `height`, con una curva que se aclara pronto (la letra
+/// se sigue viendo): el fundido de arriba del lector y el de bajo la hora en las pantallas.
+struct PaperFade: View {
+    let paper: Color
+    let toward: VerticalEdge
+    var height: CGFloat? = Theme.Reader.folioFade
+
+    var body: some View {
+        let steps = Theme.Reader.folioFadeSteps
+        let stops = (0...steps).map { step in
+            let at = Double(step) / Double(steps), left = 1 - at
+            return Gradient.Stop(color: paper.opacity(left * left), location: at)
+        }
+        LinearGradient(stops: stops, startPoint: toward == .bottom ? .top : .bottom, endPoint: toward == .bottom ? .bottom : .top)
+            .frame(height: height)
+    }
+}
+
 private struct FormPaper: ViewModifier {
     @Environment(\.formPaper) private var paper
     func body(content: Content) -> some View { content.background(paper.ignoresSafeArea()) }

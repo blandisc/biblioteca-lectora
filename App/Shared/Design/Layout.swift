@@ -33,9 +33,7 @@ struct PanelClose: Equatable {
 extension View {
     /// Mide la ventana completa (con lo que ocupa el sistema) y la deja en el entorno.
     /// Va en la raíz de lo que ocupa toda la pantalla. En la Mac no hace nada: ahí manda la ventana.
-    /// `rail`: lo que mide la columna de pestañas de la app cuando la hay (abierto y acostado, R2-D2-B);
-    /// solo la raíz de las pestañas la pone.
-    func measuresWindow(rail: CGFloat = Theme.Window.noRail) -> some View { modifier(WindowReader(rail: rail)) }
+    func measuresWindow() -> some View { modifier(WindowReader()) }
 }
 
 extension View {
@@ -65,7 +63,6 @@ private struct SheetWindow: ViewModifier {
 }
 
 private struct WindowReader: ViewModifier {
-    let rail: CGFloat
     @State private var measured = Measured()
     @State private var screen: ScreenPlace?
     /// La bisagra a medio abrir (`UIHingeInteraction`, R2-D4-B).
@@ -88,7 +85,7 @@ private struct WindowReader: ViewModifier {
                                  foldMinSide: Theme.Window.foldMinSide, shortHeight: Theme.Window.shortHeight,
                                  foldWidth: Theme.Space.fold, stripMin: Theme.Window.stripMin,
                                  screen: fits ? screen.map { ($0.window, $0.size) } : nil,
-                                 rail: rail, halfOpen: halfOpen)
+                                 halfOpen: halfOpen)
     }
 
     func body(content: Content) -> some View {
@@ -281,6 +278,10 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
     var measured = true
     /// El aire entre las dos partes cuando van una bajo otra: `Space.spreadGap`, o `Space.deskGap` en la Mesa.
     var gap: CGFloat = Theme.Space.spreadGap
+    /// Con el pliegue de lado a lado (el Duo abierto de pie), una parte en cada mitad. La Mesa no: ahí
+    /// eran dos pantallas pegadas, cada una con su desplazamiento, y la de arriba se cortaba en el pliegue
+    /// (decisión M-2, 1 dic 2026); va en un solo desplazamiento, como en el iPhone.
+    var halves = true
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var footer: Footer
@@ -305,7 +306,7 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
         // Con el pliegue de lado a lado, siempre una por mitad, aunque lo de arriba no quepa entero o la
         // letra sea la más grande: cada mitad se desplaza sola y nada cae en la arista (ronda 7, B6, B7, B9:
         // el mes del Diario y la Mesa con letra grande cruzaban el pliegue).
-        if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
+        if halves, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
             return .halves(top: halves.top.height)
         }
         if window.isShort, !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
@@ -368,9 +369,9 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
 }
 
 extension Spread where Footer == EmptyView {
-    init(measured: Bool = true, gap: CGFloat = Theme.Space.spreadGap,
+    init(measured: Bool = true, gap: CGFloat = Theme.Space.spreadGap, halves: Bool = true,
          @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
-        self.init(measured: measured, gap: gap, leading: leading, trailing: trailing, footer: { EmptyView() })
+        self.init(measured: measured, gap: gap, halves: halves, leading: leading, trailing: trailing, footer: { EmptyView() })
     }
 }
 
@@ -682,6 +683,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             // («Editar», «Empezar a leer» de una ficha que no se ve; ronda 9, B2 y B9; ronda 10, B3 y B9).
             // Se suma: con dos paneles en la misma pantalla, el cerrado no apaga al abierto.
             .transformEnvironment(\.panelCovers) { if isPresented && inPage { $0 = true } }
+            // Y hacia arriba: la pestaña esconde su barra mientras el panel tapa una página (`TabPage`).
+            .transformPreference(PanelCoversKey.self) { if isPresented && inPage { $0 = true } }
             // Al pasar de hoja a panel (doblar, girar), iOS cierra la hoja y avisa «ya no está»: eso no
             // cierra el panel (C19).
             .sheet(isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
@@ -736,6 +739,12 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
 
     /// Las dos páginas (D1-B); con `-duo.settings page`, en la de `side` (D1-C).
     private var whole: Bool { wholeWindow && spansWindow && !Duo.wholePanelsInPage }
+}
+
+/// Algún panel tapa una página: sube hasta la pestaña, que esconde su barra (`TabPage`).
+struct PanelCoversKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 /// El papel de un panel que no es el de la app: su color y si es claro u oscuro.
@@ -948,7 +957,7 @@ private struct KeepsOffWindowEdges: ViewModifier {
             .onGeometryChange(for: EdgeInsets.self) { proxy in
                 let frame = proxy.windowFrame
                 let inset = proxy.safeAreaInsets
-                let system = (leading: window.leading - window.rail, trailing: window.trailing)
+                let system = (leading: window.leading, trailing: window.trailing)
                 return EdgeInsets(top: 0,
                                   leading: frame.minX.rounded() <= 0 ? max(0, system.leading - inset.leading) : 0,
                                   bottom: 0,
@@ -1379,7 +1388,6 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     @State private var scroll = ScrollMemory()
     /// La memoria de desplazamiento de quien la tenga arriba (Ajustes abierto como panel trae la suya).
     @Environment(\.scrollMemory) private var inherited
-    @Environment(\.tabReturn) private var tabReturn
 
     /// Cómo van las dos pilas: lo cuenta la ventana (`WindowLayout.pair`) con dónde empieza el pliego,
     /// una sola cuenta para la pieza y sus pruebas (ronda 4, C7).
@@ -1389,11 +1397,9 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     /// Ajustes, que cambia lo que pone a cada lado).
     static func pair(_ window: WindowLayout, in frame: CGRect, wholePanel: Bool, halves: Bool = true) -> FoldPair {
         #if os(iOS)
-        // Sin su lugar medido, el de una pestaña: después de la columna de pestañas, como el `FoldSplit`
-        // que sí se mide; desde el origen eran dos cuentas que no coincidían (ronda 5, C10).
-        let frame = frame.isEmpty
-            ? CGRect(x: window.rail, y: 0, width: window.size.width - window.rail, height: window.size.height)
-            : frame
+        // Sin su lugar medido, el de una pestaña: la ventana entera, como el `FoldSplit` que sí se mide
+        // (ronda 5, C10).
+        let frame = frame.isEmpty ? CGRect(origin: .zero, size: window.size) : frame
         return window.pair(in: frame, minPage: Theme.Window.minPage,
                            sideBySide: !(wholePanel && Duo.wholePanelsInPage), halves: halves)
         #else
@@ -1497,7 +1503,6 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
             if now.isEmpty { keep.reset() }
         }
         .onChange(of: listing) { _, _ in if pair.isPaired, !path.isEmpty { path = NavigationPath() } }
-        .onChange(of: tabReturn) { _, _ in path = NavigationPath() }
     }
 
     /// Al llegar al pliego, la página derecha abre lo de cortesía (una vez); al salir, lo quita si
@@ -1646,12 +1651,6 @@ extension EnvironmentValues {
     @Entry var foldTrail: FoldTrail? = nil
     /// Cuántas pantallas hay empujadas en la pila de esta vista.
     @Entry var foldDepth = 0
-    /// Cuántas veces se tocó otra vez la pestaña que ya estaba elegida en la columna (`FoldRail`): su
-    /// `FoldSplit` vuelve al principio, como con la barra de iOS.
-    @Entry var tabReturn = 0
-    /// La raíz pone sus propias pestañas (`FoldRail`: la columna, o la barra pegada al pie en una
-    /// ventana baja): la barra de iOS se esconde (`.tabPage()`).
-    @Entry var ownTabs = false
     /// La pantalla tiene una sola salida mientras la usas (una nota mientras la escribes): sin «atrás».
     @Entry var hidesBack = false
     /// En una pantalla empujada con la barra y sin título propio: su `ScreenHeading`, en una ventana baja,

@@ -53,7 +53,11 @@ struct ReaderView: View {
     @AppStorage(ReaderKeys.scale) private var scale = 1.0
     @AppStorage(ReaderKeys.theme) private var theme: ReaderTheme = .auto
     @AppStorage(ReaderKeys.autoNight) private var autoNight = true
-    @AppStorage(ReaderKeys.flow) private var flow: ReaderFlow = .paged
+    @AppStorage(ReaderKeys.flow) private var chosenFlow: ReaderFlow = .paged
+    /// El modo en que va el libro ahora: el que elegiste, salvo con el Duo abierto y acostado, donde el
+    /// libro siempre va en dos páginas, como un libro abierto. Continuo ahí era una columna con la otra
+    /// página vacía (Fernando, 1 dic 2026, decisión L-1). Lo que elegiste vuelve al doblar o girar.
+    private var flow: ReaderFlow { ReaderFlow.shown(chosenFlow, in: window) }
     @AppStorage(ReaderKeys.footer) private var footer: ReaderFooter = .chapterTime
     @AppStorage(ReaderKeys.turn) private var turnStyle: ReaderTurnStyle = .matte
     @ObservedObject private var sessions = SessionStore.shared
@@ -358,7 +362,7 @@ extension ReaderView {
         // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
         .sidePanel(isPresented: $showsAppearance, lowerHalf: true,
                    paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
-            ReaderAppearanceSheet()
+            ReaderAppearanceSheet(spreadOnly: ReaderFlow.spreadOnly(in: window))
         }
         .overlay(alignment: .bottom) {
             if let annotation = controller.tappedAnnotation {
@@ -468,7 +472,7 @@ extension ReaderView {
                     return
                 }
                 // En continuo, como en Libros de Apple, tocar solo muestra u oculta los controles.
-                if ReaderFlow.current == .scrolled {
+                if reader?.scrolls == true {
                     withAnimation(Theme.Motion.standard) { chrome.wrappedValue.toggle() }
                 } else if x < Theme.Reader.edgeZone {
                     reader?.previous()
@@ -550,10 +554,13 @@ extension ReaderView {
     @ViewBuilder
     private var chrome: some View {
         ZStack {
-            if !showsChrome {
+            // En continuo el texto corre hasta la orilla de abajo: el pie y su fundido tapaban dos renglones
+            // todo el tiempo. Ahí salen solo al tocar, con los controles, que ya dicen dónde vas (decisión L-2,
+            // 1 dic 2026, como Libros de Apple en desplazamiento).
+            if !showsChrome && flow != .scrolled {
                 ReadingFolio(title: title, location: controller.folioLocation, footerText: footerText, footerShorter: footerShorter,
                              color: palette.textColor,
-                             paper: flow == .scrolled ? palette.background : nil,
+                             paper: nil,
                              pagePaper: palette.background,
                              options: footerOptions, footer: $footer, footerPage: folioPage) { EmptyView() }
                 .transition(.opacity)
@@ -792,7 +799,7 @@ extension ReaderView {
                 showsAppearance = true
                 for _ in 0..<4 {
                     try? await Task.sleep(for: .seconds(2.5))
-                    flow = flow == .paged ? .scrolled : .paged
+                    chosenFlow = chosenFlow == .paged ? .scrolled : .paged
                 }
             default: break
             }
@@ -1349,14 +1356,7 @@ private struct FooterPicker: View {
 /// se sigue leyendo mientras se va, en vez de quedar medio tapada. Sin `height`,
 /// ocupa todo el alto que le den.
 private func paperFade(_ paper: Color, toward edge: VerticalEdge, height: CGFloat? = Theme.Reader.folioFade) -> some View {
-        let steps = Theme.Reader.folioFadeSteps
-        let stops = (0...steps).map { step in
-            let at = Double(step) / Double(steps), left = 1 - at
-            return Gradient.Stop(color: paper.opacity(left * left), location: at)
-        }
-        return LinearGradient(stops: stops,
-                              startPoint: edge == .bottom ? .top : .bottom, endPoint: edge == .bottom ? .bottom : .top)
-            .frame(height: height)
+    PaperFade(paper: paper, toward: edge, height: height)
 }
 
 #if os(iOS)

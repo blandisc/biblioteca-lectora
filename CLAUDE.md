@@ -12,6 +12,9 @@
   (`.screen()`, `.pushedScreen()` o `.formScreen()`: papel de fondo y botones de la barra en tinta, como iOS); el ícono verde va al final del
   encabezado; ningún texto dice «pronto» ni «próximamente»; saltar o no hacer nada («Ahora no», «Empezar sin libros») nunca es el botón oscuro; los grises de texto
   pasan el contraste mínimo sobre el papel; todo porcentaje sale de `percentText`.
+- Pulida del 1 dic 2026 (Duo usado a mano, `DuoPulidoTests`): el nombre de un mosaico nunca termina en «…»
+  (dos renglones, y los de una fila miden lo mismo); con un panel abierto en una página, la barra de pestañas
+  se hace a un lado; las pestañas son una sola pieza, la `TabView` de iOS, en iPhone y Duo.
 - Antes de decir «listo»: `docs/entrega.md` (medir, claro y oscuro, y el informe con
   «comprobado», «hecho sin comprobar» y «no hecho»).
 - Nombre visible: **Gabinete**. El código interno conserva «Lectora» (`LectoraCore`,

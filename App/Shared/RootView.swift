@@ -126,9 +126,8 @@ struct RootView: View {
                 model.openBook = nil
             }
             #endif
-            // La forma de la ventana (pliegue, baja, franja), para todo lo de adentro y sus hojas, con la
-            // columna de pestañas abierto y acostado (R2-D2-B).
-            .measuresWindow(rail: Theme.Window.rail)
+            // La forma de la ventana (pliegue, baja, franja), para todo lo de adentro y sus hojas.
+            .measuresWindow()
             // Otra vez por fuera: el panel que sube a la raíz (`PanelHostLayer`) se pinta encima de
             // todo, fuera de lo de adentro, y Editar datos y Portada lo necesitan (sin él, la app se
             // cerraba al abrirlos desde la ficha con el Duo abierto, ronda 1).
@@ -147,52 +146,21 @@ struct RootView: View {
 }
 
 #if os(iOS)
-/// Las pestañas del iPhone. Con el Duo abierto y acostado van en la columna de la app a la izquierda
-/// (`FoldRail`, R2-D2-B): la página izquierda navega y la derecha lee; en lo demás, la barra de iOS
-/// abajo (R2-D1-B, R2-D3-C). La ventana dice cuál (`WindowLayout.rail`), nunca el aparato.
+/// Las pestañas del iPhone: la `TabView` de iOS, la misma en un iPhone y en el Duo, cerrado o abierto
+/// (T-1, 1 dic 2026). iOS no deja ponerla a un costado en el iPhone: va abajo, al centro.
 private struct RootTabs: View {
     @Binding var place: RootView.Place
-    @Environment(\.windowLayout) private var window
 
-    /// El nombre y el dibujo de cada pestaña se escriben una vez, aquí: la columna y la barra de iOS
-    /// salen de la misma lista (ronda 4, C12).
-    private static let items: [RailItem<RootView.Place>] = [
-        RailItem(title: "Mesa", systemImage: "book", value: .desk),
-        RailItem(title: "Biblioteca", systemImage: "books.vertical", value: .library),
-        RailItem(title: "Cuaderno", systemImage: "note.text", value: .notebook),
-        RailItem(title: SearchWording.title, systemImage: "magnifyingglass", value: .search),
+    /// El nombre y el dibujo de cada pestaña se escriben una vez, aquí (ronda 4, C12).
+    private static let items: [TabItem<RootView.Place>] = [
+        TabItem(title: "Mesa", systemImage: "book", value: .desk),
+        TabItem(title: "Biblioteca", systemImage: "books.vertical", value: .library),
+        TabItem(title: "Cuaderno", systemImage: "note.text", value: .notebook),
+        TabItem(title: SearchWording.title, systemImage: "magnifyingglass", value: .search),
     ]
 
-    /// Cuántas veces se tocó otra vez cada pestaña en la columna: su `FoldSplit` vuelve al principio.
-    @State private var returns: [RootView.Place: Int] = [:]
-
-    /// En una ventana baja sin pliegue (el Duo cerrado o un iPhone acostado), la barra de la app pegada
-    /// al pie: la de iOS flotaba a media pantalla sobre el contenido (ronda 4, A4).
-    private var strip: Bool { window.tabsAtFoot }
-    /// El teclado arriba: la barra del pie se esconde debajo de él, como la de iOS. En un
-    /// `safeAreaInset` subía con el teclado y en Buscar acostado se apilaban teclado, pestañas y campo
-    /// (ronda 5, C3).
-    @State private var typing = false
-
     var body: some View {
-        let own = window.rail > 0 || strip
-        HStack(spacing: 0) {
-            if window.rail > 0 {
-                FoldRail(items: Self.items, selection: $place) { returns[$0, default: 0] += 1 }
-                    .frame(width: window.rail)
-            }
-            tabView
-                .environment(\.ownTabs, own)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if strip && !typing {
-                        FoldRail(items: Self.items, selection: $place, axis: .horizontal) { returns[$0, default: 0] += 1 }
-                    }
-                }
-        }
-        #if os(iOS)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
-        #endif
+        tabView
     }
 
     @ViewBuilder
@@ -225,7 +193,6 @@ private struct RootTabs: View {
             }
         }
         .tabPage()
-        .environment(\.tabReturn, returns[place, default: 0])
     }
 }
 #endif

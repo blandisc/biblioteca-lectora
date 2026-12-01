@@ -152,8 +152,6 @@ enum Theme {
     /// La forma de la ventana (`WindowLayout`): con qué medidas una pantalla es un libro abierto, es
     /// baja o tiene una franja del sistema al costado. Nunca se pregunta qué aparato es.
     enum Window {
-        /// Sin columna de pestañas: las hojas y el lector a pantalla completa (`measuresWindow()`).
-        static let noRail: CGFloat = 0
         /// Si los dos lados de la ventana miden al menos esto, es un libro abierto con pliegue a la
         /// mitad del lado largo (el iPhone Duo abierto: 669 × 951). Ningún iPhone de una pantalla
         /// llega: el más ancho mide 440.
@@ -191,9 +189,6 @@ enum Theme {
         /// un panel en la página derecha o una hoja con el Duo cerrado de pie. Sin contarlo, iOS escondía
         /// «Guardar cambios» en su «•••» (ronda 6, B9).
         static let barClock: CGFloat = 120
-        /// Lo que mide la columna de pestañas de la app con el Duo abierto y acostado (`FoldRail`,
-        /// R2-D2-B): el ancho de la franja que iOS dejaba vacía a la izquierda para emparejar las páginas.
-        static let rail: CGFloat = 84
         /// Lo más que deja al pie la raya de inicio de un iPhone (34 de pie, 21 acostado). El Duo cerrado y
         /// acostado reserva 82 sin pintar nada ahí: lo que pase de esto lo recupera la app
         /// (`.trimsDeadBottom()`, ronda 4, A4 y A8).
@@ -333,6 +328,8 @@ enum Theme {
         /// Lo que se desvanece arriba de un editor de texto: al escribir abajo, lo que sube se pierde en el
         /// papel y no queda a medio renglón, como puntitos bajo la raya (ronda 8, A1).
         static let editorFade: CGFloat = 12
+        /// Lo que se desvanece bajo la franja de la hora en una pantalla sin barra (`ClockFade`, 1 dic 2026).
+        static let clockFade: CGFloat = 24
         /// Lo más que ocupa de la ventana el nombre de una pantalla junto al «atrás» (`ScreenHeading`).
         static let barTitleShare: CGFloat = 0.5
         /// Hasta cuántas letras mide una cifra que se queda junto a su nombre con la letra más
@@ -434,6 +431,8 @@ enum Theme {
         static let ribbon = CGSize(width: 12, height: 64)
         /// Alto de la hoja «Aa» mientras se mide (luego mide lo que su contenido).
         static let appearanceSheet: CGFloat = 584
+        /// Desde este ancho, «Aa» en un panel va en dos columnas (A-1): la mitad de abajo del Duo abierto de pie.
+        static let appearanceTwoColumns: CGFloat = 600
         /// La hoja chiquita que enseña cada estilo de pasar la hoja en «Aa».
         static let turnPreview = CGSize(width: 18, height: 24)
         /// Barra de etapas de una sesión.

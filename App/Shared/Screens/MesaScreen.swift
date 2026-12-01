@@ -14,15 +14,16 @@ struct MesaScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Con el Duo abierto y acostado, la Mesa es lista | detalle como Biblioteca y Cuaderno: la Mesa
-        // en la página izquierda y lo que abres (el Diario, una sesión, un libro de la mesa) en la
-        // derecha; al llegar, la derecha trae tu Diario, nunca una página en blanco (R2-D5-B).
-        FoldSplit(path: $path, opens: { $0.append(DiaryRef()) }, halves: false) {
+        // La Mesa es una sola pantalla en todas las formas: con el Duo abierto, sus dos partes (el libro que
+        // lees | tu semana y la mesa) van cada una en su página, y lo que abres (el Diario, un libro de la
+        // mesa) se empuja encima, como en el iPhone. Antes, abierta y acostada, la página derecha era tu
+        // Diario y la Mesa quedaba a medias (decisión M-1, 1 dic 2026).
+        NavigationStack(path: $path) {
             Group {
                 if let book = model.currentBook {
                     // El libro que lees y, de acompañante, tu semana y la mesa: una bajo otra en un
                     // iPhone; lado a lado acostado; en el Duo abierto, cada una en su página.
-                    Spread(measured: false, gap: Theme.Space.deskGap) {
+                    Spread(measured: false, gap: Theme.Space.deskGap, halves: window.tabletop) {
                         DeskHeader()
                             .padding(.bottom, window.isShort ? Theme.Space.l : Theme.Space.xl)
                         reading(book)
@@ -65,8 +66,6 @@ struct MesaScreen: View {
                 if path.isEmpty { path.append(DiaryRef()) }
             }
             #endif
-        } placeholder: {
-            FoldPlaceholder(title: "Tu Diario") { "Toca «Diario» o un libro de la mesa \($0) y aquí lo ves." }
         }
     }
 
@@ -94,7 +93,7 @@ struct MesaScreen: View {
     /// Duo abierto de pie, donde tiene que caber entero arriba del pliegue para que tu semana vaya abajo
     /// (R2-D3-C); con la portada grande no cabía, todo iba una bajo otra y una línea caía en el pliegue
     /// (ronda 5, B8, B18).
-    private var compact: Bool { window.isShort || window.fold?.axis == .horizontal }
+    private var compact: Bool { window.isShort || window.tabletop }
 
     private func reading(_ book: ShelfBook) -> some View {
         VStack(alignment: .leading, spacing: 0) {
