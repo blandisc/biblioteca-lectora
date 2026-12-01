@@ -48,6 +48,10 @@ struct WelcomeScreen: View {
     var body: some View {
         NavigationStack {
             content
+                // Adentro de su pila también: la pila de navegación vuelve a pedir el pie que el Duo cerrado
+                // acostado reserva sin pintar, y el pie de cada paso flotaba con 110 pt vacíos debajo
+                // (ronda 11, A3 y A4).
+                .trimsDeadBottom()
             #if os(macOS)
             .frame(width: Theme.Mac.welcome, height: min(contentHeight, Theme.Mac.sheetMax))
             #endif
