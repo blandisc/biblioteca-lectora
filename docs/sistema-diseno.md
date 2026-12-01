@@ -403,6 +403,7 @@ ScrollView { VStack(alignment: .leading, spacing: Theme.Space.xl) { … }.screen
     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }
 ```
 Una hoja lleva además `.presentationDetents([.medium, .large])` o `[.large]`.
+A media altura, iOS 26 la deja flotar separada de las orillas y con las esquinas más redondas que la hoja entera; al subirla a lo alto vuelve a pegarse a las orillas. Es la hoja del sistema y así se queda (ronda 11, A1 y A2): no se imita ni se corrige a mano.
 
 **Formulario del sistema (Conexiones, Editar datos):** `Form { Section("…") { … } }.formScreen()`,
 y `.inlineTitle("…")` si es empujado. Nunca otro fondo ni otro color de botones. Para opciones

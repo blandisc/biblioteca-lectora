@@ -34,3 +34,14 @@ C17 Baja · App/Shared/Design/Components.swift:2273-2274 · Lo que confirma, apa
 - C12, C13: una sola fila de `StatTrio`; la de `ScreenAction` dice la franja, `typing` y `panelCovers`.
 - C16: la prueba de A6 compara sin espacios.
 - C17: no hecho: el contraste sobre el vidrio de iOS 26 no se puede medir en una prueba (el vidrio toma el color de lo que tiene detrás).
+
+## A y B · Duo cerrado, abierto y a medio abrir (resumen)
+
+Las capturas de esta ronda son de antes de los arreglos de C, así que varias observaciones ya estaban resueltas. Lo principal:
+
+- A1, A2: «Aa» y el resumen, como hojas a media altura, flotan con orillas y esquinas distintas a las de una hoja entera. Es la hoja de iOS 26: no se cambia (queda dicho en el documento).
+- A3, A4: la bienvenida cerrada cortaba su tarjeta y dejaba aire muerto abajo. Hecho: `.trimsDeadBottom()`.
+- A5, A6, A8 a A13, A16 y A17 a A36: la selección, la ✕ de Ajustes, los cierres de las hojas, los anchos de los botones y otras de menor peso. Se revisan otra vez en la ronda 12, con las capturas nuevas.
+- B2, B8: Ajustes con dos tonos de papel en el lomo y en el panel de Calibre. Hecho: `FoldSplit` y los paneles usan `formPaper`.
+- B9, B10: la ✕ de «Aa» (captura de antes de C4). Hecho en C4.
+- B1, B3 a B7 y B11 a B29: se revisan otra vez en la ronda 12.
