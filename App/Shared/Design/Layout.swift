@@ -1018,15 +1018,13 @@ extension View {
         pageAlert(title, isPresented: isPresented, actions: actions) { EmptyView() }
     }
 
-    /// El aviso sobre algo en particular (el lote de «Por revisar»): sin `data`, no sale.
-    func pageAlert<T, A: View, M: View>(_ title: String, isPresented: Binding<Bool>, presenting data: T?,
+    /// El aviso sobre algo en particular que sale mientras haya algo («¿Borrar este lote?», la carpeta
+    /// que elegiste, el pasaje que anotas): al cerrarse lo deja vacío. Es la forma de Apple
+    /// (`alert(_:item:)`, iOS 27); ninguna pantalla arma a mano el «sí o no» de «hay algo».
+    func pageAlert<T, A: View, M: View>(_ title: String, item: Binding<T?>,
                                         @ViewBuilder actions: @escaping (T) -> A,
                                         @ViewBuilder message: @escaping (T) -> M) -> some View {
-        pageAlert(title, isPresented: Binding(get: { isPresented.wrappedValue && data != nil }, set: { isPresented.wrappedValue = $0 })) {
-            if let data { actions(data) }
-        } message: {
-            if let data { message(data) }
-        }
+        modifier(PageItemAlert(title: title, item: item, actions: actions, message: message))
     }
 
     /// Un globo colgado de lo que lo abre (el pie del libro). Con pliegue va al centro de la página de
@@ -1076,6 +1074,48 @@ private struct PageAlert<A: View, M: View>: ViewModifier {
                                closesOutside: false) {
                 AlertCard(title: title, close: { isPresented = false }, actions: actions, message: message)
             })
+    }
+}
+
+private struct PageItemAlert<T, A: View, M: View>: ViewModifier {
+    let title: String
+    @Binding var item: T?
+    let actions: (T) -> A
+    let message: (T) -> M
+    @Environment(\.windowLayout) private var window
+
+    func body(content: Content) -> some View {
+        let inPage = opensInPage(window)
+        // Como `PageAlert`: al doblar, iOS cierra su aviso, y eso no borra lo que se preguntaba (C19).
+        let system = Binding<T?>(get: { inPage ? nil : item }, set: { if $0 != nil || !inPage { item = $0 } })
+        content
+            .background { systemAlert(system).tint(Theme.ink) }
+            .modifier(PageCard(isPresented: Binding(get: { item != nil && inPage }, set: { if !$0, inPage { item = nil } }),
+                               closesOutside: false) {
+                if let value = item {
+                    AlertCard(title: title, close: { item = nil }, actions: { actions(value) }, message: { message(value) })
+                }
+            })
+    }
+
+    @ViewBuilder
+    private func systemAlert(_ binding: Binding<T?>) -> some View {
+        // `alert(_:item:)` es del SDK 27: la máquina de GitHub aún trae Xcode 26 y ahí solo compila.
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            Color.clear.alert(title, item: binding) { actions($0) } message: { message($0) }
+        } else {
+            olderAlert(binding)
+        }
+        #else
+        olderAlert(binding)
+        #endif
+    }
+
+    /// La Mac con macOS 26 todavía no la tiene.
+    private func olderAlert(_ binding: Binding<T?>) -> some View {
+        Color.clear.alert(title, isPresented: Binding(get: { binding.wrappedValue != nil }, set: { if !$0 { binding.wrappedValue = nil } }),
+                          presenting: binding.wrappedValue) { actions($0) } message: { message($0) }
     }
 }
 

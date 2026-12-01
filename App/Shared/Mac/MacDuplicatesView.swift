@@ -48,15 +48,11 @@ struct MacDuplicatesView: View {
         }
         .navigationTitle(Duplicates.title)
         .navigationSubtitle(groups.isEmpty ? "" : groups.count.counted("grupo", "grupos"))
-        .question(confirmTitle, isPresented: Binding(
-            get: { confirming != nil }, set: { if !$0 { confirming = nil } }
-        )) {
-            if let group = confirming {
-                Button("Juntar en «\((keeper(of: group)?.title ?? "").isolated)»") { merge(group) }
-            }
+        .question(confirmTitle, item: $confirming) { group in
+            Button("Juntar en «\((keeper(of: group)?.title ?? "").isolated)»") { merge(group) }
             Button("Dejarlos separados", role: .cancel) {}
-        } message: {
-            Text(confirming.map(confirmMessage) ?? "")
+        } message: { group in
+            Text(confirmMessage(group))
         }
     }
 

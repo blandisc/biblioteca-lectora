@@ -1564,6 +1564,23 @@ final class DesignRulesTests: XCTestCase {
         check(problems, "Dos textos pegados: sepáralos (un espacio, « · », un salto de renglón)")
     }
 
+    /// Pieza de Apple (1 dic 2026): una pregunta o un aviso sobre algo (el lote, la carpeta, el pasaje,
+    /// el texto de un error) sale mientras ese algo exista y al cerrarse lo deja vacío: `item:` de
+    /// `question`/`pageAlert`, como `alert(_:item:)` de iOS 27. A mano, el «sí o no» de «hay algo»
+    /// podía cerrarse sin vaciarlo, o vaciarlo sin cerrarse.
+    func testAlertsFollowTheirItem() {
+        let screens = Self.ui.filter { !$0.path.contains("/Design/") }
+        let regex = try! NSRegularExpression(pattern: #"isPresented: Binding\(\s*get: \{[^}]*!= nil"#)
+        var problems: [String] = []
+        for file in screens where regex.firstMatch(in: file.text, range: NSRange(file.text.startIndex..., in: file.text)) != nil {
+            problems.append(file.path)
+        }
+        if Self.ui.contains(where: { $0.text.contains("presenting data:") }) {
+            problems.append("Volvió `presenting:`: la pregunta sobre algo va con `item:`")
+        }
+        check(problems, "Un aviso arma a mano su «sí o no»: usa question(_:item:) o pageAlert(_:item:)")
+    }
+
     /// Regla 8 (auditoría 8, 27 nov 2026): un título en hebreo o árabe revolvía su renglón
     /// («% de 31 % a 36 · שלום עליכם»). Un nombre que pones tú (título, autor, serie) junto a otras
     /// palabras o cifras («·», «…») va aislado (`.isolated`) y no se lleva lo de alrededor.

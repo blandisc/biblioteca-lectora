@@ -3682,10 +3682,11 @@ extension View {
         pageAlert(title, isPresented: isPresented, actions: actions, message: message)
     }
 
-    /// La pregunta sobre algo en particular (el lote de «Por revisar»).
-    func question<T, A: View, M: View>(_ title: String, isPresented: Binding<Bool>, presenting data: T?,
+    /// La pregunta sobre algo en particular (el lote de «Por revisar», la carpeta que elegiste): sale con él y al
+    /// cerrarse lo deja vacío (`pageAlert(_:item:)`).
+    func question<T, A: View, M: View>(_ title: String, item: Binding<T?>,
                                        @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
-        pageAlert(title, isPresented: isPresented, presenting: data, actions: actions, message: message)
+        pageAlert(title, item: item, actions: actions, message: message)
     }
 
     /// Algo que conviene saber (salió bien, o salió a medias): título que dice qué pasó
@@ -3695,10 +3696,10 @@ extension View {
     }
 
     private func oneButtonAlert(_ title: String, message: Binding<String?>, back: String, onBack: @escaping () -> Void) -> some View {
-        pageAlert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+        pageAlert(title, item: message) { _ in
             Button(back, role: .cancel, action: onBack)
-        } message: {
-            Text(message.wrappedValue ?? "")
+        } message: { text in
+            Text(text)
         }
     }
 }

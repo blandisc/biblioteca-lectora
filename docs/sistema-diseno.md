@@ -636,6 +636,7 @@ app como texto, línea por línea (como en Orbital), y corre en CI con `swift te
 | `testScrollingScreensUseTheRecipe` | Toda pantalla con scroll usa `.screenContent()` |
 | `testEveryPieceIsInTheCatalog` | Toda pieza de `Components.swift` tiene fila en el catálogo de arriba |
 | `testEveryTokenIsUsed` | Ningún token de `Theme` sobra |
+| `testAlertsFollowTheirItem` | Pieza de Apple del 1 dic 2026: una pregunta o un aviso sobre algo sale mientras ese algo exista y al cerrarse lo deja vacío (`question(_:item:)`, `pageAlert(_:item:)`, como `alert(_:item:)` de iOS 27); ninguna pantalla arma a mano el «sí o no» |
 | `testExceptionsAreDocumented` | Toda `ds-exception` tiene su motivo en «Excepciones» |
 | `testNoRedPencilLeft` | Decisión del 30 oct 2026: el rojo lápiz se fue; lo tuyo va en verde |
 | `testDatesAndNumbersInSpanish` | Decisión del 18 nov 2026: fechas y porcentajes en español aunque el dispositivo no lo esté (`fecha.es(…)`, `percentText`); desde el 19 nov, todo porcentaje sale de `percentText` («57 %», con espacio que no se parte) |
