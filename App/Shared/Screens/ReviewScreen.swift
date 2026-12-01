@@ -84,17 +84,14 @@ struct ReviewScreen: View {
         }
         // «Mantener los datos de N libros» fijo abajo mientras eliges: al final de una lista
         // larga no se veía y había que bajar hasta él.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if choosing, !pending.isEmpty {
-                BottomBar {
-                    // La única manera de terminar, como acción principal; arriba solo se sale sin hacer
-                    // nada («Salir sin elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
-                    PrimaryButton(title: keepTitle(chosen.count), fillsWidth: true) {
-                        confirming = .keep(Array(chosen))
-                    }
-                    .disabled(chosen.isEmpty)
-                }
+        // A medio abrir, en la franja bajo el pliegue: arriba tapaba la tercera fila (ronda 9, B5).
+        .pinnedFooter(shown: choosing && !pending.isEmpty) {
+            // La única manera de terminar, como acción principal; arriba solo se sale sin hacer
+            // nada («Salir sin elegir»). Eran dos «terminar» y la de verdad iba en gris (A48).
+            PrimaryButton(title: keepTitle(chosen.count), fillsWidth: true) {
+                confirming = .keep(Array(chosen))
             }
+            .disabled(chosen.isEmpty)
         }
         .pushedScreen()
         .disabled(working)

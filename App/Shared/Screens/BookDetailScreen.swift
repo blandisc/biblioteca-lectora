@@ -119,6 +119,7 @@ struct BookDetailScreen: View {
         bridgeBelow != nil || (window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize))
     }
     @Environment(\.bridgeBelow) private var bridgeBelow
+    @Environment(\.foldDepth) private var depth
 
     var body: some View {
         // La ficha como pliego: el libro (portada, título y «Empezar a leer») y sus datos. Una bajo
@@ -145,7 +146,9 @@ struct BookDetailScreen: View {
             }
         }
         .navigationDestination(isPresented: $searching) {
-            if let id = live.bookID { CandidatesScreen(bookID: id, searchesFirst: true) }
+            // Un lugar más en la pila: sin él, en la página de un pliego «Elige los datos» se creía la
+            // primera y no traía «atrás» (ronda 9, B4).
+            if let id = live.bookID { CandidatesScreen(bookID: id, searchesFirst: true).environment(\.foldDepth, depth + 1) }
         }
         // Capturas: `-screenshot.screen edit` abre «Escribir a mano» sobre la ficha; `candidates`,
         // «Buscar con otros datos», y `cover`, «Elegir portada de internet».

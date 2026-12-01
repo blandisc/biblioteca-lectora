@@ -374,15 +374,25 @@ extension Spread where Footer == EmptyView {
     }
 }
 
-/// El pie fijo de un `Spread` (`BottomBar`), si lo tiene.
-private struct SpreadFooter<Footer: View>: ViewModifier {
+extension View {
+    /// Un botón fijo al pie de la pantalla («Mantener los datos de N libros»): en una `BottomBar`, y a
+    /// medio abrir en la franja bajo el pliegue, como el de un `Spread` (R2-D7-B; ronda 9, B5).
+    func pinnedFooter(shown: Bool = true, @ViewBuilder _ footer: () -> some View) -> some View {
+        modifier(SpreadFooter(footer: footer(), shown: shown))
+    }
+}
+
+/// El pie fijo de un `Spread` o de `.pinnedFooter` (`BottomBar`), si lo tiene.
+struct SpreadFooter<Footer: View>: ViewModifier {
     let footer: Footer
     /// En una página junto a otra: la raya empieza en su columna (`BottomBar(inPage:)`).
     var inPage = false
+    /// Solo mientras hace falta («Mantener los datos» mientras eliges).
+    var shown = true
     @Environment(\.bridgeBelow) private var bridgeBelow
 
     func body(content: Content) -> some View {
-        if Footer.self == EmptyView.self {
+        if Footer.self == EmptyView.self || !shown {
             content
         } else if bridgeBelow != nil {
             // A medio abrir, lo principal («Empezar a leer») baja a la franja bajo el pliegue (R2-D7-B), con
@@ -586,6 +596,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     @Environment(\.isPresented) private var pushed
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    @Environment(\.bridgeBelow) private var bridgeBelow
     @State private var frame: CGRect = .zero
     @State private var lifted = false
     @State private var ownDraft = PanelDraft()
@@ -674,6 +685,11 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
                         .transition(.opacity)
                 }
             }
+            // A medio abrir, mientras el panel tapa a quien lo abrió, la franja bajo el pliegue no ofrece
+            // sus botones («Editar», «Empezar a leer» de una ficha que no se ve; ronda 9, B2 y B9).
+            #if os(iOS)
+            .toolbar(isPresented && inPage && bridgeBelow != nil ? .hidden : .automatic, for: .bottomBar)
+            #endif
             // Subido a la raíz, lo de adentro se rehace cada vez que quien lo abrió cambia.
             .background { if lifted, let host { PanelFeed(host: host, content: liftedContent) } }
             .animation(Theme.Motion.sheet, value: isPresented && inPage)
@@ -1656,6 +1672,12 @@ struct FoldBack: ViewModifier {
     private var showsBack: Bool { !hidesBack && (trail == nil || place > 1) }
     @Environment(\.hidesBack) private var hidesBack
     @Environment(\.bridgeBelow) private var bridgeBelow
+    @Environment(\.windowLayout) private var window
+    @Environment(\.isPresented) private var isPushed
+
+    /// A medio abrir sobre la mesa, una pantalla de toda la ventana (el Diario) también baja su «atrás»
+    /// al pie, al pulgar: arriba se ve, abajo se toca (R2-D4-B; ronda 9, B3).
+    private var tabletopWhole: Bool { window.tabletop && !inFoldDetail && isPushed }
 
     private var label: String {
         if let previous = trail?.names[place - 1], !previous.isEmpty { return "Volver a «\(previous.isolated)»" }
@@ -1664,12 +1686,12 @@ struct FoldBack: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if bar, inFoldDetail, !Duo.systemBack {
+        if bar, inFoldDetail || tabletopWhole, !Duo.systemBack {
             content
                 .navigationBarBackButtonHidden(true)
                 .toolbar {
                     if showsBack {
-                        ToolbarItem(placement: bridgeBelow != nil ? .bottomBar : .topBarLeading) {
+                        ToolbarItem(placement: bridgeBelow != nil || tabletopWhole ? .bottomBar : .topBarLeading) {
                             CloseButton(label: label, style: .bar, mark: .back) { dismiss() }
                         }
                     }
