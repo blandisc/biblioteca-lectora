@@ -107,6 +107,8 @@ struct RootView: View {
                 SessionSummarySheet(session: session).environmentObject(model)
             }
             .noticeAlert("No añadí todos tus libros", message: $model.importReport, back: "Ver mis libros")
+            // Siri o Spotlight abren una nota: al Cuaderno, que la abre.
+            .onChange(of: model.requestedNote) { _, note in if note != nil { place = .notebook } }
             // Un archivo de `.lectora` que no pude leer: lo digo una vez, en el iPhone y en la Mac.
             .modifier(LibraryNotice(library: model.library))
             #if os(iOS)

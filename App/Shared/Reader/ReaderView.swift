@@ -437,15 +437,12 @@ extension ReaderView {
                 controller.notice = "Quedó en «\(saved.title.isolated)»."
             }
         }
-        .pageAlert("Tu nota sobre el pasaje", isPresented: Binding(
-            get: { controller.noteTarget != nil },
-            set: { if !$0 { controller.noteTarget = nil } }
-        )) {
+        .pageAlert("Tu nota sobre el pasaje", item: $controller.noteTarget) { _ in
             TextField("Escribe tu nota", text: $noteText)
             Button("Guardar la nota") { controller.saveNote(noteText); noteText = "" }
             Button("Descartar la nota", role: .cancel) { noteText = "" }
-        } message: {
-            Text(controller.noteTarget.map { "«\($0.quote.isolated)»" } ?? "")
+        } message: { target in
+            Text("«\(target.quote.isolated)»")
         }
         .errorAlert("No pude abrir el libro", message: $controller.errorMessage, back: "Volver a la biblioteca") { dismiss() }
         .errorAlert("No pude guardar el subrayado", message: $controller.saveError, back: "Seguir leyendo")

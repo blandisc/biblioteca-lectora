@@ -168,4 +168,37 @@ final class DuoPulidoTests: XCTestCase {
             .appendingPathComponent("../../Sources/LectoraCore/Layout/WindowLayout.swift").standardized, encoding: .utf8)
         XCTAssertFalse(core?.contains("foldMinSide") ?? true, "WindowLayout no deduce el pliegue del tamaño")
     }
+
+    /// Pieza de Apple (1 dic 2026): con la barra apretada (Duo cerrado, nombre largo), iOS manda al «…»
+    /// lo que sobra; la acción de la pantalla («Editar», «Guardar la nota») se queda a la vista.
+    func testScreenActionStaysInBar() {
+        let components = flat(source("Components.swift"))
+        let action = components.components(separatedBy: "structScreenAction").dropFirst().first?
+            .components(separatedBy: "extensionToolbarContent").first ?? ""
+        XCTAssertEqual(action.components(separatedBy: ".staysInBar()").count - 1, 2,
+                       "La acción de la pantalla se queda en la barra en el iPhone y en la Mac")
+        XCTAssertTrue(components.contains("visibilityPriority(.high)"), "Se queda con la prioridad de Apple")
+    }
+
+    /// Pieza de Apple (1 dic 2026): «En la mesa» se acomoda manteniendo apretada una portada y
+    /// arrastrándola (`reorderable()` de iOS 27); el orden lo guarda `DeskOrder`.
+    func testDeskCanBeArrangedByDragging() {
+        let mesa = flat(source("MesaScreen.swift"))
+        XCTAssertTrue(mesa.contains(".reorderableItems()"), "Las portadas de la Mesa se arrastran")
+        XCTAssertTrue(mesa.contains("model.moveOnDesk("), "Al soltar, la Mesa guarda tu orden")
+    }
+
+    /// Deslizar la fila (iOS 27): sin el contenedor, `swipeActions` fuera de `List` no hace nada. Toda pantalla
+    /// con filas que se deslizan marca su lista; y borrar una nota deslizándola se pregunta antes.
+    func testSwipedRowsLiveInASwipeContainer() {
+        let notebook = flat(source("NotebookScreen.swift"))
+        XCTAssertTrue(notebook.contains(".swipeActions("), "Las notas y los subrayados se deslizan")
+        XCTAssertEqual(notebook.components(separatedBy: ".swipeActions(").count,
+                       notebook.components(separatedBy: ".swipeableRows()").count,
+                       "Cada lista con filas que se deslizan lleva .swipeableRows()")
+        XCTAssertTrue(notebook.contains("item:$deleting"), "Borrar una nota deslizándola se pregunta antes")
+        XCTAssertEqual(notebook.components(separatedBy: ".swipeActions(").count,
+                       notebook.components(separatedBy: "SwipeRowAction(").count,
+                       "Lo que sale al deslizar es la pieza SwipeRowAction (con su color), nunca un Button suelto")
+    }
 }

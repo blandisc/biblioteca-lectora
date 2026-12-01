@@ -102,9 +102,7 @@ struct ReviewScreen: View {
         }
         .pushedScreen()
         .disabled(working)
-        .question(confirming?.title ?? "", isPresented: Binding(
-            get: { confirming != nil }, set: { if !$0 { confirming = nil } }
-        ), presenting: confirming) { batch in
+        .question(confirming?.title ?? "", item: $confirming) { batch in
             Button(batch.action) { run(batch) }
             Button("Dejarlos por revisar", role: .cancel) {}
         } message: { batch in

@@ -736,9 +736,10 @@ final class DesignRulesTests: XCTestCase {
                 depth += line.filter { $0 == "{" }.count - line.filter { $0 == "}" }.count
             }
         }
-        // Los de la barra del sistema (`BarButton`, `BarMenu`) los mide iOS: su cápsula ya es de 44.
+        // Los de la barra del sistema (`BarButton`, `BarMenu`) los mide iOS: su cápsula ya es de 44; lo que sale al
+        // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila.
         let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
-                                "BarButton", "BarMenu"]
+                                "BarButton", "BarMenu", "SwipeRowAction"]
         let measure = #"tapTarget|sizeTarget|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
         for piece in pieces where !bigByNature.contains(piece.name) {
             let touches = piece.body.range(of: #"Button\s*[({]|\.onTapGesture|\.gesture\(|Menu \{"#, options: .regularExpression) != nil
@@ -1562,6 +1563,23 @@ final class DesignRulesTests: XCTestCase {
             problems.append("reader.js: la hendidura toma el texto del rango tal cual y pega el título con su primera frase")
         }
         check(problems, "Dos textos pegados: sepáralos (un espacio, « · », un salto de renglón)")
+    }
+
+    /// Pieza de Apple (1 dic 2026): una pregunta o un aviso sobre algo (el lote, la carpeta, el pasaje,
+    /// el texto de un error) sale mientras ese algo exista y al cerrarse lo deja vacío: `item:` de
+    /// `question`/`pageAlert`, como `alert(_:item:)` de iOS 27. A mano, el «sí o no» de «hay algo»
+    /// podía cerrarse sin vaciarlo, o vaciarlo sin cerrarse.
+    func testAlertsFollowTheirItem() {
+        let screens = Self.ui.filter { !$0.path.contains("/Design/") }
+        let regex = try! NSRegularExpression(pattern: #"isPresented: Binding\(\s*get: \{[^}]*!= nil"#)
+        var problems: [String] = []
+        for file in screens where regex.firstMatch(in: file.text, range: NSRange(file.text.startIndex..., in: file.text)) != nil {
+            problems.append(file.path)
+        }
+        if Self.ui.contains(where: { $0.text.contains("presenting data:") }) {
+            problems.append("Volvió `presenting:`: la pregunta sobre algo va con `item:`")
+        }
+        check(problems, "Un aviso arma a mano su «sí o no»: usa question(_:item:) o pageAlert(_:item:)")
     }
 
     /// Regla 8 (auditoría 8, 27 nov 2026): un título en hebreo o árabe revolvía su renglón

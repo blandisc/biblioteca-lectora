@@ -93,19 +93,14 @@ struct SettingsScreen: View {
             case .failure(let error): errorMessage = error.localizedDescription
             }
         }
-        .question(dialogTitle, isPresented: Binding(
-            get: { chosenFolder != nil },
-            set: { if !$0 { chosenFolder = nil } }
-        )) {
-            if let folder = chosenFolder {
-                if CabinetLocation.hasLibrary(in: folder) {
-                    Button("Abrir la biblioteca que ya está ahí") { run { try model.library.use(cabinet: folder) } }
-                } else {
-                    Button("Mover mi Gabinete ahí") { run { try await model.library.move(toCabinet: folder) } }
-                }
+        .question(dialogTitle, item: $chosenFolder) { folder in
+            if CabinetLocation.hasLibrary(in: folder) {
+                Button("Abrir la biblioteca que ya está ahí") { run { try model.library.use(cabinet: folder) } }
+            } else {
+                Button("Mover mi Gabinete ahí") { run { try await model.library.move(toCabinet: folder) } }
             }
             Button("Dejar el Gabinete donde está", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text(dialogMessage)
         }
         .noticeAlert(model.library.tidyReport?.notDone == nil ? "Ordené tu biblioteca" : "No ordené tu biblioteca", message: Binding(

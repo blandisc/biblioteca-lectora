@@ -1415,6 +1415,87 @@ struct DuplicateMark: View {
 }
 
 /// Cuadrícula de portadas con el espaciado del sistema.
+// MARK: - Deslizar la fila (iOS 27)
+
+// `swipeActionsContainer()` es de Apple (SDK 27): las filas de una lista que no es `List` (nuestras
+// `LazyVStack` con papel) se deslizan para mostrar sus acciones, como en Mail. Cada fila pone las suyas
+// con `swipeActions`; sin el contenedor no hacen nada. En Xcode 26 y en macOS 26 se queda como antes:
+// lo mismo sigue a mano en la pantalla que abre la fila.
+
+extension View {
+    /// El contenedor cuyas filas se deslizan (`swipeActions` en cada fila).
+    @ViewBuilder
+    func swipeableRows() -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            swipeActionsContainer()
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+/// La acción que aparece al deslizar una fila (`swipeActions` dentro de `swipeableRows()`): su dibujo y una
+/// palabra. La de borrar va en el rojo del sistema; las demás en el gris de los campos, con el dibujo en
+/// tinta: con la tinta de fondo el dibujo, también en tinta, no se veía.
+struct SwipeRowAction: View {
+    let title: String
+    let systemImage: String
+    var role: ButtonRole?
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: role, action: action) { Label(title, systemImage: systemImage) }
+            .tint(role == .destructive ? nil : Theme.field)
+    }
+}
+
+// MARK: - Arrastrar para ordenar (iOS 27)
+
+// `reorderable()` y `reorderContainer(for:)` son de Apple (SDK 27): mantén apretado y arrastra para
+// cambiar el orden, en cualquier cuadrícula. La máquina de GitHub aún trae Xcode 26 y ahí solo compila;
+// la Mac con macOS 26 todavía no lo tiene y se queda en el orden de siempre.
+
+extension ForEach where Data.Element: Identifiable, Content: View {
+    /// Cada elemento se puede arrastrar a otro lugar del contenedor (`reorderingItems`).
+    @ViewBuilder
+    func reorderableItems() -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            reorderable()
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+extension View {
+    /// El contenedor que acomoda lo que arrastras: te dice qué soltaste y antes de cuál (`nil`, al final).
+    @ViewBuilder
+    func reorderingItems<Item: Identifiable>(of type: Item.Type, move: @escaping ([Item.ID], Item.ID?) -> Void) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            reorderContainer(for: type) { difference in
+                switch difference.destination.position {
+                case .before(let id): move(difference.sources, id)
+                case .end: move(difference.sources, nil)
+                }
+            }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
 struct CoverGrid<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -2170,9 +2251,28 @@ struct ScreenAction<Label: View>: ToolbarContent {
         if !(below && covered) {
             ToolbarItem(placement: below ? .bottomBar
                         : window.clockInBar(phoneWidth: Theme.Window.phoneWidth) ? .topBarLeading : .primaryAction) { label }
+                .staysInBar()
         }
         #else
-        ToolbarItem(placement: .primaryAction) { label }
+        ToolbarItem(placement: .primaryAction) { label }.staysInBar()
+        #endif
+    }
+}
+
+extension ToolbarContent {
+    /// Lo que no se va al «…» cuando la barra no alcanza (iOS 27, la prioridad de Apple): la acción de
+    /// la pantalla se queda a la vista aunque el nombre largo o el Duo cerrado le quiten lugar.
+    @ToolbarContentBuilder
+    func staysInBar() -> some ToolbarContent {
+        // `visibilityPriority` es del SDK 27: la máquina de GitHub aún trae Xcode 26 y ahí solo compila.
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, macOS 26.1, *) {
+            visibilityPriority(.high)
+        } else {
+            self
+        }
+        #else
+        self
         #endif
     }
 }
@@ -3663,10 +3763,11 @@ extension View {
         pageAlert(title, isPresented: isPresented, actions: actions, message: message)
     }
 
-    /// La pregunta sobre algo en particular (el lote de «Por revisar»).
-    func question<T, A: View, M: View>(_ title: String, isPresented: Binding<Bool>, presenting data: T?,
+    /// La pregunta sobre algo en particular (el lote de «Por revisar», la carpeta que elegiste): sale con él y al
+    /// cerrarse lo deja vacío (`pageAlert(_:item:)`).
+    func question<T, A: View, M: View>(_ title: String, item: Binding<T?>,
                                        @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
-        pageAlert(title, isPresented: isPresented, presenting: data, actions: actions, message: message)
+        pageAlert(title, item: item, actions: actions, message: message)
     }
 
     /// Algo que conviene saber (salió bien, o salió a medias): título que dice qué pasó
@@ -3676,10 +3777,10 @@ extension View {
     }
 
     private func oneButtonAlert(_ title: String, message: Binding<String?>, back: String, onBack: @escaping () -> Void) -> some View {
-        pageAlert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+        pageAlert(title, item: message) { _ in
             Button(back, role: .cancel, action: onBack)
-        } message: {
-            Text(message.wrappedValue ?? "")
+        } message: { text in
+            Text(text)
         }
     }
 }
