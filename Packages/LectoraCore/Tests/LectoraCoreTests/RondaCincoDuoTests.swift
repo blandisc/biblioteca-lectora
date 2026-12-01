@@ -899,6 +899,11 @@ final class RondaCincoDuoTests: XCTestCase {
         let components = source("Components.swift")
         XCTAssertEqual(components.components(separatedBy: ".modifier(FormPaper())").count - 1, 3, "A6")
         XCTAssertFalse(flat(components).contains(flat("let screen = self\n            .background(Theme.paper.ignoresSafeArea())")), "A6")
+        // El título grande de una hoja y la barra fija de abajo tampoco pintan el papel claro fijo.
+        XCTAssertTrue(flat(components).contains(flat(".padding(.bottom, Theme.Space.s)\n                    .background(paper)")), "A6")
+        XCTAssertTrue(components.contains(".background(paper.ignoresSafeArea(edges: .bottom))"), "A6")
+        // B3: en la página derecha, el título grande a la altura del de la lista.
+        XCTAssertTrue(components.contains("guard inFoldDetail, listPlace == .beside else { return 0 }"), "B3")
         // A2: la hoja que mide su contenido no suma la raya de inicio.
         XCTAssertTrue(components.contains("{ $0.safeAreaInsets.top } action: { chrome = $0 }"), "A2")
         // A9: el punto y el dibujo de una fila ocupan el mismo lugar.

@@ -246,6 +246,18 @@ private struct ScreenContent: ViewModifier {
 /// A27). Siempre el mismo, en todas las ventanas.
 private struct LargeSheetTitle: ViewModifier {
     let title: String
+    /// El papel de quien la abre: en Ajustes, el hondo (la franja del título iba clara, ronda 12, A6 y B2).
+    @Environment(\.formPaper) private var paper
+    @Environment(\.inFoldDetail) private var inFoldDetail
+    @Environment(\.foldListPlace) private var listPlace
+    @Environment(\.windowLayout) private var window
+
+    /// En la página derecha de un pliego, a la altura del título de la lista de la izquierda, que lleva el
+    /// aire de arriba de `screenContent` (iba unos 30 pt más arriba, ronda 12, B3).
+    private var top: CGFloat {
+        guard inFoldDetail, listPlace == .beside else { return 0 }
+        return window.isShort ? Theme.Space.l : Theme.Space.screenTop
+    }
 
     func body(content: Content) -> some View {
         content
@@ -258,8 +270,9 @@ private struct LargeSheetTitle: ViewModifier {
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .gutter()
+                    .padding(.top, top)
                     .padding(.bottom, Theme.Space.s)
-                    .background(Theme.paper)
+                    .background(paper)
                     .accessibilityAddTraits(.isHeader)
             }
     }
@@ -1915,6 +1928,8 @@ struct BottomBar<Content: View>: View {
     /// de la página se leía como si empezara antes que el texto (ronda 5, A9). Sola, de orilla a orilla.
     var inPage = false
     @ViewBuilder let content: Content
+    /// Sobre el papel de quien la pone: en Ajustes, el hondo (ronda 12, A6).
+    @Environment(\.formPaper) private var paper
 
     var body: some View {
         content
@@ -1925,7 +1940,7 @@ struct BottomBar<Content: View>: View {
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity)
-            .background(Theme.paper.ignoresSafeArea(edges: .bottom))
+            .background(paper.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) {
                 // En su página, de margen a margen, como el texto: llegaba a la orilla (ronda 6, A19).
                 if inPage { Hairline().padding(.horizontal, Theme.Space.gutter) } else { Hairline() }
