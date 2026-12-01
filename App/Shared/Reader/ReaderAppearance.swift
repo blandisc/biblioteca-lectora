@@ -270,6 +270,7 @@ struct ReaderAppearanceSheet: View {
     /// de un alto al otro (como al arrastrarla); asignado directo, iOS lo cambia de golpe.
     /// Abierta como panel en una página (`SidePanel`), no como hoja.
     @Environment(\.closePanel) private var inPanel
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openerHeight) private var openerHeight
     /// Si el contenido pasa de `Window.peekSheetShare` de la ventana: entonces se desplaza.
     @State private var tall = false
@@ -452,7 +453,14 @@ struct ReaderAppearanceSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             // Letra: cuatro mosaicos 2×2 con su «Aa», su nombre y qué la hace distinta.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                SectionHeader("Letra")
+                // Como hoja también trae su ✕, como las herramientas y como «Aa» en su página: solo se
+                // cerraba arrastrándola (ronda 10, A4). En su página la pone el panel.
+                HStack(alignment: .firstTextBaseline) {
+                    SectionHeader("Letra")
+                    if inPanel == nil {
+                        CloseButton(label: "Volver al libro", style: .glass) { dismiss() }
+                    }
+                }
                 // La muestra junto al nombre; si los nombres no caben así (el panel angosto con el Duo
                 // cerrado y acostado), en los cuatro la muestra arriba y el nombre debajo, entero: se
                 // cortaba en «San Franci…» (ronda 6, A39).

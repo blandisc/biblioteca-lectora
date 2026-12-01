@@ -72,7 +72,7 @@ extension View {
             #endif
             // En una pantalla ancha (el Duo abierto), los campos en el renglón cómodo, nunca sobre el pliegue.
             .readingColumn()
-            .background(Theme.paper.ignoresSafeArea())
+            .modifier(FormPaper())
             .tint(Theme.ink)
             .toggleStyle(AccentSwitchStyle())
             // Empujado en un pliego (Reglas, una conexión): su «atrás» arriba a la izquierda (D13-B).
@@ -2257,8 +2257,10 @@ struct SheetActions: ViewModifier {
                             // La cápsula llena del color de la acción, con la letra de `PrimaryButton`, como el
                             // «listo» de iOS 26: con la misma cápsula clara que «Dejar como está» solo la letra
                             // los distinguía (ronda 8, A20). Antes de iOS 26 no hay cápsula: va en negrita.
+                            // Apagado, la cápsula se aclara: la letra va en gris de texto, que sí se lee
+                            // sobre ella; en blanco casi no se veía (ronda 10, A3).
                             Button(action: confirm.action) {
-                                Text(confirm.title).foregroundStyle(Theme.onAction)
+                                Text(confirm.title).foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)
                             }
                             .strongWeight(true)
                             .buttonStyle(.glassProminent)
@@ -2465,6 +2467,18 @@ private struct DiagonalHalf: Shape {
 
 // MARK: - Ajustes en tarjetas ilustradas (AJ-D)
 
+extension EnvironmentValues {
+    /// El papel de un formulario: el de la app o, dentro de Ajustes, el hondo de sus tarjetas.
+    @Entry var formPaper = Theme.paper
+}
+
+/// El fondo de `formScreen()`: al entrar de Ajustes a Readwise o a Reglas el fondo cambiaba de tono
+/// (ronda 10, A7).
+private struct FormPaper: ViewModifier {
+    @Environment(\.formPaper) private var paper
+    func body(content: Content) -> some View { content.background(paper.ignoresSafeArea()) }
+}
+
 /// Un grupo de Ajustes: su rótulo en versalitas, una tarjeta sobre el papel hondo
 /// con el dibujo de lo que controla arriba y sus filas abajo, y la ayuda debajo.
 struct SettingsCard<Art: View, Content: View>: View {
@@ -2480,8 +2494,9 @@ struct SettingsCard<Art: View, Content: View>: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             #if os(iOS)
             // En la Mac cada tarjeta es su pestaña y la pestaña ya la nombra (MX-B).
+            // A la orilla de la tarjeta y del título, como los rótulos de un formulario (`formEdge`): más
+            // adentro, al entrar a Readwise el texto brincaba (ronda 10, A6).
             CapsText(text: title)
-                .padding(.horizontal, Theme.Space.l)
                 .accessibilityAddTraits(.isHeader)
             #endif
             VStack(spacing: 0) {
@@ -2496,7 +2511,6 @@ struct SettingsCard<Art: View, Content: View>: View {
             .overlay { shape.strokeBorder(Theme.track, lineWidth: Theme.Size.hairline) }
             if let help {
                 HelpText(text: help, more: more)
-                    .padding(.horizontal, Theme.Space.l)
             }
         }
         .padding(.top, Theme.Space.xl)

@@ -488,7 +488,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains(".strongWeight(true)"),
                       "Lo que confirma una hoja pesa más que salir (A42)")
         // La cápsula llena es lo que confirma, no la salida (ronda 10, C12).
-        XCTAssertTrue(flat(DesignRulesTests.piece("SheetActions")).contains(flat("Text(confirm.title).foregroundStyle(Theme.onAction)\n}\n.strongWeight(true)\n.buttonStyle(.glassProminent)")),
+        XCTAssertTrue(flat(DesignRulesTests.piece("SheetActions")).contains(flat("Text(confirm.title).foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)\n}\n.strongWeight(true)\n.buttonStyle(.glassProminent)")),
                       "A20: lo que confirma, en la cápsula llena")
         // Todo editor de texto del iPhone empieza en la orilla de lo de arriba (A28).
         for file in DesignRulesTests.sources("App/Shared/Screens") where file.text.contains("TextEditor(") {
@@ -782,5 +782,17 @@ final class RondaCincoDuoTests: XCTestCase {
         let note = source("NoteScreen.swift")
         XCTAssertFalse(note.contains("Dejar como está"))
         XCTAssertTrue(note.contains(".onDisappear { if editing { save() } }"))
+    }
+
+    /// Ronda 10, A3, A4, A6, A7: Ajustes en un solo margen y un solo papel; «Aa» con su ✕; lo apagado se lee.
+    func testRoundTenClosedDuo() {
+        let card = DesignRulesTests.piece("SettingsCard")
+        XCTAssertFalse(card.contains("CapsText(text: title)\n                .padding(.horizontal"), "A6")
+        XCTAssertFalse(flat(card).contains(flat("HelpText(text: help, more: more).padding(.horizontal")), "A6")
+        XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat(".environment(\\.formPaper, Theme.sunken)")), "A7")
+        XCTAssertTrue(flat(source("Components.swift")).contains(flat(".modifier(FormPaper())")), "A7")
+        XCTAssertFalse(flat(source("Components.swift")).contains(flat(".readingColumn().background(Theme.paper.ignoresSafeArea())")), "A7")
+        XCTAssertTrue(flat(source("ReaderAppearance.swift")).contains(flat("if inPanel == nil { CloseButton(label: \"Volver al libro\", style: .glass) { dismiss() } }")), "A4")
+        XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
     }
 }

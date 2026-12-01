@@ -485,6 +485,8 @@ extension View {
                 }
             }
             .modifier(SettingsPageClose(closing: closing))
+            // El papel hondo de Ajustes también en sus páginas (ronda 10, A7).
+            .environment(\.formPaper, Theme.sunken)
         }
     }
 }

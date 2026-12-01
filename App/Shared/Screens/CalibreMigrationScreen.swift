@@ -44,6 +44,8 @@ struct CalibreMigrationScreen: View {
                 }
                 .screenContent()
             }
+            // Sobre el papel hondo de Ajustes, de donde se abre (ronda 10, A7).
+            .background(Theme.sunken.ignoresSafeArea())
             // Título grande bajo la barra, como toda hoja: chico, iba pegado a «Cerrar la importación» (A44, A45).
             .pushedScreen("Traer de Calibre", sheet: true)
             .toolbar {

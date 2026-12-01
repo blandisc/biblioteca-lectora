@@ -302,7 +302,8 @@ struct CoverPickerSheet: View {
                     } else if options.isEmpty {
                         EmptyState(title: "Sin portadas", message: "No encontré portadas de este libro en internet.")
                     } else {
-                        Text("Primero las de ediciones en el idioma del libro.")
+                        // Dice qué hacer: «Usar esta portada» se apaga hasta que tocas otra (ronda 10, A3).
+                        Text("Toca la que quieras usar. Primero, las de ediciones en el idioma del libro.")
                             .font(.subheadline)
                             .foregroundStyle(Theme.secondaryInk)
                         // Las que ya bajaron, sin esperar a las demás (auditoría 9, B2).
