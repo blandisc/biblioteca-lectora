@@ -48,35 +48,13 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(reader.contains("window.tabletop ||"), "A medio abrir, el libro solo arriba del pliegue")
     }
 
-    // MARK: R2-D3-C · Lista | detalle: lado a lado acostado, en dos mitades de pie (ronda 4, C5–C7)
+    // MARK: R2-D3-C · Lista | detalle: la lista llega al pliegue (ronda 4, C5–C7)
 
-    func testPairFollowsTheFold() {
-        let lying = window(951, 669)
-        let fold = try! XCTUnwrap(lying.fold)
-        // La pestaña empieza después de la columna: la lista llega justo al pliegue.
-        let tab = CGRect(x: 84, y: 0, width: 951 - 84, height: 669)
-        XCTAssertEqual(lying.pair(in: tab, minPage: 280), .sideBySide(listWidth: fold.position - 84))
-        XCTAssertEqual(lying.pair(in: tab, minPage: 280, sideBySide: false), .alone,
-                       "Acostado no hay dos mitades: el pliegue va de arriba abajo")
-
-        let standing = window(669, 951)
-        let across = try! XCTUnwrap(standing.fold)
-        let whole = CGRect(origin: .zero, size: standing.size)
-        guard case .stacked(let top, let gap, let bottom) = standing.pair(in: whole, minPage: 280) else {
-            return XCTFail("De pie, lo que abres arriba y la lista abajo (R2-D3-C)")
-        }
-        XCTAssertEqual(top, across.position - standing.spineHalf, "La mitad de arriba llega al lomo, no lo cruza")
-        XCTAssertEqual(gap, across.width)
-        XCTAssertEqual(top + gap + bottom, 951, "Las dos mitades y el lomo llenan la ventana")
-        XCTAssertEqual(standing.pair(in: whole, minPage: 280, halves: false), .alone, "La Mesa de pie no se parte")
-        // Una vista que empieza más abajo (bajo una barra) cuenta desde donde empieza.
-        let lower = CGRect(x: 0, y: 100, width: 669, height: 851)
-        XCTAssertEqual(standing.pair(in: lower, minPage: 280), .stacked(detailHeight: across.position - 100 - standing.spineHalf,
-                                                                        gap: across.width, listHeight: bottom))
-        // Una mitad que no llega a una página: sola.
-        XCTAssertEqual(standing.pair(in: lower, minPage: across.position), .alone)
-        XCTAssertEqual(window(466, 678).pair(in: CGRect(x: 0, y: 0, width: 466, height: 678), minPage: 280), .alone,
-                       "Cerrado, una sola pila como en cualquier iPhone")
+    /// Desde D-10C las dos columnas las arma iOS (`NativeSplit`); lo nuestro es que la lista mida su página.
+    func testListReachesTheFold() {
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("window.verticalFold?.position ?? window.size.width / 2"), "La lista mide hasta el pliegue")
+        XCTAssertFalse(layout.contains("FoldPair"), "Nuestras dos pilas ya no existen")
     }
 
     func testHalvesSeeTheirOwnHeight() {
@@ -191,7 +169,6 @@ final class RondaCincoDuoTests: XCTestCase {
         for piece in ["SortMenu", "LetterJumpMenu"] {
             XCTAssertFalse(DesignRulesTests.piece(piece).contains(".fixedSize("), "\(piece) con ancho fijo se sale de la orilla")
         }
-        XCTAssertTrue(source("Layout.swift").contains("frame.isEmpty ? CGRect(origin: .zero, size: window.size) : frame"))
     }
 
     /// La acción de una pantalla no queda pegada a la hora: en el Duo cerrado va junto al «atrás»
@@ -324,11 +301,6 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(editor.contains("}\n                            Hairline()\n                            Button {"))
     }
 
-    /// Escribir no deshace el pliego: el teclado no cuenta para saber si caben las dos mitades
-    /// (ronda 5, B1 y B2).
-    func testKeyboardDoesNotUndoTheFold() {
-        XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(.keyboard)\n                .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }"))
-    }
 
 
     /// Con la letra más grande un estante no parte su nombre: su dibujo se quita (ronda 5, B7).
@@ -357,13 +329,7 @@ final class RondaCincoDuoTests: XCTestCase {
         // Con la franja de verdad (`Size.bridgeBar`), no con un número de la prueba (ronda 7, C13).
         let bar = CGFloat(themeValue("bridgeBar") ?? 0)
         XCTAssertGreaterThan(bar, 0)
-        XCTAssertEqual(FoldPair.stacked(detailHeight: 451, gap: 48, listHeight: 452).bridged(bar),
-                       .stacked(detailHeight: 451 + 48 + bar, gap: 0, listHeight: 452 - bar))
-        XCTAssertEqual(FoldPair.sideBySide(listWidth: 400).bridged(bar), .sideBySide(listWidth: 400))
-        XCTAssertEqual(FoldPair.alone.bridged(bar), .alone)
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("let bridge = window.tabletop && pair.isStacked"))
-        XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, bridge ? window.fold?.width : nil)"))
         let components = source("Components.swift")
         XCTAssertTrue(components.contains("private var below: Bool { !typing && bridgeBelow != nil }"))
         XCTAssertTrue(layout.contains("ToolbarItem(placement: below ? .bottomBar : .topBarLeading)"))
@@ -483,8 +449,6 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("SessionSheet.swift").contains("DotLine(parts: progressParts)"), "El avance del resumen no se corta (A9)")
         XCTAssertTrue(components.contains("part.tracking = Theme.Tracking.none"))
         XCTAssertTrue(source("MesaScreen.swift").contains("actions(book).padding(.top, Theme.Space.l)"))
-        XCTAssertTrue(source("Layout.swift").contains(".transaction(value: paired) { $0.disablesAnimations = true }"),
-                      "Al armarse el pliego, la lista no se queda a medio regresar (B1)")
         XCTAssertTrue(source("SlitScreen.swift").contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)"),
                       "La hendidura en el pliego tapa el libro de orilla a orilla y no cruza el pliegue (B2)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("\"Libro \\($0) de la serie\""),
@@ -511,8 +475,6 @@ final class RondaCincoDuoTests: XCTestCase {
     /// hereda la franja ni el título en la barra; la hora solo se resta arriba (ronda 7, C1 y C3 a C7, C14).
     func testRoundSevenKeepsTheBridgeWhole() {
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("if case .stacked(let top, _, _) = pair, case .stacked(_, _, let bottom) = placed {"),
-                      "Lo de arriba se mide con su mitad visible, sin la franja (C1)")
         XCTAssertTrue(layout.contains(".padding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))"),
                       "Sin botones abajo, la franja no se llena de contenido (C4)")
         XCTAssertTrue(layout.contains("inside.environment(\\.bridgeBelow, nil)\n"),
@@ -671,8 +633,8 @@ final class RondaCincoDuoTests: XCTestCase {
         let parts = source("Components.swift")
         // En `formScreen` mismo, no en cualquier parte del archivo (ronda 10, C12).
         let form = parts.range(of: "func formScreen()").map { String(parts[$0.lowerBound...].prefix(1200)) } ?? ""
-        XCTAssertTrue(flat(form).contains(flat(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)")),
-                      "A18, A19: un formulario en el margen de toda la app")
+        XCTAssertTrue(flat(form).contains(flat(".modifier(FormMargins())")),
+                      "A18, A19: un formulario en el margen de toda la app (y fuera de las franjas del sistema, D-10C)")
         XCTAssertTrue(flat(parts).contains(flat(".buttonStyle(.glassProminent)\n.tint(Theme.action)")),
                       "A20: lo que confirma, en la cápsula llena")
         for name in ["BookDetailScreen.swift", "MesaScreen.swift"] {
@@ -781,7 +743,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
         // Ronda 11, B2 y B8: el lomo del pliego y los paneles abiertos en él llevan el papel de quien los arma.
         let layout = flat(source("Layout.swift"))
-        XCTAssertTrue(layout.contains(flat(".background(formPaper.ignoresSafeArea())\n        .onPreferenceChange(WritingAbove.self) { writingAbove = $0 }")), "B2")
+        XCTAssertTrue(layout.contains(flat("content\n            .background(formPaper.ignoresSafeArea())\n            .environment(\\.foldTrail, trail)")), "B2")
         XCTAssertFalse(layout.contains(flat("paper: paper, close: close")), "B8: el panel en una página usa pagePaper")
         // Ronda 12, C3: el papel hondo va sobre todo Ajustes, también afuera del panel de Calibre, así su marco lo hereda.
         let settings = flat(source("SettingsScreen.swift"))
@@ -791,9 +753,8 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// Ronda 10, B5: abierto de pie, escribir en la nota de arriba no mueve el pliego.
     func testStackedPairIgnoresTheKeyboard() {
-        XCTAssertTrue(source("Layout.swift").contains(".ignoresSafeArea(pair.isStacked && !typesInList ? .keyboard : [], edges: .bottom)"))
-        // Buscar se escribe en la lista: ahí la lista sí se encoge con el teclado (ronda 11, C1).
-        XCTAssertTrue(source("SearchScreen.swift").contains("FoldSplit(path: $path, typesInList: true)"))
+        // Desde D-10C, de pie y abierto la lista y la nota van lado a lado (la pieza de Apple): no hay nada
+        // arriba que el teclado mueva.
         // La Biblioteca lee la ventana de su lista adentro del pliego (ronda 11, C2): ningún `window.isShort`
         // antes del primer `InsideFold`.
         let library = source("LibraryScreen.swift")
@@ -813,11 +774,11 @@ final class RondaCincoDuoTests: XCTestCase {
         if let short, let icon { XCTAssertLessThan(short.lowerBound, icon.lowerBound, "El ícono solo es lo último que prueba") }
     }
 
-    /// Ronda 10, B11: quien arma un pliego (`FoldSplit`) no lee lo del pliego desde afuera: ahí siempre
+    /// Ronda 10, B11: quien arma un pliego (`NativeSplit`) no lee lo del pliego desde afuera: ahí siempre
     /// valía lo de afuera y la Mesa repetía tu semana junto al Diario.
     func testFoldBuildersDoNotReadFoldEnvironmentFromOutside() {
         for file in DesignRulesTests.sources("App/Shared/Screens") {
-            for part in file.text.components(separatedBy: "\nstruct ").dropFirst() where part.contains("FoldSplit(") {
+            for part in file.text.components(separatedBy: "\nstruct ").dropFirst() where part.contains("NativeSplit(") {
                 let body = part.components(separatedBy: "\n}\n").first ?? part
                 for key in ["inFoldList", "inFoldDetail", "bridgeBelow", "foldListPlace"] {
                     XCTAssertFalse(body.contains("@Environment(\\.\(key))"), "\(file.path): \(key) leído afuera del pliego")
@@ -861,9 +822,6 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 12: Duo cerrado (A) y a medio abrir o abierto (B).
     func testRoundTwelve() {
         let layout = flat(source("Layout.swift"))
-        // B1: mientras escribes arriba, la lista de abajo queda en papel (la nota lo avisa).
-        XCTAssertTrue(layout.contains(flat(".opacity(pair.isStacked && writingAbove ? 0 : Theme.Emphasis.rest)")), "B1")
-        XCTAssertTrue(flat(source("NoteScreen.swift")).contains(flat(".preference(key: WritingAbove.self, value: editing)")), "B1")
         // B7: el «atrás» en la franja va a la izquierda, no solo al centro.
         XCTAssertTrue(layout.contains(flat("if below, #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }")), "B7")
         // B6: a medio abrir, las acciones de Por revisar van en la franja.
@@ -879,8 +837,6 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(components.contains(".background(paper.ignoresSafeArea(edges: .bottom))"), "A6")
         // B3: en la página derecha, el título grande a la altura del de la lista.
         XCTAssertTrue(components.contains("guard inFoldDetail, listPlace == .beside else { return 0 }"), "B3")
-        // B4: lo de arriba, cortado por el pliego, dice que sigue.
-        XCTAssertTrue(source("Layout.swift").contains(".scrollIndicatorsFlash(onAppear: pair.isStacked)"), "B4")
         // A2: la hoja que mide su contenido no suma la raya de inicio.
         XCTAssertTrue(components.contains("{ $0.safeAreaInsets.top } action: { chrome = $0 }"), "A2")
         // A9: el punto y el dibujo de una fila ocupan el mismo lugar.

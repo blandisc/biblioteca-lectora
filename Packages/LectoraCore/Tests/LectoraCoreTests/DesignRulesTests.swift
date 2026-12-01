@@ -1081,15 +1081,11 @@ final class DesignRulesTests: XCTestCase {
         if !layout.contains("@Environment(\\.isPresented) private var pushed") || !layout.contains("PanelHostLayer(host: host)") {
             duo.append("SidePanel: el panel de una pantalla empujada no sube a la raíz")
         }
-        //     Con `NavigationSplitView`, iOS decidía el ancho de la lista: la topaba en un tercio (ronda 1)
-        //     o la encogía a 190 pt (ronda 3) y la ficha cruzaba el pliegue. Son dos pilas lado a lado, la
-        //     lista del ancho hasta el pliegue, y la lista es la misma pila al doblar (no se rehace).
-        //     D-9B (1 dic 2026): la Biblioteca pasó a la pieza de Apple (`NativeSplit`, que sí mide la lista);
-        //     la regla sigue para `FoldSplit`.
-        let foldSplit = layout.components(separatedBy: "struct FoldSplit").dropFirst().first?.components(separatedBy: "\nstruct ").first ?? ""
-        if foldSplit.contains("NavigationSplitView(") || !layout.contains("NavigationStack(path: paired ? listPath : $path)")
-            || !layout.contains("window.pair(in: frame") || !layout.contains("FoldPairLayout(pair:") {
-            duo.append("FoldSplit: la lista no llega al pliegue o se rehace al doblar")
+        //     Con el ancho que escogía iOS, la lista se quedaba en un tercio (ronda 1) o en 190 pt (ronda 3) y
+        //     la ficha cruzaba el pliegue. Desde D-9B y D-10C (1 dic 2026) las cuatro pestañas usan la pieza de
+        //     Apple (`NativeSplit`): la lista mide su página y es la misma pila al doblar (no se rehace).
+        if !layout.contains(".navigationSplitViewColumnWidth(Self.listWidth(window))") || !layout.contains("NavigationStack(path: listPath)") {
+            duo.append("NativeSplit: la lista no llega al pliegue o se rehace al doblar")
         }
         //     Lo que se lee de un vistazo va en dos partes (`Spread`): la pregunta y su respuesta en la
         //     bienvenida, la gráfica y sus libros en el Diario; así, acostado se ve el botón y con el Duo
@@ -1175,10 +1171,10 @@ final class DesignRulesTests: XCTestCase {
         for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift", "SettingsScreen.swift"] where !source(screen).contains(".keepsScroll(") {
             duo.append("\(screen): al doblar la lista vuelve arriba; usa .keepsScroll()")
         }
-        //     El pliego (`Spread`) anima su cambio; las dos pilas de `FoldSplit`, no: atadas a la misma
-        //     ruta, animadas, empujaban de más (ronda 3 del Duo, C11).
+        //     El pliego (`Spread`) anima su cambio; lista | detalle (`NativeSplit`), no: sus dos pilas atadas a
+        //     la misma ruta, animadas, empujaban de más (ronda 3 del Duo, C11).
         if !layout.contains("Theme.Motion.standard, value: arrangement") || layout.contains("Theme.Motion.standard, value: split") {
-            duo.append("Spread anima su cambio; FoldSplit no (empujes de más)")
+            duo.append("Spread anima su cambio; NativeSplit no (empujes de más)")
         }
         //     Lo que sube a la raíz (`PanelHost`) se queda a la vista si la pantalla vuelve a aparecer,
         //     lleva el ambiente de quien lo abrió y se actualiza (antes iba con el de la raíz y congelado).
@@ -1199,7 +1195,7 @@ final class DesignRulesTests: XCTestCase {
         //     La página derecha de lista | detalle: lo que se abre de cortesía se quita al dejar el
         //     pliegue; su raíz no trae «atrás» y el «atrás» dice a dónde vuelve; los títulos de las dos
         //     páginas a la misma altura (la lista lleva barra en el pliego, como la derecha).
-        if !layout.contains("keep.courtesy.leave(path)") { duo.append("FoldSplit: lo abierto de cortesía se queda en la pila del iPhone") }
+        if !layout.contains("keep.courtesy.leave(path)") { duo.append("NativeSplit: lo abierto de cortesía se queda en la pila del iPhone") }
         if !layout.contains("trail == nil || place > 1") || !layout.contains("Volver a «") {
             duo.append("FoldBack: «atrás» en la raíz de la página derecha o sin decir a dónde")
         }

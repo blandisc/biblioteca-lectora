@@ -47,7 +47,7 @@ final class DuoPulidoTests: XCTestCase {
     func testOpenPagesReachTheFold() {
         let layout = source("Layout.swift")
         XCTAssertFalse(layout.contains("evenInset"))
-        XCTAssertTrue(layout.contains(".ignoresSafeArea(.container, edges: split ? .trailing : [])"))
+        XCTAssertTrue(layout.contains(".navigationSplitViewColumnWidth(Self.listWidth(window))"))
     }
 
     /// Regla: el nombre de un mosaico nunca termina en «…» (va en dos renglones) y los mosaicos de una fila
@@ -91,13 +91,16 @@ final class DuoPulidoTests: XCTestCase {
         }
     }
 
-    /// D-9B: la Biblioteca usa la lista | detalle de Apple (`NavigationSplitView`), no nuestras dos pilas. La
-    /// lista llega a su página (al pliegue), sin el botón de esconderla, y en una columna (un iPhone, el Duo
-    /// cerrado) es la pila de siempre: al volver de un libro se ve la lista, nunca el aviso «Elige un libro».
-    func testLibraryUsesAppleSplit() {
-        let library = source("LibraryScreen.swift")
-        XCTAssertTrue(library.contains("NativeSplit("), "La Biblioteca va con la pieza de Apple")
-        XCTAssertFalse(library.contains("FoldSplit("), "La Biblioteca volvió a nuestras dos pilas")
+    /// D-9B y D-10C: Biblioteca, Cuaderno, Buscar y Ajustes usan la lista | detalle de Apple (`NavigationSplitView`),
+    /// no nuestras dos pilas (`FoldSplit`, que ya no existe). La lista llega a su página (al pliegue), sin el botón de
+    /// esconderla, y en una columna (un iPhone, el Duo cerrado) es la pila de siempre: al volver se ve la lista.
+    func testListsUseAppleSplit() {
+        for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift", "SettingsScreen.swift"] {
+            XCTAssertTrue(source(screen).contains("NativeSplit("), "\(screen) va con la pieza de Apple")
+        }
+        for file in DesignRulesTests.sources("App/Shared") {
+            XCTAssertFalse(file.text.contains("FoldSplit("), "\(file.path) volvió a nuestras dos pilas")
+        }
         let layout = source("Layout.swift")
         let split = layout.components(separatedBy: "struct NativeSplit").dropFirst().first?
             .components(separatedBy: "\nstruct ").first ?? ""
@@ -105,5 +108,35 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(split.contains(".navigationSplitViewColumnWidth(Self.listWidth(window))"), "La lista mide su página")
         XCTAssertTrue(split.contains(".toolbar(removing: .sidebarToggle)"), "Sin el botón de esconder la lista")
         XCTAssertTrue(split.contains("if split {"), "En una columna, la pila de siempre")
+        // Tocar en la lista lo que ya está abierto a la derecha no lo deja también en la lista (la nota en las dos
+        // páginas, D-10C): la lista se vuelve a leer.
+        XCTAssertTrue(split.contains("if picked == path { path = NavigationPath() }"), "Lo tocado se queda en la lista")
+    }
+
+    /// Regla (D-10C): lo que se abre a la derecha cambia de verdad al tocar otra cosa en la lista y no trae el botón
+    /// de iOS para esconder la lista. Cada pantalla que se abre lleva su identidad (`.id`: si no, iOS reusaba la
+    /// nota de antes y la derecha no cambiaba) y `.openedPage()` (si no, el botón reaparecía en la barra de la lista).
+    func testOpenedPagesChangeAndHideTheListButton() {
+        let lines = source("Components.swift").components(separatedBy: "\n").filter { $0.contains(".navigationDestination(for:") }
+        XCTAssertFalse(lines.isEmpty, "No encontré lo que se abre en .screen()")
+        for line in lines {
+            XCTAssertTrue(line.contains(".openedPage()"), "Se abre sin .openedPage(): \(line)")
+            XCTAssertTrue(line.contains(".id(") || line.contains("{ _ in"), "Se abre sin su identidad (.id): \(line)")
+        }
+        let settings = source("SettingsScreen.swift").components(separatedBy: "func settingsPages").dropFirst().first?
+            .components(separatedBy: "\n}\n").first ?? ""
+        XCTAssertTrue(settings.contains(".openedPage()"), "Ajustes: sus páginas se abren sin .openedPage()")
+        XCTAssertTrue(settings.contains(".id(page)"), "Ajustes: la página de la derecha no cambia al tocar otra")
+    }
+
+    /// Regla (D-10C): un formulario deja libre lo que ocupa el sistema a cada lado. En la página derecha del Duo
+    /// abierto, la tarjeta de Readwise llegaba bajo la ✕ y la de Reglas se metía bajo la lista.
+    func testFormsStayClearOfTheSystemStrips() {
+        let components = flat(source("Components.swift"))
+        XCTAssertTrue(components.contains(flat(".modifier(FormMargins())")))
+        XCTAssertTrue(components.contains(flat(".contentMargins(.leading, Theme.Space.gutter + insets.leading, for: .scrollContent)")))
+        XCTAssertTrue(components.contains(flat(".contentMargins(.trailing, Theme.Space.gutter + insets.trailing, for: .scrollContent)")))
+        XCTAssertFalse(components.contains(flat(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)")),
+                       "El margen de un formulario sin las franjas del sistema")
     }
 }

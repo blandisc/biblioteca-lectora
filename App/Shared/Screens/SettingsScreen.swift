@@ -77,10 +77,6 @@ struct SettingsScreen: View {
     @Environment(\.windowLayout) private var window
     /// Lo que se abre adentro (Reglas, una conexión): en un pliego, en la página derecha.
     @State private var path = NavigationPath()
-    /// Su propio pliego (D1-B) cuando ocupa la ventana entera del Duo abierto: acostado, lado a lado;
-    /// de pie, en dos mitades. En una hoja no hay pliego (`sheetWindow`): «Tu Gabinete» salía dos veces
-    /// (ronda 4, C1).
-    private var split: Bool { FoldSplit<EmptyView, EmptyView>.pair(window, in: .zero, wholePanel: true).isPaired }
     #endif
 
     var body: some View {
@@ -166,9 +162,12 @@ extension SettingsScreen {
         }
         #endif
         #else
-        // Con el Duo abierto y acostado, su propio pliego (D1-B): los ajustes a la izquierda y Tu
-        // Gabinete a la derecha, donde también se abre lo que tocas (Reglas, una conexión).
-        FoldSplit(path: $path, wholePanel: true) {
+        // Con el Duo abierto, su propio pliego (D1-B) con la lista | detalle de iOS (D-10C): los ajustes a
+        // la izquierda y Tu Gabinete a la derecha, donde también se abre lo que tocas (Reglas, una
+        // conexión). Si va en dos columnas se lee adentro del pliego (`InsideFold`): «Tu Gabinete» no se
+        // repite a la izquierda.
+        NativeSplit(path: $path) {
+            InsideFold { _, split in
             ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -211,6 +210,7 @@ extension SettingsScreen {
                 if demo == "settingsCalibre" { migratingCalibre = true }
             }
             #endif
+            }
             }
             // Las tarjetas sobre un papel un poco más hondo que el de la app (AJ-8).
             .background(Theme.sunken.ignoresSafeArea())
@@ -489,6 +489,8 @@ extension View {
                 case .connector(let connector): ConnectorScreen(connector: connector)
                 }
             }
+            .id(page)
+            .openedPage()
             .modifier(SettingsPageClose(closing: closing))
             // El papel hondo de Ajustes también en sus páginas (ronda 10, A7).
             .environment(\.formPaper, Theme.sunken)

@@ -77,28 +77,6 @@ public struct WindowLayout: Equatable, Sendable {
         WindowLayout(size: size, isShort: size.height > 0 && size.height < shortHeight)
     }
 
-    /// Cómo van las dos pilas de lista | detalle (`FoldSplit`) en una vista que empieza en `frame` (en
-    /// puntos de la ventana): la lista a la izquierda del pliegue y lo que abres a la derecha; lo que
-    /// abres arriba del pliegue y la lista abajo (R2-D3-C), dejando cada mitad su mitad del lomo; o la
-    /// lista sola. Cada página o mitad mide al menos `minPage`, si no, sola. Es la única cuenta: la
-    /// usan la pieza y sus pruebas (ronda 4, C7: había dos que no coincidían).
-    public func pair(in frame: CGRect, minPage: CGFloat, sideBySide: Bool = true, halves: Bool = true) -> FoldPair {
-        if sideBySide, let fold = verticalFold {
-            let list = fold.position - frame.minX
-            if list - spineHalf >= minPage, frame.maxX - fold.position - spineHalf >= minPage {
-                return .sideBySide(listWidth: list)
-            }
-        }
-        if halves, let fold, fold.axis == .horizontal {
-            let top = fold.position - frame.minY - spineHalf
-            let bottom = frame.maxY - fold.position - spineHalf
-            if top >= minPage, bottom >= minPage {
-                return .stacked(detailHeight: top, gap: fold.width, listHeight: bottom)
-            }
-        }
-        return .alone
-    }
-
     /// A medio abrir con el pliegue de lado a lado, sobre la mesa como una laptop: arriba se ve, abajo
     /// se toca (R2-D4-B). El libro va solo en la mitad de arriba y sus controles abajo.
     public var tabletop: Bool { halfOpen && fold?.axis == .horizontal }
@@ -258,29 +236,6 @@ public struct WindowLayout: Equatable, Sendable {
         guard let fold = verticalFold, minX < fold.position, maxX > fold.position else { return nil }
         let width = fold.position - minX
         return width >= minPage ? width : nil
-    }
-}
-
-/// Cómo van las dos pilas de lista | detalle (`WindowLayout.pair`).
-public enum FoldPair: Equatable, Sendable {
-    case alone
-    /// La lista a la izquierda, de `listWidth` (hasta el pliegue); lo que abres a la derecha.
-    case sideBySide(listWidth: CGFloat)
-    /// Lo que abres arriba, de `detailHeight`; el lomo (`gap`); la lista abajo, de `listHeight`.
-    case stacked(detailHeight: CGFloat, gap: CGFloat, listHeight: CGFloat)
-
-    public var isPaired: Bool { self != .alone }
-    /// Lado a lado: la lista a la izquierda del pliegue.
-    public var isSideBySide: Bool { if case .sideBySide = self { true } else { false } }
-    /// Una arriba de otra: lo que abres arriba del pliegue y la lista abajo.
-    public var isStacked: Bool { if case .stacked = self { true } else { false } }
-
-    /// A medio abrir sobre la mesa (R2-D7-B): lo que abres arriba baja sus botones a una franja de `bar`
-    /// justo bajo el pliegue, al pulgar. Lo de arriba llega hasta esa franja (su contenido se queda
-    /// arriba del lomo) y la lista empieza debajo de ella. Lo demás no cambia.
-    public func bridged(_ bar: CGFloat) -> FoldPair {
-        guard case .stacked(let top, let gap, let list) = self, list > bar else { return self }
-        return .stacked(detailHeight: top + gap + bar, gap: 0, listHeight: list - bar)
     }
 }
 

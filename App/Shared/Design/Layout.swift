@@ -244,7 +244,7 @@ private struct ScreenProbe: UIViewRepresentable {
 
 extension GeometryProxy {
     /// Dónde está esta vista en la ventana, en puntos enteros. Las piezas que se acomodan según su
-    /// propio lugar (`Spread`, `ReadingColumn`, `SidePanel`, `FoldSplit`) lo miden así: con decimales,
+    /// propio lugar (`Spread`, `ReadingColumn`, `SidePanel`, `NativeSplit`) lo miden así: con decimales,
     /// una página que dependía de dónde quedaba se corría un pedacito, se volvía a medir y nunca se
     /// quedaba quieta (la Mesa con la letra más grande y el Duo abierto salía en blanco, ronda 1).
     var windowFrame: CGRect {
@@ -269,7 +269,7 @@ extension GeometryProxy {
 /// Entre las dos partes, una bajo otra, el aire que tenía cada pantalla antes de ser pliego:
 /// `Space.spreadGap` (16) en la bienvenida, el Diario y la ficha, y `Space.deskGap` (32) en la Mesa.
 /// Al girar o doblar, cada parte sigue donde ibas (`keepsScroll`) y el cambio se anima.
-/// Mesa, ficha, Diario y bienvenida la usan; lista | detalle es `FoldSplit`.
+/// Mesa, ficha, Diario y bienvenida la usan; lista | detalle es `NativeSplit`.
 /// `footer`: lo que se queda fijo al pie de la respuesta (`BottomBar`), siempre a la vista: al pie de la
 /// pantalla si van una bajo otra, al pie de la segunda parte si no (la bienvenida: su botón quedaba
 /// fuera de la vista bajo las tarjetas, ronda 3, A2).
@@ -424,19 +424,19 @@ struct SpreadFooter<Footer: View>: ViewModifier {
 // MARK: - Dónde ibas: el desplazamiento que sobrevive a girar o doblar
 
 /// Dónde iba cada desplazamiento de una pieza que se rearma al girar o al doblar (`Spread`,
-/// `FoldSplit`): al cambiar de forma, la pantalla nueva empieza donde ibas y no hasta arriba.
+/// `NativeSplit`): al cambiar de forma, la pantalla nueva empieza donde ibas y no hasta arriba.
 /// No es observable: se lee solo al aparecer, así desplazarse no rehace nada.
 final class ScrollMemory {
     var offsets: [String: CGFloat] = [:]
 }
 
 extension EnvironmentValues {
-    /// Donde guarda su desplazamiento la raíz de una pestaña (`FoldSplit`, `keepsScroll()`).
+    /// Donde guarda su desplazamiento la raíz de una pestaña (`NativeSplit`, `keepsScroll()`).
     @Entry var scrollMemory: ScrollMemory? = nil
 }
 
 extension View {
-    /// Este desplazamiento recuerda dónde ibas en `memory` (o en la de su `FoldSplit`) y vuelve ahí
+    /// Este desplazamiento recuerda dónde ibas en `memory` (o en la de su `NativeSplit`) y vuelve ahí
     /// cuando la pantalla se rearma al girar o doblar.
     func keepsScroll(_ key: String = "raíz", in memory: ScrollMemory? = nil) -> some View {
         modifier(KeepsScroll(key: key, memory: memory))
@@ -1335,237 +1335,11 @@ private struct AlertCardButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-// MARK: - FoldSplit: lista | detalle
-
-/// La raíz de una pestaña. En un iPhone es una pila de pantallas como siempre (tocar empuja la
-/// siguiente). Con el Duo abierto y acostado es un pliego: la lista en la página izquierda y lo que
-/// tocas (la ficha, la nota, el resultado) en la derecha, sin ir y volver; `placeholder` dice qué
-/// hay en la derecha mientras no tocas nada.
-///
-/// Son dos pilas lado a lado, cada una del ancho de su página (`WindowLayout`), y la lista es siempre
-/// la misma pila: al doblar o desdoblar no se rehace (sigue donde ibas, con lo que abriste en ella) y
-/// lo empujado pasa de una pila a la otra. Con `NavigationSplitView` iOS decidía el ancho de la lista
-/// (la encogía a 190 pt y la ficha cruzaba el pliegue) y al doblar se rehacía todo (ronda 3 del Duo,
-/// B1, B2, B14, C1, C11). Lo que una pantalla empujada tiene abierto (una hoja, lo que escribes en
-/// ella) vive en el `FoldKeep` del pliego, que no se rehace.
-struct FoldSplit<Root: View, Placeholder: View>: View {
-    /// Lo empujado: en un iPhone, encima de la lista; en el pliego, en la página derecha.
-    @Binding var path: NavigationPath
-    /// Lo que abre la página derecha al llegar, para que no se quede vacía (D2-B, ronda 1): la ficha
-    /// del libro que lees, tu nota más reciente. Solo en el pliego y una vez por llegada; es de
-    /// cortesía: al salir del pliego se quita si sigue intacta (en un iPhone no quedaba como pantalla
-    /// empujada), y deja de serlo en cuanto tocas algo o empiezas a editar ahí (`FoldCourtesy`).
-    var opens: ((inout NavigationPath) -> Void)? = nil
-    /// Lo que se abre en un panel de ventana entera (Ajustes): con D1-C ese panel va en una página y
-    /// aquí es una pila.
-    var wholePanel = false
-    /// Lo que la lista enseña (el filtro, Notas o Subrayados): si cambia, la página derecha vuelve a su
-    /// aviso; seguía con la ficha de algo que ya no estaba en la lista (B21).
-    var listing: AnyHashable? = nil
-    /// Si abierto de pie va en dos mitades (R2-D3-C). La Mesa no: ahí su `Spread` ya pone el libro que
-    /// lees arriba y tu semana abajo, y lo que abres se empuja encima, como en el iPhone.
-    var halves = true
-    /// Se escribe en la lista (Buscar): de pie, la lista sí se encoge con el teclado, o la tapaba entera
-    /// con el campo y los resultados (ronda 11, C1). Lo demás se escribe arriba y el teclado tapa la lista.
-    var typesInList = false
-    @ViewBuilder var root: Root
-    @ViewBuilder var placeholder: Placeholder
-    @Environment(\.windowLayout) private var window
-    @Environment(\.formPaper) private var formPaper
-    /// Lo de arriba se está escribiendo (`WritingAbove`).
-    @State private var writingAbove = false
-    /// Dónde está el pliego en la ventana.
-    @State private var frame: CGRect = .zero
-    /// Lo de cortesía, lo que tienen abierto las pantallas empujadas y lo que escriben.
-    @State private var keep = FoldKeep()
-    /// Si la última vez que se miró iba como pliego: lo de cortesía se abre solo al llegar.
-    @State private var wasSplit: Bool?
-    /// A dónde vuelve el «atrás» de cada pantalla empujada.
-    @State private var trail = FoldTrail()
-    @State private var scroll = ScrollMemory()
-    /// La memoria de desplazamiento de quien la tenga arriba (Ajustes abierto como panel trae la suya).
-    @Environment(\.scrollMemory) private var inherited
-
-    /// Cómo van las dos pilas: lo cuenta la ventana (`WindowLayout.pair`) con dónde empieza el pliego,
-    /// una sola cuenta para la pieza y sus pruebas (ronda 4, C7).
-    private var pair: FoldPair { Self.pair(window, in: frame, wholePanel: wholePanel, halves: halves) }
-
-    /// Cómo van las dos pilas en esta ventana, en una vista que empieza en `frame` (también lo pregunta
-    /// Ajustes, que cambia lo que pone a cada lado).
-    static func pair(_ window: WindowLayout, in frame: CGRect, wholePanel: Bool, halves: Bool = true) -> FoldPair {
-        #if os(iOS)
-        // Sin su lugar medido, el de una pestaña: la ventana entera, como el `FoldSplit` que sí se mide
-        // (ronda 5, C10).
-        let frame = frame.isEmpty ? CGRect(origin: .zero, size: window.size) : frame
-        return window.pair(in: frame, minPage: Theme.Window.minPage,
-                           sideBySide: !(wholePanel && Duo.wholePanelsInPage), halves: halves)
-        #else
-        .alone
-        #endif
-    }
-
-    /// La pila de la lista en el pliego: siempre vacía; lo que se toca en ella va a la página derecha,
-    /// en lugar de lo que había (como en una lista | detalle).
-    private var listPath: Binding<NavigationPath> {
-        Binding(get: { NavigationPath() }, set: { if !$0.isEmpty { path = $0 } })
-    }
-
-    /// En dos mitades, cada una es una ventana baja (unos 400 de alto) con el alto de su mitad:
-    /// encabezado de un renglón, la ficha con la portada junto a sus datos y su «Empezar a leer» a la
-    /// vista, portadas por alto (ronda 4, C2).
-    private func half(_ height: CGFloat) -> WindowLayout {
-        window.pane(height: height, shortHeight: Theme.Window.shortHeight)
-    }
-
-    var body: some View {
-        let pair = pair
-        // A medio abrir sobre la mesa, lo que abres arriba baja sus botones («atrás», «Editar», «Empezar a
-        // leer») a una franja bajo el pliegue, al pulgar: arriba se ve, abajo se toca (R2-D7-B).
-        let bridge = window.tabletop && pair.isStacked
-        // Cada pila mide lo que de verdad ocupa: con la franja, la lista tiene `bridgeBar` menos (ronda 6, C2).
-        let placed = bridge ? pair.bridged(Theme.Size.bridgeBar) : pair
-        let paired = pair.isPaired
-        let split = pair.isSideBySide
-        let listWindow: WindowLayout, detailWindow: WindowLayout
-        // La de arriba mide su mitad visible, sin la franja que le toca abajo: con ella pasaba de 451 a 559
-        // y dejaba de ser ventana baja (portada grande, título sin tope; ronda 7, C1).
-        if case .stacked(let top, _, _) = pair, case .stacked(_, _, let bottom) = placed {
-            (listWindow, detailWindow) = (half(bottom), half(top))
-        } else {
-            (listWindow, detailWindow) = (window, window)
-        }
-        // Las dos pilas siempre en el mismo orden (la lista primero): al doblar o girar no se rehace la
-        // lista; la pieza solo cambia dónde va cada una (`FoldPairLayout`).
-        return FoldPairLayout(pair: placed) {
-            // La misma pila en las tres formas: al doblar no se rehace la lista.
-            NavigationStack(path: paired ? listPath : $path) {
-                root
-                    // Los títulos de las dos páginas a la misma altura: la lista lleva la barra (vacía)
-                    // que trae lo empujado a la derecha.
-                    .environment(\.inFoldList, split)
-                    // iOS le da a la lista el margen de su columna de pestañas (84 pt a la derecha) aunque la
-                    // lista termina en el pliegue, lejos de ella: quedaba un hueco entre las portadas y el
-                    // pliegue (1 dic 2026). Junto a la ficha, la lista llega a su mitad del lomo.
-                    .ignoresSafeArea(.container, edges: split ? .trailing : [])
-            }
-            // Mientras escribes arriba (una nota), la mitad de abajo es del teclado: queda en papel. Con el
-            // teclado de la Mac o una barra de atajos, iOS corría la lista de abajo a media escritura
-            // (ronda 12, B1); en pantalla, el teclado la tapaba de todos modos.
-            .opacity(pair.isStacked && writingAbove ? 0 : Theme.Emphasis.rest)
-            .allowsHitTesting(!(pair.isStacked && writingAbove))
-            .accessibilityHidden(pair.isStacked && writingAbove)
-            .environment(\.foldDepth, paired ? 0 : path.count)
-            .environment(\.windowLayout, listWindow)
-            // Al armarse el pliego, lo que estaba empujado en la lista pasa a su página sin animar: con una
-            // nota escribiéndose, la lista se quedaba a medio regresar, corrida y con un hueco blanco
-            // (ronda 6, B1).
-            .transaction(value: paired) { $0.disablesAnimations = true }
-            if paired {
-                NavigationStack(path: $path) { placeholder.screen() }
-                    .environment(\.inFoldDetail, true)
-                    .environment(\.foldListPlace, split ? .beside : .below)
-                    .environment(\.bridgeBelow, bridge ? window.fold?.width : nil)
-                    .environment(\.windowLayout, detailWindow)
-                    .environment(\.foldDepth, path.count)
-                    // De pie, lo de arriba termina en el pliego aunque siga: al abrirse, su barra de
-                    // desplazamiento se asoma un momento y dice que hay más (ronda 12, B4 y B8).
-                    .scrollIndicatorsFlash(onAppear: pair.isStacked)
-            }
-        }
-        // De pie, las dos mitades no se mueven con el teclado: el teclado tapa la lista de abajo. Sin esto,
-        // la mitad de arriba se estiraba más allá del pliegue y la lista quedaba aplastada bajo las pestañas
-        // al escribir una nota (ronda 10, B5).
-        .ignoresSafeArea(pair.isStacked && !typesInList ? .keyboard : [], edges: .bottom)
-        // El papel de orilla a orilla: entre la lista y el pliegue se veía el gris del sistema (B1). El de
-        // quien lo arma (`formPaper`): en Ajustes, su papel hondo también en el lomo (ronda 11, B2).
-        .background(formPaper.ignoresSafeArea())
-        .onPreferenceChange(WritingAbove.self) { writingAbove = $0 }
-        .environment(\.foldTrail, trail)
-        .environment(\.foldKeep, keep)
-        .environment(\.scrollMemory, inherited ?? scroll)
-        // Dónde empieza y acaba el pliego, sin el teclado: con el Duo abierto de pie, escribir en la nota
-        // de arriba subía el teclado, la mitad de abajo dejaba de caber, el pliego se deshacía a media
-        // escritura y la lista empujaba la nota sobre la mitad de abajo (ronda 5, B1 y B2). El teclado
-        // tapa la lista; el pliego se queda.
-        .background {
-            Color.clear
-                .ignoresSafeArea(.keyboard)
-                .onGeometryChange(for: CGRect.self) { $0.windowFrame } action: { frame = $0 }
-        }
-        // Sin animar el cambio: dos pilas atadas a la misma ruta, animadas, empujaban de más (C11).
-        .onChange(of: pair.isPaired, initial: true) { _, isPaired in arrive(split: isPaired) }
-        // Lo que tocas tú deja de ser de cortesía.
-        .onChange(of: path) { _, now in
-            keep.courtesy.changed(to: now)
-            // Sin nada empujado, nada queda abierto para cuando vuelvas.
-            if now.isEmpty { keep.reset() }
-        }
-        .onChange(of: listing) { _, _ in if pair.isPaired, !path.isEmpty { path = NavigationPath() } }
-    }
-
-    /// Al llegar al pliego, la página derecha abre lo de cortesía (una vez); al salir, lo quita si
-    /// sigue ahí tal cual, para que en un iPhone no quede como pantalla empujada.
-    private func arrive(split isSplit: Bool) {
-        defer { wasSplit = isSplit }
-        if isSplit {
-            guard wasSplit != true, !Duo.rightAsks, let opens else { return }
-            let path = $path, keep = keep
-            Task { @MainActor in
-                // Después de lo que abren las capturas al aparecer: solo si la derecha sigue vacía.
-                await Task.yield()
-                guard path.wrappedValue.isEmpty else { return }
-                opens(&path.wrappedValue)
-                keep.courtesy.opened(path.wrappedValue)
-            }
-        } else if keep.courtesy.leave(path) {
-            path = NavigationPath()
-        }
-    }
-}
-
-/// Dónde van las dos pilas de un `FoldSplit`: la lista (la primera) sola, la lista a la izquierda y lo
-/// que abres a la derecha, o lo que abres arriba del pliegue y la lista abajo (R2-D3-C), dejando el
-/// lomo libre. Es una sola pieza para las tres formas, así al girar o doblar la lista no se rehace.
-/// Lo que se abre en un pliego avisa que se está escribiendo en él: de pie, la lista de abajo se
-/// queda en papel mientras tanto, como bajo el teclado (`FoldSplit`, ronda 12, B1).
-struct WritingAbove: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
-
-struct FoldPairLayout: Layout {
-    var pair: FoldPair
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard let list = subviews.first else { return }
-        let detail = subviews.count > 1 ? subviews[1] : nil
-        switch pair {
-        case .sideBySide(let listWidth) where detail != nil:
-            let width = min(listWidth, bounds.width)
-            list.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: bounds.height))
-            detail?.place(at: CGPoint(x: bounds.minX + width, y: bounds.minY),
-                          proposal: ProposedViewSize(width: bounds.width - width, height: bounds.height))
-        case .stacked(let detailHeight, let gap, _) where detail != nil:
-            let top = min(detailHeight, bounds.height)
-            detail?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: top))
-            let listTop = min(bounds.height, top + gap)
-            list.place(at: CGPoint(x: bounds.minX, y: bounds.minY + listTop),
-                       proposal: ProposedViewSize(width: bounds.width, height: bounds.height - listTop))
-        default:
-            list.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-        }
-    }
-}
-
 // MARK: - NativeSplit: lista | detalle con la pieza de Apple (D-9B)
 
 /// La raíz de una pestaña con la lista | detalle de Apple (`NavigationSplitView`), en lugar de nuestras
-/// dos pilas (`FoldSplit`). D-9B (1 dic 2026): dejamos de mantener nuestra pieza y usamos la de iOS,
-/// pantalla por pantalla, empezando por la Biblioteca. iOS decide cuándo van dos columnas (la ventana
+/// dos pilas de antes (`FoldSplit`, que ya no existe). D-9B (1 dic 2026): la Biblioteca; D-10C, el mismo
+/// día: Cuaderno, Buscar y Ajustes. iOS decide cuándo van dos columnas (la ventana
 /// ancha, el Duo abierto) y cuándo una pila (un iPhone, el Duo cerrado): no la armamos con el pliegue.
 /// Lo que sí le decimos:
 /// - la lista mide su página: hasta el pliegue si lo hay, la mitad si no (`listWidth`); con el ancho
@@ -1574,7 +1348,7 @@ struct FoldPairLayout: Layout {
 /// - en una columna (un iPhone, el Duo cerrado), la pila de siempre: la lista y lo abierto encima,
 ///   como antes; la pieza de Apple plegada dejaba el aviso de la derecha al volver de un libro;
 /// - lo de cortesía (`opens:`, la ficha del libro que lees) y el aviso cuando cambia la lista
-///   (`listing:`), igual que en `FoldSplit`.
+///   (`listing:`), como en la pieza de antes.
 /// Las barras son las de iOS: la de la lista vacía (así su título va a la altura del de la derecha) y en
 /// la derecha el «atrás» de `FoldBack` desde la segunda pantalla.
 struct NativeSplit<Root: View, Placeholder: View>: View {
@@ -1610,9 +1384,16 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
         window.verticalFold?.position ?? window.size.width / 2
     }
 
-    /// La pila de la lista: siempre vacía; lo que se toca en ella reemplaza lo de la derecha.
+    /// La pila de la lista, siempre vacía: lo que se toca en ella pasa a la derecha, en lugar de lo que había.
+    /// Si lo tocado ya estaba abierto a la derecha, `path` no cambiaba, la lista no se volvía a armar y lo
+    /// tocado se quedaba también en la columna de la izquierda (la nota en las dos páginas, D-10C): se vacía
+    /// un instante para que la lista se vuelva a leer; la derecha termina igual y no se recarga.
     private var listPath: Binding<NavigationPath> {
-        Binding(get: { NavigationPath() }, set: { if !$0.isEmpty { path = $0 } })
+        Binding(get: { NavigationPath() }, set: { picked in
+            guard !picked.isEmpty else { return }
+            if picked == path { path = NavigationPath() }
+            path = picked
+        })
     }
 
     private var split: Bool {
@@ -1665,6 +1446,7 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
                 root
                     // Los títulos de las dos columnas a la misma altura: la lista lleva su barra (vacía).
                     .environment(\.inFoldList, true)
+                    .toolbar(removing: .sidebarToggle)
             }
             // Sin el botón de esconder la lista: abierto, las dos páginas siempre a la vista.
             .toolbar(removing: .sidebarToggle)
@@ -1672,6 +1454,7 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
             .navigationSplitViewColumnWidth(Self.listWidth(window))
         } detail: {
             NavigationStack(path: $path) { placeholder.screen() }
+                .toolbar(removing: .sidebarToggle)
                 // La derecha acepta medir una página: si no, iOS no cabía las dos lado a lado y ponía la
                 // lista encima de la ficha, atenuándola.
                 .navigationSplitViewColumnWidth(min: Theme.Window.minPage, ideal: window.size.width - Self.listWidth(window))
@@ -1745,7 +1528,7 @@ final class FoldKeep {
 }
 
 extension EnvironmentValues {
-    /// Lo que guarda el pliego donde está esta vista (`FoldKeep`); `nil` fuera de un `FoldSplit`.
+    /// Lo que guarda el pliego donde está esta vista (`FoldKeep`); `nil` fuera de un `NativeSplit`.
     @Entry var foldKeep: FoldKeep? = nil
 }
 
@@ -1780,15 +1563,15 @@ final class FoldTrail {
 }
 
 extension EnvironmentValues {
-    /// En la página derecha de un pliego (`FoldSplit`): ahí lo empujado trae su propio «atrás»
+    /// En la página derecha de un pliego (`NativeSplit`): ahí lo empujado trae su propio «atrás»
     /// arriba a la izquierda de su página (D13-B), no el de iOS en la franja de la hora.
     @Entry var inFoldDetail = false
-    /// En la lista de un pliego (`FoldSplit`): lleva la barra vacía que trae la página derecha, así
+    /// En la lista de un pliego (`NativeSplit`): lleva la barra vacía que trae la página derecha, así
     /// los títulos de las dos páginas quedan a la misma altura (`.screen()`).
     @Entry var inFoldList = false
     /// Dónde está la lista de un pliego, para lo que la nombra (`FoldPlaceholder`).
     @Entry var foldListPlace = FoldListPlace.beside
-    /// Los nombres de lo empujado (`FoldTrail`); `nil` fuera de un `FoldSplit`.
+    /// Los nombres de lo empujado (`FoldTrail`); `nil` fuera de un `NativeSplit`.
     @Entry var foldTrail: FoldTrail? = nil
     /// Cuántas pantallas hay empujadas en la pila de esta vista.
     @Entry var foldDepth = 0
@@ -1804,8 +1587,8 @@ extension EnvironmentValues {
     @Entry var panelCovers = false
 }
 
-/// Lee la ventana y el lugar de un pliego desde adentro de él: `FoldSplit` le pone a cada pila su
-/// ventana (la mitad, de pie) y su lugar, y la pantalla que arma el pliego los leía desde afuera (la
+/// Lee el lugar de un pliego desde adentro de él: `NativeSplit` le dice a la lista si va junto a lo
+/// abierto (`inFoldList`), y la pantalla que arma el pliego lo leía desde afuera (la
 /// Mesa repetía tu semana, ronda 10, B11; la Biblioteca de abajo se armaba como ventana alta, ronda 11, C2).
 struct InsideFold<Content: View>: View {
     @Environment(\.windowLayout) private var window
@@ -1863,7 +1646,7 @@ struct FoldBack: ViewModifier {
     /// Si la pila se acortó debajo de ella (se rearmó al doblar), su lugar es el de ahora.
     private var place: Int { min(depth ?? count, count) }
 
-    /// La primera pantalla de la derecha no vuelve a nada; fuera de un `FoldSplit` (la Mesa), siempre.
+    /// La primera pantalla de la derecha no vuelve a nada; fuera de un `NativeSplit` (la Mesa), siempre.
     private var showsBack: Bool { !hidesBack && (trail == nil || place > 1) }
     @Environment(\.hidesBack) private var hidesBack
     @Environment(\.bridgeBelow) private var bridgeBelow

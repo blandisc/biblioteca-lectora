@@ -33,9 +33,9 @@ struct NotebookScreen: View {
     }
 
     var body: some View {
-        // Con el Duo abierto y acostado, la lista a la izquierda y la nota abierta a la derecha.
-        // Al llegar, la derecha ya trae tu nota más reciente (D2-B).
-        FoldSplit(path: $path, opens: { path in if let note = notes.first { path.append(NoteRef(fileName: note.fileName)) } }, listing: part) {
+        // Con el Duo abierto, la lista a la izquierda y la nota abierta a la derecha, con la lista | detalle
+        // de iOS (D-10C). Al llegar, la derecha ya trae tu nota más reciente (D2-B).
+        NativeSplit(path: $path, opens: { path in if let note = notes.first { path.append(NoteRef(fileName: note.fileName)) } }, listing: part) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenHeading(title: "Cuaderno") {

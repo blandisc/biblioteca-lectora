@@ -16,15 +16,18 @@ extension View {
             .modifier(FormPaper())
             // A medio abrir, arriba del lomo; sus botones bajan a la franja bajo el pliegue (R2-D7-B).
             .modifier(BridgeGap())
-            .navigationDestination(for: ShelfBook.self) { BookDetailScreen(book: $0) }
-            .navigationDestination(for: SeriesRef.self) { SeriesScreen(series: $0) }
-            .navigationDestination(for: ShelfRef.self) { SavedShelfScreen(ref: $0) }
-            .navigationDestination(for: ReviewInboxRef.self) { _ in ReviewScreen() }
-            .navigationDestination(for: CandidatesRef.self) { CandidatesScreen(bookID: $0.bookID, searchesFirst: $0.searchesFirst) }
-            .navigationDestination(for: FilledRef.self) { FilledScreen(bookID: $0.bookID) }
-            .navigationDestination(for: NoteRef.self) { NoteScreen(ref: $0) }
-            .navigationDestination(for: DiaryRef.self) { _ in DiaryScreen() }
-            .navigationDestination(for: SessionRef.self) { SessionScreen(ref: $0) }
+            // Cada destino lleva la identidad de lo que abre (`.id`): en dos columnas, tocar otra nota u otro
+            // libro de la lista cambia la página de la derecha, y si iOS reusaba la pantalla, seguía la de
+            // antes con su texto (Cuaderno, D-10C). Y cada uno, `openedPage()`.
+            .navigationDestination(for: ShelfBook.self) { BookDetailScreen(book: $0).id($0.id).openedPage() }
+            .navigationDestination(for: SeriesRef.self) { SeriesScreen(series: $0).id($0).openedPage() }
+            .navigationDestination(for: ShelfRef.self) { SavedShelfScreen(ref: $0).id($0).openedPage() }
+            .navigationDestination(for: ReviewInboxRef.self) { _ in ReviewScreen().openedPage() }
+            .navigationDestination(for: CandidatesRef.self) { CandidatesScreen(bookID: $0.bookID, searchesFirst: $0.searchesFirst).id($0).openedPage() }
+            .navigationDestination(for: FilledRef.self) { FilledScreen(bookID: $0.bookID).id($0).openedPage() }
+            .navigationDestination(for: NoteRef.self) { NoteScreen(ref: $0).id($0).openedPage() }
+            .navigationDestination(for: DiaryRef.self) { _ in DiaryScreen().openedPage() }
+            .navigationDestination(for: SessionRef.self) { SessionScreen(ref: $0).id($0).openedPage() }
             // Sin barra; en la lista de un pliego, con la barra vacía que trae la página derecha, así los
             // títulos de las dos páginas quedan a la misma altura (`inFoldList`).
             .modifier(ScreenBar())
@@ -33,6 +36,17 @@ extension View {
             // sigue en verde: la pinta el dock, que está afuera.
             .tint(Theme.ink)
             .toggleStyle(AccentSwitchStyle())
+    }
+
+    /// Lo que se abre en una pila: sin el botón de iOS para esconder la lista. En dos columnas, lo que se
+    /// toca en la lista pasa un instante por su pila antes de ir a la derecha, y al irse dejaba ese botón
+    /// en la barra de la lista (D-10C); se quita aquí, en cada pantalla que se abre.
+    func openedPage() -> some View {
+        #if os(iOS)
+        toolbar(removing: .sidebarToggle)
+        #else
+        self
+        #endif
     }
 
     /// El libro sin la columna de iOS (L-3, 1 dic 2026). Toda la app deja que iOS ponga sus barras en el
@@ -67,7 +81,7 @@ extension View {
             // Las tarjetas en el margen de toda la app (`gutter`), no en el de iOS: el título de la hoja iba
             // 8 pt más adentro que sus tarjetas y, al entrar de Ajustes a una conexión, todo brincaba
             // (ronda 8, A18, A19, A30).
-            .contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)
+            .modifier(FormMargins())
             #endif
             // En una pantalla ancha (el Duo abierto), los campos en el renglón cómodo, nunca sobre el pliegue.
             .readingColumn()
@@ -176,7 +190,7 @@ extension View {
     }
 }
 
-/// La barra de una pantalla raíz (`.screen()`): escondida; en la lista de un pliego (`FoldSplit`),
+/// La barra de una pantalla raíz (`.screen()`): escondida; en la lista de un pliego (`NativeSplit`),
 /// visible y vacía, como la de lo empujado a la derecha: sin ella, el título de la izquierda quedaba más
 /// arriba que el de la derecha.
 private struct ScreenBar: ViewModifier {
@@ -2495,6 +2509,22 @@ struct PaperFade: View {
             .frame(height: height)
     }
 }
+
+#if os(iOS)
+/// Las tarjetas de un formulario en el margen de la app (`gutter`), fuera de lo que ocupa el sistema a cada lado:
+/// en la página derecha del Duo abierto la tarjeta de Readwise y la de Reglas llegaban bajo la ✕ y la columna
+/// del reloj, y por la izquierda se metían bajo la lista (D-10C), porque el margen del contenido no sumaba esas
+/// franjas.
+private struct FormMargins: ViewModifier {
+    @State private var insets = EdgeInsets()
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.leading, Theme.Space.gutter + insets.leading, for: .scrollContent)
+            .contentMargins(.trailing, Theme.Space.gutter + insets.trailing, for: .scrollContent)
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+    }
+}
+#endif
 
 private struct FormPaper: ViewModifier {
     @Environment(\.formPaper) private var paper
