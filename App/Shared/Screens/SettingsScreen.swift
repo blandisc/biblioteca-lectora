@@ -241,6 +241,8 @@ extension SettingsScreen {
             // derecha, sin «atrás», y Ajustes se quedaba sin salida (ronda 6, B6).
             .settingsPages(closing: { dismiss() })
         }
+        // El lomo y los paneles del pliego en el papel hondo de Ajustes, no en el claro (ronda 11, B2).
+        .environment(\.formPaper, Theme.sunken)
         #endif
     }
 

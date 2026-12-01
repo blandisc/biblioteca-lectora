@@ -802,6 +802,11 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertFalse(flat(source("Components.swift")).contains(flat(".readingColumn().background(Theme.paper.ignoresSafeArea())")), "A7")
         XCTAssertTrue(flat(source("ReaderAppearance.swift")).contains(flat("if inPanel == nil { CloseButton(label: \"Volver al libro\", style: .glass) { dismiss() } }")), "A4")
         XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
+        // Ronda 11, B2 y B8: el lomo del pliego y los paneles abiertos en él llevan el papel de quien los arma.
+        let layout = flat(source("Layout.swift"))
+        XCTAssertTrue(layout.contains(flat(".background(formPaper.ignoresSafeArea())\n        .environment(\\.foldTrail, trail)")), "B2")
+        XCTAssertFalse(layout.contains(flat("paper: paper, close: close")), "B8: el panel en una página usa pagePaper")
+        XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat(".settingsPages(closing: { dismiss() })\n        }\n        // El lomo")), "B2")
     }
 
     /// Ronda 10, B5: abierto de pie, escribir en la nota de arriba no mueve el pliego.

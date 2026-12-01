@@ -601,6 +601,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     @Environment(\.isPresented) private var pushed
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    @Environment(\.formPaper) private var formPaper
+    @Environment(\.colorScheme) private var scheme
     @State private var frame: CGRect = .zero
     @State private var lifted = false
     @State private var ownDraft = PanelDraft()
@@ -626,6 +628,11 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     }
 
     private var inPage: Bool { placement != .sheet }
+    /// El papel del panel en una página: el suyo, o el de quien lo abre si no es el de la app (Calibre
+    /// dentro de Ajustes, en su papel hondo). Sin esto el panel era una franja clara sobre lo hondo (ronda 11, B8).
+    private var pagePaper: PanelPaper? {
+        paper ?? (formPaper == Theme.paper ? nil : PanelPaper(color: formPaper, scheme: scheme))
+    }
 
     private var lifts: Bool { (pushed || spansWindow || outsideHalves) && host != nil }
 
@@ -686,7 +693,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             }
             .overlay {
                 if isPresented && inPage && !lifts {
-                    PanelPage(frame: frame, side: side, whole: false, upperHalf: placement == .upperHalf, closeLabel: closeLabel, paper: paper, close: close) {
+                    PanelPage(frame: frame, side: side, whole: false, upperHalf: placement == .upperHalf, closeLabel: closeLabel, paper: pagePaper, close: close) {
                         // Un panel es su propia página: sin la franja de quien lo abrió (ronda 7, C6).
                         inside.environment(\.bridgeBelow, nil)
                     }
@@ -716,7 +723,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         guard let host else { return }
         lifted = true
         host.show(PanelHost.Shown(frame: panelFrame, side: side, whole: whole, upperHalf: placement == .upperHalf, closeLabel: closeLabel,
-                                  paper: paper, close: close, content: liftedContent))
+                                  paper: pagePaper, close: close, content: liftedContent))
     }
 
     private func drop() {
@@ -1358,6 +1365,7 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
     @ViewBuilder var root: Root
     @ViewBuilder var placeholder: Placeholder
     @Environment(\.windowLayout) private var window
+    @Environment(\.formPaper) private var formPaper
     /// Dónde está el pliego en la ventana.
     @State private var frame: CGRect = .zero
     /// Lo de cortesía, lo que tienen abierto las pantallas empujadas y lo que escriben.
@@ -1453,8 +1461,9 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
         // la mitad de arriba se estiraba más allá del pliegue y la lista quedaba aplastada bajo las pestañas
         // al escribir una nota (ronda 10, B5).
         .ignoresSafeArea(pair.isStacked && !typesInList ? .keyboard : [], edges: .bottom)
-        // El papel de la app de orilla a orilla: entre la lista y el pliegue se veía el gris del sistema (B1).
-        .background(Theme.paper.ignoresSafeArea())
+        // El papel de orilla a orilla: entre la lista y el pliegue se veía el gris del sistema (B1). El de
+        // quien lo arma (`formPaper`): en Ajustes, su papel hondo también en el lomo (ronda 11, B2).
+        .background(formPaper.ignoresSafeArea())
         .environment(\.foldTrail, trail)
         .environment(\.foldKeep, keep)
         .environment(\.scrollMemory, inherited ?? scroll)
