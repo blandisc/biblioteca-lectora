@@ -59,7 +59,7 @@ final class AuditoriaOchoPantallasTests: XCTestCase {
         XCTAssertNil(SavedShelf.saved("", in: [shelf]))
         let search = source("SearchScreen.swift", in: "App/Shared/Screens")
         XCTAssertTrue(search.contains("if let shelf = SavedShelf.saved(term, in: model.library.shelves) {"))
-        XCTAssertTrue(search.contains("} else if !found.books.isEmpty {\n                TextAction(title: \"Guardar estos libros como estante\")"))
+        XCTAssertTrue(search.contains("} else if !found.books.isEmpty {\n            TextAction(title: \"Guardar estos libros como estante\")"))
     }
 
     // MARK: M9 · Portadas de internet sin repetir

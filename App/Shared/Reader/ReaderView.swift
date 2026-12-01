@@ -36,7 +36,8 @@ struct ReaderView: View {
     @State private var slitting = false
     /// Lo que ocupan arriba la isla y la hora: los botones de arriba suben hacia ellas (`chromeTop`).
     @State private var safeTop: CGFloat = 0
-    /// Dónde empieza la página: lo más que ha ocupado arriba la hora en esta forma de ventana. Al esconder
+    /// Dónde empieza la página: lo que ocupa arriba la hora en esta forma de ventana con los controles a la
+    /// vista (el último alto medido así; ronda 9, C7). Al esconder
     /// los controles se esconde la hora y, sin isla (el Duo abierto), la página subía y se volvía a paginar;
     /// así se queda quieta (R2-D9-A, ronda 7, B3). Cada forma recuerda el suyo: al girar o doblar con los
     /// controles escondidos y volver, no se vuelve a paginar (ronda 8, C2).
@@ -177,7 +178,11 @@ struct ReaderView: View {
                     if showsChrome {
                         pageTops[$0.shape] = $0.top
                     } else if pageTops[$0.shape] == nil {
-                        pageTops[$0.shape] = max($0.top, pageTops.values.max() ?? $0.top)
+                        // Solo de una forma del mismo tipo (de pie o acostada, baja o alta): el Duo cerrado
+                        // acostado no lleva hora arriba y tomaba el alto de pie (ronda 9, C1).
+                        let kind = $0.shape.kind
+                        let kin = pageTops.filter { pair in pair.key.kind == kind }.values.max()
+                        pageTops[$0.shape] = max($0.top, kin ?? $0.top)
                     }
                     pageTop = pageTops[$0.shape] ?? $0.top
                 }
@@ -258,7 +263,7 @@ struct ReaderView: View {
         // abajo (`typing`, ronda 8, C3). En una ventana
         // baja sin pliegue (el Duo cerrado acostado), las tres junto al libro: Buscar iba en hoja completa
         // e Índice y Marcas en su página (ronda 6, A6).
-        .sidePanel(item: $tools, lowerHalf: true, beside: true, typing: toolsTyping) { part in
+        .sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping)) { part in
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
         .onChange(of: tools, initial: true) { _, now in if let now { toolsTyping = now == .search } }
@@ -1472,6 +1477,8 @@ private struct TopInset: Equatable {
     struct Shape: Hashable {
         var width: CGFloat
         var height: CGFloat
+        /// De pie o acostada, y baja o no: las formas en las que la hora ocupa lo mismo arriba.
+        var kind: [Bool] { [width > height, height < Theme.Window.shortHeight] }
     }
     var shape: Shape
     var top: CGFloat

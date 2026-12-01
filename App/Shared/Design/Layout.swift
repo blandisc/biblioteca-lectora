@@ -890,6 +890,7 @@ private struct PanelPage<Panel: View>: View {
             .environment(\.inFoldDetail, false)
             .environment(\.inFoldList, false)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(KeepsOffWindowEdges())
             .background((paper?.color ?? Theme.paper).ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let closeLabel { PanelCloseBar(label: closeLabel, action: close) }
@@ -905,6 +906,30 @@ private struct PanelPage<Panel: View>: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
+}
+
+/// Un panel abierto sobre algo que ignora los márgenes del sistema (el libro) los recupera en la orilla de
+/// la ventana que toca: con el Duo cerrado acostado, la cámara caía sobre «Continuo» en «Aa» (ronda 8, A15;
+/// ronda 9, A2). Solo pone lo que falta: donde el sistema ya deja su margen, no suma otro.
+private struct KeepsOffWindowEdges: ViewModifier {
+    @Environment(\.windowLayout) private var window
+    @State private var missing = EdgeInsets()
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, missing.leading)
+            .padding(.trailing, missing.trailing)
+            .onGeometryChange(for: EdgeInsets.self) { proxy in
+                let frame = proxy.windowFrame
+                let inset = proxy.safeAreaInsets
+                let system = (leading: window.leading - window.rail, trailing: window.trailing)
+                return EdgeInsets(top: 0,
+                                  leading: frame.minX.rounded() <= 0 ? max(0, system.leading - inset.leading) : 0,
+                                  bottom: 0,
+                                  trailing: frame.maxX.rounded() >= window.size.width.rounded()
+                                      ? max(0, system.trailing - inset.trailing) : 0)
+            } action: { missing = $0 }
+    }
 }
 
 /// Pinta encima de todo el panel que subió un `SidePanel` empujado, en su lugar de la ventana, y

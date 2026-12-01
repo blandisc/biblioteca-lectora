@@ -21,6 +21,7 @@ struct SearchScreen: View {
     /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, sobre las pestañas
     /// (R2-D6-B, 30 nov 2026); con el Duo abierto, bajo el título de su página.
     private var fieldBelow: Bool { window.fold == nil }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var field: some View {
         SearchField(prompt: SearchWording.prompt, shortPrompt: SearchWording.title, text: $query, focused: $focused,
@@ -69,7 +70,9 @@ struct SearchScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // En una ventana baja con el campo al pie, el campo es el encabezado: dice «Buscar» y la
                     // pestaña elegida también; el título de más se comía el renglón de un resultado (ronda 5, A11).
-                    if !(window.isShort && fieldBelow) {
+                    // Con la letra más grande tampoco: el título, los conteos y el estante no dejaban ver
+                    // ni un libro (ronda 9, A1).
+                    if !((window.isShort || typeSize.isAccessibilitySize) && fieldBelow) {
                         ScreenHeading(title: SearchWording.title)
                     }
                     // Campo propio: el del sistema (`.searchable`) quedaba escondido con la barra de
@@ -179,15 +182,8 @@ struct SearchScreen: View {
             // El conteo como los de toda la app, en versalitas (ronda 7, A40).
             CountLine(text: summary(found))
                 .padding(.top, Theme.Space.l)
-            // Guardado una vez, ya no se ofrece otra vez: digo dónde quedó y te llevo a él (auditoría 8).
-            if let shelf = SavedShelf.saved(term, in: model.library.shelves) {
-                NavigationLink(value: ShelfRef(id: shelf.id)) {
-                    LinkRow(title: "Guardados en tu estante «\(shelf.name.isolated)»")
-                }
-                .buttonStyle(.plain)
-            } else if !found.books.isEmpty {
-                TextAction(title: "Guardar estos libros como estante") { savingShelf = term }
-            }
+            // Con la letra más grande, el estante después de los libros: antes, no dejaba ver ninguno (ronda 9, A1).
+            if !typeSize.isAccessibilitySize { shelfLink(found) }
             if !found.books.isEmpty {
                 section("Libros") {
                     ForEach(found.books) { book in
@@ -196,6 +192,7 @@ struct SearchScreen: View {
                     }
                 }
             }
+            if typeSize.isAccessibilitySize { shelfLink(found).padding(.top, Theme.Space.l) }
             if !found.highlights.isEmpty {
                 section("Tus subrayados") {
                     let shown = showsAllHighlights ? found.highlights : Array(found.highlights.prefix(Theme.Reader.foundHighlights))
@@ -226,6 +223,19 @@ struct SearchScreen: View {
             }
         }
         .onChange(of: term) { _, _ in showsAllHighlights = false }
+    }
+
+    /// Guardado una vez, ya no se ofrece otra vez: digo dónde quedó y te llevo a él (auditoría 8).
+    @ViewBuilder
+    private func shelfLink(_ found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])) -> some View {
+        if let shelf = SavedShelf.saved(term, in: model.library.shelves) {
+            NavigationLink(value: ShelfRef(id: shelf.id)) {
+                LinkRow(title: "Guardados en tu estante «\(shelf.name.isolated)»")
+            }
+            .buttonStyle(.plain)
+        } else if !found.books.isEmpty {
+            TextAction(title: "Guardar estos libros como estante") { savingShelf = term }
+        }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

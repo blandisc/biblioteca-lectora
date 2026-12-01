@@ -115,6 +115,7 @@ struct SessionSummarySheet: View {
     /// En su página (el Duo cerrado acostado, abierto): los botones van al pie, no a media página con el
     /// hueco debajo (ronda 8, A10).
     @Environment(\.closePanel) private var closePanel
+    @Environment(\.windowLayout) private var window
 
     private var book: ShelfBook? { model.shelfBook(id: session.bookID.uuidString) }
 
@@ -153,7 +154,7 @@ struct SessionSummarySheet: View {
                         .foregroundStyle(Theme.ink)
                 }
                 Text("\(ReadingFormat.duration(session.readingSeconds)) de lectura")
-                    .font(.bookTitle)
+                    .font(window.isShort ? .bookTitleShort : .bookTitle)
                 // El libro y su avance como datos aparte: en un solo texto, acostado se cortaba en
                 // «de 31 % a 36…» (ronda 6, A9).
                 DotLine(parts: progressParts)

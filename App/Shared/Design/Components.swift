@@ -2207,11 +2207,9 @@ struct SheetAction {
 /// anterior» e «Ir a la biblioteca»). Con la letra de siempre van en la barra; con la de
 /// accesibilidad (AX1–AX5) iOS guardaba la segunda en su «•••» y la hoja quedaba sin cómo
 /// guardar (auditoría 3): la de salir se queda arriba y la otra baja, entera, a `BottomBar`.
-/// `quiet`: la segunda es saltar, no la acción principal (bienvenida): en tinta secundaria.
 struct SheetActions: ViewModifier {
     let leave: SheetAction?
     let confirm: SheetAction?
-    var quiet = false
     @Environment(\.dynamicTypeSize) private var typeSize
     /// El ancho de la hoja: en una angosta (el Duo cerrado, con su franja) no caben los dos.
     @State private var width: CGFloat = 0
@@ -2246,21 +2244,24 @@ struct SheetActions: ViewModifier {
                     ToolbarItem(placement: .cancellationAction) { BarButton(leave.title, action: leave.action) }
                 }
                 if let confirm, !below {
-                    ToolbarItem(placement: quiet ? .primaryAction : .confirmationAction) {
+                    ToolbarItem(placement: .confirmationAction) {
                         // Lo que confirma pesa más que salir, como en iOS: «Guardar cambios» se leía igual
                         // que «Dejar como está» (ronda 6, A42).
-                        if #available(iOS 26.0, *), !quiet {
-                            // La cápsula llena del color de la acción, como el «listo» de iOS 26: con la
-                            // misma cápsula clara que «Dejar como está» solo la letra los distinguía (ronda 8, A20).
-                            Button(confirm.title, action: confirm.action)
-                                .strongWeight(true)
-                                .buttonStyle(.glassProminent)
-                                .tint(Theme.action)
-                                .disabled(confirm.disabled)
+                        if #available(iOS 26.0, *) {
+                            // La cápsula llena del color de la acción, con la letra de `PrimaryButton`, como el
+                            // «listo» de iOS 26: con la misma cápsula clara que «Dejar como está» solo la letra
+                            // los distinguía (ronda 8, A20). Antes de iOS 26 no hay cápsula: va en negrita.
+                            Button(action: confirm.action) {
+                                Text(confirm.title).foregroundStyle(Theme.onAction)
+                            }
+                            .strongWeight(true)
+                            .buttonStyle(.glassProminent)
+                            .tint(Theme.action)
+                            .disabled(confirm.disabled)
                         } else {
                             BarButton(confirm.title, action: confirm.action)
-                                .strongWeight(!quiet)
-                                .foregroundStyle(quiet ? Theme.secondaryInk : Theme.ink)
+                                .strongWeight(true)
+                                .foregroundStyle(Theme.ink)
                                 .disabled(confirm.disabled)
                         }
                     }
@@ -2269,11 +2270,7 @@ struct SheetActions: ViewModifier {
             .safeAreaInset(edge: .bottom) {
                 if let confirm, below {
                     BottomBar {
-                        if quiet {
-                            QuietButton(title: confirm.title, action: confirm.action)
-                        } else {
-                            PrimaryButton(title: confirm.title, fillsWidth: true, action: confirm.action)
-                        }
+                        PrimaryButton(title: confirm.title, fillsWidth: true, action: confirm.action)
                     }
                     .disabled(confirm.disabled)
                 }
@@ -2296,8 +2293,8 @@ struct SheetActions: ViewModifier {
 
 extension View {
     /// Las dos salidas de una hoja, a la vista con cualquier letra (ver `SheetActions`).
-    func sheetActions(leave: SheetAction?, confirm: SheetAction?, quiet: Bool = false) -> some View {
-        modifier(SheetActions(leave: leave, confirm: confirm, quiet: quiet))
+    func sheetActions(leave: SheetAction?, confirm: SheetAction?) -> some View {
+        modifier(SheetActions(leave: leave, confirm: confirm))
     }
 }
 
@@ -3529,8 +3526,6 @@ extension MacEmptyState {
 }
 
 extension View {
-    /// La acción principal en la Mac: el botón del sistema en el verde hondo de la acción, el
-    /// mismo de `PrimaryButton` en los dos modos (regla 6), una por ventana.
     /// Un control de la barra de la ventana en la Mac, en tinta (regla 1): el menú de filtros salía
     /// verde sin ningún filtro puesto. En verde solo cuando hay uno puesto: es «dónde estás» (auditoría 4).
     func macToolbarInk(active: Bool = false) -> some View {
@@ -3538,6 +3533,8 @@ extension View {
             .foregroundStyle(active ? Theme.accent : Theme.ink)
     }
 
+    /// La acción principal en la Mac: el botón del sistema en el verde hondo de la acción, el
+    /// mismo de `PrimaryButton` en los dos modos (regla 6), una por ventana.
     func macMainAction() -> some View {
         buttonStyle(.borderedProminent).tint(Theme.action)
     }
@@ -5062,13 +5059,16 @@ struct IdealWidthUpTo: ViewModifier {
 extension View {
     /// Lo que sube al desplazarse se desvanece en `Size.editorFade` bajo su orilla de arriba, en vez de
     /// quedar a medio renglón bajo la raya de arriba (el editor de la nota, ronda 8, A1).
+    /// Lo de arriba empieza bajo el fundido (`contentMargins`): sin desplazar, el primer renglón salía lavado
+    /// (ronda 9, C2).
     func fadesUnderTop() -> some View {
-        mask {
-            VStack(spacing: Theme.Space.joined) {
-                LinearGradient(colors: [.clear, Theme.ink], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Theme.Size.editorFade)
-                Rectangle()
+        contentMargins(.top, Theme.Size.editorFade, for: .scrollContent)
+            .mask {
+                VStack(spacing: Theme.Space.joined) {
+                    LinearGradient(colors: [.clear, Theme.ink], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Theme.Size.editorFade)
+                    Rectangle()
+                }
             }
-        }
     }
 }

@@ -208,8 +208,10 @@ private struct HelloStep: View {
     @Environment(\.windowLayout) private var window
 
     /// Con el pliegue de lado a lado (el Duo abierto de pie), las dos frases van con su título en la mitad
-    /// de arriba: solas abajo, arriba quedaba un título con 200 pt vacíos (ronda 6, B17).
-    private var textWithTitle: Bool { window.fold?.axis == .horizontal }
+    /// de arriba: solas abajo, arriba quedaba un título con 200 pt vacíos (ronda 6, B17). En una ventana baja
+    /// (el Duo cerrado acostado) también: a la derecha, el párrafo quedaba arriba y el título abajo a la
+    /// izquierda, y se leía al revés (ronda 8, A23; ronda 9, A3).
+    private var textWithTitle: Bool { window.fold?.axis == .horizontal || window.isShort }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {

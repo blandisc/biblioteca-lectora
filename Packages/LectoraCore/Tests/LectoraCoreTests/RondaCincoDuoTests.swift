@@ -284,7 +284,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("Components.swift").contains(".toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)"),
                       "Una pantalla sin título no deja el hueco del título grande")
         XCTAssertFalse(source("Layout.swift").contains("headingInBar"))
-        XCTAssertTrue(source("SearchScreen.swift").contains("if !(window.isShort && fieldBelow) {"))
+        XCTAssertTrue(source("SearchScreen.swift").contains("if !((window.isShort || typeSize.isAccessibilitySize) && fieldBelow) {"))
     }
 
     /// En continuo, el texto no corre detrás del pie: el papel sólido empieza antes del pie, que va
@@ -479,13 +479,13 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Abierto de pie, la bienvenida no deja un título solo arriba (B17)")
         XCTAssertTrue(DesignRulesTests.readerScript.contains("body > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter])"),
                       "Las dos páginas empiezan a la misma altura (B16)")
-        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: true, beside: true, typing: toolsTyping)"),
+        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping))"),
                       "Las tres herramientas del libro se abren igual junto al libro (A6)")
         XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains(".padding(.bottom, Theme.Space.l)"),
                       "Lo fijo al pie no queda pegado a las pestañas (A18)")
         XCTAssertTrue(DesignRulesTests.piece("FieldRow").contains(".background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control"),
                       "Un campo se ve campo, no valor (A49)")
-        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains(".strongWeight(!quiet)"),
+        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains(".strongWeight(true)"),
                       "Lo que confirma una hoja pesa más que salir (A42)")
         // Todo editor de texto del iPhone empieza en la orilla de lo de arriba (A28).
         for file in DesignRulesTests.sources("App/Shared/Screens") where file.text.contains("TextEditor(") {
@@ -566,7 +566,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(layout.contains("PanelPlacement.choose(fold: window.fold?.axis,"),
                       "Dónde se abre un panel lo decide `PanelPlacement` (B4, B8; su prueba: PanelPlacementTests)")
         let reader = source("ReaderView.swift")
-        XCTAssertTrue(reader.contains("pageTops[$0.shape] = max($0.top, pageTops.values.max() ?? $0.top)")
+        XCTAssertTrue(reader.contains("pageTops[$0.shape] = max($0.top, kin ?? $0.top)")
                       && reader.contains(".onGeometryChange(for: TopInset.self)")
                       && reader.contains(".padding(.top, flow == .scrolled ? Theme.Space.joined : pageTop)"),
                       "Al mostrar u ocultar los controles la página no se mueve ni se vuelve a paginar (R2-D9-A, B3)")
@@ -628,9 +628,13 @@ final class RondaCincoDuoTests: XCTestCase {
         let fields = ["TextField(", "TextEditor(", "SecureField(", ".searchable(", "SearchField(", "FieldRow(", "LabeledField("]
         func body(of name: String) -> String? {
             for file in files {
-                guard let start = file.text.range(of: "struct \(name)") else { continue }
+                // El nombre entero: «Label» no es «LabeledField».
+                guard let start = [":", "<", " "].lazy.compactMap({ file.text.range(of: "struct \(name)\($0)") }).first else { continue }
                 let rest = file.text[start.upperBound...]
-                let ends = ["\nstruct ", "\nprivate struct ", "\nfileprivate struct ", "\nextension ", "\nenum "]
+                // Solo vistas: un `Target` del lector no es lo que se ve en el panel.
+                guard rest.prefix(while: { $0 != "\n" }).contains("View") else { continue }
+                let ends = ["\nstruct ", "\nprivate struct ", "\nfileprivate struct ", "\nextension ", "\nenum ",
+                            "\nprivate enum ", "\nfinal class ", "\nclass ", "\n@Observable", "\n}\n"]
                 let end = ends.compactMap { rest.range(of: $0)?.lowerBound }.min() ?? rest.endIndex
                 return String(rest[..<end])
             }
@@ -646,10 +650,19 @@ final class RondaCincoDuoTests: XCTestCase {
                     .map(\.element).joined(separator: "\n")
                 let header = call.prefix(while: { $0 != "{" })
                 let names = call.matches(of: #/([A-Z][A-Za-z]+)\(/#).map { String($0.output.1) }
-                let typed = names.contains { name in body(of: name).map { text in fields.contains { text.contains($0) } } ?? false }
+                // También las vistas que lleva adentro, un nivel; lo que abre en otro panel tiene su propia llamada (ronda 9, C4).
+                func typing(_ name: String, depth: Int) -> Bool {
+                    guard let text = body(of: name) else { return false }
+                    if fields.contains(where: { text.contains($0) }) { return true }
+                    guard depth > 0 else { return false }
+                    let inner = Set(text.matches(of: #/([A-Z][A-Za-z]+)\(/#).map { String($0.output.1) }).subtracting([name])
+                    return inner.contains { typing($0, depth: depth - 1) }
+                }
+                let typed = names.contains { typing($0, depth: 1) }
                 if typed {
                     checked += 1
-                    XCTAssertTrue(header.contains("typing:"), "\(file.path):\(index + 1): el panel tiene un campo y no dice `typing:`")
+                    XCTAssertTrue(header.contains("typing:") && !header.contains("typing: false"),
+                                  "\(file.path):\(index + 1): el panel tiene un campo y no dice `typing:`")
                 }
             }
         }
@@ -677,15 +690,18 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(reader.contains("if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }"), "B4")
         XCTAssertTrue(source("MesaScreen.swift").contains("if window.tabletop { actions(book) }"), "B9: a medio abrir, «Empezar a leer» abajo")
         let parts = source("Components.swift")
-        XCTAssertTrue(parts.contains(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)"),
+        XCTAssertTrue(flat(parts).contains(flat(".contentMargins(.horizontal, Theme.Space.gutter, for: .scrollContent)")),
                       "A18, A19: un formulario en el margen de toda la app")
         XCTAssertTrue(flat(parts).contains(flat(".buttonStyle(.glassProminent)\n.tint(Theme.action)")),
                       "A20: lo que confirma, en la cápsula llena")
         for name in ["BookDetailScreen.swift", "MesaScreen.swift"] {
-            XCTAssertTrue(source(name).contains(".font(window.isShort ? .bookTitleShort : .bookTitle)"), "\(name): A13")
+            XCTAssertTrue(flat(source(name)).contains(flat(".font(window.isShort ? .bookTitleShort : .bookTitle)")), "\(name): A13")
         }
         XCTAssertTrue(flat(source("SessionSheet.swift")).contains(flat("if closePanel != nil { BottomBar { buttons } }")),
                       "A10: en su página, los botones del resumen al pie")
+        XCTAssertTrue(source("WelcomeScreen.swift").contains("private var textWithTitle: Bool { window.fold?.axis == .horizontal || window.isShort }"),
+                      "Ronda 9, A3: la bienvenida acostada se lee en orden")
+        XCTAssertTrue(source("Layout.swift").contains(".modifier(KeepsOffWindowEdges())"), "Ronda 9, A2: la cámara no cae sobre un panel")
     }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
