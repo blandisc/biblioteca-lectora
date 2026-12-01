@@ -736,9 +736,10 @@ final class DesignRulesTests: XCTestCase {
                 depth += line.filter { $0 == "{" }.count - line.filter { $0 == "}" }.count
             }
         }
-        // Los de la barra del sistema (`BarButton`, `BarMenu`) los mide iOS: su cápsula ya es de 44.
+        // Los de la barra del sistema (`BarButton`, `BarMenu`) los mide iOS: su cápsula ya es de 44; lo que sale al
+        // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila.
         let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
-                                "BarButton", "BarMenu"]
+                                "BarButton", "BarMenu", "SwipeRowAction"]
         let measure = #"tapTarget|sizeTarget|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
         for piece in pieces where !bigByNature.contains(piece.name) {
             let touches = piece.body.range(of: #"Button\s*[({]|\.onTapGesture|\.gesture\(|Menu \{"#, options: .regularExpression) != nil

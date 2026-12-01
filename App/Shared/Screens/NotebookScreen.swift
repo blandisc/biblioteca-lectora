@@ -24,6 +24,9 @@ struct NotebookScreen: View {
     @State private var path = NavigationPath()
     /// Subrayado que se lleva a una nota (toque largo en el Cuaderno).
     @State private var toNote: Annotation?
+    /// La nota que deslizaste para borrar: se pregunta antes, como en la nota misma.
+    @State private var deleting: Note?
+    @State private var errorMessage: String?
 
     private var highlights: [Annotation] { model.annotations.allAnnotations() }
     private var notes: [Note] { model.notes.notes }
@@ -76,6 +79,13 @@ struct NotebookScreen: View {
             .sidePanel(item: $toNote, typing: true) { highlight in
                 NoteLinkSheet(annotation: highlight, bookTitle: shelfBook(highlight.bookID)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled)
             }
+            .question("¿Borrar «\((deleting?.title ?? "esta nota").isolated)»?", item: $deleting) { note in
+                Button("Borrar nota", role: .destructive) { delete(note) }
+                Button("Conservar la nota", role: .cancel) {}
+            } message: { _ in
+                Text("Borro su archivo de la carpeta Notas de tu Gabinete. Tus libros y subrayados se quedan.")
+            }
+            .errorAlert("No pude borrar la nota", message: $errorMessage, back: "Volver al Cuaderno")
             .onAppear(perform: openForScreenshots)
             .onAppear { openRequested(model.requestedNote) }
             .onChange(of: model.requestedNote) { _, note in openRequested(note) }
@@ -112,8 +122,24 @@ struct NotebookScreen: View {
                 ForEach(notes) { note in
                     NavigationLink(value: NoteRef(fileName: note.fileName)) { NoteRow(note: note, isInLibrary: { model.shelfBook(titled: $0) != nil }) }
                         .buttonStyle(.plain)
+                        // Deslizar a la izquierda: borrarla (se pregunta antes, como en la nota).
+                        .swipeActions(allowsFullSwipe: false) {
+                            SwipeRowAction(title: "Borrar", systemImage: "trash", role: .destructive) { deleting = note }
+                        }
                 }
             }
+            .swipeableRows()
+        }
+    }
+
+    /// Borra la nota que deslizaste. Si era la que estaba abierta a la derecha (Duo abierto), la página
+    /// vuelve a «Elige una nota»: no se queda mostrando un archivo que ya no existe.
+    private func delete(_ note: Note) {
+        do {
+            try model.notes.delete(fileName: note.fileName)
+            path = NavigationPath()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -144,8 +170,13 @@ struct NotebookScreen: View {
                         .contextMenu {
                             Button { toNote = highlight } label: { Label(SelectionAction.toNote.title, systemImage: SelectionAction.toNote.symbol) }
                         }
+                        // Deslizar a la derecha: lo mismo que el toque largo, llevarlo a una nota.
+                        .swipeActions(edge: .leading) {
+                            SwipeRowAction(title: SelectionAction.toNote.title, systemImage: SelectionAction.toNote.symbol) { toNote = highlight }
+                        }
                 }
             }
+            .swipeableRows()
         }
     }
 
