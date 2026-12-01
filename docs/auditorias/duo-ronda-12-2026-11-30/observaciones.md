@@ -61,3 +61,27 @@ Tres críticos: A (Duo cerrado), B (abierto y a medio abrir), C (código y siste
 - B20 Baja · En el último paso de la bienvenida, la raya del pie baja ~50 pt.
 - B21 Baja · «Editar datos» cambia de forma al girar.
 - B22 Baja · Acostado, el teclado cubre las dos páginas y de la nota quedan tres renglones.
+
+## Qué se hizo con A y B
+
+Hecho (comprobado con pruebas en `RondaCincoDuoTests.testRoundTwelve` y la compilación; se ve en la ronda 13):
+
+- B1: mientras escribes arriba (una nota), la lista de abajo queda en papel (`WritingAbove`).
+- A2: la hoja que mide su contenido ya no suma la raya de inicio.
+- A4: «Aa» en su página cierra con la misma ✕ de barra que las herramientas.
+- A6, B2: todo Ajustes en su papel hondo, también bajo su título, en el título grande de una hoja y en la barra fija de abajo.
+- B3: en la página derecha, el título grande de una hoja baja a la altura del de la lista.
+- A9: el punto de «Por revisar» y el dibujo de un estante en el mismo lugar (`rowMark`).
+- B4, B8: abierto de pie, lo de arriba asoma su barra de desplazamiento al abrirse: hay más abajo del pliego.
+- B6: a medio abrir, las acciones de Por revisar bajan a la franja.
+- B7: a medio abrir, el «atrás» de la franja va a la orilla, no suelto al centro.
+
+No hecho, con su razón:
+
+- A1, A7: es a propósito y ya está en el documento. La barra dice el capítulo (si no cabe, lo que lo distingue) y flota sobre la página sin moverla (R2-D9-A).
+- A5: no se repite; al volver a capturar, el círculo negro no sale (era la cascada de fondos a medio entrar).
+- A3, A8, B14: el panel y las hojas son de alto fijo y su pie va abajo, como en iOS; el hueco es el de su contenido corto.
+- B5: la ✕ de la guía, la de la hendidura y el «⌄» del libro salen de la misma medida (`chromeTop`, `chromeInset`); se revisa en la ronda 13.
+- B9: la página del libro cruza el pliegue a propósito (R2-D8-A).
+- B11: es el aviso de la página vacía (`FoldPlaceholder`), como «Ningún mensaje» en Mail.
+- A10, A11, B10, B12, B13, B15–B22: se vuelven a mirar en las capturas de la ronda 13. Si siguen, quedan en su lista.

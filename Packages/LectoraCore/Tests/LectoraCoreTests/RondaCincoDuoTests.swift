@@ -904,6 +904,8 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(components.contains(".background(paper.ignoresSafeArea(edges: .bottom))"), "A6")
         // B3: en la página derecha, el título grande a la altura del de la lista.
         XCTAssertTrue(components.contains("guard inFoldDetail, listPlace == .beside else { return 0 }"), "B3")
+        // B4: lo de arriba, cortado por el pliego, dice que sigue.
+        XCTAssertTrue(source("Layout.swift").contains(".scrollIndicatorsFlash(onAppear: pair.isStacked)"), "B4")
         // A2: la hoja que mide su contenido no suma la raya de inicio.
         XCTAssertTrue(components.contains("{ $0.safeAreaInsets.top } action: { chrome = $0 }"), "A2")
         // A9: el punto y el dibujo de una fila ocupan el mismo lugar.

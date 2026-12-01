@@ -1463,6 +1463,9 @@ struct FoldSplit<Root: View, Placeholder: View>: View {
                     .environment(\.bridgeBelow, bridge ? window.fold?.width : nil)
                     .environment(\.windowLayout, detailWindow)
                     .environment(\.foldDepth, path.count)
+                    // De pie, lo de arriba termina en el pliego aunque siga: al abrirse, su barra de
+                    // desplazamiento se asoma un momento y dice que hay más (ronda 12, B4 y B8).
+                    .scrollIndicatorsFlash(onAppear: pair.isStacked)
             }
         }
         // De pie, las dos mitades no se mueven con el teclado: el teclado tapa la lista de abajo. Sin esto,
