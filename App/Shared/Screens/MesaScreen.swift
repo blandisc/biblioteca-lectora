@@ -180,7 +180,7 @@ struct MesaScreen: View {
     private func titleBlock(_ book: ShelfBook, top: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             WholeWordsText(book.title)
-                .font(.bookTitle)
+                .font(window.isShort ? .bookTitleShort : .bookTitle)
                 // En la forma corta y con la letra más grande, a lo más `titleLinesShort` renglones, como en la ficha.
                 .lineLimit(compact || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
             Text(book.author)

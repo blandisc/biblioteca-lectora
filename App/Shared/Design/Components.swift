@@ -2253,7 +2253,7 @@ struct SheetActions: ViewModifier {
                             // La cápsula llena del color de la acción, como el «listo» de iOS 26: con la
                             // misma cápsula clara que «Dejar como está» solo la letra los distinguía (ronda 8, A20).
                             Button(confirm.title, action: confirm.action)
-                                .fontWeight(.semibold)
+                                .strongWeight(true)
                                 .buttonStyle(.glassProminent)
                                 .tint(Theme.action)
                                 .disabled(confirm.disabled)

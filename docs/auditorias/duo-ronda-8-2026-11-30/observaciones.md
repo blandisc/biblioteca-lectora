@@ -145,3 +145,5 @@ C12 Baja · RondaCincoDuoTests · `testBackHidingGoesBeforeTheRecipe` solo mira 
 
 - A18, A19, A30: los formularios llevan sus tarjetas en el margen de toda la app (`gutter`): el título de la hoja, sus botones y sus tarjetas tienen una sola orilla, y entrar de Ajustes a una conexión ya no brinca.
 - A20: «Guardar cambios» y «Usar esta portada» van en la cápsula llena del color de la acción; «Dejar como está», en la clara.
+- A13 (y B24): en una ventana baja, el título del libro protagonista va en `.bookTitleShort` (ficha y Mesa).
+- A9, A10: en su página, «Sesión terminada» lleva sus botones al pie (`BottomBar`), sin hueco debajo.

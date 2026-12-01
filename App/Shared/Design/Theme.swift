@@ -909,6 +909,9 @@ extension Font {
     /// Título de un libro protagonista (Mesa, ficha). Los de abajo siguen el
     /// tamaño de texto de iOS (28, 17 y 16 pt con el tamaño de siempre).
     static let bookTitle = Font.system(.title, design: .serif, weight: .medium)
+    /// El mismo en una ventana baja (el Duo cerrado acostado): con el de siempre, un título largo junto a la
+    /// portada cabía en tres palabras y se cortaba (ronda 8, A13).
+    static let bookTitleShort = Font.system(.title2, design: .serif, weight: .medium)
     /// Título en filas y citas.
     static let rowTitle = Font.system(.body, design: .serif)
     /// Citas y «Donde lo dejaste».

@@ -112,6 +112,9 @@ struct SessionSummarySheet: View {
     @State private var writing: NoteRef?
     /// Lo que mide el resumen: la hoja abre a esa altura (`fitsSheet`; en la Mac, hasta `Mac.sheetMax`).
     @State private var contentHeight: CGFloat = Theme.Size.collapsed
+    /// En su página (el Duo cerrado acostado, abierto): los botones van al pie, no a media página con el
+    /// hueco debajo (ronda 8, A10).
+    @Environment(\.closePanel) private var closePanel
 
     private var book: ShelfBook? { model.shelfBook(id: session.bookID.uuidString) }
 
@@ -127,6 +130,9 @@ struct SessionSummarySheet: View {
                 #endif
                 // La hoja mide lo que el resumen: a media pantalla fija quedaba un hueco bajo sus botones.
                 .measuresSheet($contentHeight)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if closePanel != nil { BottomBar { buttons } }
         }
         .fitsSheet(content: contentHeight)
         .pushedScreen()
@@ -169,17 +175,21 @@ struct SessionSummarySheet: View {
                 .init(value: ReadingFormat.duration(session.seconds(in: .immersed)), label: "inmersa"),
                 .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
             ])
-            // Del mismo ancho y en un renglón, o uno bajo otro. «Cerrar resumen» y no «Cerrar el resumen»: no
-            // cabía en medio ancho y con la letra de siempre iban uno bajo otro (auditoría 4). Cerrar no hace
-            // nada: va en el botón claro, y escribir en el oscuro (ronda 6, A8).
-            ButtonPair {
-                PrimaryButton(title: "Escribir sobre ella", fillsWidth: true) {
-                    do { writing = try SessionNote.open(session, bookTitle: book?.title ?? MetadataCleaner.untitled) } catch {
-                        notice = error.localizedDescription
-                    }
+            if closePanel == nil { buttons }
+        }
+    }
+
+    private var buttons: some View {
+        // Del mismo ancho y en un renglón, o uno bajo otro. «Cerrar resumen» y no «Cerrar el resumen»: no
+        // cabía en medio ancho y con la letra de siempre iban uno bajo otro (auditoría 4). Cerrar no hace
+        // nada: va en el botón claro, y escribir en el oscuro (ronda 6, A8).
+        ButtonPair {
+            PrimaryButton(title: "Escribir sobre ella", fillsWidth: true) {
+                do { writing = try SessionNote.open(session, bookTitle: book?.title ?? MetadataCleaner.untitled) } catch {
+                    notice = error.localizedDescription
                 }
-                SecondaryButton(title: "Cerrar resumen") { dismiss() }
             }
+            SecondaryButton(title: "Cerrar resumen") { dismiss() }
         }
     }
 

@@ -56,7 +56,7 @@ struct BookDetailScreen: View {
             }
             // Título y autor enteros también en una ventana baja (ronda 3, A51).
             WholeWordsText(live.title)
-                .font(.bookTitle)
+                .font(window.isShort ? .bookTitleShort : .bookTitle)
                 .lineLimit(window.isShort || typeSize.isAccessibilitySize ? Theme.Size.titleLinesShort : nil)
             WholeWordsText(live.author)
                 .font(.body)

@@ -681,6 +681,11 @@ final class RondaCincoDuoTests: XCTestCase {
                       "A18, A19: un formulario en el margen de toda la app")
         XCTAssertTrue(flat(parts).contains(flat(".buttonStyle(.glassProminent)\n.tint(Theme.action)")),
                       "A20: lo que confirma, en la cápsula llena")
+        for name in ["BookDetailScreen.swift", "MesaScreen.swift"] {
+            XCTAssertTrue(source(name).contains(".font(window.isShort ? .bookTitleShort : .bookTitle)"), "\(name): A13")
+        }
+        XCTAssertTrue(flat(source("SessionSheet.swift")).contains(flat("if closePanel != nil { BottomBar { buttons } }")),
+                      "A10: en su página, los botones del resumen al pie")
     }
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
