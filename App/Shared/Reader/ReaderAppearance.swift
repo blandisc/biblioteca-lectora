@@ -344,6 +344,7 @@ struct ReaderAppearanceSheet: View {
             // Sin su barra, el panel empieza en la orilla de arriba (el libro no deja márgenes): la ✕ quedaba
             // bajo la hora y se cortaba con el Duo abierto de pie (1 dic 2026). Baja lo que ocupa la hora.
             ScrollView { content }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { panelSize = $0 }
                 .contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)
                 // Abajo ya está el margen de la raya de inicio: con 24 pt más sobraban ~80 pt vacíos (1 dic 2026).
                 .contentMargins(.bottom, Theme.Space.s, for: .scrollContent)
@@ -458,7 +459,7 @@ struct ReaderAppearanceSheet: View {
     }
 
     private var fontLayout: AnyLayout {
-        wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        wide || twoColumns ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
     }
 
     private var fontGrid: some View {
@@ -492,13 +493,32 @@ struct ReaderAppearanceSheet: View {
 
     /// Una sola columna siempre; en un panel ancho (la mitad de abajo del Duo abierto de pie) se
     /// extiende: las cuatro letras en un renglón. Dos columnas partían la hoja en dos (Fernando, 1 dic 2026).
-    private var wide: Bool { inPanel != nil && panelWidth >= Theme.Size.appearanceWide }
+    private var wide: Bool { inPanel != nil && !twoColumns && panelWidth >= Theme.Size.appearanceWide }
     @State private var panelWidth: CGFloat = 0
+    /// El alto y ancho del panel en su página o su mitad.
+    @State private var panelSize: CGSize = .zero
+    /// En un panel más ancho que alto (la mitad de abajo del Duo abierto de pie) va en dos columnas: en una
+    /// sola medía ~650 pt en ~430 y había que desplazarse (Fernando, 1 dic 2026). La ✕ sigue arriba a la
+    /// derecha: Letra va a la derecha.
+    private var twoColumns: Bool {
+        inPanel != nil && !typeSize.isAccessibilitySize && panelSize.width > panelSize.height
+            && panelSize.width >= Theme.Size.appearanceWide
+    }
 
     private var content: some View {
         // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
-        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            letterSection; pageSection; backgroundSection; togglesSection
+        Group {
+            if twoColumns {
+                // Repartido para que las dos columnas midan casi lo mismo (Fondo a la derecha se salía).
+                HStack(alignment: .top, spacing: Theme.Space.xl) {
+                    VStack(alignment: .leading, spacing: Theme.Space.l) { pageSection; backgroundSection }
+                    VStack(alignment: .leading, spacing: Theme.Space.l) { letterSection; togglesSection }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    letterSection; pageSection; backgroundSection; togglesSection
+                }
+            }
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.Space.xl)
@@ -534,6 +554,9 @@ struct ReaderAppearanceSheet: View {
             // primero se abre su lugar y luego entran los mosaicos en cascada.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionHeader("Página")
+                    // En dos columnas, a la altura de «Letra», cuyo renglón mide lo que su ✕.
+                    .frame(minHeight: twoColumns ? Theme.Size.tapTarget : nil)
+                    .padding(.bottom, twoColumns ? Theme.Space.s : 0)
                 if spreadOnly {
                     Text("Abierto, el libro va en dos páginas, como un libro. Continuo vuelve al doblarlo o girarlo.")
                         .font(.footnote)

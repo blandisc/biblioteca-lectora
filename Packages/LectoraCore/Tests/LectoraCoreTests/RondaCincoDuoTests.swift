@@ -466,7 +466,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let indexStack = library.range(of: "// Bajo el conteo, todo deja libre la columna del índice A–Z")!.lowerBound
         XCTAssertLessThan(count, indexStack, "El orden va a la orilla de las acciones, fuera del margen del índice (A14)")
         let appearance = source("ReaderAppearance.swift")
-        XCTAssertTrue(appearance.contains("wide ? AnyLayout(VStackLayout"),
+        XCTAssertTrue(appearance.contains("wide || twoColumns ? AnyLayout(VStackLayout"),
                       "Ancha, la muestra va sobre el nombre y los nombres van enteros (A39, A-1)")
         let detail = source("BookDetailScreen.swift")
         XCTAssertTrue(detail.contains("window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize)"),

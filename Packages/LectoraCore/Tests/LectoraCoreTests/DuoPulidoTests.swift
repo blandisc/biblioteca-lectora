@@ -33,12 +33,15 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(reader.contains("flow != .scrolled"), "L-2: en continuo, sin pie fijo")
     }
 
-    /// A-1: «Aa» es una sola columna; ancha, se extiende (las letras en un renglón, la muestra sobre el
+    /// A-1: «Aa» es una sola columna (salvo en un panel más ancho que alto); ancha, se extiende (las letras en un renglón, la muestra sobre el
     /// nombre) en vez de partirse en dos. La ✕ va en el renglón de «Letra», sin barra vacía arriba.
     func testAppearanceOpensWhole() {
         let appearance = source("ReaderAppearance.swift")
         XCTAssertTrue(appearance.contains("panelWidth >= Theme.Size.appearanceWide"))
-        XCTAssertFalse(appearance.contains("HStack(alignment: .top, spacing: Theme.Space.xl)"), "Dos columnas otra vez")
+        // Dos columnas solo en un panel más ancho que alto (la mitad de abajo del Duo abierto de pie), donde
+        // en una no cabía sin desplazarse (1 dic 2026).
+        XCTAssertEqual(appearance.components(separatedBy: "HStack(alignment: .top, spacing: Theme.Space.xl)").count, 2,
+                       "Dos columnas fuera del panel ancho y bajo")
         XCTAssertFalse(appearance.contains("NavigationStack"), "Una barra vacía sobre «Letra»")
     }
 
@@ -228,5 +231,13 @@ final class DuoPulidoTests: XCTestCase {
     func testCloseButtonsKeepTheirAir() {
         XCTAssertTrue(source("ReaderAppearance.swift").contains(".frame(minHeight: Theme.Size.tapTarget)"))
         XCTAssertTrue(source("Theme.swift").contains("static let chromeEdge: CGFloat = 16"))
+    }
+
+    /// «Aa» en la mitad de abajo del Duo abierto de pie cabe sin desplazarse: en un panel más ancho que alto
+    /// va en dos columnas (Fernando, 1 dic 2026).
+    func testAppearanceFitsAWidePanel() {
+        let panel = source("ReaderAppearance.swift")
+        XCTAssertTrue(panel.contains("panelSize.width > panelSize.height"))
+        XCTAssertTrue(panel.contains("if twoColumns {"))
     }
 }
