@@ -318,9 +318,13 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(mesa.contains("if compact {\n                HStack(alignment: .top, spacing: Theme.Space.l) {"))
     }
 
-    /// «Aa» en una página o en la mitad de abajo deja aire bajo su última fila (ronda 5, B28).
+    /// «Aa» en una página o en la mitad de abajo deja aire bajo su última fila (ronda 5, B28), poco: el margen
+    /// de la raya de inicio ya está, y con 24 pt más sobraban ~80 pt vacíos (1 dic 2026). Y en una página arriba,
+    /// su ✕ baja bajo la hora.
     func testAppearancePanelEndsWithAir() {
-        XCTAssertTrue(source("ReaderAppearance.swift").contains("ScrollView { content }\n                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)"))
+        let sheet = source("ReaderAppearance.swift")
+        XCTAssertTrue(sheet.contains(".contentMargins(.bottom, Theme.Space.s, for: .scrollContent)"))
+        XCTAssertTrue(sheet.contains(".contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)"))
     }
 
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
