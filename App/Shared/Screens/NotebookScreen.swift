@@ -120,7 +120,7 @@ struct NotebookScreen: View {
         } else {
             LazyVStack(spacing: 0) {
                 ForEach(notes) { note in
-                    NavigationLink(value: NoteRef(fileName: note.fileName)) { NoteRow(note: note, isInLibrary: { model.shelfBook(titled: $0) != nil }) }
+                    FoldLink(value: NoteRef(fileName: note.fileName)) { NoteRow(note: note, isInLibrary: { model.shelfBook(titled: $0) != nil }) }
                         .buttonStyle(.plain)
                         // Deslizar a la izquierda: borrarla (se pregunta antes, como en la nota).
                         .swipeActions(allowsFullSwipe: false) {
@@ -196,7 +196,7 @@ struct NotebookScreen: View {
         } else {
             LazyVStack(spacing: 0) {
                 ForEach(groups) { group in
-                    NavigationLink(value: group.book) {
+                    FoldLink(value: group.book) {
                         BookRow(book: group.book, detail: group.book.author) {
                             Text("\(group.count)").monospacedDigit()
                         }

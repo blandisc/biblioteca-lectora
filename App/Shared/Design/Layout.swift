@@ -1337,6 +1337,43 @@ private struct AlertCardButtonStyle: PrimitiveButtonStyle {
 ///   (`listing:`), como en la pieza de antes.
 /// Las barras son las de iOS: la de la lista vacía (así su título va a la altura del de la derecha) y en
 /// la derecha el «atrás» de `FoldBack` desde la segunda pantalla.
+/// Abre algo a la derecha desde la lista de un pliego, sin pasar por la pila de la lista (`FoldLink`).
+struct FoldPicker {
+    let set: (NavigationPath) -> Void
+    func pick<V: Hashable>(_ value: V) {
+        var path = NavigationPath()
+        path.append(value)
+        set(path)
+    }
+}
+
+extension EnvironmentValues {
+    /// En la lista de un pliego (`NativeSplit` en dos columnas): lo que abre a la derecha.
+    @Entry var foldPicker: FoldPicker? = nil
+}
+
+/// Un `NavigationLink(value:)` que en la lista de un pliego abre directo a la derecha. Con el de iOS, la
+/// lista empezaba a empujar lo tocado (pantalla gris y «‹») antes de pasarlo a la derecha.
+struct FoldLink<Value: Hashable, Label: View>: View {
+    let value: Value
+    @ViewBuilder let label: () -> Label
+    @Environment(\.foldPicker) private var picker
+
+    init(value: Value, @ViewBuilder label: @escaping () -> Label) {
+        self.value = value
+        self.label = label
+    }
+
+    var body: some View {
+        if let picker {
+            Button { picker.pick(value) } label: { label() }
+                .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: value, label: label)
+        }
+    }
+}
+
 struct NativeSplit<Root: View, Placeholder: View>: View {
     @Binding var path: NavigationPath
     /// Lo que abre la derecha al llegar a dos columnas, para que no se quede vacía (D2-B).
@@ -1440,6 +1477,10 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
                     .environment(\.inFoldList, true)
                     .toolbar(removing: .sidebarToggle)
             }
+            // Lo que se toca en la lista va directo a la derecha (`FoldLink`), sin entrar en su pila: entraba
+            // un instante con su «‹» y volvía, y en el Duo se veía una pantalla gris del lado de la lista al
+            // cambiar de libro (1 dic 2026).
+            .environment(\.foldPicker, FoldPicker { picked in listPath.wrappedValue = picked })
             // Sin el botón de esconder la lista: abierto, las dos páginas siempre a la vista.
             .toolbar(removing: .sidebarToggle)
             // Fijo en su página: con un ancho «ideal» iOS la dejaba en 320 pt, lejos del pliegue.

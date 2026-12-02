@@ -201,7 +201,7 @@ struct LibraryScreen: View {
     @ViewBuilder
     private var links: some View {
         if !model.library.reviews.isEmpty || !model.library.filled.isEmpty {
-            NavigationLink(value: ReviewInboxRef()) {
+            FoldLink(value: ReviewInboxRef()) {
                 // El número es lo que espera una decisión tuya; lo que se completó solo se
                 // cuenta solo cuando no queda nada dudoso.
                 LinkRow(title: "Por revisar", value: "\(model.library.reviews.isEmpty ? model.library.filled.count : model.library.reviews.count)",
@@ -210,7 +210,7 @@ struct LibraryScreen: View {
             .buttonStyle(.plain)
         }
         ForEach(model.library.shelves) { shelf in
-            NavigationLink(value: ShelfRef(id: shelf.id)) {
+            FoldLink(value: ShelfRef(id: shelf.id)) {
                 LinkRow(title: shelf.name, value: "\(model.library.books.filter(shelf.contains).count)", symbol: SavedShelf.symbol)
             }
             .buttonStyle(.plain)
@@ -256,9 +256,9 @@ struct LibraryScreen: View {
             ForEach(items) { book in
                 Group {
                     if book.seriesCount != nil, let ref = SeriesRef(book) {
-                        NavigationLink(value: ref) { CoverCell(book: book) }
+                        FoldLink(value: ref) { CoverCell(book: book) }
                     } else {
-                        NavigationLink(value: book) { CoverCell(book: book) }
+                        FoldLink(value: book) { CoverCell(book: book) }
                     }
                 }
                 .buttonStyle(PressableStyle())
@@ -269,7 +269,7 @@ struct LibraryScreen: View {
     private func list(_ books: [ShelfBook]) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(books) { book in
-                NavigationLink(value: book) {
+                FoldLink(value: book) {
                     BookRow(book: book) {
                         if book.inCloudOnly {
                             Image(systemName: "icloud").accessibilityLabel("En iCloud")
