@@ -438,8 +438,13 @@ extension SettingsScreen {
     private static let cabinet = "gabinete"
     private static let connections = "conexiones"
 
+    /// «0.1.0 · 310»: la versión y el número de compilación (los commits de `main`, lo pone `scripts/instalar-iphone.sh`),
+    /// para saber qué compilación tienes instalada (Fernando, 1 dic 2026).
     static var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? ""
+        guard let build = info?["CFBundleVersion"] as? String, !build.isEmpty else { return short }
+        return "\(short) · \(build)"
     }
 
     private func run(_ action: @escaping () async throws -> Void) {
