@@ -41,6 +41,9 @@ targets:
       path: App/Generated/Info-${platform}.plist
       properties:
         CFBundleDisplayName: Gabinete
+        # El número de cada compilación lo pone scripts/instalar-iphone.sh; sin esto XcodeGen deja «1.0 (1)» fijo.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: es
         CFBundleLocalizations:
           - es
