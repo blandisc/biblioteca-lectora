@@ -321,6 +321,11 @@ enum Theme {
         /// palabras corría ocho renglones y sacaba «Empezar a leer» de la vista (ronda 5, A3). También con
         /// la letra más grande en cualquier ventana, donde un título largo empujaba el botón igual (ronda 6).
         static let titleLinesShort = 3
+        /// La sinopsis en la ficha, cerrada: estos renglones y «Ver más». Entera, una de tres párrafos
+        /// llenaba la página del Duo y escondía los datos (1 dic 2026).
+        static let synopsisLines = 4
+        /// Desde cuántas letras la sinopsis se cierra: una corta se lee entera, sin botón.
+        static let synopsisFoldChars = 200
         /// Lo que el editor de texto del sistema deja antes de la primera letra (su `lineFragmentPadding`):
         /// se le devuelve para que lo escrito empiece en el margen, con la fecha de arriba (ronda 6, A28).
         static let editorInset: CGFloat = 5
