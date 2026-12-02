@@ -345,7 +345,8 @@ struct ReaderAppearanceSheet: View {
             // bajo la hora y se cortaba con el Duo abierto de pie (1 dic 2026). Baja lo que ocupa la hora.
             ScrollView { content }
                 .contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)
-                .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
+                // Abajo ya está el margen de la raya de inicio: con 24 pt más sobraban ~80 pt vacíos (1 dic 2026).
+                .contentMargins(.bottom, Theme.Space.s, for: .scrollContent)
                 .background(palette.background.ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {
             // Con la letra más grande no cabe en una hoja a su medida: va a todo lo alto y se desplaza.
