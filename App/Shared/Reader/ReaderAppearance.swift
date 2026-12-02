@@ -514,7 +514,9 @@ struct ReaderAppearanceSheet: View {
                 SectionHeader(title: "Letra") {
                     CloseButton(label: "Volver al libro", style: .glass) { dismiss() }
                 }
-                // La ✕ cuelga sobre el renglón del rótulo: su aire, para no rozar el primer mosaico.
+                // El renglón mide lo que la ✕: colgaba 18 pt bajo el rótulo y casi tocaba los mosaicos con
+                // el Duo abierto (1 dic 2026). Así su aire de abajo es el de siempre.
+                .frame(minHeight: Theme.Size.tapTarget)
                 .padding(.bottom, Theme.Space.s)
                 // La muestra junto al nombre, siempre: arriba dejaba medio mosaico vacío a la derecha
                 // (Fernando, 1 dic 2026). El nombre usa dos renglones si no cabe; con la letra más grande,
