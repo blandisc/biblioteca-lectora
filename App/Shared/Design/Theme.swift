@@ -607,8 +607,9 @@ enum Theme {
         static let chromeLift: CGFloat = 8
         /// Donde no hay isla ni hora arriba (el iPhone Duo cerrado lleva la hora al costado),
         /// los botones de arriba no suben: quedan a esto de la orilla de la pantalla, sin
-        /// salirse (`ReaderView.chromeTop`).
-        static let chromeEdge: CGFloat = 4
+        /// salirse (`ReaderView.chromeTop`). El mismo aire que a los lados: con 4 pt casi tocaban la orilla
+        /// con el Duo abierto, donde el lector esconde la hora (1 dic 2026).
+        static let chromeEdge: CGFloat = 16
         /// Pasar la hoja: la fuerza del resorte (`TurnMotion`) que la lleva hasta el
         /// final o de regreso; con 15, una vuelta desde quieta tarda unos 0,55 s y,
         /// al soltar, sigue con la velocidad del dedo (nunca más de `turnSpeedLimit`
@@ -733,8 +734,9 @@ enum Theme {
         static let turnHaptic: CGFloat = 0.45
         /// Aire arriba del texto en páginas, bajo la orilla segura: el primer renglón queda
         /// debajo de los botones de arriba (cerrar y marcador, que bajan `tapTarget` −
-        /// `chromeLift` de la orilla), nunca tapado por ellos (UX-1a; antes 16).
-        static let pageMarginTop: CGFloat = 48
+        /// `chromeLift` de la orilla), nunca tapado por ellos (UX-1a; antes 16). Sin isla (el Duo abierto)
+        /// bajan `tapTarget` + `chromeEdge`: con 48 el primer renglón quedaba a su altura; 64, el paso de la escala (1 dic 2026).
+        static let pageMarginTop: CGFloat = 64
         /// Abajo más aire: el pie y el contador van ahí, sobre la orilla del iPhone.
         static let pageMarginBottom: CGFloat = 64
         /// En continuo, el papel es sólido hasta la orilla del folio y después se

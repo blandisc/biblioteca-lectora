@@ -221,4 +221,12 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(components.contains("Text(Found.marked(text, match) + Self.closingQuote)"))
         XCTAssertTrue(components.contains("quote.foregroundColor = Theme.highlight"))
     }
+
+    /// Una ✕ junto a un rótulo nunca roza lo de abajo: el renglón mide lo que el botón (el de «Letra» colgaba
+    /// 18 pt y casi tocaba los mosaicos con el Duo abierto, 1 dic 2026). Los botones de arriba del lector
+    /// dejan arriba el mismo aire que a los lados.
+    func testCloseButtonsKeepTheirAir() {
+        XCTAssertTrue(source("ReaderAppearance.swift").contains(".frame(minHeight: Theme.Size.tapTarget)"))
+        XCTAssertTrue(source("Theme.swift").contains("static let chromeEdge: CGFloat = 16"))
+    }
 }
