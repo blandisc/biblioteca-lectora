@@ -32,3 +32,5 @@
 - Sin advertencias de Xcode (26 nov 2026): GitHub compila el iPhone, el Mac y LectoraCore
   tratando cada advertencia como error; si aparece una, se arregla, no se apaga.
 - Antes de subir: `swift test` en `Packages/LectoraCore` (en CI) y `scripts/lint-design.sh`.
+
+- Instalar en el iPhone: `scripts/instalar-iphone.sh <udid>`. Cada instalación lleva su número de compilación (los commits de `main`), que sale en Ajustes, en el colofón: «Versión 0.1.0 · 311» (1 dic 2026).
