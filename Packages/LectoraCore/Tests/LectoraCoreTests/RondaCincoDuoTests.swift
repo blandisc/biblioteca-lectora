@@ -485,7 +485,7 @@ final class RondaCincoDuoTests: XCTestCase {
                       "El panel en su página no hereda la franja (C6)")
         XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, nil)\n            .environment(\\.panelHost, nil)"),
                       "El panel subido a la raíz tampoco (C6)")
-        XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, false)"))
+        XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, height >= frame.height)"))
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("(panel != nil && panelBelowClock)"),
                       "El panel de la mitad de abajo no resta la hora (C7)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("bridgeBelow != nil || (window.fold == nil"),
@@ -502,7 +502,8 @@ final class RondaCincoDuoTests: XCTestCase {
     /// se mueve al mostrar sus controles (ronda 7, B1, B3, B6, B7, B9).
     func testRoundSevenNothingOnTheFold() {
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("shade.frame(height: halves.top.height + window.spineHalf)"), "B1")
+        // Empieza después del lomo, salvo que su contenido no quepa en la mitad: entonces sube (1 dic 2026).
+        XCTAssertTrue(layout.contains("let half = halves.bottom.height - window.spineHalf"), "B1")
         let spread = layout.components(separatedBy: "struct Spread<").dropFirst().first?
             .components(separatedBy: "\nextension Spread").first ?? ""
         XCTAssertTrue(spread.contains("if halves ?? window.tabletop, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),

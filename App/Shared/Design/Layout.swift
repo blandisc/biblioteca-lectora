@@ -805,6 +805,13 @@ struct PanelCloseBar: View {
     }
 }
 
+/// Lo que mide de alto el contenido de un panel, para que en la mitad de abajo del Duo abierto de pie suba
+/// lo necesario en vez de desplazarse (`PanelPage`).
+struct PanelIdealHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// La página del panel y, si lo que lo abrió ocupa las dos, la otra atenuada (tocarla cierra).
 private struct PanelPage<Panel: View>: View {
     let frame: CGRect
@@ -818,6 +825,8 @@ private struct PanelPage<Panel: View>: View {
     let close: () -> Void
     @ViewBuilder let content: () -> Panel
     @Environment(\.windowLayout) private var window
+    /// Lo que dice medir el contenido (`PanelIdealHeight`); 0 si no lo dice.
+    @State private var idealHeight: CGFloat = 0
 
     var body: some View {
         if whole {
@@ -833,10 +842,16 @@ private struct PanelPage<Panel: View>: View {
                     shade
                 }
             } else {
+                // Lo que mide su contenido (`PanelIdealHeight`), si lo dice: sube sobre el pliegue en vez de
+                // desplazarse, hasta lo alto de la ventana. «Aa» medía ~650 pt en una mitad de ~430 y había
+                // que desplazarse (Fernando, 1 dic 2026: «hazlo más arriba»).
+                let half = halves.bottom.height - window.spineHalf
+                let height = min(max(half, idealHeight), frame.height)
                 VStack(spacing: 0) {
-                    shade.frame(height: halves.top.height + window.spineHalf)
-                    sheet.environment(\.panelBelowClock, false)
+                    shade
+                    sheet.environment(\.panelBelowClock, height >= frame.height).frame(height: height)
                 }
+                .onPreferenceChange(PanelIdealHeight.self) { idealHeight = $0 }
             }
         } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage)
                     ?? window.sideBySide(of: frame, minPage: Theme.Window.minPage) {

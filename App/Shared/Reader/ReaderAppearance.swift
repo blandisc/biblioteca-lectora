@@ -343,7 +343,14 @@ struct ReaderAppearanceSheet: View {
             // 40 pt de aire muerto arriba (1 dic 2026).
             // Sin su barra, el panel empieza en la orilla de arriba (el libro no deja márgenes): la ✕ quedaba
             // bajo la hora y se cortaba con el Duo abierto de pie (1 dic 2026). Baja lo que ocupa la hora.
-            ScrollView { content }
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+                // Si todo se ve, no se desplaza: acostado rebotaba un poco aunque cabía (1 dic 2026).
+                .scrollBounceBehavior(.basedOnSize)
+                // Su alto, para que de pie el panel suba lo necesario (`PanelIdealHeight`); con el aire de abajo
+                // y la raya de inicio.
+                .preference(key: PanelIdealHeight.self, value: contentHeight + Theme.Space.xxl)
                 .contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)
                 // Abajo ya está el margen de la raya de inicio: con 24 pt más sobraban ~80 pt vacíos (1 dic 2026).
                 .contentMargins(.bottom, Theme.Space.s, for: .scrollContent)
@@ -494,6 +501,7 @@ struct ReaderAppearanceSheet: View {
     /// extiende: las cuatro letras en un renglón. Dos columnas partían la hoja en dos (Fernando, 1 dic 2026).
     private var wide: Bool { inPanel != nil && panelWidth >= Theme.Size.appearanceWide }
     @State private var panelWidth: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
 
     private var content: some View {
         // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
