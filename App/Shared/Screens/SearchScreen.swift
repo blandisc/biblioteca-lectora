@@ -170,7 +170,7 @@ struct SearchScreen: View {
                 SectionHeader("Abiertos hace poco")
                     .padding(.bottom, Theme.Space.xs)
                 ForEach(recentlyOpened) { book in
-                    NavigationLink(value: book) {
+                    FoldLink(value: book) {
                         BookRow(book: book, detail: "\(book.author.isolated) · \(book.progress.percentText) leído")
                     }
                     .buttonStyle(.plain)
@@ -192,7 +192,7 @@ struct SearchScreen: View {
             if !found.books.isEmpty {
                 section("Libros") {
                     ForEach(found.books) { book in
-                        NavigationLink(value: book) { BookRow(book: book) }
+                        FoldLink(value: book) { BookRow(book: book) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -221,7 +221,7 @@ struct SearchScreen: View {
             if !found.notes.isEmpty {
                 section("Tus notas") {
                     ForEach(found.notes) { note in
-                        NavigationLink(value: NoteRef(fileName: note.fileName)) { NoteRow(note: note, match: term, isInLibrary: { model.shelfBook(titled: $0) != nil }) }
+                        FoldLink(value: NoteRef(fileName: note.fileName)) { NoteRow(note: note, match: term, isInLibrary: { model.shelfBook(titled: $0) != nil }) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -234,7 +234,7 @@ struct SearchScreen: View {
     @ViewBuilder
     private func shelfLink(_ found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])) -> some View {
         if let shelf = SavedShelf.saved(term, in: model.library.shelves) {
-            NavigationLink(value: ShelfRef(id: shelf.id)) {
+            FoldLink(value: ShelfRef(id: shelf.id)) {
                 LinkRow(title: "Guardados en tu estante «\(shelf.name.isolated)»")
             }
             .buttonStyle(.plain)

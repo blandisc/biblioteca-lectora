@@ -205,4 +205,20 @@ final class DuoPulidoTests: XCTestCase {
                        notebook.components(separatedBy: "SwipeRowAction(").count,
                        "Lo que sale al deslizar es la pieza SwipeRowAction (con su color), nunca un Button suelto")
     }
+
+    /// Con el Duo abierto, tocar algo en la lista de un pliego lo abre a la derecha sin que la lista se mueva:
+    /// con `NavigationLink` la lista empujaba lo tocado un instante y se veía gris (1 dic 2026). Las pantallas
+    /// que son lista de un pliego usan `FoldLink`.
+    func testFoldListsNeverPushThemselves() {
+        for screen in ["LibraryScreen.swift", "SearchScreen.swift", "NotebookScreen.swift"] {
+            XCTAssertFalse(source(screen).contains("NavigationLink(value:"), screen)
+        }
+    }
+
+    /// Las dos comillas de «Donde lo dejaste» son del mismo color.
+    func testHangingQuoteClosesInTheSameColor() {
+        let components = source("Components.swift")
+        XCTAssertTrue(components.contains("Text(Found.marked(text, match) + Self.closingQuote)"))
+        XCTAssertTrue(components.contains("quote.foregroundColor = Theme.highlight"))
+    }
 }

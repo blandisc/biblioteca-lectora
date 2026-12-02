@@ -1718,12 +1718,19 @@ struct QuoteBlock: View {
         if hanging { hangingBody } else { ruledBody }
     }
 
+    /// La comilla de cierre, en el mismo verde que la de apertura: salía en tinta y no hacían par (1 dic 2026).
+    private static var closingQuote: AttributedString {
+        var quote = AttributedString("»")
+        quote.foregroundColor = Theme.highlight
+        return quote
+    }
+
     private var hangingBody: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if let label {
                 SectionHeader(label)
             }
-            Text(Found.marked("\(text)»", match))
+            Text(Found.marked(text, match) + Self.closingQuote)
                 .font(.quote)
                 .lineSpacing(Theme.Space.xs)
                 .foregroundStyle(Theme.ink)
