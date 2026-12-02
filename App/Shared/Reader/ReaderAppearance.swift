@@ -287,6 +287,8 @@ struct ReaderAppearanceSheet: View {
     /// de un alto al otro (como al arrastrarla); asignado directo, iOS lo cambia de golpe.
     /// Abierta como panel en una página (`SidePanel`), no como hoja.
     @Environment(\.closePanel) private var inPanel
+    /// En una página o la mitad de arriba la hora y el wifi caen sobre el renglón de «Letra» y su ✕.
+    @Environment(\.panelBelowClock) private var panelBelowClock
     /// Se abre como hoja o como panel: `SheetDismiss` cierra los dos (ronda 11, C5).
     private let dismiss = SheetDismiss()
     @Environment(\.openerHeight) private var openerHeight
@@ -320,6 +322,17 @@ struct ReaderAppearanceSheet: View {
             .presentationDragIndicator(.visible)
     }
 
+    /// Lo que ocupa la hora arriba de la ventana (su margen seguro de UIKit).
+    private static var clockInset: CGFloat {
+        #if os(iOS)
+        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).first(where: \.isKeyWindow)
+        return window?.safeAreaInsets.top ?? 0
+        #else
+        0
+        #endif
+    }
+
     @ViewBuilder
     private var sized: some View {
         if inPanel != nil {
@@ -328,7 +341,10 @@ struct ReaderAppearanceSheet: View {
             // final: la última fila tocaba la orilla y la raya de inicio pasaba encima (ronda 5, B28).
             // Sin barra propia: su ✕ va en el renglón de «Letra», como en la hoja; la barra vacía dejaba
             // 40 pt de aire muerto arriba (1 dic 2026).
+            // Sin su barra, el panel empieza en la orilla de arriba (el libro no deja márgenes): la ✕ quedaba
+            // bajo la hora y se cortaba con el Duo abierto de pie (1 dic 2026). Baja lo que ocupa la hora.
             ScrollView { content }
+                .contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)
                 .contentMargins(.bottom, Theme.Space.xl, for: .scrollContent)
                 .background(palette.background.ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {

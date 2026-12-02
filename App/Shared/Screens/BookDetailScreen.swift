@@ -393,12 +393,9 @@ private struct BookFacts: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(folds && !fullSummary ? Theme.Size.synopsisLines : nil)
                     if folds {
-                        Button(fullSummary ? "Ver menos" : "Ver más") {
+                        TextAction(title: fullSummary ? "Ver menos" : "Ver más") {
                             withAnimation(Theme.Motion.sheet) { fullSummary.toggle() }
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(minHeight: Theme.Size.control)
                     }
                 }
                 .onChange(of: book.id) { _, _ in fullSummary = false }
