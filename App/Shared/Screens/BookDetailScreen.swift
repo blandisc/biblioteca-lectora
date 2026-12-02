@@ -366,6 +366,8 @@ struct CoverPickerSheet: View {
 /// Sinopsis y datos del libro en filas, sin ruido.
 private struct BookFacts: View {
     let book: Book
+    /// La sinopsis entera (con «Ver más»); vuelve a cerrarse al cambiar de libro.
+    @State private var fullSummary = false
 
     private var rows: [(String, String)] {
         var rows: [(String, String)] = []
@@ -383,10 +385,23 @@ private struct BookFacts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             if let summary = book.summary.map(MetadataCleaner.readableSummary), !summary.isEmpty {
-                Text(summary)
-                    .font(.prose)
-                    .lineSpacing(Theme.Space.xs)
-                    .foregroundStyle(Theme.ink)
+                let folds = summary.count > Theme.Size.synopsisFoldChars
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text(summary)
+                        .font(.prose)
+                        .lineSpacing(Theme.Space.xs)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(folds && !fullSummary ? Theme.Size.synopsisLines : nil)
+                    if folds {
+                        Button(fullSummary ? "Ver menos" : "Ver más") {
+                            withAnimation(Theme.Motion.sheet) { fullSummary.toggle() }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: Theme.Size.control)
+                    }
+                }
+                .onChange(of: book.id) { _, _ in fullSummary = false }
             }
             VStack(spacing: 0) {
                 ForEach(rows, id: \.0) { label, value in

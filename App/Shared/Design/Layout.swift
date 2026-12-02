@@ -1377,8 +1377,14 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     private var listPath: Binding<NavigationPath> {
         Binding(get: { NavigationPath() }, set: { picked in
             guard !picked.isEmpty else { return }
-            if picked == path { path = NavigationPath() }
-            path = picked
+            // Cambiar de libro con otro ya abierto: la derecha cambia en su lugar, sin animar. iOS lo
+            // animaba como «atrás» y la ficha nueva entraba desde la izquierda (Duo abierto, 1 dic 2026).
+            var swap = Transaction()
+            swap.disablesAnimations = !path.isEmpty
+            withTransaction(swap) {
+                if picked == path { path = NavigationPath() }
+                path = picked
+            }
         })
     }
 
