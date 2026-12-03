@@ -22,9 +22,30 @@ enum CabinetLocation {
             .appendingPathComponent("Gabinete", isDirectory: true)
     }
 
-    /// La carpeta en uso: la elegida (si sigue disponible) o la local.
+    /// La carpeta en uso: la de iCloud de la app, la elegida (si sigue disponible) o la local.
     static func current() -> URL {
-        resolveBookmark() ?? local
+        if let path = UserDefaults.standard.string(forKey: cloudKey) { return URL(fileURLWithPath: path, isDirectory: true) }
+        return resolveBookmark() ?? local
+    }
+
+    // MARK: iCloud de la app (IC1)
+
+    static let cloudContainer = "iCloud.mx.iracheta.gabinete"
+    /// Ruta de la carpeta de iCloud de la app cuando el Gabinete vive ahí. No necesita marcador:
+    /// la carpeta es de la app y su ruta no cambia.
+    private static let cloudKey = "gabinete.icloud"
+    /// Volviste a la carpeta del dispositivo: ya no se pasa sola a iCloud.
+    static let cloudDeclinedKey = "gabinete.icloud.no"
+
+    /// La carpeta «Gabinete» de la app en iCloud Drive, o nil sin cuenta de iCloud. La primera
+    /// vez puede tardar: llámala fuera del hilo principal.
+    nonisolated static func appCloud() -> URL? {
+        FileManager.default.url(forUbiquityContainerIdentifier: cloudContainer)?
+            .appendingPathComponent("Documents", isDirectory: true)
+    }
+
+    static func isAppCloud(_ cabinet: URL) -> Bool {
+        cabinet.standardizedFileURL.path.contains("iCloud~mx~iracheta~gabinete")
     }
 
     static func library(in cabinet: URL) -> URL {
@@ -51,6 +72,7 @@ enum CabinetLocation {
     /// «iCloud Drive › Gabinete», «En este iPhone» (o iPad, o Mac), o el nombre de la carpeta.
     static func displayName(_ cabinet: URL) -> String {
         if isLocal(cabinet) { return DeviceKind.current.here }
+        if isAppCloud(cabinet) { return "iCloud Drive › Gabinete" }
         let path = cabinet.standardizedFileURL.path
         if let range = path.range(of: "com~apple~CloudDocs/") {
             return "iCloud Drive › " + path[range.upperBound...].replacingOccurrences(of: "/", with: " › ")
@@ -64,6 +86,12 @@ enum CabinetLocation {
     /// Recuerda la carpeta elegida. En el Mac el marcador lleva el permiso del
     /// sandbox; en el iPhone, el de la carpeta que elegiste en Archivos.
     static func remember(_ cabinet: URL) throws {
+        if isAppCloud(cabinet) {
+            UserDefaults.standard.set(cabinet.standardizedFileURL.path, forKey: cloudKey)
+            UserDefaults.standard.removeObject(forKey: bookmarkKey)
+            return
+        }
+        UserDefaults.standard.removeObject(forKey: cloudKey)
         #if os(macOS)
         let options: URL.BookmarkCreationOptions = [.withSecurityScope]
         #else
@@ -75,6 +103,7 @@ enum CabinetLocation {
 
     static func forget() {
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
+        UserDefaults.standard.removeObject(forKey: cloudKey)
     }
 
     private static var accessing: URL?

@@ -44,6 +44,12 @@ targets:
         # La carpeta «Gabinete» se ve en Archivos › En mi iPhone › Gabinete.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # IC1: la carpeta «Gabinete» de la app en iCloud Drive (se ve en Archivos y en el Finder).
+        NSUbiquitousContainers:
+          iCloud.mx.iracheta.gabinete:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: Gabinete
+            NSUbiquitousContainerSupportedFolderLevels: Any
         # «Abrir en Gabinete» desde Compartir, Archivos, Mail o AirDrop: epub y PDF.
         CFBundleDocumentTypes:
           - CFBundleTypeName: Libro

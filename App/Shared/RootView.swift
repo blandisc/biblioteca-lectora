@@ -40,6 +40,8 @@ struct RootView: View {
                    let first = LaunchOptions.book.flatMap({ title in model.shelf.first { $0.title.contains(title) } }) ?? model.currentBook {
                     model.open(first)
                 }
+                // IC1: tu Gabinete vive en iCloud Drive para llegar a tus otros aparatos.
+                if !LaunchOptions.frozen, !LaunchOptions.seed { await model.library.joinAppCloud() }
                 // Primer arranque, con el Gabinete vacío (no en las capturas automáticas).
                 // Con tu biblioteca todavía en iCloud no es un Gabinete vacío: no sale la bienvenida.
                 showsWelcome = (!welcomeSeen && !LaunchOptions.seed && model.library.books.isEmpty && !model.library.waitingForCloud)

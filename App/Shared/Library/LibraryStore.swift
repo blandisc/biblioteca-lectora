@@ -439,6 +439,7 @@ final class LibraryStore: ObservableObject {
         try ensureIdle()
         guard !waitingForCloud else { throw LocationError.downloadingLibrary }
         CabinetLocation.forget()
+        UserDefaults.standard.set(true, forKey: CabinetLocation.cloudDeclinedKey)
         open(cabinet: CabinetLocation.local)
     }
 
