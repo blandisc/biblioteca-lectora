@@ -1470,7 +1470,7 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     private var content: some View {
         #if os(iOS)
         if split {
-            columns
+            splitColumns
         } else {
             // En una columna (un iPhone, el Duo cerrado), la pila de siempre: la lista y lo abierto encima.
             // Con la pieza de Apple plegada, volver de un libro dejaba el aviso «Elige un libro» en lugar
@@ -1485,7 +1485,7 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     }
 
     #if os(iOS)
-    private var columns: some View {
+    private var splitColumns: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             // La lista en su pila, que nunca crece: lo que se toca en ella va a la pila de la derecha (`path`).
             // Sin ella iOS ponía lo tocado en la derecha por fuera de `path`, y lo que se abría desde ahí

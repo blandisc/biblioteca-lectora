@@ -198,6 +198,15 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Un libro que otra app abrió en Gabinete. AirDrop y Mail lo dejan en «Documents/Inbox»
+    /// (que se ve en Archivos): ya copiado a la biblioteca, esa copia sobra.
+    func importOpened(_ url: URL) async {
+        await importBooks([url])
+        if url.deletingLastPathComponent().lastPathComponent == "Inbox" {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     func importBooks(_ urls: [URL]) async {
         let results = await library.importFiles(urls)
         var duplicates: [String] = []

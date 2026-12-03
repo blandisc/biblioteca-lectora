@@ -44,6 +44,14 @@ targets:
         # La carpeta «Gabinete» se ve en Archivos › En mi iPhone › Gabinete.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # «Abrir en Gabinete» desde Compartir, Archivos, Mail o AirDrop: epub y PDF.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Libro
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.idpf.epub-container
+              - com.adobe.pdf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

@@ -91,6 +91,11 @@ struct RootView: View {
                           allowsMultipleSelection: true) { result in
                 model.finishImport(result)
             }
+            // «Abrir en Gabinete» (Compartir, Archivos, AirDrop): el libro entra a tu biblioteca.
+            .onOpenURL { url in
+                guard url.isFileURL else { return }
+                Task { await model.importOpened(url) }
+            }
             // Primer arranque: dónde vive tu Gabinete, tus libros y Readwise.
             .modifier(WelcomeCover(isPresented: $showsWelcome, model: model))
             .onChange(of: welcomeSeen) { _, seen in if seen { showsWelcome = false } }
