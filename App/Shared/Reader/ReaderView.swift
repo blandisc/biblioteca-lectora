@@ -18,6 +18,8 @@ struct ReaderView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsSession = false
+    /// La tarjeta de «Llegaste al final», con la calificación que vas poniendo.
+    @State private var showsEnd = false
     /// El panel de abajo subido (con el pie y la sesión) o solo la tira.
     /// Hoja de herramientas abierta (índice, buscar o subrayados).
     @State private var tools: ReaderToolsSheet.Part?
@@ -365,6 +367,39 @@ extension ReaderView {
         .sidePanel(isPresented: $showsAppearance, lowerHalf: true,
                    paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
             ReaderAppearanceSheet(spreadOnly: ReaderFlow.spreadOnly(in: window))
+        }
+        .overlay(alignment: .bottom) {
+            if showsEnd, let bookID {
+                ZStack(alignment: .bottom) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { showsEnd = false }
+                        .accessibilityHidden(true)
+                    EndOfBookCard(
+                        title: catalogTitle,
+                        rating: Binding(
+                            get: { library.book(id: bookID)?.rating },
+                            set: { rating in
+                                guard var book = library.book(id: bookID) else { return }
+                                book.rating = rating
+                                _ = try? library.update(book)
+                            }),
+                        closeBook: { showsEnd = false; dismiss() },
+                        stay: { showsEnd = false })
+                        .onToolsPage(toolsPage)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+        }
+        .animation(Theme.Motion.standard, value: showsEnd)
+        .sensoryFeedback(.success, trigger: showsEnd) { _, shown in shown }
+        // Llegar a la última página es terminar el libro: queda leído solo, sin botón.
+        .onChange(of: controller.reachedEnd) { _, atEnd in
+            guard atEnd, let bookID, var book = library.book(id: bookID), book.readingStatus != .finished else { return }
+            book.readingStatus = .finished
+            _ = try? library.update(book)
+            showsChrome = false
+            showsEnd = true
         }
         .overlay(alignment: .bottom) {
             if let annotation = controller.tappedAnnotation {

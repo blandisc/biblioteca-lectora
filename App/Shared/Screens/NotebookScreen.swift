@@ -19,8 +19,6 @@ struct NotebookScreen: View {
     @EnvironmentObject private var model: AppModel
     @State private var part: Part = LaunchOptions.screen == "highlights" ? .highlights : .notes
     @State private var order: HighlightOrder = .recent
-    /// Capturas automáticas: `-screenshot.screen settings` abre Ajustes.
-    @State private var showsAccount = LaunchOptions.screen == "settings"
     @State private var path = NavigationPath()
     /// Subrayado que se lleva a una nota (toque largo en el Cuaderno).
     @State private var toNote: Annotation?
@@ -44,7 +42,7 @@ struct NotebookScreen: View {
                     ScreenHeading(title: "Cuaderno") {
                         #if os(iOS)
                         // En la Mac, Ajustes vive en Gabinete › Ajustes… (⌘,): sin engrane en el contenido.
-                        IconButton(systemImage: "gearshape", label: "Ajustes: conexiones, carpeta y apariencia") { showsAccount = true }
+                        SettingsButton(opensForCapture: true)
                         #endif
                         // El acento verde de la pantalla, siempre al final: escribir una nota.
                         AccentIconButton(systemImage: "plus", label: "Nota nueva") { path.append(NoteRef.new()) }
@@ -71,11 +69,6 @@ struct NotebookScreen: View {
             // Al doblar o desdoblar, la lista sigue donde ibas: Notas y Subrayados cada una en lo suyo (C15).
             .keepsScroll(part.rawValue)
             .screen()
-            #if os(iOS)
-            // Con el Duo abierto, Ajustes es su propio pliego: los ajustes a la izquierda y Tu Gabinete o
-            // lo que abres a la derecha (D1-B). En la página de la lista quedaba angosto y la tapaba (ronda 1).
-            .sidePanel(isPresented: $showsAccount, spansWindow: true, wholeWindow: true) { SettingsScreen() }
-            #endif
             .sidePanel(item: $toNote, typing: true) { highlight in
                 NoteLinkSheet(annotation: highlight, bookTitle: shelfBook(highlight.bookID)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled)
             }

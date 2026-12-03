@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gabinete: Ajustes y Duo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmado, de editor; una decisión por bloque, sin adornos.
+   IDEA: un pliego de muestras de imprenta: cada opción es una prueba de página lado a lado.
+   PICTURE: maquetas de teléfono y de Duo abierto hechas con cajas, con el elemento en juego en verde.
+   COLOUR and TYPE: papel #FBFAF7, tinta #1C1B19, verde hoja #3E7B4F; Cinzel solo en la marca, serif para títulos, Inter para texto.
+   LAYOUT: encabezado con lo arreglado, luego tres decisiones con sus opciones en columnas y la recomendada marcada. */
+:root{color-scheme:light dark;--bg:light-dark(#FBFAF7,#121110);--sunk:light-dark(#F2F0EB,#1A1917);--card:light-dark(#fff,#211F1D);--ink:light-dark(#1C1B19,#ECE9E3);--soft:light-dark(#5E5A53,#A9A39A);--line:light-dark(#DDD8CE,#3A3733);--leaf:light-dark(#3E7B4F,#7DB98C);--leafbg:light-dark(#E6F0E8,#1F2C22);--warn:light-dark(#9A4A21,#E0A07C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.brand{font-family:Cinzel,serif;letter-spacing:.06em;color:var(--leaf);font-size:15px}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;margin:8px 0 14px}
+h2{font-size:28px;line-height:1.15;margin-bottom:6px}
+h3{font-size:19px;line-height:1.25}
+p{margin:0 0 10px;max-width:68ch}
+.lead{font-size:17px;color:var(--soft)}
+.fixed{background:var(--sunk);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fixgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:18px}
+.fixgrid div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.fixgrid b{display:block;margin-bottom:4px}
+.q{margin-top:8px;color:var(--soft);max-width:72ch}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.opt.rec{border:2px solid var(--leaf)}
+.code{font:600 13px Inter;background:var(--sunk);border-radius:6px;padding:2px 8px;align-self:flex-start}
+.rec .code{background:var(--leaf);color:var(--bg)}
+.tag{font-size:13px;color:var(--leaf);font-weight:600}
+.pro,.con{font-size:14.5px;margin:0;padding-left:18px}
+.pro li::marker{content:"+  ";color:var(--leaf)}.con li::marker{content:"–  ";color:var(--warn)}
+.stage{background:var(--sunk);border-radius:12px;padding:16px;display:flex;justify-content:center;align-items:center;min-height:236px}
+/* teléfono */
+.ph{width:118px;height:210px;border:2px solid var(--ink);border-radius:20px;background:var(--bg);position:relative;overflow:hidden;padding:18px 9px 0}
+.duo{width:250px;height:200px;border:2px solid var(--ink);border-radius:18px;background:var(--bg);position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 1fr}
+.duo:after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--soft);opacity:.7}
+.pg{padding:16px 8px 0;position:relative;min-height:0}
+.ttl{height:9px;width:55%;background:var(--ink);border-radius:3px;margin-bottom:8px}
+.ln{height:5px;background:var(--line);border-radius:3px;margin:6px 0}
+.ln.s{width:70%}.ln.m{width:85%}
+.row{display:flex;gap:5px;align-items:center;margin:6px 0}.row i{width:14px;height:19px;background:var(--line);border-radius:2px;flex:none}.row span{flex:1;height:5px;background:var(--line);border-radius:3px}
+.gear{position:absolute;top:14px;right:8px;width:14px;height:14px;border-radius:50%;border:3px solid var(--leaf);box-shadow:0 0 0 4px var(--leafbg)}
+.gear.dim{border-color:var(--line);box-shadow:none}
+.tabs{position:absolute;left:8px;right:8px;bottom:8px;height:22px;border-radius:12px;background:var(--sunk);border:1px solid var(--line);display:flex;justify-content:space-around;align-items:center}
+.tabs i{width:9px;height:9px;border-radius:2px;background:var(--soft);opacity:.55}.tabs i.on{background:var(--ink);opacity:1}.tabs i.new{background:var(--leaf);opacity:1;box-shadow:0 0 0 3px var(--leafbg)}
+.lab{position:absolute;font-size:10px;color:var(--soft);bottom:34px;left:0;right:0;text-align:center}
+.sel{background:var(--leafbg);border-radius:4px}
+.trio{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.mini{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--soft)}
+.mini .duo{width:118px;height:94px;border-radius:12px}
+.mini .pg{padding:9px 5px 0}
+.mini .ttl{height:6px;margin-bottom:5px}.mini .ln{height:3px;margin:4px 0}.mini .row{margin:4px 0}.mini .row i{width:8px;height:11px}.mini .row span{height:3px}
+.one{grid-template-columns:1fr!important}.one .pg{width:60%;margin:0 auto}
+.one:after{display:none}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:16px;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--sunk);font-size:14px}
+td code{font-size:13px;background:var(--sunk);padding:1px 5px;border-radius:4px}
+.dict{margin-top:22px;background:var(--leafbg);border-radius:14px;padding:16px 18px;font-size:16px}
+.dict b{font-family:Inter;font-weight:600;color:var(--leaf)}
+footer{color:var(--soft);font-size:14px}
+.ogrid{display:grid;gap:14px;margin-top:18px}
+.orow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.orow h3{margin-bottom:10px}
+.ocells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.cell{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;color:var(--soft);padding:8px;border-radius:10px;border:1.5px solid transparent;text-align:center}
+.cell.ok{border-color:var(--leaf);color:var(--ink)}
+.dl{width:150px;height:104px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 1fr}
+.dl:after,.dp:after{content:"";position:absolute;border:0 dashed var(--warn);opacity:.8}
+.dl:after{left:50%;top:0;bottom:0;border-left-width:1.5px}
+.dl.one{grid-template-columns:1fr}
+.dp{width:96px;height:132px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);position:relative;overflow:hidden;display:grid}
+.dp:after{top:50%;left:0;right:0;border-top-width:1.5px}
+.dp.two{grid-template-columns:1fr 1fr}
+.dl .pg,.dp .pg{padding:9px 6px 0}
+.dl .pg+.pg,.dp .pg+.pg{border-left:1px solid var(--line)}
+.dl .ttl,.dp .ttl{height:6px;margin-bottom:5px}.dl .ln,.dp .ln{height:3px;margin:5px 0}.dl .row,.dp .row{margin:5px 0}.dl .row i,.dp .row i{width:8px;height:11px}.dl .row span,.dp .row span{height:3px}
+.cv{width:22px;height:30px;background:var(--line);border-radius:2px;margin-bottom:5px}
+.fld{height:8px;border-radius:5px;border:1px solid var(--line);margin-bottom:5px}
+@media(max-width:760px){.ocells{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.opts,.fixgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <div class="brand">GABINETE</div>
+  <h1>Ajustes ya abre bien. Elegiste AJ1 y AP1; falta decidir una o dos columnas.</h1>
+  <p class="lead">Ajustes se abría a lo ancho de las dos páginas del Duo, con dos columnas metidas adentro. La pieza se rehacía cada vez que cambiaba algo detrás: lo que tocabas se perdía (por eso no podías entrar a nada) y salía el destello gris. Ya lo cambié, pero la causa de fondo es más grande: hicimos a mano muchas piezas que Apple ya trae.</p>
+</div></section>
+
+<section class="band fixed"><div class="wrap">
+  <h2>Lo que ya arreglé (sin probar todavía en el simulador)</h2>
+  <div class="fixgrid">
+    <div><b>Una sola columna</b>Ajustes es una lista; Reglas o una conexión entran encima, con su «atrás». Como los Ajustes del iPhone.</div>
+    <div><b>Se abre en una página</b>Con el Duo abierto ocupa una página, nunca las dos ni sobre el pliegue. En el iPhone es la hoja de siempre.</div>
+    <div><b>Regla con prueba</b>«Ajustes es de una sola columna y se abre con su pieza (<code>settingsSheet</code>)». Si alguien vuelve a meterle dos columnas, la prueba falla.</div>
+  </div>
+  <p class="q">Lo compruebo en el simulador del Duo en cuanto se libere la Mac: otras sesiones están compilando.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>AJ · ¿Cómo llegas a Ajustes?</h2>
+  <p class="q">Hoy el engrane solo vive arriba del Cuaderno. Desde la Mesa, la Biblioteca o Buscar no hay forma de llegar, y nadie piensa en buscarlo en el Cuaderno.</p>
+  <div class="opts">
+    <article class="opt rec">
+      <span class="code">AJ1</span><span class="tag">Elegida · ya hecha</span>
+      <h3>El mismo engrane arriba a la derecha, en las cuatro pestañas</h3>
+      <div class="stage"><div class="trio">
+        <div class="ph"><div class="ttl"></div><span class="gear"></span><div class="ln m"></div><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="lab">Mesa</div><div class="tabs"><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div class="ph"><div class="ttl"></div><span class="gear"></span><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="lab">Biblioteca</div><div class="tabs"><i></i><i class="on"></i><i></i><i></i></div></div>
+      </div></div>
+      <ul class="pro"><li>Está donde lo buscas, estés donde estés.</li><li>Es como el botón de tu cuenta en App Store, Música o Podcasts.</li><li>Una sola pieza en el encabezado, sin dibujar nada a mano.</li></ul>
+      <ul class="con"><li>Un ícono más arriba de cada pantalla.</li></ul>
+    </article>
+    <article class="opt">
+      <span class="code">AJ2</span>
+      <h3>Solo en la Mesa, tu pantalla de inicio</h3>
+      <div class="stage"><div class="trio">
+        <div class="ph"><div class="ttl"></div><span class="gear"></span><div class="ln m"></div><div class="row"><i></i><span></span></div><div class="lab">Mesa</div><div class="tabs"><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div class="ph"><div class="ttl"></div><span class="gear dim"></span><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="lab">Biblioteca</div><div class="tabs"><i></i><i class="on"></i><i></i><i></i></div></div>
+      </div></div>
+      <ul class="pro"><li>Las demás pantallas quedan más limpias.</li></ul>
+      <ul class="con"><li>Desde la Biblioteca tienes que volver a la Mesa para cambiar algo.</li></ul>
+    </article>
+    <article class="opt">
+      <span class="code">AJ3</span>
+      <h3>Una quinta pestaña, «Ajustes»</h3>
+      <div class="stage"><div class="ph"><div class="ttl"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div><div class="lab">Ajustes</div><div class="tabs"><i></i><i></i><i></i><i></i><i class="new"></i></div></div></div>
+      <ul class="pro"><li>Imposible no verla.</li></ul>
+      <ul class="con"><li>Ajustes se usa poco y ocuparía un lugar fijo abajo.</li><li>Apple pide pestañas para lo de diario, no para ajustes.</li></ul>
+    </article>
+  </div>
+</div></section>
+
+<section class="band fixed"><div class="wrap">
+  <h2>DU · Una o dos columnas, de pie y acostado</h2>
+  <p class="q">Con el Duo abierto <b>acostado</b>, el pliegue va de arriba abajo: dos columnas caen una en cada página. <b>De pie</b>, el pliegue cruza la pantalla de lado a lado: dos columnas quedarían partidas por la mitad, cada una mitad arriba y mitad abajo. La marca ✓ y el borde verde dicen lo que recomiendo.</p>
+  <div class="ogrid"><div class="orow"><h3>Biblioteca</h3><div class="ocells"><div class="cell"><div class="dl one"><div class="pg"><div class="ttl"></div><div class="row sel"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div></div></div><span>Acostado · 1 columna</span></div><div class="cell ok"><div class="dl"><div class="pg"><div class="ttl"></div><div class="row sel"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div></div><div class="pg"><div class="ttl"></div><div class="cv"></div><div class="ln m"></div><div class="ln s"></div></div></div><span>Acostado · 2 columnas ✓</span></div><div class="cell ok"><div class="dp"><div class="pg"><div class="ttl"></div><div class="row sel"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div></div></div><span>De pie · 1 columna ✓</span></div><div class="cell"><div class="dp two"><div class="pg"><div class="ttl"></div><div class="row sel"><i></i><span></span></div><div class="row"><i></i><span></span></div><div class="row"><i></i><span></span></div></div><div class="pg"><div class="ttl"></div><div class="cv"></div><div class="ln m"></div><div class="ln s"></div></div></div><span>De pie · 2 columnas</span></div></div></div><div class="orow"><h3>Cuaderno</h3><div class="ocells"><div class="cell"><div class="dl one"><div class="pg"><div class="ttl"></div><div class="ln m sel"></div><div class="ln s"></div><div class="ln m"></div></div></div><span>Acostado · 1 columna</span></div><div class="cell ok"><div class="dl"><div class="pg"><div class="ttl"></div><div class="ln m sel"></div><div class="ln s"></div><div class="ln m"></div></div><div class="pg"><div class="ttl"></div><div class="ln m"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div></div></div><span>Acostado · 2 columnas ✓</span></div><div class="cell ok"><div class="dp"><div class="pg"><div class="ttl"></div><div class="ln m sel"></div><div class="ln s"></div><div class="ln m"></div></div></div><span>De pie · 1 columna ✓</span></div><div class="cell"><div class="dp two"><div class="pg"><div class="ttl"></div><div class="ln m sel"></div><div class="ln s"></div><div class="ln m"></div></div><div class="pg"><div class="ttl"></div><div class="ln m"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div></div></div><span>De pie · 2 columnas</span></div></div></div><div class="orow"><h3>Buscar</h3><div class="ocells"><div class="cell ok"><div class="dl one"><div class="pg"><div class="ttl"></div><div class="fld"></div><div class="row sel"><i></i><span></span></div><div class="ln m"></div></div></div><span>Acostado · 1 columna ✓</span></div><div class="cell"><div class="dl"><div class="pg"><div class="ttl"></div><div class="fld"></div><div class="row sel"><i></i><span></span></div><div class="ln m"></div></div><div class="pg"><div class="ttl"></div><div class="cv"></div><div class="ln m"></div></div></div><span>Acostado · 2 columnas</span></div><div class="cell ok"><div class="dp"><div class="pg"><div class="ttl"></div><div class="fld"></div><div class="row sel"><i></i><span></span></div><div class="ln m"></div></div></div><span>De pie · 1 columna ✓</span></div><div class="cell"><div class="dp two"><div class="pg"><div class="ttl"></div><div class="fld"></div><div class="row sel"><i></i><span></span></div><div class="ln m"></div></div><div class="pg"><div class="ttl"></div><div class="cv"></div><div class="ln m"></div></div></div><span>De pie · 2 columnas</span></div></div></div></div>
+  <div class="opts">
+    <article class="opt rec"><span class="code">DU1</span><span class="tag">Recomendada</span><h3>Acostado: dos columnas en Biblioteca y Cuaderno. De pie: una sola, en todas</h3>
+      <ul class="pro"><li>Acostado, eliges a la izquierda y lees a la derecha, cada cosa en su página.</li><li>De pie nada queda partido por el pliegue: es como un iPhone alto.</li><li>Buscar siempre en una columna: lo que abres entra encima, con su «atrás».</li><li>Es lo que la pieza de Apple hace sola según el ancho (AP1): casi no hay que forzarla.</li></ul>
+      <ul class="con"><li>De pie no ves la lista y lo abierto a la vez.</li></ul></article>
+    <article class="opt"><span class="code">DU2</span><h3>Dos columnas en las tres, acostado; una de pie</h3>
+      <ul class="pro"><li>Buscar también enseña el resultado al lado.</li></ul>
+      <ul class="con"><li>En Buscar la derecha cambia de forma en cada toque (libro, nota, subrayado).</li></ul></article>
+    <article class="opt"><span class="code">DU3</span><h3>Una columna siempre</h3>
+      <ul class="pro"><li>Lo más sencillo.</li></ul>
+      <ul class="con"><li>Acostado, la lista queda partida por el pliegue y se desperdicia la pantalla.</li></ul></article>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>AP · ¿Usamos las piezas de Apple tal cual?</h2>
+  <p class="q">Para que nada cruzara el pliegue, construimos a mano versiones propias de hojas, avisos, globos y listas de dos columnas, y luego les pusimos parches. Cada parche trae otro caso raro: así llegaron el destello gris y Ajustes roto.</p>
+  <table class="stack">
+    <thead><tr><th>Lo que hicimos a mano</th><th>Para qué</th><th>La pieza de Apple</th></tr></thead>
+    <tbody>
+      <tr><td>Panel lateral subido a la raíz (<code>sidePanel</code>, <code>PanelHost</code>)</td><td>Hojas en una página del Duo</td><td>La hoja (<code>.sheet</code>) o el panel de detalles (<code>.inspector</code>)</td></tr>
+      <tr><td>Avisos y globos propios (<code>pageAlert</code>, <code>pagePopover</code>)</td><td>Que no caigan en el pliegue</td><td><code>.alert</code> y <code>.popover</code></td></tr>
+      <tr><td>Toques que saltan a la derecha (<code>FoldLink</code>, <code>FoldPicker</code>, la lista que se vacía sola)</td><td>Evitar el gris al cambiar de libro</td><td><code>List(selection:)</code> dentro de <code>NavigationSplitView</code></td></tr>
+      <tr><td>Memoria de lo abierto al doblar (<code>FoldKeep</code>, <code>Kept</code>, «cortesía»)</td><td>Que doblar no cierre lo abierto</td><td>Guardar lo abierto en el modelo o en <code>@SceneStorage</code></td></tr>
+    </tbody>
+  </table>
+  <div class="opts">
+    <article class="opt rec"><span class="code">AP1</span><span class="tag">Elegida</span><h3>Volver a las piezas de Apple, una por una</h3>
+      <ul class="pro"><li>Se acaban los casos raros: Apple ya los resolvió para iPhone, iPad y Duo.</li><li>Menos código que mantener; cada pantalla nueva sale bien a la primera.</li></ul>
+      <ul class="con"><li>A veces un aviso puede caer cerca del pliegue, como en las apps de Apple.</li><li>Una pasada de trabajo: empiezo por la lista de dos columnas (con DU1) y luego hojas y avisos.</li></ul></article>
+    <article class="opt"><span class="code">AP2</span><h3>Seguir con las piezas propias y pulirlas</h3>
+      <ul class="pro"><li>Control total de dónde cae cada cosa.</li></ul>
+      <ul class="con"><li>Cada cambio de iOS o del Duo nos rompe algo otra vez.</li></ul></article>
+    <article class="opt"><span class="code">AP3</span><h3>Solo la lista de dos columnas ahora; lo demás después</h3>
+      <ul class="pro"><li>Ataca lo que más falla, con poco riesgo.</li></ul>
+      <ul class="con"><li>Hojas y avisos siguen con sus parches por un tiempo.</li></ul></article>
+  </div>
+  <div class="dict">Ya elegiste <b>AJ1</b> y <b>AP1</b>. Falta: <b>DU1</b> (recomendada), DU2 o DU3.</div>
+</div></section>
+
+<footer class="band"><div class="wrap">Gabinete · 2 de diciembre de 2026 · Análisis del código en <code>App/Shared/Design/Layout.swift</code> y de las pantallas de Ajustes, Cuaderno, Biblioteca y Buscar.</div></footer>
+</body>
+</html>

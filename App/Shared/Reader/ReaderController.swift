@@ -202,6 +202,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private var isSelecting = false
     private var atStart = false
     private var atEnd = false
+    /// Pasaste (tú, no al abrir) a la última página del libro: llegar es terminarlo.
+    @Published private(set) var reachedEnd = false
 
     func canTurn(forward: Bool) -> Bool { forward ? !atEnd : !atStart }
 
@@ -591,6 +593,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             let fraction = (body["fraction"] as? Double)?.readingFraction ?? location?.fraction ?? 0
             atStart = body["atStart"] as? Bool ?? false
             atEnd = body["atEnd"] as? Bool ?? false
+            if body["moved"] as? Bool == true { reachedEnd = atEnd }
             location = Location(
                 fraction: fraction,
                 cfi: body["cfi"] as? String,

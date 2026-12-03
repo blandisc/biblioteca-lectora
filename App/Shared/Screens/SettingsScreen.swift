@@ -157,48 +157,35 @@ extension SettingsScreen {
         }
         #endif
         #else
-        // Con el Duo abierto, su propio pliego (D1-B) con la lista | detalle de iOS (D-10C): los ajustes a
-        // la izquierda y Tu Gabinete a la derecha, donde también se abre lo que tocas (Reglas, una
-        // conexión). Si va en dos columnas se lee adentro del pliego (`InsideFold`): «Tu Gabinete» no se
-        // repite a la izquierda.
-        NativeSplit(path: $path) {
-            InsideFold { _, split in
+        // Una sola columna en una hoja de iOS, en todo aparato (2 dic 2026): Ajustes dentro de un pliego de
+        // dos columnas (NativeSplit) subido a mano a la raíz se rehacía al cambiar quien lo abrió, perdía lo
+        // que abrías adentro y dejaba el destello gris. Como los Ajustes de toda app de Apple: una lista y
+        // lo que tocas encima, con su «atrás».
+        NavigationStack(path: $path) {
             ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // La ✕ va junto al título y se va con él al deslizar (UX-6b): en la barra, la
-                    // cápsula «Cerrar Ajustes» flotaba sobre las tarjetas y apretaba el título. En el
-                    // pliego va en el renglón del título de la página derecha (y en Reglas o una conexión
-                    // abiertas ahí): junto a este título quedaba a media hoja, pegada al pliegue.
-                    ScreenHeading(title: "Ajustes") {
-                        if !split { closesSettings }
-                    }
-                    // AJ-D: cada grupo en su tarjeta, con el dibujo de lo que controla.
+                    ScreenHeading(title: "Ajustes") { closesSettings }
                     appearanceCard
                     readingCard
-                    if !split { cabinetSection }
+                    cabinetSection
                     bookDataCard
                     connectionsCard
-                    if !split {
-                        Colophon(version: Self.version)
-                            .padding(.top, Theme.Space.xl)
-                            .id(Self.colophon)
-                    }
+                    Colophon(version: Self.version)
+                        .padding(.top, Theme.Space.xl)
+                        .id(Self.colophon)
                 }
                 .screenContent()
             }
             // Al doblar o desdoblar, los ajustes siguen donde ibas.
             .keepsScroll()
             #if DEBUG
-            // Capturas: `-screenshot.demo settingsEnd` abre Ajustes ya al final; `settingsMiddle`, a media hoja;
-            // `settingsCabinet`, en Tu Gabinete.
             .task {
                 guard let demo = LaunchOptions.demo, demo.hasPrefix("settings") else { return }
                 try? await Task.sleep(for: .seconds(1))
-                if demo == "settingsEnd" { scroller.scrollTo(split ? Self.connections : Self.colophon, anchor: .bottom) }
+                if demo == "settingsEnd" { scroller.scrollTo(Self.colophon, anchor: .bottom) }
                 if demo == "settingsMiddle" { scroller.scrollTo(Self.bookData, anchor: .center) }
                 if demo == "settingsCabinet" || demo == "settingsTidy" { scroller.scrollTo(Self.cabinet, anchor: .center) }
-                // `settingsTidy` pide confirmar «Ordenar la biblioteca».
                 if demo == "settingsTidy" { confirmingTidy = true }
                 if demo == "settingsRules" { path.append(SettingsPage.rules) }
                 if demo == "settingsConnection", let first = Connector.allCases.first { path.append(SettingsPage.connector(first)) }
@@ -206,38 +193,10 @@ extension SettingsScreen {
             }
             #endif
             }
-            }
             // Las tarjetas sobre un papel un poco más hondo que el de la app (AJ-8).
             .background(Theme.sunken.ignoresSafeArea())
             .settingsPages()
             .pushedScreen(bar: false)
-        } placeholder: {
-            // La página derecha del pliego: Tu Gabinete y el colofón, nunca un aviso vacío.
-            ScrollViewReader { scroller in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        // La ✕ en el renglón del título, a la orilla de su página: así las dos páginas
-                        // empiezan a la misma altura y la ✕ no cae bajo la hora y el wifi (ronda 5, B6,
-                        // B13); junto al título de la izquierda quedaba pegada al pliegue (ronda 3, B5).
-                        ScreenHeading(title: "") { closesSettings }
-                        cabinetSection
-                        Colophon(version: Self.version)
-                            .padding(.top, Theme.Space.xl)
-                    }
-                    .screenContent()
-                }
-                #if DEBUG
-                .task {
-                    guard LaunchOptions.demo == "settingsCabinet" || LaunchOptions.demo == "settingsTidy" else { return }
-                    try? await Task.sleep(for: .seconds(1))
-                    scroller.scrollTo(Self.cabinet, anchor: .center)
-                }
-                #endif
-            }
-            .background(Theme.sunken.ignoresSafeArea())
-            // Reglas o una conexión abiertas aquí siguen con la ✕ de Ajustes: son la primera pantalla de la
-            // derecha, sin «atrás», y Ajustes se quedaba sin salida (ronda 6, B6).
-            .settingsPages(closing: { dismiss() })
         }
         #endif
     }
@@ -539,3 +498,40 @@ private struct SettingsClose: View {
         #endif
     }
 }
+
+#if os(iOS)
+extension View {
+    /// Abre Ajustes, de una sola columna, desde donde sea (2 dic 2026): la hoja de iOS, o una página con el
+    /// Duo abierto. Nunca a lo ancho de las dos páginas con dos columnas adentro: ahí no se podía entrar a
+    /// nada y salía el destello gris.
+    func settingsSheet(isPresented: Binding<Bool>) -> some View {
+        modifier(SettingsSheet(isPresented: isPresented))
+    }
+}
+
+/// El engrane de Ajustes: el mismo, arriba a la derecha, en las cuatro pestañas (AJ1, 2 dic 2026), antes
+/// del acento verde de la pantalla. Abre Ajustes por su cuenta; ninguna pantalla lo arma a mano.
+struct SettingsButton: View {
+    /// Capturas automáticas: `-screenshot.screen settings` abre Ajustes (una vez, desde el Cuaderno).
+    var opensForCapture = false
+    @State private var shows = false
+
+    var body: some View {
+        IconButton(systemImage: "gearshape", label: "Ajustes") { shows = true }
+            .settingsSheet(isPresented: $shows)
+            .onAppear { if opensForCapture, LaunchOptions.screen == "settings" { shows = true } }
+    }
+}
+
+private struct SettingsSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    @EnvironmentObject private var model: AppModel
+
+    func body(content: Content) -> some View {
+        // La hoja de iOS; con el Duo abierto, en una página (nunca sobre el pliego ni a lo ancho de las dos).
+        content.sidePanel(isPresented: $isPresented) {
+            SettingsScreen().environmentObject(model)
+        }
+    }
+}
+#endif

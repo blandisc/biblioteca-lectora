@@ -77,7 +77,11 @@ struct SearchScreen: View {
                     // La ventana baja se lee adentro del pliego (`InsideFold`, ronda 12, C8).
                     InsideFold { inner, _ in
                         if !((inner.isShort || typeSize.isAccessibilitySize) && fieldBelow) {
-                            ScreenHeading(title: SearchWording.title)
+                            ScreenHeading(title: SearchWording.title) {
+                                #if os(iOS)
+                                SettingsButton()
+                                #endif
+                            }
                         }
                     }
                     // Campo propio: el del sistema (`.searchable`) quedaba escondido con la barra de

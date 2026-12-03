@@ -98,8 +98,25 @@ final class DuoPulidoTests: XCTestCase {
     /// D-9B y D-10C: Biblioteca, Cuaderno, Buscar y Ajustes usan la lista | detalle de Apple (`NavigationSplitView`),
     /// no nuestras dos pilas (`FoldSplit`, que ya no existe). La lista llega a su página (al pliegue), sin el botón de
     /// esconderla, y en una columna (un iPhone, el Duo cerrado) es la pila de siempre: al volver se ve la lista.
+    /// 2 dic 2026: Ajustes se abre con `settingsSheet` (hoja de iOS, o una página del Duo) y es una sola columna.
+    /// A lo ancho de las dos páginas, con dos columnas adentro, no dejaba entrar a nada y daba el destello gris.
+    func testSettingsIsOneColumnInAppleSheet() {
+        let settings = source("SettingsScreen.swift")
+        XCTAssertFalse(settings.contains("NativeSplit("), "Ajustes volvió a tener dos columnas")
+        // AJ1: el mismo engrane en las cuatro pestañas (la Mesa lo lleva en su encabezado).
+        for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift", "Components.swift"] {
+            XCTAssertTrue(source(screen).contains("SettingsButton("), "\(screen) no lleva el engrane de Ajustes")
+        }
+        XCTAssertTrue(settings.contains("content.sidePanel(isPresented: $isPresented) {"), "Ajustes se abre en una página, no a lo ancho")
+        for file in DesignRulesTests.sources("App/Shared") where file.text.contains("SettingsScreen()") && !file.path.hasSuffix("SettingsScreen.swift") {
+            XCTAssertFalse(file.text.contains("wholeWindow: true) { SettingsScreen()"), "\(file.path) abre Ajustes a lo ancho de las dos páginas")
+            XCTAssertFalse(file.text.range(of: #"sidePanel\([^)]*\)\s*\{\s*SettingsScreen\(\)"#, options: .regularExpression) != nil,
+                           "\(file.path) abre Ajustes por su cuenta: usa settingsSheet")
+        }
+    }
+
     func testListsUseAppleSplit() {
-        for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift", "SettingsScreen.swift"] {
+        for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift"] {
             XCTAssertTrue(source(screen).contains("NativeSplit("), "\(screen) va con la pieza de Apple")
         }
         for file in DesignRulesTests.sources("App/Shared") {

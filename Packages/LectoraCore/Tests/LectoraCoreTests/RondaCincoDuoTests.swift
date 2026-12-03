@@ -415,7 +415,6 @@ final class RondaCincoDuoTests: XCTestCase {
     /// botón oscuro (A8); «Nº 11» sin espaciar (A10); con letra grande, el botón de la Mesa antes del avance (A2).
     func testRoundSixKeepsExitsAndNames() {
         let settings = source("SettingsScreen.swift")
-        XCTAssertTrue(settings.contains(".settingsPages(closing: { dismiss() })"))
         XCTAssertTrue(settings.contains("CloseButton(label: \"Cerrar Ajustes\", style: .bar) { closing() }"))
         let components = source("Components.swift")
         XCTAssertTrue(components.contains(".toolbarTitleDisplayMode(title.isEmpty ? .inline : .inlineLarge)"))

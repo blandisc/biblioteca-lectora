@@ -80,6 +80,9 @@ struct LibraryScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ScreenHeading(title: "Biblioteca") {
+                            #if os(iOS)
+                            SettingsButton()
+                            #endif
                             // Sin libros (o mientras bajo, o si dejé de esperar) no hay nada que acomodar.
                             if !model.shelf.isEmpty {
                                 IconButton(systemImage: layout == .covers ? "list.bullet" : "square.grid.2x2",

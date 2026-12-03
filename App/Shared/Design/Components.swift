@@ -586,18 +586,25 @@ struct DeskHeader: View {
         EmptyView()
         #else
         VStack(spacing: Theme.Space.s) {
-            // Con la letra más grande, la fecha baja bajo el nombre (antes «GABI / NETE»); y si en una
-            // columna angosta no caben los dos, también: la marca nunca se corta («GABINE…», ronda 3, A6).
-            ViewThatFits(in: .horizontal) {
-                AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                    BrandMark(alignment: .leading)
-                    CapsText(text: dateLine)
-                        .layoutPriority(1)
+            HStack(alignment: .center, spacing: Theme.Space.s) {
+                // Con la letra más grande, la fecha baja bajo el nombre (antes «GABI / NETE»); y si en una
+                // columna angosta no caben los dos, también: la marca nunca se corta («GABINE…», ronda 3, A6).
+                ViewThatFits(in: .horizontal) {
+                    AdaptiveStack(rowAlignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                        BrandMark(alignment: .leading)
+                        CapsText(text: dateLine)
+                            .layoutPriority(1)
+                    }
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        BrandMark(alignment: .leading)
+                        CapsText(text: dateLine)
+                    }
                 }
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    BrandMark(alignment: .leading)
-                    CapsText(text: dateLine)
-                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                // El engrane de Ajustes, como en las otras pestañas (AJ1).
+                SettingsButton()
             }
             Hairline()
                 .overlay(alignment: .trailing) {
@@ -606,8 +613,6 @@ struct DeskHeader: View {
                         .frame(width: Theme.Size.deskMark.width, height: Theme.Size.deskMark.height)
                 }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
         // La marca nunca más chica que la fecha (ronda 5, A5).
         .dynamicTypeSize(...Theme.Letter.headerLargest)
         #endif

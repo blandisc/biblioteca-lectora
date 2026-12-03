@@ -732,7 +732,7 @@ final class DesignRulesTests: XCTestCase {
             for (index, line) in file.lines.enumerated() {
                 if depth == 0, line.contains("ScreenHeading(title:"), line.hasSuffix("{") { depth = 1; continue }
                 guard depth > 0 else { continue }
-                if line.contains("Button"), !line.contains("IconButton("), !line.contains("CloseButton(") { touch.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))") }
+                if line.contains("Button"), !line.contains("IconButton("), !line.contains("CloseButton("), !line.contains("SettingsButton(") { touch.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))") }
                 depth += line.filter { $0 == "{" }.count - line.filter { $0 == "}" }.count
             }
         }
@@ -740,7 +740,7 @@ final class DesignRulesTests: XCTestCase {
         // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila.
         let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
                                 "BarButton", "BarMenu", "SwipeRowAction"]
-        let measure = #"tapTarget|sizeTarget|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
+        let measure = #"tapTarget|sizeTarget|SettingsButton|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
         for piece in pieces where !bigByNature.contains(piece.name) {
             let touches = piece.body.range(of: #"Button\s*[({]|\.onTapGesture|\.gesture\(|Menu \{"#, options: .regularExpression) != nil
             if touches && piece.body.range(of: measure, options: .regularExpression) == nil { touch.append("\(piece.name): se toca sin medir 44") }
@@ -1201,12 +1201,9 @@ final class DesignRulesTests: XCTestCase {
             duo.append("FoldBack: «atrás» en la raíz de la página derecha o sin decir a dónde")
         }
         if !recipes.contains("inFoldList ? .visible : .hidden") { duo.append("ScreenBar: la lista y la ficha no empiezan a la misma altura") }
-        //     Lo que ocupa la ventana entera (Ajustes en su pliego) se cierra a la orilla de su página
-        //     derecha, en el renglón del título (sobre la hora se encimaba, ronda 3 del Duo, B5; ronda 5, B6).
-        //     Sin depender de la sangría: lo que importa es que la ✕ va en el título de la página derecha,
-        //     justo antes de Tu Gabinete (ronda 6, C23).
-        if source("SettingsScreen.swift").range(of: #"ScreenHeading\(title: ""\) \{ closesSettings \}\s*cabinetSection"#, options: .regularExpression) == nil {
-            duo.append("SettingsScreen: la ✕ queda a media hoja, junto al pliegue")
+        //     Ajustes es una hoja de iOS de una columna (2 dic 2026): su ✕ va en el renglón del título.
+        if !source("SettingsScreen.swift").contains(#"ScreenHeading(title: "Ajustes") { closesSettings }"#) {
+            duo.append("SettingsScreen: la ✕ no va en el renglón del título")
         }
         //     El índice A–Z no cae en el lomo; la hendidura usa la misma cuenta de página que el libro.
         if !source("LibraryScreen.swift").contains("Theme.Space.letterIndexBySpine") { duo.append("LibraryScreen: el índice A–Z cae en el lomo") }

@@ -395,9 +395,10 @@ final class ConnectorsStore: ObservableObject {
             pages = (defaults.dictionary(forKey: ConnectorKeys.hardcoverPages) as? [String: Int])?[String(hardcoverID ?? 0)]
         }
         guard let hardcoverID else { return }
-        let finished = progress >= 0.99 && marksFinished
         // La valoración de ahora, no la de antes de preguntar.
         let latest = library.book(id: id) ?? book
+        // Leído al llegar a la última página, aunque esa página no sea el 99 %.
+        let finished = (progress >= 0.99 || latest.readingStatus == .finished) && marksFinished
         let started = sessions.sessions(forBook: id).first?.start ?? latest.addedAt
         try await client.apply(.init(
             bookID: hardcoverID,
