@@ -203,7 +203,9 @@ enum CloudFiles {
         if CloudFile.isPlaceholder(url) { return false }
         guard let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
               values.isUbiquitousItem == true else { return true }
-        return values.ubiquitousItemDownloadingStatus == .current
+        // «.downloaded» es una copia aquí con una versión más nueva en camino: se puede abrir ya
+        // (antes solo valía «.current» y el libro esperaba hasta rendirse).
+        return values.ubiquitousItemDownloadingStatus != .notDownloaded
     }
 
     /// Lo que pesa el archivo aunque no esté en el aparato (AL1: la nube dice cuánto bajaría).

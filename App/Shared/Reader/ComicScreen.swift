@@ -12,6 +12,8 @@ final class ComicReader {
     var panels: [ComicPanel] = []
     var direction: ComicReadingDirection = .leftToRight
     var loading = true
+    /// Lo que pesa el cómic mientras baja de iCloud.
+    var downloading: Int64?
     var errorMessage: String?
 
     private var pages: ComicPages?
@@ -37,6 +39,17 @@ final class ComicReader {
     }
 
     private func open(_ file: URL) async {
+        // En iCloud el cómic puede no estar en el aparato: primero se baja (antes se abría el marcador y se quedaba trabado).
+        if !CloudFiles.isDownloaded(file) {
+            downloading = CloudFiles.size(of: file) ?? 0
+            let arrived = await CloudFiles.ensureDownloaded(file)
+            downloading = nil
+            guard arrived else {
+                loading = false
+                errorMessage = "No pude bajar el cómic de iCloud. Revisa tu conexión e inténtalo de nuevo."
+                return
+            }
+        }
         do {
             let opened = try await Task.detached(priority: .userInitiated) { try ComicPages(file: file) }.value
             pages = opened
@@ -162,7 +175,8 @@ struct ComicReaderView: View {
                         .transition(.opacity)
                 }
                 if reader.loading {
-                    ProgressView(reader.image == nil ? "Abro el cómic…" : "Busco los cuadros…")
+                    ProgressView(reader.downloading.map { "Bajando el cómic de iCloud · \(CloudFiles.sizeText($0))…" }
+                                 ?? (reader.image == nil ? "Abro el cómic…" : "Busco los cuadros…"))
                         .tint(Theme.paper)
                         .foregroundStyle(Theme.paper)
                 }
