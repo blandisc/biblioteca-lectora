@@ -1318,7 +1318,20 @@ struct ShelfCover: View {
     var body: some View {
         CoverView(title: book.title, author: book.author, style: book.cover, showsRibbon: showsRibbon, image: book.coverImage)
             .overlay(alignment: .bottomTrailing) {
-                if book.inCloudOnly {
+                if let file = book.file, case .downloading(let done) = DownloadCenter.shared.state(of: file) {
+                    // DS1: mientras baja, la portada lleva el anillo con lo que lleva.
+                    ZStack {
+                        Circle().stroke(Theme.track, lineWidth: Theme.Size.quoteRule)
+                        Circle().trim(from: 0, to: max(done, Theme.Size.ringMinimum))
+                            .stroke(Theme.accent, style: StrokeStyle(lineWidth: Theme.Size.quoteRule, lineCap: .round))
+                            .rotationEffect(Theme.Size.ringStart)
+                    }
+                    .frame(width: Theme.Size.coverRing, height: Theme.Size.coverRing)
+                    .padding(Theme.Space.xs)
+                    .background(.regularMaterial, in: Circle())
+                    .padding(Theme.Space.xs)
+                    .accessibilityLabel("Bajando, \(done.percentNumber) por ciento")
+                } else if book.inCloudOnly {
                     // AL1: la nube dice cuánto bajaría al abrirlo.
                     HStack(spacing: Theme.Space.xxs) {
                         Image(systemName: "icloud")

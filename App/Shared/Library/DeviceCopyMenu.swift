@@ -14,7 +14,7 @@ struct DeviceCopyMenu: ViewModifier {
             content.contextMenu {
                 if book.inCloudOnly {
                     Button {
-                        CloudFiles.keepOnDevice(file)
+                        DownloadCenter.shared.download(file)
                     } label: {
                         Label("Bajar a \(here)" + (book.cloudSize.map { " · \(CloudFiles.sizeText($0))" } ?? ""),
                               systemImage: "icloud.and.arrow.down")

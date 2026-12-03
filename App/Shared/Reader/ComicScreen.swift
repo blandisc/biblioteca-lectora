@@ -15,6 +15,16 @@ final class ComicReader {
     /// Lo que pesa el cómic mientras baja de iCloud.
     var downloading: Int64?
     var errorMessage: String?
+    /// CM1: los controles se ven al abrir y un toque en el centro los esconde o los enseña.
+    var chrome = true
+    /// EX2: con el Duo abierto (pantalla ancha) la página completa enseña dos, como un cómic de papel.
+    var spread = false
+    var facing: CGImage?
+    /// Miniaturas de las páginas para la tira y «Todas las páginas».
+    var thumbs: [Int: CGImage] = [:]
+    /// Las páginas con marcador (☆).
+    var marks: Set<Int> = []
+    let title: String
 
     private var pages: ComicPages?
     private var plan = ComicPlan()
@@ -23,11 +33,22 @@ final class ComicReader {
     private var width: CGFloat = 0
     private var loadTask: Task<Void, Never>?
 
+    private let bookID: UUID?
+
     init(file: URL, bookID: UUID?) {
+        self.bookID = bookID
+        title = bookID.flatMap { id in LibraryStore.shared.books.first { $0.id == id }?.title }
+            ?? file.deletingPathExtension().lastPathComponent
         key = bookID?.uuidString ?? file.deletingPathExtension().lastPathComponent
         store = ComicPlanStore(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Comics", isDirectory: true))
         plan = store.load(key)
+        // EX7: donde ibas en otro aparato (llega con tu biblioteca de iCloud) manda sobre lo de aquí.
+        if let bookID, let cfi = LibraryStore.shared.position(for: bookID)?.cfi, let synced = Self.place(from: cfi) {
+            plan.page = synced.page
+            plan.panel = synced.panel
+        }
+        marks = Set(UserDefaults.standard.array(forKey: "comicMarks." + key) as? [Int] ?? [])
         direction = plan.direction
         Task { await open(file) }
     }
@@ -88,6 +109,10 @@ final class ComicReader {
             if known == nil { plan.pages[target] = found }
             let ordered = ComicPlan.ordered(found, direction: direction)
             image = drawn
+            facing = nil
+            if spread, target + 1 < pages.count {
+                facing = await Task.detached(priority: .userInitiated) { pages.image(target + 1, width: width) }.value
+            }
             panels = ordered
             page = target
             panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
@@ -110,7 +135,8 @@ final class ComicReader {
     /// Un paso hacia adelante o hacia atrás: cuadro a cuadro o, con la página completa, página a página.
     func move(forward: Bool) {
         if wholePage {
-            show(page: page + (forward ? 1 : -1), panel: 0)
+            let step = spread ? 2 : 1
+            show(page: page + (forward ? step : -step), panel: 0)
             return
         }
         let step = ComicPlan.step(from: page, panel: panel, forward: forward, pageCount: pageCount) { [plan, panels, page] index in
@@ -133,9 +159,50 @@ final class ComicReader {
     }
 
     private func save() {
+        let newPage = plan.page != page
         plan.page = page
         plan.panel = panel
         try? store.save(plan, for: key)
+        // EX7: la página y el cuadro viajan a tus otros aparatos (al cambiar de página, no en cada cuadro).
+        if newPage || !savedOnce, let bookID, pageCount > 0 {
+            savedOnce = true
+            LibraryStore.shared.savePosition(.init(cfi: "comic:\(page):\(panel)", fraction: Double(page + 1) / Double(pageCount)),
+                                             for: bookID)
+        }
+    }
+    private var savedOnce = false
+
+    /// «comic:11:2» → página 11, cuadro 2.
+    static func place(from cfi: String) -> (page: Int, panel: Int)? {
+        let parts = cfi.split(separator: ":")
+        guard parts.count == 3, parts[0] == "comic", let page = Int(parts[1]), let panel = Int(parts[2]) else { return nil }
+        return (page, panel)
+    }
+
+    /// EX2: la pantalla ancha (Duo abierto, iPad o Mac) lee a dos páginas en la página completa.
+    func fit(wide: Bool) {
+        guard wide != spread else { return }
+        spread = wide
+        if pages != nil { show(page: page, panel: panel) }
+    }
+
+    func jump(to target: Int) {
+        wholePage = false
+        show(page: target, panel: 0)
+    }
+
+    func toggleMark() {
+        if marks.contains(page) { marks.remove(page) } else { marks.insert(page) }
+        UserDefaults.standard.set(Array(marks).sorted(), forKey: "comicMarks." + key)
+    }
+
+    /// La miniatura de una página (se dibuja una vez, fuera de la pantalla).
+    func loadThumb(_ index: Int) async {
+        guard thumbs[index] == nil, let pages else { return }
+        let width = Theme.Reader.comicThumbDrawn
+        if let drawn = await Task.detached(priority: .utility, operation: { pages.image(index, width: width) }).value {
+            thumbs[index] = drawn
+        }
     }
 
     var positionText: String {
@@ -168,7 +235,14 @@ struct ComicReaderView: View {
             let size = proxy.size
             ZStack {
                 Theme.Reader.comicNight.ignoresSafeArea()
-                if let image = reader.image {
+                if reader.wholePage, reader.spread, let image = reader.image {
+                    HStack(spacing: 0) {
+                        ForEach(Array(spreadImages(image).enumerated()), id: \.offset) { _, page in
+                            Image(decorative: page, scale: 1).resizable().interpolation(.high).scaledToFit()
+                        }
+                    }
+                    .padding(Theme.Space.s)
+                } else if let image = reader.image {
                     ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage)
                         // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
                         .id(reduceMotion ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
@@ -187,8 +261,8 @@ struct ComicReaderView: View {
             .gesture(taps(width: size.width))
             .simultaneousGesture(swipe)
             .simultaneousGesture(pinch)
-            .onAppear { reader.fit(width: size.width) }
-            .onChange(of: size.width) { _, width in reader.fit(width: width) }
+            .onAppear { reader.fit(width: size.width); reader.fit(wide: size.width > size.height) }
+            .onChange(of: size.width) { _, width in reader.fit(width: width); reader.fit(wide: width > size.height) }
             .accessibilityElement()
             .accessibilityLabel(reader.wholePage ? "Página completa" : "Cuadro")
             .accessibilityValue(reader.positionText)
@@ -200,49 +274,159 @@ struct ComicReaderView: View {
                 withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
             }
         }
-        .overlay(alignment: .top) { controls }
+        .overlay(alignment: .top) { if reader.chrome { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) {
-            Text(reader.positionText)
-                .font(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(Theme.paper)
-                .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
-                .padding(Theme.Space.s)
-                .accessibilityHidden(true)
+            if reader.chrome {
+                bottomBar.transition(.opacity)
+            } else {
+                Text(reader.positionText)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.paper)
+                    .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+                    .padding(Theme.Space.s)
+                    .accessibilityHidden(true)
+            }
         }
+        .overlay { if !coachSeen { coach } }
+        .animation(Theme.Motion.standard, value: reader.chrome)
+        .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
     }
 
-    private var controls: some View {
-        HStack {
+    @State private var showsAllPages = false
+    /// La guía de la primera vez (CM1): cómo se pasa de cuadro y cómo se ve la página.
+    @AppStorage("comicCoachSeen") private var coachSeen = false
+
+    /// Arriba: cerrar, el título con su página y «⋯».
+    private var topBar: some View {
+        HStack(spacing: Theme.Space.s) {
             CloseButton(label: "Cerrar el cómic", style: .glass) { dismiss() }
-            Spacer()
-            Button {
-                withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
-            } label: {
-                Label(reader.wholePage ? "Cuadro por cuadro" : "Página completa",
-                      systemImage: reader.wholePage ? "rectangle.inset.filled" : "doc")
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                    .glassCircle()
+            VStack(spacing: Theme.Space.xxs) {
+                Text(reader.title).font(.subheadlineStrong).lineLimit(1)
+                Text(reader.pageCount > 0 ? "Página \(reader.page + 1) de \(reader.pageCount)" : " ")
+                    .font(.caption).monospacedDigit()
+                    .foregroundStyle(Theme.paper.opacity(Theme.Reader.guideShade))
             }
-            .buttonStyle(.plain)
+            .foregroundStyle(Theme.paper)
+            .frame(maxWidth: .infinity)
+            .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
             Menu {
+                Button { showsAllPages = true } label: { Label("Todas las páginas", systemImage: "square.grid.3x3") }
                 Picker("Orden de lectura", selection: Binding(get: { reader.direction }, set: { reader.setDirection($0) })) {
                     ForEach(ComicReadingDirection.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
+                Button { coachSeen = false } label: { Label("Cómo se lee", systemImage: "questionmark.circle") }
             } label: {
-                Label("Orden de lectura", systemImage: "arrow.left.arrow.right")
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                    .glassCircle()
+                glassIcon("ellipsis", label: "Más opciones del cómic")
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
         }
         .padding(.horizontal, Theme.Space.l)
+    }
+
+    /// Abajo: la tira de páginas y los botones con nombre (cuadro, página completa, manga, marcador).
+    private var bottomBar: some View {
+        VStack(spacing: Theme.Space.s) {
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: Theme.Space.xs) {
+                        ForEach(0..<reader.pageCount, id: \.self) { index in
+                            ComicThumb(reader: reader, index: index, size: Theme.Reader.comicThumb)
+                                .id(index)
+                        }
+                    }
+                    .padding(.horizontal, Theme.Space.l)
+                }
+                .frame(height: Theme.Reader.comicThumb.height)
+                .onAppear { scroller.scrollTo(reader.page, anchor: .center) }
+                .onChange(of: reader.page) { _, page in withAnimation(Theme.Motion.standard) { scroller.scrollTo(page, anchor: .center) } }
+            }
+            HStack(spacing: Theme.Space.s) {
+                pill(reader.wholePage ? "Página completa" : (reader.panels.count > 1 ? "Cuadro \(reader.panel + 1) de \(reader.panels.count)" : "Página sin cuadros"),
+                     systemImage: "rectangle.inset.filled", selected: false) {}
+                    .allowsHitTesting(false)
+                Spacer(minLength: 0)
+                pill(reader.wholePage ? "Cuadros" : "Página", systemImage: reader.wholePage ? "rectangle.inset.filled" : "doc",
+                     selected: reader.wholePage) {
+                    withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
+                }
+                .accessibilityLabel(reader.wholePage ? "Leer cuadro por cuadro" : "Ver la página completa")
+                pill("Manga", systemImage: "arrow.left.arrow.right", selected: reader.direction == .rightToLeft) {
+                    reader.setDirection(reader.direction == .rightToLeft ? .leftToRight : .rightToLeft)
+                }
+                .accessibilityLabel(reader.direction == .rightToLeft ? "Orden manga, de derecha a izquierda" : "Orden de izquierda a derecha")
+                Button { reader.toggleMark() } label: {
+                    glassIcon(reader.marks.contains(reader.page) ? "bookmark.fill" : "bookmark",
+                              label: reader.marks.contains(reader.page) ? "Quitar el marcador" : "Poner un marcador")
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+        }
+        .padding(.bottom, Theme.Space.s)
+    }
+
+    private func pill(_ title: String, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.footnoteMedium)
+                .monospacedDigit()
+                .foregroundStyle(selected ? Theme.accent : Theme.ink)
+                .padding(.horizontal, Theme.Space.s)
+                .frame(minHeight: Theme.Size.tapTarget)
+                .glassPanel(cornerRadius: Theme.Radius.panel)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func glassIcon(_ systemImage: String, label: String) -> some View {
+        Label(label, systemImage: systemImage)
+            .labelStyle(.iconOnly)
+            .foregroundStyle(Theme.ink)
+            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+            .glassCircle()
+    }
+
+    /// La primera vez: dónde tocar. Se cierra con cualquier toque.
+    private var coach: some View {
+        ZStack {
+            Theme.Reader.comicNight.opacity(Theme.Reader.comicCoachShade).ignoresSafeArea()
+            HStack(spacing: Theme.Space.s) {
+                coachZone("hand.tap", forwardIsLeft ? "Cuadro siguiente" : "Cuadro anterior")
+                coachZone("circle.dashed", "Enseña o esconde los botones\n\nDoble toque: la página completa")
+                coachZone("hand.tap", forwardIsLeft ? "Cuadro anterior" : "Cuadro siguiente")
+            }
+            .padding(Theme.Space.l)
+            VStack {
+                Spacer()
+                Text("Toca para empezar").font(.footnoteStrong).foregroundStyle(Theme.paper)
+                    .padding(.bottom, Theme.Space.xxxl)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { coachSeen = true }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { coachSeen = true }
+    }
+
+    private func coachZone(_ symbol: String, _ text: String) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            Image(systemName: symbol).font(.largeGlyph)
+            Text(text).font(.footnote).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(Theme.paper)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile).strokeBorder(Theme.paper.opacity(Theme.Reader.guideShade), style: StrokeStyle(lineWidth: Theme.Size.hairline, dash: [Theme.Space.xs])))
+    }
+
+    /// Las dos páginas del pliego, en el orden en que se leen (manga: la siguiente a la izquierda).
+    private func spreadImages(_ first: CGImage) -> [CGImage] {
+        guard let facing = reader.facing else { return [first] }
+        return forwardIsLeft ? [facing, first] : [first, facing]
     }
 
     /// En manga, la orilla izquierda y deslizar a la derecha avanzan.
@@ -255,7 +439,7 @@ struct ComicReaderView: View {
                 let share = tap.location.x / max(width, 1)
                 if share >= Theme.Reader.nextZone { reader.move(forward: !forwardIsLeft) }
                 else if share <= Theme.Reader.edgeZone { reader.move(forward: forwardIsLeft) }
-                else { reader.move(forward: true) }
+                else { reader.chrome.toggle() }
             })
     }
 
@@ -312,5 +496,68 @@ private struct ComicStage: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
+    }
+}
+
+
+/// Una página en miniatura: toca y saltas a ella. La que lees va marcada.
+private struct ComicThumb: View {
+    let reader: ComicReader
+    let index: Int
+    let size: CGSize
+
+    var body: some View {
+        Button { reader.jump(to: index) } label: {
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if let thumb = reader.thumbs[index] {
+                        FittedCover(image: Image(decorative: thumb, scale: 1))
+                    } else {
+                        Theme.field
+                    }
+                }
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover))
+                if reader.marks.contains(index) {
+                    Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(Theme.accent)
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.cover)
+                .strokeBorder(index == reader.page ? Theme.accent : .clear, lineWidth: Theme.Size.quoteRule))
+        }
+        .buttonStyle(.plain)
+        .task { await reader.loadThumb(index) }
+        .accessibilityLabel("Página \(index + 1)" + (reader.marks.contains(index) ? ", con marcador" : ""))
+        .accessibilityAddTraits(index == reader.page ? .isSelected : [])
+    }
+}
+
+/// EX1 · Todas las páginas en cuadrícula, para saltar a cualquiera.
+private struct ComicPageGrid: View {
+    let reader: ComicReader
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Todas las páginas").screenTitleFont().padding([.horizontal, .top], Theme.Space.l)
+            ScrollViewReader { scroller in
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.Reader.comicGridThumb), spacing: Theme.Space.s)],
+                              spacing: Theme.Space.s) {
+                        ForEach(0..<reader.pageCount, id: \.self) { index in
+                            VStack(spacing: Theme.Space.xs) {
+                                ComicThumb(reader: reader, index: index,
+                                           size: Theme.Reader.comicGridPage)
+                                Text("\(index + 1)").font(.caption).monospacedDigit().foregroundStyle(Theme.secondaryInk)
+                            }
+                            .id(index)
+                            .simultaneousGesture(TapGesture().onEnded { dismiss() })
+                        }
+                    }
+                    .padding(Theme.Space.l)
+                }
+                .onAppear { scroller.scrollTo(reader.page, anchor: .center) }
+            }
+        }
     }
 }

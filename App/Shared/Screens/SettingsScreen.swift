@@ -346,6 +346,13 @@ extension SettingsScreen {
         if let space {
             FactRow(label: "Tu biblioteca en iCloud", value: CloudFiles.sizeText(space.total))
             FactRow(label: "En \(here)", value: "\(CloudFiles.sizeText(space.here)) · \(space.booksHere) \(space.booksHere == 1 ? "libro" : "libros")")
+            // EX6: lo que está bajando, cuánto lleva y cómo pararlo.
+            ForEach(DownloadCenter.shared.active, id: \.file) { item in
+                HStack {
+                    FactRow(label: "Bajando · \(title(of: item.file))", value: item.done.percentText)
+                    DownloadButton(file: item.file)
+                }
+            }
             if !space.finishedHere.isEmpty {
                 Button { freeSpace(space) } label: {
                     LinkRow(title: "Quitar de \(here) los que ya leíste · \(CloudFiles.sizeText(space.finishedBytes))")
@@ -357,6 +364,12 @@ extension SettingsScreen {
                 .frame(minHeight: Theme.Size.row)
                 .task(id: model.library.books.count) { space = await model.library.measureSpace() }
         }
+    }
+
+    /// El título del libro de ese archivo (o el nombre del archivo, si no está en el catálogo).
+    private func title(of file: URL) -> String {
+        model.library.books.first { model.library.fileURL(for: $0)?.standardizedFileURL == file }?.title
+            ?? file.deletingPathExtension().lastPathComponent
     }
 
     private func freeSpace(_ usage: SpaceUsage) {

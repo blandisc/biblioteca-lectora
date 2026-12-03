@@ -84,9 +84,15 @@ struct BookDetailScreen: View {
     /// Lo principal de la ficha: leer.
     @ViewBuilder
     private var action: some View {
-        if live.file != nil {
-            PrimaryButton(title: live.state.openAction, fillsWidth: true) {
-                model.open(live)
+        if let file = live.file {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.s) {
+                    PrimaryButton(title: live.state.openAction, fillsWidth: true) {
+                        model.open(live)
+                    }
+                    DownloadButton(file: file)
+                }
+                DownloadStatusText(file: file)
             }
         } else {
             Text("Aún no está en este dispositivo")

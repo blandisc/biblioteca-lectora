@@ -157,6 +157,7 @@ struct MesaScreen: View {
     private func actions(_ book: ShelfBook) -> some View {
         HStack(spacing: Theme.Space.l) {
             PrimaryButton(title: book.state.openAction, action: model.continueReading)
+            if let file = book.file { DownloadButton(file: file) }
             if Features.audiobook {
                 RoundIconButton(systemImage: "headphones", label: "Escuchar como audiolibro") {
                     withAnimation(Theme.Motion.standard) { model.listening = model.listening == nil ? book : nil }

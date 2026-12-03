@@ -479,6 +479,10 @@ enum Theme {
         static let equalizerBars: [CGFloat] = [0.5, 1, 0.7]
         /// Dónde empieza un anillo de avance: arriba, como las manecillas.
         static let ringStart = Angle.degrees(-90)
+        /// Lo mínimo que enseña el anillo de una bajada recién pedida, para que se vea que empezó.
+        static let ringMinimum: Double = 0.03
+        /// El anillo de bajada sobre una portada.
+        static let coverRing: CGFloat = 16
         /// Alto de las barras de la semana y del año en el diario.
         static let weekChart: CGFloat = 112
         static let yearChart: CGFloat = 80
@@ -773,6 +777,14 @@ enum Theme {
         static let comicPinchOut = 0.85
         static let comicPinchIn = 1.15
         static let comicSharpness: CGFloat = 3
+        /// CM1: las miniaturas de la tira de abajo y de «Todas las páginas» (EX1).
+        static let comicThumb = CGSize(width: 40, height: 58)
+        static let comicGridThumb: CGFloat = 96
+        static let comicGridPage = CGSize(width: 96, height: 139)
+        /// Lo fino que se dibuja una miniatura (el ancho de la grande, por la nitidez de la pantalla).
+        static let comicThumbDrawn: CGFloat = 288
+        /// Lo oscuro que queda detrás de la guía de la primera vez.
+        static let comicCoachShade = 0.7
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
         /// pedazos se asoman antes y después.
         static let slitPadding: CGFloat = 16
