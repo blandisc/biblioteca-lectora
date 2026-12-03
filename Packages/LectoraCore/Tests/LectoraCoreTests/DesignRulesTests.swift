@@ -1675,6 +1675,19 @@ final class DesignRulesTests: XCTestCase {
     /// Regla 8 (MX-B, 26 nov 2026): en la Mac cada cosa se nombra una vez. El nombre de la pantalla
     /// va en la barra de la ventana y no se repite en el contenido (la Mesa, el Cuaderno y Buscar
     /// lo decían dos veces); Ajustes se abre con ⌘, y va en pestañas, sin engrane dentro de una pantalla.
+    /// Una tarjeta de vidrio con texto deja 16 de aire adentro por los cuatro lados (3 dic 2026: la
+    /// tarjeta de abajo del lector dejaba 8 y el título, la barra y los botones casi tocaban el vidrio).
+    func testGlassCardsBreathe() {
+        let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.text ?? ""
+        var problems: [String] = []
+        if !theme.contains("static let panelInset: CGFloat = Space.l") { problems.append("Theme.Reader.panelInset no es Space.l") }
+        let reader = Self.sources("App/Shared/Reader").first { $0.path.hasSuffix("ReaderView.swift") }?.text ?? ""
+        if !reader.contains(".padding(.vertical, compact ? 0 : Theme.Reader.panelInset)") {
+            problems.append("ReaderView: la tarjeta de abajo perdió su aire de arriba y abajo")
+        }
+        check(problems, "Tarjeta de vidrio apretada: deja 16 adentro (Space.l)")
+    }
+
     func testMacSaysTheNameOnce() {
         var problems: [String] = []
         for name in ["ScreenHeading", "DeskHeader"] {

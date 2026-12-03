@@ -1019,8 +1019,8 @@ private struct BottomPanel: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
-        // Vidrio a `chromeInset` de la orilla y lo de adentro a `Reader.panelInset` del vidrio:
-        // empieza en la misma línea que el texto del libro (`Reader.textMargin`).
+        // Vidrio a `chromeInset` de la orilla y lo de adentro a `Reader.panelInset` del vidrio, parejo
+        // por los cuatro lados.
         .padding(.horizontal, Theme.Reader.panelInset)
         .padding(.vertical, compact ? 0 : Theme.Reader.panelInset)
         // Lo de adentro no se asoma fuera del vidrio mientras la tarjeta crece.
@@ -1071,7 +1071,8 @@ private struct BottomPanel: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // Entre el capítulo y la barra, un paso de aire: antes la barra iba pegada al título.
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             // El capítulo, completo y con la letra del libro; encima, su número (o el
             // libro, si el capítulo no lo trae). Tocarlo abre el índice. Con la letra más
             // grande, buscar, «Aa» y «Guiada» bajan bajo el capítulo (antes «Aa» era «…»).
@@ -1183,8 +1184,9 @@ private struct BottomPanel: View {
             .animation(Theme.Motion.standard, value: origin == nil)
             .font(.footnote)
             .frame(minHeight: Theme.Size.tapTarget)
-            // La página va pegada a su barra, no a media fila de ella.
-            .padding(.top, -Theme.Size.tapBleed)
+            // La página va pegada a su barra, no a media fila de ella; y su fila de toque no suma aire
+            // abajo: el borde del vidrio queda a 16 del texto, igual que arriba.
+            .padding(.vertical, -Theme.Size.tapBleed)
     }
 }
 

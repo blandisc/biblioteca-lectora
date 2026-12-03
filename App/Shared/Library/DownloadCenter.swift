@@ -40,6 +40,15 @@ final class DownloadCenter {
     }
 
     func state(of file: URL) -> State {
+        #if DEBUG
+        // Capturas: `-screenshot.download cloud|downloading|here` pone el botón en ese estado.
+        switch UserDefaults.standard.string(forKey: "screenshot.download") {
+        case "cloud": return .inCloud
+        case "downloading": return .downloading(0.62)
+        case "here": return .here
+        default: break
+        }
+        #endif
         guard CloudFiles.isInCloud(file) else { return .local }
         if let done = progress[file.standardizedFileURL] { return .downloading(done) }
         if CloudFiles.isDownloaded(file) { return .here }
@@ -166,7 +175,7 @@ struct DownloadStatusText: View {
     var body: some View {
         if case .downloading(let done) = center.state(of: file) {
             let total = CloudFiles.size(of: file) ?? 0
-            Text("\(done.percentText) · \(CloudFiles.sizeText(Int64(Double(total) * done))) de \(CloudFiles.sizeText(total))")
+            DotLine(parts: [done.percentText, "\(CloudFiles.sizeText(Int64(Double(total) * done))) de \(CloudFiles.sizeText(total))"])
                 .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(Theme.secondaryInk)

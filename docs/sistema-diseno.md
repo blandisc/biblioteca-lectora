@@ -110,6 +110,7 @@ también los espacios con nombre (`gutter`, `rowY`… y los márgenes del lector
 | `letterIndex` | 24 | Lo que la lista deja libre a su derecha para el índice A–Z (su columna de 44 menos el margen, y aire) |
 | `rowY` | 8 | Aire arriba y abajo de una fila de lista |
 | `coverRowY` | 16 | Aire arriba y abajo de una fila con portada: la portada y su sombra nunca tocan la raya (1 dic 2026) |
+| `Reader.panelInset` | 16 | Aire adentro de una tarjeta de vidrio con texto (la de abajo del lector), parejo por los cuatro lados; antes 8 y se veía apretada (3 dic 2026, prueba `testGlassCardsBreathe`) |
 | `rowGap` | 16 | Entre la portada (o la raya de una cita) y su texto |
 | `buttonX` | 24 | Interior horizontal del botón principal |
 | `indent(n)` | 16 × n | Sangría de un nivel del índice del libro |

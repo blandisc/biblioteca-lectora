@@ -274,9 +274,9 @@ struct ComicReaderView: View {
                 withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
             }
         }
-        .overlay(alignment: .top) { if reader.chrome { topBar.transition(.opacity) } }
+        .overlay(alignment: .top) { if reader.chrome, coachSeen { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) {
-            if reader.chrome {
+            if reader.chrome, coachSeen {
                 bottomBar.transition(.opacity)
             } else {
                 Text(reader.positionText)
@@ -324,6 +324,9 @@ struct ComicReaderView: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, Theme.Space.l)
+        .padding(.bottom, Theme.Space.s)
+        .frame(maxWidth: .infinity)
+        .background(Theme.Reader.comicNight.opacity(Theme.Reader.comicBarShade).ignoresSafeArea(edges: .top))
     }
 
     /// Abajo: la tira de páginas y los botones con nombre (cuadro, página completa, manga, marcador).
@@ -344,9 +347,12 @@ struct ComicReaderView: View {
                 .onChange(of: reader.page) { _, page in withAnimation(Theme.Motion.standard) { scroller.scrollTo(page, anchor: .center) } }
             }
             HStack(spacing: Theme.Space.s) {
-                pill(reader.wholePage ? "Página completa" : (reader.panels.count > 1 ? "Cuadro \(reader.panel + 1) de \(reader.panels.count)" : "Página sin cuadros"),
-                     systemImage: "rectangle.inset.filled", selected: false) {}
-                    .allowsHitTesting(false)
+                // Dónde vas dentro de la página: solo si tiene cuadros que recorrer.
+                if !reader.wholePage, reader.panels.count > 1 {
+                    Text("Cuadro \(reader.panel + 1) de \(reader.panels.count)")
+                        .font(.footnoteMedium).monospacedDigit()
+                        .foregroundStyle(Theme.paper)
+                }
                 Spacer(minLength: 0)
                 pill(reader.wholePage ? "Cuadros" : "Página", systemImage: reader.wholePage ? "rectangle.inset.filled" : "doc",
                      selected: reader.wholePage) {
@@ -366,7 +372,9 @@ struct ComicReaderView: View {
             .padding(.horizontal, Theme.Space.l)
             .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
         }
-        .padding(.bottom, Theme.Space.s)
+        .padding(.vertical, Theme.Space.s)
+        .frame(maxWidth: .infinity)
+        .background(Theme.Reader.comicNight.opacity(Theme.Reader.comicBarShade).ignoresSafeArea(edges: .bottom))
     }
 
     private func pill(_ title: String, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -402,7 +410,10 @@ struct ComicReaderView: View {
             .padding(Theme.Space.l)
             VStack {
                 Spacer()
-                Text("Toca para empezar").font(.footnoteStrong).foregroundStyle(Theme.paper)
+                Text("Toca para empezar").font(.footnoteStrong).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, Theme.Space.l)
+                    .frame(minHeight: Theme.Size.tapTarget)
+                    .background(Theme.paper, in: Capsule())
                     .padding(.bottom, Theme.Space.xxxl)
             }
         }

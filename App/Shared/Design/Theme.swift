@@ -641,8 +641,7 @@ enum Theme {
         static let foundHighlights = 3
         static let searchRemember: TimeInterval = 1.2
         /// El texto del libro a esta distancia de las orillas, en páginas y en continuo y
-        /// en todo iPhone; el contenido de la tarjeta de abajo empieza en la misma línea
-        /// (`chromeInset` + `panelInset`).
+        /// en todo iPhone.
         static let textMargin: CGFloat = 24
         /// El renglón del libro, en letras de la letra que elegiste (unas 68: 32 veces su alto), en
         /// el iPhone y el Duo; con más ancho, aire a los lados o dos páginas, nunca renglones de 100.
@@ -659,9 +658,10 @@ enum Theme {
         static let fontScaleStep = 0.1
         /// La letra del libro antes de tu tamaño: la de la página web (16 px), que «Aa» escala.
         static let pageEm: CGFloat = 16
-        /// Lo de adentro de la tarjeta de abajo, a esto del vidrio: así su contenido empieza
-        /// en la misma línea que el texto del libro.
-        static let panelInset: CGFloat = textMargin - chromeInset
+        /// Lo de adentro de la tarjeta de abajo, a esto del vidrio, por los cuatro lados (paso 16 del
+        /// sistema base). Antes era 8 para empezar en la línea del texto del libro y la tarjeta se veía
+        /// apretada: el título, la barra y los botones casi tocaban el vidrio (3 dic 2026).
+        static let panelInset: CGFloat = Space.l
         /// La posición se da por asentada cuando el libro lleva esto quieto (para guardarla).
         static let positionSettle: Duration = .milliseconds(1500)
         /// La barra de avance con VoiceOver: cuánto mueve cada deslizar (1 %).
@@ -784,7 +784,9 @@ enum Theme {
         /// Lo fino que se dibuja una miniatura (el ancho de la grande, por la nitidez de la pantalla).
         static let comicThumbDrawn: CGFloat = 288
         /// Lo oscuro que queda detrás de la guía de la primera vez.
-        static let comicCoachShade = 0.7
+        static let comicCoachShade = 0.85
+        /// Las barras de arriba y abajo del cómic: noche casi opaca, para que el título y los botones se lean sobre cualquier página.
+        static let comicBarShade = 0.95
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
         /// pedazos se asoman antes y después.
         static let slitPadding: CGFloat = 16
