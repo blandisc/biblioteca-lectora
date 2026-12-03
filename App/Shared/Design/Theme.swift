@@ -864,6 +864,11 @@ enum Theme {
 
     // MARK: Movimiento
 
+    enum Opacity {
+        static let shown: Double = 1
+        static let gone: Double = 0
+    }
+
     enum Motion {
         /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
         static let spotlightSettle: Duration = .seconds(2)
@@ -871,6 +876,8 @@ enum Theme {
         static let press = Animation.easeOut(duration: 0.15)
         /// Cómics (M1): la vista viaja de un cuadro al siguiente en un tercio de segundo; con Reducir
         /// movimiento, en vez de viajar se funde con `standard`.
+        /// Cada parada del libro que viaja en el dibujo de iCloud (`CloudTripArt`).
+        static let artStep: Duration = .seconds(0.7)
         static let comicGlide = Animation.smooth(duration: 0.33)
         static func comic(_ reduceMotion: Bool) -> Animation { reduceMotion ? Motion.standard : Motion.comicGlide }
         /// Elegir una opción: un resorte corto, con un rebote apenas visible.
@@ -959,6 +966,8 @@ extension Font {
     static let icon = Font.title3
     /// La «A» grande del tamaño de letra en «Aa».
     static let largeGlyph = Font.title2
+    /// Los aparatos y la nube de los dibujos que explican (`CloudTripArt`).
+    static let artGlyph = Font.largeTitle.weight(.light)
     /// Íconos chicos sobre otra cosa (la nube de iCloud, la palomita, la flecha de un orden).
     /// Mide 11: nunca para texto (SB-3).
     static let badge = Font.caption2.weight(.semibold)

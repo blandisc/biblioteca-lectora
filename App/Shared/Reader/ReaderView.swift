@@ -235,13 +235,14 @@ struct ReaderView: View {
             }
         }
         .animation(Theme.Motion.standard, value: controller.isSettled)
-        .question("Este libro pesa \(heavyAsk.map(CloudFiles.sizeText) ?? "")", isPresented: Binding(
-            get: { heavyAsk != nil }, set: { if !$0, heavyAsk != nil { answerHeavy(false) } })) {
+        .question("Este libro pesa \(heavyAsk.map(CloudFiles.sizeText) ?? "")", item: $heavyAsk) { _ in
             Button("Bajarlo ahora") { answerHeavy(true) }
             Button("Esperar al Wi-Fi", role: .cancel) { answerHeavy(false) }
-        } message: {
+        } message: { _ in
             Text("Estás con datos móviles. Puedo esperar al Wi-Fi y abrirlo en cuanto lo tengas.")
         }
+        // Cerrar la pregunta sin elegir es esperar al Wi-Fi.
+        .onChange(of: heavyAsk) { _, asking in if asking == nil { answerHeavy(false) } }
         .onChange(of: controller.isSettled) { _, settled in
             if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }
         }

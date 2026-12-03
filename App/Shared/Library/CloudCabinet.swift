@@ -96,6 +96,11 @@ extension LibraryStore {
 }
 
 
+extension CloudFiles {
+    /// Cada cuánto vuelvo a ver si ya hay Wi-Fi.
+    static let wifiCheck: Duration = .seconds(5)
+}
+
 /// AL1: un libro pesado (más de `CloudFiles.heavy`) con datos móviles pregunta antes de bajar.
 enum CellularGate {
     /// La red de ahora cuesta (datos móviles o Wi-Fi compartido del teléfono).
@@ -113,7 +118,7 @@ enum CellularGate {
     /// Espera a una red que no cuesta (Wi-Fi). Se acaba si cancelan la tarea.
     static func waitForWiFi() async {
         while !Task.isCancelled, await isExpensive() {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: CloudFiles.wifiCheck)
         }
     }
 }

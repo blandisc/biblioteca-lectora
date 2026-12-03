@@ -268,6 +268,7 @@ se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada 
 | `ReadingArt` | Lectura: una hoja con renglones (`Size.artPage` 200 × 124, `artLines`), el contador de palabras y la tarjetita del resumen (`Size.artSummary` 118 de ancho, corrida `artSummaryShift` 48 a la derecha de la hoja, entera dentro del dibujo y sin pisar el contador, ronda 4); apagas uno y se va del dibujo (AJ-6) | Ajustes › Lectura |
 | `BookDataArt` | Datos de los libros: libro sin datos → la fuente → el libro con portada y sinopsis | Ajustes › Datos de los libros |
 | `CabinetArt` | Tu Gabinete (TG-1): la carpeta por dentro como en el Finder; arriba dónde vive (este iPhone, iCloud Drive con sus carpetas, otra carpeta) y adentro Biblioteca y Notas con sus cifras | Ajustes › Tu Gabinete |
+| `CloudTripArt` | IC1: este aparato, iCloud y el otro; un libro viaja de uno a otro una sola vez al aparecer (quieto en la nube con Reducir movimiento) | Bienvenida › ¿Dónde vive tu Gabinete? |
 | `ConnectionsArt` | Conexiones: tu Gabinete al centro y un hilo a cada servicio, verde al conectarlo | Ajustes › Conexiones |
 | `Colophon` | La firma al final: «GABINETE», una línea corta y la versión (AJ-3) | Ajustes |
 | `BookmarkRibbon` | La cinta verde del marcador colgando de la esquina de la hoja | Lector, en páginas |

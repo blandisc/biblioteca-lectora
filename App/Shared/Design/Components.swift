@@ -5222,3 +5222,51 @@ extension View {
     }
 }
 
+
+/// IC1 · El dibujo de «tus libros en todos tus aparatos»: este aparato, la nube y el otro, y un
+/// libro que viaja de uno a otro por la nube. Se mueve una vez al aparecer (no se repite: nada
+/// se queda repintando); con Reducir movimiento queda quieto con el libro en la nube.
+struct CloudTripArt: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let device = DeviceKind.current
+    /// Dónde va el libro: en este aparato, en la nube o en el otro.
+    private enum Stop { case here, cloud, there }
+    @State private var stop = Stop.cloud
+
+    var body: some View {
+        HStack(spacing: Theme.Space.l) {
+            end(device.symbol, holds: stop == .here)
+            Image(systemName: "arrow.right").foregroundStyle(Theme.secondaryInk)
+            ZStack {
+                Image(systemName: "icloud").font(.artGlyph)
+                Image(systemName: "book.closed.fill").font(.footnote)
+                    .opacity(stop == .cloud ? Theme.Opacity.shown : Theme.Opacity.gone)
+            }
+            .foregroundStyle(Theme.accent)
+            Image(systemName: "arrow.right").foregroundStyle(Theme.secondaryInk)
+            end(device.partner.symbol, holds: stop == .there)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Theme.Space.l)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Un libro pasa de tu \(device.name) a iCloud y de ahí a tu \(device.partner.name)")
+        .task {
+            guard !reduceMotion else { return }
+            stop = .here
+            for next in [Stop.cloud, .there] {
+                try? await Task.sleep(for: Theme.Motion.artStep)
+                withAnimation(Theme.Motion.sheet) { stop = next }
+            }
+        }
+    }
+
+    private func end(_ symbol: String, holds: Bool) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            Image(systemName: symbol).font(.artGlyph)
+                .foregroundStyle(Theme.ink)
+            Image(systemName: "book.closed.fill").font(.footnote)
+                .foregroundStyle(Theme.accent)
+                .opacity(holds ? Theme.Opacity.shown : Theme.Opacity.gone)
+        }
+    }
+}

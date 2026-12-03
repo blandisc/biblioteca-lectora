@@ -268,6 +268,7 @@ private struct PlaceStep: View {
 
     /// Ya vive en iCloud: lo explico en vez de preguntar.
     @ViewBuilder private var cloudAnswer: some View {
+        CloudTripArt()
         OptionRow(systemImage: "icloud", title: "En iCloud Drive › Gabinete",
                   detail: "Ya está ahí, sin que hagas nada. Tu \(device.name) y tu \(device.partner.name) ven los mismos libros, notas y subrayados.",
                   selected: true)
