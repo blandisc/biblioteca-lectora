@@ -5,6 +5,22 @@ import UniformTypeIdentifiers
 /// Traer tu biblioteca de Calibre (una sola vez): elegir la carpeta, ver qué
 /// llega, traerlo y el resumen. Calibre no se toca: se copia (arquitectura D3).
 struct CalibreMigrationScreen: View {
+    /// En la Mac se abre en su propia ventana (`LectoraApp`).
+    static let windowID = "calibre"
+
+    #if os(macOS)
+    /// La carpeta de la biblioteca de Calibre de esta Mac (la que guarda Calibre en sus ajustes).
+    /// Pruebas: `-calibre.folder <ruta>` abre el selector ahí.
+    static var calibreFolder: URL? {
+        if let forced = UserDefaults.standard.string(forKey: "calibre.folder") { return URL(fileURLWithPath: forced) }
+        let settings = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Preferences/calibre/global.py.json")
+        guard let data = try? Data(contentsOf: settings),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let path = json["library_path"] as? String else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+    #endif
     /// El botón del final dice a dónde vuelves: la hoja se cierra sobre donde la abriste
     /// («Ver mi biblioteca» volvía a la bienvenida o a Ajustes).
     var finishTitle = "Volver a Ajustes"
@@ -58,6 +74,10 @@ struct CalibreMigrationScreen: View {
             .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
                 if case .success(let url) = result { read(url) }
             }
+            #if os(macOS)
+            // Abre donde vive tu biblioteca de Calibre, si Calibre está en esta Mac.
+            .fileDialogDefaultDirectory(CalibreMigrationScreen.calibreFolder)
+            #endif
             .errorAlert("No pude leer tu biblioteca de Calibre", message: $errorMessage, back: "Volver a la importación")
             .interactiveDismissDisabled(isMigrating)
         }

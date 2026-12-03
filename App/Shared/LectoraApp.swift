@@ -44,6 +44,17 @@ struct LectoraApp: App {
         }
         .defaultSize(width: Theme.Size.macReader.width, height: Theme.Size.macReader.height)
 
+        // Traer de Calibre, en su ventana: en Ajustes no cabía el selector de carpetas.
+        Window("Traer de Calibre", id: CalibreMigrationScreen.windowID) {
+            CalibreMigrationScreen(finishTitle: "Ver mi biblioteca")
+                .environmentObject(model)
+                .macWindowPaper()
+                .tint(Theme.accent)
+                // El selector de carpetas sale como hoja de esta ventana: más angosta, «Abrir» quedaba fuera.
+                .frame(minWidth: Theme.Mac.importWindow.width, minHeight: Theme.Mac.importWindow.height)
+        }
+        .defaultSize(width: Theme.Mac.importWindow.width, height: Theme.Mac.importWindow.height)
+
         // Gabinete › Ajustes… (⌘,), como toda app de Mac.
         Settings {
             SettingsScreen()

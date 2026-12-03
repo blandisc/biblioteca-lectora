@@ -14,19 +14,14 @@ final class ComicPages: @unchecked Sendable {
 
     static func opens(_ file: URL) -> Bool { formats.contains(file.pathExtension.lowercased()) }
 
-    /// DT2: cuántas páginas del principio se miran y cuántas letras seleccionables bastan para decir
-    /// «esto es un documento de texto» (un escaneado o un cómic casi no trae).
-    private static let sampledPages = 5
-    private static let textLetters = 400
-
     /// DT2: un PDF con texto que se puede seleccionar se lee como documento (página completa); uno de
     /// puras imágenes, como cómic. Un CBZ siempre es cómic.
     var looksLikeDocument: Bool {
         guard case .pdf(let document) = source else { return false }
-        let letters = (0..<min(document.pageCount, Self.sampledPages)).reduce(0) { total, index in
-            total + (document.page(at: index)?.string?.filter { $0.isLetter }.count ?? 0)
+        let letters = PDFKind.samples(pageCount: document.pageCount).map { index in
+            document.page(at: index)?.string?.filter { $0.isLetter }.count ?? 0
         }
-        return letters >= Self.textLetters
+        return PDFKind.isDocument(lettersPerSample: letters, pageCount: document.pageCount)
     }
 
     private let source: Source

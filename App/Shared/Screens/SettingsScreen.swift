@@ -56,6 +56,9 @@ struct SettingsScreen: View {
     @AppStorage(MetadataKeys.googleKey) private var googleKey = ""
     @State private var choosingFolder = false
     @State private var migratingCalibre = false
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     @State private var chosenFolder: URL?
     /// «Ordenar la biblioteca» mueve carpetas: primero dice qué va a hacer (UX-6a).
     @State private var confirmingTidy = false
@@ -307,7 +310,15 @@ extension SettingsScreen {
                 }
             }
             if !model.library.isLocal { spaceRows }
-            Button { migratingCalibre = true } label: { LinkRow(title: "Traer mi biblioteca de Calibre") }
+            Button {
+                #if os(macOS)
+                // En la Mac, en su propia ventana: dentro de Ajustes el selector de carpetas salía
+                // recortado, sin «Abrir» a la vista (migración de Calibre, 3 dic 2026).
+                openWindow(id: CalibreMigrationScreen.windowID)
+                #else
+                migratingCalibre = true
+                #endif
+            } label: { LinkRow(title: "Traer mi biblioteca de Calibre") }
                 .disabled(busy || model.addBooksBlocked != nil)
             // Mientras bajo tu biblioteca de iCloud no muevo el Gabinete, no cambio de carpeta ni
             // traigo nada de Calibre (auditorías 6 y 8): una sola razón para las tres.

@@ -67,6 +67,10 @@ struct MacBookInspector: View {
             load()
         }
         .onDisappear { if draft != loaded { save(ids) } }
+        // El libro cambió por fuera (lo abriste y pasó a «Leyendo», llegó de iCloud): si no estás
+        // escribiendo nada, la ficha enseña lo de ahora y no lo de cuando la abriste.
+        .onChange(of: books.map(Draft.init)) { _, _ in if draft == loaded { load() } }
+        .onChange(of: books.map { model.shelfBook(id: $0.id.uuidString)?.state }) { _, _ in if draft == loaded { load() } }
         .errorAlert("No pude guardar los datos", message: $errorMessage, back: "Volver a la ficha")
     }
 
@@ -313,6 +317,8 @@ struct MacBookInspector: View {
     private func load() {
         if books.count == 1, let book = books.first {
             draft = Draft(book)
+            // El mismo estado que la tabla (C1): abierto es «Leyendo» aunque no lo hayas marcado.
+            if let shelf = model.shelfBook(id: book.id.uuidString) { draft.status = shelf.state.status }
             loadedBook = book
         } else {
             draft = Draft()

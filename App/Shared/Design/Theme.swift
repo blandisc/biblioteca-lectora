@@ -121,6 +121,8 @@ enum Theme {
         static let nameColumn: CGFloat = 88
         /// Gabinete › Ajustes… (⌘,), en pestañas: el ancho; el alto es el de cada pestaña.
         static let settings: CGFloat = 560
+        /// «Traer de Calibre» en su ventana: cabe la hoja del selector de carpetas con su «Abrir».
+        static let importWindow = CGSize(width: 960, height: 720)
         /// El alto de Reglas o de una conexión, abiertas desde una pestaña de Ajustes.
         static let settingsPage: CGFloat = 520
         /// Una nota o las portadas de internet abiertas desde la ficha.

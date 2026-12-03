@@ -410,14 +410,18 @@ struct ComicReaderView: View {
 
 
 
+    /// Lo que avanza un toque: en un documento, la página; en un cómic, el cuadro.
+    private var step: String { reader.document || reader.wholePage ? "Página" : "Cuadro" }
+
     /// La primera vez: dónde tocar. Se cierra con cualquier toque.
     private var coach: some View {
         ZStack {
             Theme.Reader.comicNight.opacity(Theme.Reader.comicCoachShade).ignoresSafeArea()
             HStack(spacing: Theme.Space.s) {
-                coachZone("hand.tap", forwardIsLeft ? "Cuadro siguiente" : "Cuadro anterior")
-                coachZone("circle.dashed", "Enseña o esconde los botones\n\nDoble toque: la página completa")
-                coachZone("hand.tap", forwardIsLeft ? "Cuadro anterior" : "Cuadro siguiente")
+                coachZone("hand.tap", forwardIsLeft ? "\(step) siguiente" : "\(step) anterior")
+                coachZone("circle.dashed", reader.document ? "Enseña o esconde los botones"
+                          : "Enseña o esconde los botones\n\nDoble toque: la página completa")
+                coachZone("hand.tap", forwardIsLeft ? "\(step) anterior" : "\(step) siguiente")
             }
             .padding(Theme.Space.l)
             VStack {
