@@ -301,116 +301,103 @@ struct ComicReaderView: View {
     /// La guía de la primera vez (CM1): cómo se pasa de cuadro y cómo se ve la página.
     @AppStorage("comicCoachSeen") private var coachSeen = false
 
-    /// Arriba: cerrar, el título con su página y «⋯».
+    /// Arriba, como en un libro: cerrar (la flecha hacia abajo) y el marcador, en vidrio y sin barra.
     private var topBar: some View {
-        HStack(spacing: Theme.Space.s) {
-            CloseButton(label: "Cerrar el cómic", style: .glass) { dismiss() }
-            VStack(spacing: Theme.Space.xxs) {
-                Text(reader.title).font(.subheadlineStrong).lineLimit(1)
-                Text(reader.pageCount > 0 ? "Página \(reader.page + 1) de \(reader.pageCount)" : " ")
-                    .font(.caption).monospacedDigit()
-                    .foregroundStyle(Theme.paper.opacity(Theme.Reader.guideShade))
+        HStack {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.bodyStrong)
+                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                    .glassCircle()
             }
-            .foregroundStyle(Theme.paper)
-            .frame(maxWidth: .infinity)
-            .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+            .accessibilityLabel("Cerrar cómic")
+            Spacer()
+            Button { withAnimation(Theme.Motion.standard) { reader.toggleMark() } } label: {
+                BookmarkGlyph(on: reader.marks.contains(reader.page)).glassCircle()
+            }
+            .accessibilityLabel(reader.marks.contains(reader.page) ? "Quitar marcador" : "Añadir marcador")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, Theme.Reader.chromeInset)
+    }
+
+    /// Abajo, la misma tarjeta de vidrio del libro: la página encima del título (tocarlo abre todas las
+    /// páginas, como el índice), las herramientas redondas, la barra para saltar y dónde vas.
+    private var bottomBar: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            AdaptiveStack(spacing: Theme.Space.s) {
+                Button { showsAllPages = true } label: {
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        SectionLabel(text: reader.wholePage ? "Página completa" : "Cuadro por cuadro",
+                                     tone: Theme.ink.opacity(Theme.Emphasis.glassText))
+                        Text(reader.title)
+                            .font(.rowTitle)
+                            .lineLimit(Theme.Size.labelLines)
+                            .minimumScaleFactor(Theme.Reader.titleShrink)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Todas las páginas")
+                .accessibilityValue(reader.title)
+                tools
+            }
+            ScrubberBar(value: reader.progress, enabled: reader.pageCount > 1,
+                        onChange: { scrubPage = page(at: $0) },
+                        onEnd: { if let target = scrubPage { reader.jump(to: target) }; scrubPage = nil })
+                .accessibilityLabel("Avance en el cómic")
+                .accessibilityValue(reader.positionText)
+            HStack {
+                Text(scrubPage.map { "Ir a la página \($0 + 1)" } ?? reader.positionText)
+                    .monospacedDigit()
+                    .foregroundStyle(scrubPage == nil ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .font(.footnote)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.ink)
+        .padding(Theme.Reader.panelInset)
+        .glassPanel(cornerRadius: Theme.Radius.panel, clipped: true)
+        .contentShape(Rectangle())
+        .onTapGesture {}
+        .frame(maxWidth: Theme.Size.readingPanel)
+        .padding(.horizontal, Theme.Reader.chromeInset)
+        .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+    }
+
+    @State private var scrubPage: Int?
+
+    private func page(at fraction: Double) -> Int {
+        min(max(Int((fraction * Double(reader.pageCount)).rounded(.down)), 0), max(reader.pageCount - 1, 0))
+    }
+
+    /// Las herramientas del cómic, redondas y en vidrio como buscar y «Aa» en un libro.
+    private var tools: some View {
+        HStack(spacing: Theme.Space.s) {
+            Button {
+                withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
+            } label: {
+                Image(systemName: reader.wholePage ? "rectangle.split.2x2" : "doc.richtext").roundInGlass()
+            }
+            .accessibilityLabel(reader.wholePage ? "Leer cuadro por cuadro" : "Ver la página completa")
             Menu {
-                Button { showsAllPages = true } label: { Label("Todas las páginas", systemImage: "square.grid.3x3") }
                 Picker("Orden de lectura", selection: Binding(get: { reader.direction }, set: { reader.setDirection($0) })) {
                     ForEach(ComicReadingDirection.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
                 Button { coachSeen = false } label: { Label("Cómo se lee", systemImage: "questionmark.circle") }
             } label: {
-                glassIcon("ellipsis", label: "Más opciones del cómic")
+                Image(systemName: reader.direction == .rightToLeft ? "arrow.backward" : "arrow.forward").roundInGlass()
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .accessibilityLabel("Orden de lectura y ayuda")
         }
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.bottom, Theme.Space.s)
-        .frame(maxWidth: .infinity)
-        // Lo leído del cómic, como una raya del color de la app bajo la barra.
-        .overlay(alignment: .bottomLeading) {
-            GeometryReader { line in
-                Theme.accent.frame(width: line.size.width * reader.progress)
-            }
-            .frame(height: Theme.Size.quoteRule)
-            .accessibilityHidden(true)
-        }
-        .background(Theme.Reader.comicNight.opacity(Theme.Reader.comicBarShade).ignoresSafeArea(edges: .top))
     }
 
-    /// Abajo: la tira de páginas y los botones con nombre (cuadro, página completa, manga, marcador).
-    private var bottomBar: some View {
-        VStack(spacing: Theme.Space.s) {
-            ScrollViewReader { scroller in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: Theme.Space.xs) {
-                        ForEach(0..<reader.pageCount, id: \.self) { index in
-                            ComicThumb(reader: reader, index: index, size: Theme.Reader.comicThumb)
-                                .id(index)
-                        }
-                    }
-                    .padding(.horizontal, Theme.Space.l)
-                }
-                .frame(height: Theme.Reader.comicThumb.height)
-                .onAppear { scroller.scrollTo(reader.page, anchor: .center) }
-                .onChange(of: reader.page) { _, page in withAnimation(Theme.Motion.standard) { scroller.scrollTo(page, anchor: .center) } }
-            }
-            HStack(spacing: Theme.Space.s) {
-                // Dónde vas dentro de la página: solo si tiene cuadros que recorrer.
-                if !reader.wholePage, reader.panels.count > 1 {
-                    Label("Cuadro \(reader.panel + 1) de \(reader.panels.count)", systemImage: "square.on.square")
-                        .font(.footnoteMedium).monospacedDigit()
-                        .foregroundStyle(Theme.paper)
-                        .contentTransition(.numericText())
-                }
-                Spacer(minLength: 0)
-                pill(reader.wholePage ? "Cuadros" : "Página", systemImage: reader.wholePage ? "rectangle.split.2x2" : "doc.richtext",
-                     selected: reader.wholePage) {
-                    withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
-                }
-                .accessibilityLabel(reader.wholePage ? "Leer cuadro por cuadro" : "Ver la página completa")
-                pill("Manga", systemImage: reader.direction == .rightToLeft ? "arrow.backward" : "arrow.forward", selected: reader.direction == .rightToLeft) {
-                    reader.setDirection(reader.direction == .rightToLeft ? .leftToRight : .rightToLeft)
-                }
-                .accessibilityLabel(reader.direction == .rightToLeft ? "Orden manga, de derecha a izquierda" : "Orden de izquierda a derecha")
-                Button { reader.toggleMark() } label: {
-                    glassIcon(reader.marks.contains(reader.page) ? "bookmark.fill" : "bookmark",
-                              label: reader.marks.contains(reader.page) ? "Quitar el marcador" : "Poner un marcador")
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, Theme.Space.l)
-            .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
-        }
-        .padding(.vertical, Theme.Space.s)
-        .frame(maxWidth: .infinity)
-        .background(Theme.Reader.comicNight.opacity(Theme.Reader.comicBarShade).ignoresSafeArea(edges: .bottom))
-    }
 
-    private func pill(_ title: String, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.footnoteMedium)
-                .monospacedDigit()
-                .foregroundStyle(selected ? Theme.paper : Theme.ink)
-                .padding(.horizontal, Theme.Space.s)
-                .frame(minHeight: Theme.Size.tapTarget)
-                // Encendido se pinta del color de la app: se ve de lejos qué modo va.
-                .background(selected ? Theme.accent : .clear, in: Capsule())
-                .glassPanel(cornerRadius: Theme.Radius.panel)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func glassIcon(_ systemImage: String, label: String) -> some View {
-        Label(label, systemImage: systemImage)
-            .labelStyle(.iconOnly)
-            .foregroundStyle(Theme.ink)
-            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-            .glassCircle()
-    }
 
     /// La primera vez: dónde tocar. Se cierra con cualquier toque.
     private var coach: some View {
