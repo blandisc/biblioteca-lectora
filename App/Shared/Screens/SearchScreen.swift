@@ -67,7 +67,8 @@ struct SearchScreen: View {
     var body: some View {
         // Con el Duo abierto, los resultados a la izquierda y lo que tocas a la derecha, con la lista |
         // detalle de iOS (D-10C).
-        NativeSplit(path: $path) {
+        // Una sola columna siempre (DU1): lo que abres entra encima, con su «atrás».
+        NativeSplit(path: $path, columns: false) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     // En una ventana baja con el campo al pie, el campo es el encabezado: dice «Buscar» y la

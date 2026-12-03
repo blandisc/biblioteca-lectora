@@ -1395,6 +1395,8 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     var opens: ((inout NavigationPath) -> Void)? = nil
     /// Lo que la lista enseña (el filtro): si cambia, la derecha vuelve a su aviso (B21).
     var listing: AnyHashable? = nil
+    /// `false`: siempre una columna, también acostado (Buscar, DU1: lo que abre cambia de forma en cada toque).
+    var columns = true
     @ViewBuilder var root: Root
     @ViewBuilder var placeholder: Placeholder
     @Environment(\.windowLayout) private var window
@@ -1408,9 +1410,11 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     @State private var scroll = ScrollMemory()
     @State private var wasSplit: Bool?
 
-    /// Si iOS la pone en dos columnas: con la ventana ancha (`regular`). Lo mismo pregunta la pantalla
-    /// que la arma para saber si su lista termina junto al pliegue.
-    static func isSplit(_ sizeClass: UserInterfaceSizeClass?) -> Bool { sizeClass == .regular }
+    /// Dos columnas solo con la ventana ancha (`regular`) y acostada (DU1, 2 dic 2026): de pie, el pliegue
+    /// cruza de lado a lado y dos columnas quedaban partidas por él; ahí va una sola, a todo lo largo.
+    static func isSplit(_ sizeClass: UserInterfaceSizeClass?, _ window: WindowLayout) -> Bool {
+        sizeClass == .regular && window.size.width > window.size.height
+    }
 
     /// La lista termina en el pliegue (abierto y acostado): lo que va a su orilla deja la mitad del lomo.
     /// Con un pliegue de arriba abajo la ventana siempre es ancha, así que iOS ya puso dos columnas: la
@@ -1442,7 +1446,7 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
 
     private var split: Bool {
         #if os(iOS)
-        Self.isSplit(sizeClass)
+        columns && Self.isSplit(sizeClass, window)
         #else
         false
         #endif

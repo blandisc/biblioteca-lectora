@@ -115,6 +115,14 @@ final class DuoPulidoTests: XCTestCase {
         }
     }
 
+    /// DU1 (2 dic 2026): dos columnas solo acostado (cada una en su página); de pie, una a todo lo largo, porque
+    /// el pliegue las partía por la mitad. Buscar siempre en una: lo que abre cambia de forma en cada toque.
+    func testTwoColumnsOnlyLyingDown() {
+        XCTAssertTrue(source("Layout.swift").contains("sizeClass == .regular && window.size.width > window.size.height"),
+                      "De pie, dos columnas quedan partidas por el pliegue")
+        XCTAssertTrue(source("SearchScreen.swift").contains("NativeSplit(path: $path, columns: false)"), "Buscar va en una columna")
+    }
+
     func testListsUseAppleSplit() {
         for screen in ["LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift"] {
             XCTAssertTrue(source(screen).contains("NativeSplit("), "\(screen) va con la pieza de Apple")
