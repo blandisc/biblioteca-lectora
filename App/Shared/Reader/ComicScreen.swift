@@ -205,6 +205,9 @@ final class ComicReader {
         }
     }
 
+    /// Lo leído, de 0 a 1, para la raya de la barra de arriba.
+    var progress: CGFloat { pageCount > 0 ? CGFloat(page + 1) / CGFloat(pageCount) : 0 }
+
     var positionText: String {
         let pageText = "Página \(page + 1) de \(pageCount)"
         guard !wholePage, panels.count > 1 else { return pageText }
@@ -326,6 +329,14 @@ struct ComicReaderView: View {
         .padding(.horizontal, Theme.Space.l)
         .padding(.bottom, Theme.Space.s)
         .frame(maxWidth: .infinity)
+        // Lo leído del cómic, como una raya del color de la app bajo la barra.
+        .overlay(alignment: .bottomLeading) {
+            GeometryReader { line in
+                Theme.accent.frame(width: line.size.width * reader.progress)
+            }
+            .frame(height: Theme.Size.quoteRule)
+            .accessibilityHidden(true)
+        }
         .background(Theme.Reader.comicNight.opacity(Theme.Reader.comicBarShade).ignoresSafeArea(edges: .top))
     }
 
@@ -349,17 +360,18 @@ struct ComicReaderView: View {
             HStack(spacing: Theme.Space.s) {
                 // Dónde vas dentro de la página: solo si tiene cuadros que recorrer.
                 if !reader.wholePage, reader.panels.count > 1 {
-                    Text("Cuadro \(reader.panel + 1) de \(reader.panels.count)")
+                    Label("Cuadro \(reader.panel + 1) de \(reader.panels.count)", systemImage: "square.on.square")
                         .font(.footnoteMedium).monospacedDigit()
                         .foregroundStyle(Theme.paper)
+                        .contentTransition(.numericText())
                 }
                 Spacer(minLength: 0)
-                pill(reader.wholePage ? "Cuadros" : "Página", systemImage: reader.wholePage ? "rectangle.inset.filled" : "doc",
+                pill(reader.wholePage ? "Cuadros" : "Página", systemImage: reader.wholePage ? "rectangle.split.2x2" : "doc.richtext",
                      selected: reader.wholePage) {
                     withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
                 }
                 .accessibilityLabel(reader.wholePage ? "Leer cuadro por cuadro" : "Ver la página completa")
-                pill("Manga", systemImage: "arrow.left.arrow.right", selected: reader.direction == .rightToLeft) {
+                pill("Manga", systemImage: reader.direction == .rightToLeft ? "arrow.backward" : "arrow.forward", selected: reader.direction == .rightToLeft) {
                     reader.setDirection(reader.direction == .rightToLeft ? .leftToRight : .rightToLeft)
                 }
                 .accessibilityLabel(reader.direction == .rightToLeft ? "Orden manga, de derecha a izquierda" : "Orden de izquierda a derecha")
@@ -382,9 +394,11 @@ struct ComicReaderView: View {
             Label(title, systemImage: systemImage)
                 .font(.footnoteMedium)
                 .monospacedDigit()
-                .foregroundStyle(selected ? Theme.accent : Theme.ink)
+                .foregroundStyle(selected ? Theme.paper : Theme.ink)
                 .padding(.horizontal, Theme.Space.s)
                 .frame(minHeight: Theme.Size.tapTarget)
+                // Encendido se pinta del color de la app: se ve de lejos qué modo va.
+                .background(selected ? Theme.accent : .clear, in: Capsule())
                 .glassPanel(cornerRadius: Theme.Radius.panel)
         }
         .buttonStyle(.plain)

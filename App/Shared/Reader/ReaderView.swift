@@ -1080,9 +1080,13 @@ private struct BottomPanel: View {
             Button(action: onContents) {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     SectionLabel(text: heading.eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glassText))
+                    // Un capítulo largo cabe en dos renglones; si no, se achica un poco antes de cortarse,
+                    // y el corte va al final («…»): el principio es lo que lo distingue.
                     Text(heading.title)
                         .font(.rowTitle)
                         .lineLimit(Theme.Size.labelLines)
+                        .minimumScaleFactor(Theme.Reader.titleShrink)
+                        .truncationMode(.tail)
                         .multilineTextAlignment(.leading)
                         .contentTransition(.opacity)
                 }

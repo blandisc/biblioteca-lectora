@@ -554,12 +554,12 @@ extension View {
 struct SettingsButton: View {
     /// Capturas automáticas: `-screenshot.screen settings` abre Ajustes (una vez, desde el Cuaderno).
     var opensForCapture = false
-    @State private var shows = false
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        IconButton(systemImage: "gearshape", label: "Ajustes") { shows = true }
-            .settingsSheet(isPresented: $shows)
-            .onAppear { if opensForCapture, LaunchOptions.screen == "settings" { shows = true } }
+        IconButton(systemImage: "gearshape", label: "Ajustes") { model.settingsShown = true }
+            .settingsSheet(isPresented: $model.settingsShown)
+            .onAppear { if opensForCapture, LaunchOptions.screen == "settings" { model.settingsShown = true } }
     }
 }
 

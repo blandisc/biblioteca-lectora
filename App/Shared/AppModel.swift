@@ -28,6 +28,9 @@ final class AppModel: ObservableObject {
     @Published var importReport: String?
     /// «Volver a la bienvenida» desde una biblioteca que no bajó de iCloud (auditoría 4): la raíz la abre.
     @Published var welcomeRequested = false
+    /// Ajustes abierto. Vive aquí y no en el engrane: en el Duo la cabecera se rehace sola (iCloud, el
+    /// pliego) y con ella se perdía el «abierto», así que Ajustes se cerraba solo a los segundos.
+    @Published var settingsShown = false
     /// Libro que suena en el mini reproductor. Por ahora solo la interfaz: el audio llega con el modo audiolibro.
     @Published var listening: ShelfBook?
     /// Una nota que pidieron abrir Siri o Spotlight (su archivo): la raíz va al Cuaderno y la abre.

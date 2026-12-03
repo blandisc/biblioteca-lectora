@@ -14,6 +14,8 @@ final class DownloadCenter {
     private(set) var progress: [URL: Double] = [:]
     /// Los que pediste aquí, para que «Bajando» se vea antes de que iCloud diga el primer número.
     private(set) var requested: Set<URL> = []
+    /// Sube al quitar un libro de este aparato: iCloud no avisa y el botón debe pasar a la nube al momento.
+    private(set) var revision = 0
 
     private let query = NSMetadataQuery()
     private var observers: [NSObjectProtocol] = []
@@ -49,23 +51,26 @@ final class DownloadCenter {
         default: break
         }
         #endif
+        _ = revision
         guard CloudFiles.isInCloud(file) else { return .local }
-        if let done = progress[file.standardizedFileURL] { return .downloading(done) }
+        if let done = progress[Self.key(file)] { return .downloading(done) }
         if CloudFiles.isDownloaded(file) { return .here }
-        return requested.contains(file.standardizedFileURL) ? .downloading(0) : .inCloud
+        return requested.contains(Self.key(file)) ? .downloading(0) : .inCloud
     }
 
     func download(_ file: URL) {
-        requested.insert(file.standardizedFileURL)
+        requested.insert(Self.key(file))
         CloudFiles.keepOnDevice(file)
     }
 
     /// Para la bajada: lo bajado se suelta y el libro sigue en iCloud.
     func stop(_ file: URL) {
-        requested.remove(file.standardizedFileURL)
-        progress[file.standardizedFileURL] = nil
+        requested.remove(Self.key(file))
+        progress[Self.key(file)] = nil
         try? CloudFiles.removeFromDevice(file)
     }
+
+    func removed() { revision += 1 }
 
     /// Lo que está bajando ahora, para la lista de Ajustes.
     var active: [(file: URL, done: Double)] {
@@ -75,6 +80,10 @@ final class DownloadCenter {
             .sorted { $0.file.lastPathComponent < $1.file.lastPathComponent }
     }
 
+    /// La misma ruta para el mismo archivo: iCloud a veces la da con «/private» delante y la app sin él,
+    /// y así el anillo se quedaba en cero aunque bajara.
+    private static func key(_ file: URL) -> URL { file.resolvingSymlinksInPath().standardizedFileURL }
+
     private func read() {
         query.disableUpdates()
         defer { query.enableUpdates() }
@@ -82,7 +91,7 @@ final class DownloadCenter {
         for case let item as NSMetadataItem in query.results {
             guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { continue }
             let percent = (item.value(forAttribute: NSMetadataUbiquitousItemPercentDownloadedKey) as? Double) ?? 0
-            now[url.standardizedFileURL] = percent / 100
+            now[Self.key(url)] = percent / 100
         }
         progress = now
         // Lo que ya llegó deja de contarse como pedido.
@@ -160,6 +169,7 @@ struct DownloadButton: View {
     private func remove() {
         do {
             try CloudFiles.removeFromDevice(file)
+            center.removed()
             model.library.objectWillChange.send()
         } catch {
             model.library.explain("No pude quitarlo de \(here)", error.localizedDescription)

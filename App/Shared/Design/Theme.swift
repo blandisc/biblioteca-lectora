@@ -785,8 +785,10 @@ enum Theme {
         static let comicThumbDrawn: CGFloat = 288
         /// Lo oscuro que queda detrás de la guía de la primera vez.
         static let comicCoachShade = 0.85
-        /// Las barras de arriba y abajo del cómic: noche casi opaca, para que el título y los botones se lean sobre cualquier página.
-        static let comicBarShade = 0.95
+        /// Lo más que se achica un título largo antes de cortarse (85 %).
+        static let titleShrink: CGFloat = 0.85
+        /// Las barras de arriba y abajo del cómic: noche opaca (con 95 % la página se asomaba detrás del título).
+        static let comicBarShade = 1.0
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
         /// pedazos se asoman antes y después.
         static let slitPadding: CGFloat = 16
