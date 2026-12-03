@@ -20,7 +20,7 @@ dst.mkdir(parents=True)
 # Se lee una copia: el metadata.db de Calibre nunca se abre para escribir.
 shutil.copy2(src / "metadata.db", dst / "metadata.db")
 db = sqlite3.connect(dst / "metadata.db")
-rows = db.execute("select id, path from books order by id limit ? offset ?",
+rows = db.execute("select id, path from books order by timestamp, id limit ? offset ?",
                   (a.tamano, (a.grupo - 1) * a.tamano)).fetchall()
 if not rows:
     sys.exit("No hay libros en ese grupo")
