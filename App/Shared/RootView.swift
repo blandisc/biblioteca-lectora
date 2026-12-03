@@ -120,7 +120,7 @@ struct RootView: View {
             .modifier(LibraryNotice(library: model.library))
             #if os(iOS)
             .fullScreenCover(item: $model.openBook) { book in
-                ReaderView(bookFile: book.url, bookID: book.bookID, startCFI: book.startCFI)
+                BookReader(bookFile: book.url, bookID: book.bookID, startCFI: book.startCFI)
                     .bookOpeningDestination(in: opening, enabled: book.fromCover)
                     .bookBars()
                     .measuresWindow()

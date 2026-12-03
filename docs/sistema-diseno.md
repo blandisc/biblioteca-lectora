@@ -694,3 +694,20 @@ su fecha. Lo que se entrega se reporta como dice [entrega.md](entrega.md).
 
 - **Renglón (LG-B):** lo demás en penumbra (`GuideShade`). Tocar baja un renglón; tocar en la orilla izquierda (`Reader.edgeZone`) lo regresa. En páginas la guía baja por la página y al pasar del último renglón la hoja da vuelta sola; en continuo la guía se queda a `Reader.guideAnchor` (38 %) de la pantalla y lo que sube es el texto. El círculo de vidrio con ✕ arriba a la izquierda la quita: todo lo del lector se cierra ahí, como el libro y la hendidura (antes la guía se cerraba abajo a la derecha y la hendidura arriba a la izquierda).
 - **Hendidura (HE-B por frase, HE-A por palabra):** `SlitScreen`, el texto desde la página que ves hasta el fin del capítulo pasa por una ranura entre dos `Hairline`, con `Reader.slitContext` pedazos antes y después a `Emphasis.aside`. Abajo, en una sola fila, frase o palabra a la izquierda (`FilterBar`, como en toda la app) y el ritmo a la derecha (con la letra más grande, debajo), de 200 a 400 palabras/min (empieza en 260; la investigación no respalda más). Cada oración termina con un respiro, y entre bloques (el título del capítulo y su primera frase, dos párrafos) hay un salto: nunca pasan juntos (UX-8b). Tocar pausa; deslizar regresa o adelanta. Al cerrar, el libro queda donde ibas. El corte y los tiempos viven en `LectoraCore/Guided/Slit.swift`, con sus pruebas (`SlitTests`).
+
+### Cómics cuadro por cuadro (3 dic 2026: CU-1 con E1, A1, M1, S1 y O1)
+
+Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza
+ya en el primer cuadro (E1). Lo demás de la página queda en penumbra, `Reader.comicNight` al
+`Reader.guideShade`, como la guía del renglón (A1); el cuadro ocupa `Reader.comicFit` de la pantalla.
+Tocar la orilla derecha (`Reader.nextZone`) o el centro avanza, la izquierda (`Reader.edgeZone`)
+regresa; deslizar más de `Reader.comicSwipe` también. La vista viaja de cuadro a cuadro con
+`Motion.comicGlide`; con Reducir movimiento se funde (`Motion.comic(_:)`, M1). Doble toque, pellizcar
+(`Reader.comicPinchOut` / `comicPinchIn`) o el botón «Página completa» enseñan la página entera; lo
+mismo la regresa al cuadro (S1). La ✕ de vidrio arriba a la izquierda cierra, como en todo el lector.
+El orden (izquierda a derecha o «Derecha a izquierda (manga)») se elige en el botón de las flechas y
+cada cómic lo recuerda (O1). VoiceOver lo lee como un control ajustable: «Página 3 de 218 · cuadro 2
+de 6», deslizar arriba o abajo cambia de cuadro. Los cuadros se buscan en el aparato cortando la página
+por sus calles claras y se guardan por página: `LectoraCore/Comics` (`ComicPanelFinder`, `ComicPlan`,
+`ComicArchive`), con sus pruebas (`ComicPanelsTests`). Una página sin calles (portada, ilustración
+grande, cuadros pegados sin blanco) se lee entera.
