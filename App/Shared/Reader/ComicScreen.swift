@@ -258,7 +258,9 @@ struct ComicReaderView: View {
                         .id(reduceMotion ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
                         .transition(.opacity)
                 }
-                if reader.loading {
+                if reader.loading, let size = reader.downloading {
+                    FirstDownloadArt(text: "Bajando el cómic de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
+                } else if reader.loading {
                     ProgressView(reader.downloading.map { "Bajando el cómic de iCloud · \(CloudFiles.sizeText($0))…" }
                                  ?? (reader.image == nil ? "Abro el cómic…" : "Busco los cuadros…"))
                         .tint(Theme.paper)

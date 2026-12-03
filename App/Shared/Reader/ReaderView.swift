@@ -227,7 +227,10 @@ struct ReaderView: View {
                 .animation(Theme.Motion.standard, value: controller.guideBand == nil)
                 .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.
-            if !controller.isSettled && controller.errorMessage == nil {
+            if !controller.isSettled && controller.errorMessage == nil, !waitingWiFi, let size = downloading {
+                FirstDownloadArt(text: "Bajando el libro de iCloud · \(CloudFiles.sizeText(size))…", tone: palette.textColor)
+                    .transition(.opacity)
+            } else if !controller.isSettled && controller.errorMessage == nil {
                 LoadingLine(text: waitingWiFi ? "Espero al Wi-Fi para bajarlo…"
                                 : downloading.map { "Bajando el libro de iCloud · \(CloudFiles.sizeText($0))…" } ?? "Abriendo el libro…",
                             tone: palette.textColor)

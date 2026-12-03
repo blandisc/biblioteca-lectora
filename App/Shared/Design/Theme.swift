@@ -480,6 +480,8 @@ enum Theme {
         /// Dónde empieza un anillo de avance: arriba, como las manecillas.
         static let ringStart = Angle.degrees(-90)
         /// Lo mínimo que enseña el anillo de una bajada recién pedida, para que se vea que empezó.
+        /// El estante del dibujo de la biblioteca vacía.
+        static let shelfArt: CGFloat = 128
         static let ringMinimum: Double = 0.03
         /// El anillo de bajada sobre una portada.
         static let coverRing: CGFloat = 16

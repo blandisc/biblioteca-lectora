@@ -3664,6 +3664,8 @@ struct LibraryEmptyState: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            EmptyShelfArt(fromCloud: kind == .downloading)
+                .padding(.top, Theme.Space.xxxl)
             if kind.offersAdd {
                 EmptyState(title: kind.copy.title, message: kind.copy.message,
                            actionTitle: LibraryAction.addBooks.title, systemImage: LibraryAction.addBooks.symbol, action: add)
@@ -5280,6 +5282,76 @@ struct CloudTripArt: View {
             Image(systemName: "book.closed.fill").font(.footnote)
                 .foregroundStyle(Theme.accent)
                 .opacity(holds ? Theme.Opacity.shown : Theme.Opacity.gone)
+        }
+    }
+}
+
+
+/// La biblioteca vacía: un estante con dos libros y el hueco del tuyo, que entra una vez (sin moverse
+/// con Reducir movimiento). Mientras baja tu biblioteca de iCloud, el libro espera en la nube.
+struct EmptyShelfArt: View {
+    var fromCloud = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var placed = false
+
+    var body: some View {
+        VStack(spacing: Theme.Space.xs) {
+            Image(systemName: fromCloud ? "icloud.and.arrow.down" : "plus")
+                .font(.icon)
+                .foregroundStyle(Theme.accent)
+                .opacity(placed ? Theme.Opacity.gone : Theme.Opacity.shown)
+            HStack(alignment: .bottom, spacing: Theme.Space.xs) {
+                Image(systemName: "book.closed").foregroundStyle(Theme.secondaryInk)
+                Image(systemName: "books.vertical").foregroundStyle(Theme.ink)
+                Image(systemName: "book.closed.fill")
+                    .foregroundStyle(Theme.accent)
+                    .offset(y: placed ? 0 : -Theme.Space.xl)
+                    .opacity(placed ? Theme.Opacity.shown : Theme.Opacity.gone)
+            }
+            .font(.artGlyph)
+            Capsule().fill(Theme.ink).frame(width: Theme.Size.shelfArt, height: Theme.Size.quoteRule)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityHidden(true)
+        .task {
+            guard !fromCloud else { return }
+            if reduceMotion { placed = true; return }
+            try? await Task.sleep(for: Theme.Motion.artStep)
+            withAnimation(Theme.Motion.sheet) { placed = true }
+        }
+    }
+}
+
+/// La primera vez que un libro baja de iCloud: la nube, una flecha que late suave hacia el aparato
+/// y lo que pesa. Con Reducir movimiento la flecha se queda quieta.
+struct FirstDownloadArt: View {
+    let text: String
+    var tone: Color = Theme.ink
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var down = false
+    private let device = DeviceKind.current
+
+    var body: some View {
+        VStack(spacing: Theme.Space.l) {
+            VStack(spacing: Theme.Space.s) {
+                Image(systemName: "icloud").font(.artGlyph).foregroundStyle(Theme.accent)
+                Image(systemName: "arrow.down")
+                    .font(.icon)
+                    .foregroundStyle(tone.opacity(Theme.Emphasis.glassText))
+                    .offset(y: down ? Theme.Space.xs : 0)
+                Image(systemName: device.symbol).font(.artGlyph).foregroundStyle(tone)
+            }
+            Text(text)
+                .font(.footnote)
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+                .foregroundStyle(tone)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(Theme.Motion.sheet.repeatCount(3, autoreverses: true)) { down = true }
         }
     }
 }

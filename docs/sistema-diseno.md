@@ -270,6 +270,8 @@ se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada 
 | `BookDataArt` | Datos de los libros: libro sin datos → la fuente → el libro con portada y sinopsis | Ajustes › Datos de los libros |
 | `CabinetArt` | Tu Gabinete (TG-1): la carpeta por dentro como en el Finder; arriba dónde vive (este iPhone, iCloud Drive con sus carpetas, otra carpeta) y adentro Biblioteca y Notas con sus cifras | Ajustes › Tu Gabinete |
 | `CloudTripArt` | IC1: este aparato, iCloud y el otro; un libro viaja de uno a otro una sola vez al aparecer (quieto en la nube con Reducir movimiento) | Bienvenida › ¿Dónde vive tu Gabinete? |
+| `EmptyShelfArt` | Un estante con el hueco de tu libro, que entra una vez (quieto con Reducir movimiento); con iCloud bajando, espera en la nube | Biblioteca vacía |
+| `FirstDownloadArt` | La nube, una flecha que baja tres veces hacia tu aparato (quieta con Reducir movimiento) y lo que pesa | Lector y cómic, al bajar de iCloud |
 | `ConnectionsArt` | Conexiones: tu Gabinete al centro y un hilo a cada servicio, verde al conectarlo | Ajustes › Conexiones |
 | `Colophon` | La firma al final: «GABINETE», una línea corta y la versión (AJ-3) | Ajustes |
 | `BookmarkRibbon` | La cinta verde del marcador colgando de la esquina de la hoja | Lector, en páginas |
