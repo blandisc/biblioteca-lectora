@@ -18,7 +18,7 @@ struct MacReaderWindow: View {
     var body: some View {
         Group {
             if let file {
-                ReaderView(bookFile: file, bookID: book.bookID, startCFI: book.startCFI)
+                BookReader(bookFile: file, bookID: book.bookID, startCFI: book.startCFI)
             } else {
                 Color.clear
             }

@@ -762,6 +762,17 @@ enum Theme {
         /// la guía; y qué tanto se apaga lo que no es el renglón.
         static let guideAnchor = 0.38
         static let guideShade = 0.72
+        /// Cómics cuadro por cuadro (CU-1): el fondo alrededor de la página y la penumbra sobre lo que
+        /// no es el cuadro (A1, al `guideShade`, como la guía del renglón); qué tanto del ancho o del
+        /// alto ocupa el cuadro; lo que hay que deslizar o pellizcar para pasar de cuadro o salir a la
+        /// página completa (S1); y a cuántas veces la pantalla se dibuja la página para que el cuadro
+        /// grande no se vea borroso.
+        static let comicNight = Color.black
+        static let comicFit = 0.94
+        static let comicSwipe: CGFloat = 32
+        static let comicPinchOut = 0.85
+        static let comicPinchIn = 1.15
+        static let comicSharpness: CGFloat = 3
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
         /// pedazos se asoman antes y después.
         static let slitPadding: CGFloat = 16
@@ -858,6 +869,10 @@ enum Theme {
         static let spotlightSettle: Duration = .seconds(2)
         static let standard = Animation.snappy(duration: 0.25)
         static let press = Animation.easeOut(duration: 0.15)
+        /// Cómics (M1): la vista viaja de un cuadro al siguiente en un tercio de segundo; con Reducir
+        /// movimiento, en vez de viajar se funde con `standard`.
+        static let comicGlide = Animation.smooth(duration: 0.33)
+        static func comic(_ reduceMotion: Bool) -> Animation { reduceMotion ? Motion.standard : Motion.comicGlide }
         /// Elegir una opción: un resorte corto, con un rebote apenas visible.
         static let select = Animation.spring(response: 0.35, dampingFraction: 0.7)
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).
