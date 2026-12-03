@@ -329,7 +329,7 @@ struct ComicReaderView: View {
             AdaptiveStack(spacing: Theme.Space.s) {
                 Button { showsAllPages = true } label: {
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        SectionLabel(text: reader.wholePage ? "Página completa" : "Cuadro por cuadro",
+                        SectionLabel(text: eyebrow,
                                      tone: Theme.ink.opacity(Theme.Emphasis.glassText))
                         Text(reader.title)
                             .font(.rowTitle)
@@ -370,6 +370,8 @@ struct ComicReaderView: View {
     }
 
     @State private var scrubPage: Int?
+    /// Encima del título, como el capítulo en un libro: el modo en que lees.
+    private var eyebrow: String { reader.wholePage ? "Página completa" : "Cuadro por cuadro" }
 
     private func page(at fraction: Double) -> Int {
         min(max(Int((fraction * Double(reader.pageCount)).rounded(.down)), 0), max(reader.pageCount - 1, 0))

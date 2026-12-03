@@ -778,7 +778,6 @@ enum Theme {
         static let comicPinchIn = 1.15
         static let comicSharpness: CGFloat = 3
         /// CM1: las miniaturas de la tira de abajo y de «Todas las páginas» (EX1).
-        static let comicThumb = CGSize(width: 40, height: 58)
         static let comicGridThumb: CGFloat = 96
         static let comicGridPage = CGSize(width: 96, height: 139)
         /// Lo fino que se dibuja una miniatura (el ancho de la grande, por la nitidez de la pantalla).
@@ -787,8 +786,6 @@ enum Theme {
         static let comicCoachShade = 0.85
         /// Lo más que se achica un título largo antes de cortarse (85 %).
         static let titleShrink: CGFloat = 0.85
-        /// Las barras de arriba y abajo del cómic: noche opaca (con 95 % la página se asomaba detrás del título).
-        static let comicBarShade = 1.0
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
         /// pedazos se asoman antes y después.
         static let slitPadding: CGFloat = 16
