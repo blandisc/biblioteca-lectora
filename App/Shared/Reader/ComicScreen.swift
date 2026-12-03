@@ -8,6 +8,8 @@ final class ComicReader {
     var page = 0
     var panel = 0
     var wholePage = false
+    /// DT2: un PDF de texto se lee como documento: siempre la página completa, sin cuadros.
+    var document = false
     var image: CGImage?
     var panels: [ComicPanel] = []
     var direction: ComicReadingDirection = .leftToRight
@@ -75,6 +77,11 @@ final class ComicReader {
             let opened = try await Task.detached(priority: .userInitiated) { try ComicPages(file: file) }.value
             pages = opened
             pageCount = opened.count
+            // Lo que se detecta la primera vez queda anotado: así la ficha («Abrir como») dice lo que pasó.
+            let mode = PDFReadMode.chosen(for: key) ?? (opened.looksLikeDocument ? .document : .comic)
+            PDFReadMode.choose(mode, for: key)
+            document = mode == .document
+            if document { wholePage = true }
             // Donde ibas queda puesto de una vez: si el ancho llega mientras carga, pide esta página y no la primera.
             page = min(max(0, plan.page), opened.count - 1)
             panel = plan.panel
@@ -187,7 +194,7 @@ final class ComicReader {
     }
 
     func jump(to target: Int) {
-        wholePage = false
+        wholePage = document
         show(page: target, panel: 0)
     }
 

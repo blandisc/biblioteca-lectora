@@ -149,6 +149,15 @@ struct BookDetailScreen: View {
                         Button { editing = true } label: { Label("Escribir a mano", systemImage: "pencil") }
                         Button { searching = true } label: { Label(LibraryAction.findData.title, systemImage: LibraryAction.findData.symbol) }
                         Button { choosingCover = true } label: { Label("Elegir portada de internet", systemImage: "photo.on.rectangle") }
+                        // DT2: si un PDF se abrió como cómic y era documento (o al revés), se corrige aquí.
+                        if let record, model.library.fileURL(for: record)?.pathExtension.lowercased() == "pdf" {
+                            Picker("Abrir como", selection: Binding(
+                                get: { PDFReadMode.chosen(for: record.id.uuidString) ?? .comic },
+                                set: { PDFReadMode.choose($0, for: record.id.uuidString) })) {
+                                ForEach(PDFReadMode.allCases, id: \.self) { Text($0.name).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                        }
                     }
                 }
             }
