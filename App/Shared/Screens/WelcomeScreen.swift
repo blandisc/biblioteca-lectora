@@ -142,7 +142,8 @@ struct WelcomeScreen: View {
             case .hello: HelloStep(part: part)
             case .place:
                 PlaceStep(part: part, place: $place, chosen: model.library.isLocal ? nil : CabinetLocation.displayName(model.library.cabinet),
-                          working: working, chooseFolder: { choosingFolder = true })
+                          working: working, inAppCloud: !model.library.isLocal && CabinetLocation.isAppCloud(model.library.cabinet),
+                          chooseFolder: { choosingFolder = true })
             case .books:
                 BooksStep(part: part, count: model.library.books.count,
                           importing: model.library.progressLine,
@@ -244,6 +245,8 @@ private struct PlaceStep: View {
     /// Nombre de la carpeta elegida, si ya se eligió una.
     let chosen: String?
     let working: Bool
+    /// IC1: la biblioteca ya se pasó sola a iCloud Drive › Gabinete; no hay nada que elegir.
+    var inAppCloud = false
     let chooseFolder: () -> Void
     private let device = DeviceKind.current
 
@@ -260,6 +263,21 @@ private struct PlaceStep: View {
     }
 
     @ViewBuilder private var answer: some View {
+        if inAppCloud { cloudAnswer } else { choices }
+    }
+
+    /// Ya vive en iCloud: lo explico en vez de preguntar.
+    @ViewBuilder private var cloudAnswer: some View {
+        OptionRow(systemImage: "icloud", title: "En iCloud Drive › Gabinete",
+                  detail: "Ya está ahí, sin que hagas nada. Tu \(device.name) y tu \(device.partner.name) ven los mismos libros, notas y subrayados.",
+                  selected: true)
+        OptionRow(systemImage: "arrow.down.circle", title: "Cada libro baja cuando lo abres",
+                  detail: "Ves toda tu biblioteca, pero solo ocupa espacio lo que lees. La nube en la portada dice cuánto pesa.")
+        OptionRow(systemImage: "pencil", title: "Lo que cambias llega a todos lados",
+                  detail: "Si corriges un título aquí, tu \(device.partner.name) lo ve también. Sin AirDrop ni cables.")
+    }
+
+    @ViewBuilder private var choices: some View {
         Button { place = .device } label: {
             OptionRow(systemImage: device.symbol, title: device.here,
                       detail: "\(device.localFolder). Puedes moverlo a iCloud Drive después.",

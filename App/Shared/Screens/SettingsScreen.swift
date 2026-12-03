@@ -45,6 +45,7 @@ enum MetadataKeys {
 
 /// Cuenta, conexiones y apariencia. Se abre desde el Cuaderno.
 struct SettingsScreen: View {
+    @State private var space: SpaceUsage?
     @EnvironmentObject private var model: AppModel
     /// Cierra la hoja o, en un pliego, su panel (`SidePanel`).
     private let dismiss = SheetDismiss()
@@ -305,6 +306,7 @@ extension SettingsScreen {
                         .disabled(busy || model.cabinetChangeBlocked != nil)
                 }
             }
+            if !model.library.isLocal { spaceRows }
             Button { migratingCalibre = true } label: { LinkRow(title: "Traer mi biblioteca de Calibre") }
                 .disabled(busy || model.addBooksBlocked != nil)
             // Mientras bajo tu biblioteca de iCloud no muevo el Gabinete, no cambio de carpeta ni
@@ -336,6 +338,31 @@ extension SettingsScreen {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// AL1 · Espacio: lo que pesa en iCloud, lo que ocupa aquí y un botón para liberar.
+    @ViewBuilder private var spaceRows: some View {
+        let here = DeviceKind.current.thisOne
+        if let space {
+            FactRow(label: "Tu biblioteca en iCloud", value: CloudFiles.sizeText(space.total))
+            FactRow(label: "En \(here)", value: "\(CloudFiles.sizeText(space.here)) · \(space.booksHere) \(space.booksHere == 1 ? "libro" : "libros")")
+            if !space.finishedHere.isEmpty {
+                Button { freeSpace(space) } label: {
+                    LinkRow(title: "Quitar de \(here) los que ya leíste · \(CloudFiles.sizeText(space.finishedBytes))")
+                }
+                .accessibilityHint("Siguen en tu biblioteca de iCloud y se vuelven a bajar al abrirlos.")
+            }
+        } else {
+            LoadingLine(text: "Midiendo tu biblioteca…")
+                .frame(minHeight: Theme.Size.row)
+                .task(id: model.library.books.count) { space = await model.library.measureSpace() }
+        }
+    }
+
+    private func freeSpace(_ usage: SpaceUsage) {
+        for url in usage.finishedHere { try? CloudFiles.removeFromDevice(url) }
+        space = nil
+        model.library.objectWillChange.send()
     }
 
     /// Otro trabajo de toda la biblioteca está corriendo: mover, traer de Calibre y ordenar esperan.

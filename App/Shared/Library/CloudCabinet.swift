@@ -59,3 +59,37 @@ extension LibraryStore {
             + " Lo vuelvo a intentar la próxima vez que abras Gabinete.")
     }
 }
+
+/// AL1 · Espacio: cuánto pesa tu biblioteca en iCloud y cuánto ocupa en este aparato.
+struct SpaceUsage: Equatable {
+    var total: Int64 = 0
+    var here: Int64 = 0
+    var booksHere = 0
+    /// Libros terminados que están en este aparato y se pueden dejar solo en iCloud.
+    var finishedHere: [URL] = []
+    var finishedBytes: Int64 = 0
+
+    /// Lee los tamaños fuera de la pantalla: con mil libros tarda.
+    static func measure(_ files: [(url: URL, finished: Bool)]) -> SpaceUsage {
+        var usage = SpaceUsage()
+        for (url, finished) in files {
+            let size = CloudFiles.size(of: url) ?? 0
+            usage.total += size
+            guard CloudFiles.isDownloaded(url) else { continue }
+            usage.here += size
+            usage.booksHere += 1
+            if finished, CloudFiles.isInCloud(url) {
+                usage.finishedHere.append(url)
+                usage.finishedBytes += size
+            }
+        }
+        return usage
+    }
+}
+
+extension LibraryStore {
+    func measureSpace() async -> SpaceUsage {
+        let files = books.compactMap { book in fileURL(for: book).map { ($0, book.readingStatus == .finished) } }
+        return await Task.detached(priority: .utility) { SpaceUsage.measure(files) }.value
+    }
+}
