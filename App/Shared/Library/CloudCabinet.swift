@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// IC1: tu Gabinete vive en su carpeta de iCloud Drive («Gabinete», en Archivos y en el Finder)
 /// sin que tengas que moverlo, para que lo que añades en un aparato llegue a los demás.
@@ -91,5 +92,28 @@ extension LibraryStore {
     func measureSpace() async -> SpaceUsage {
         let files = books.compactMap { book in fileURL(for: book).map { ($0, book.readingStatus == .finished) } }
         return await Task.detached(priority: .utility) { SpaceUsage.measure(files) }.value
+    }
+}
+
+
+/// AL1: un libro pesado (más de `CloudFiles.heavy`) con datos móviles pregunta antes de bajar.
+enum CellularGate {
+    /// La red de ahora cuesta (datos móviles o Wi-Fi compartido del teléfono).
+    static func isExpensive() async -> Bool {
+        await withCheckedContinuation { done in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { path in
+                monitor.cancel()
+                done.resume(returning: path.isExpensive)
+            }
+            monitor.start(queue: .global(qos: .utility))
+        }
+    }
+
+    /// Espera a una red que no cuesta (Wi-Fi). Se acaba si cancelan la tarea.
+    static func waitForWiFi() async {
+        while !Task.isCancelled, await isExpensive() {
+            try? await Task.sleep(for: .seconds(5))
+        }
     }
 }
