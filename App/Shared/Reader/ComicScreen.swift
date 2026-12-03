@@ -41,7 +41,10 @@ final class ComicReader {
             let opened = try await Task.detached(priority: .userInitiated) { try ComicPages(file: file) }.value
             pages = opened
             pageCount = opened.count
-            show(page: min(plan.page, opened.count - 1), panel: plan.panel)
+            // Donde ibas queda puesto de una vez: si el ancho llega mientras carga, pide esta página y no la primera.
+            page = min(max(0, plan.page), opened.count - 1)
+            panel = plan.panel
+            show(page: page, panel: panel)
         } catch {
             loading = false
             errorMessage = ReaderOpening.message(for: "damaged", fileExists: FileManager.default.fileExists(atPath: file.path))
@@ -60,7 +63,7 @@ final class ComicReader {
         let target = min(max(0, target), pages.count - 1)
         let width = max(self.width, Theme.Size.tapTarget) * Theme.Reader.comicSharpness
         let known = plan.panels(on: target)
-        loading = image == nil || target != page
+        loading = true
         loadTask?.cancel()
         loadTask = Task {
             let found: [ComicPanel]
