@@ -46,7 +46,7 @@ struct LectoraApp: App {
 
         // Traer de Calibre, en su ventana: en Ajustes no cabía el selector de carpetas.
         Window("Traer de Calibre", id: CalibreMigrationScreen.windowID) {
-            CalibreMigrationScreen(finishTitle: "Ver mi biblioteca")
+            CalibreWindow()
                 .environmentObject(model)
                 .macWindowPaper()
                 .tint(Theme.accent)
@@ -67,3 +67,16 @@ struct LectoraApp: App {
         #endif
     }
 }
+
+#if os(macOS)
+/// «Ver mi biblioteca» y la ✕ cierran esta ventana: `dismiss` no cierra una ventana propia y se
+/// quedaba encima de la biblioteca (lote 2 de Calibre).
+private struct CalibreWindow: View {
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    var body: some View {
+        CalibreMigrationScreen(finishTitle: "Ver mi biblioteca")
+            .environment(\.closePanel, PanelClose { dismissWindow(id: CalibreMigrationScreen.windowID) })
+    }
+}
+#endif
