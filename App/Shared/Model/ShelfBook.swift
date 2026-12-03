@@ -11,6 +11,8 @@ struct ShelfBook: Identifiable, Hashable {
     var progress: Double
     var addedDaysAgo: Int
     var inCloudOnly: Bool
+    /// Lo que pesa el libro si sigue en la nube (AL1: «☁︎ 47 MB» en la portada).
+    var cloudSize: Int64? = nil
     var cover: CoverStyle
     /// Archivo local, si el libro está en este dispositivo.
     var file: URL? = nil
@@ -102,6 +104,7 @@ extension ShelfBook {
             lastReadAt: position?.updatedAt,
             state: ReadingState(book.readingStatus, progress: progress)
         )
+        if inCloudOnly, let file { cloudSize = CloudFiles.size(of: file) }
     }
 
     /// «3» o «2.5». Un número no finito o gigante no se muestra (C5: `Int(inf)` cerraba la app).

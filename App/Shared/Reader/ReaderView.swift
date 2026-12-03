@@ -19,6 +19,8 @@ struct ReaderView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsSession = false
     /// La tarjeta de «Llegaste al final», con la calificación que vas poniendo.
+    /// Lo que pesa el libro mientras baja de iCloud (nil si ya está aquí).
+    @State private var downloading: Int64?
     @State private var showsEnd = false
     /// El panel de abajo subido (con el pie y la sesión) o solo la tira.
     /// Hoja de herramientas abierta (índice, buscar o subrayados).
@@ -222,7 +224,8 @@ struct ReaderView: View {
                 .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.
             if !controller.isSettled && controller.errorMessage == nil {
-                LoadingLine(text: "Abriendo el libro…", tone: palette.textColor)
+                LoadingLine(text: downloading.map { "Bajando el libro de iCloud · \(CloudFiles.sizeText($0))…" } ?? "Abriendo el libro…",
+                            tone: palette.textColor)
                     .transition(.opacity)
             }
         }
@@ -531,6 +534,9 @@ extension ReaderView {
                 // Mientras bajaba, el libro pudo cambiar de carpeta (lo ordenaste o lo identificaste):
                 // se abre el de ahora, no la ruta de antes de esperar (auditoría 9, B1).
                 var file = currentFile ?? bookFile
+                // AL1: mientras baja, dice cuánto pesa (un cómic de 300 MB tarda; que no parezca trabado).
+                if !CloudFiles.isDownloaded(file) { downloading = CloudFiles.size(of: file) }
+                defer { downloading = nil }
                 for _ in 0..<Theme.Reader.followAttempts {
                     guard await CloudFiles.ensureDownloaded(file) else {
                         controller.errorMessage = "No pude bajar el libro de iCloud. Revisa tu conexión e inténtalo de nuevo."

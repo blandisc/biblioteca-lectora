@@ -257,6 +257,9 @@ public enum DeviceKind: String, CaseIterable, Sendable {
     /// «En este iPhone», «En este iPad», «En esta Mac».
     public var here: String { self == .mac ? "En esta Mac" : "En este \(name)" }
 
+    /// «este iPhone», «este iPad», «esta Mac» (para «Quitar de este iPhone»).
+    public var thisOne: String { self == .mac ? "esta Mac" : "este \(name)" }
+
     /// Su dibujo, el mismo en la bienvenida y en Ajustes › Tu Gabinete.
     public var symbol: String {
         switch self {

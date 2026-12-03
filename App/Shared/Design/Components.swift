@@ -1319,13 +1319,19 @@ struct ShelfCover: View {
         CoverView(title: book.title, author: book.author, style: book.cover, showsRibbon: showsRibbon, image: book.coverImage)
             .overlay(alignment: .bottomTrailing) {
                 if book.inCloudOnly {
-                    Image(systemName: "icloud")
-                        .font(.badge)
-                        .foregroundStyle(Theme.ink)
-                        .padding(Theme.Space.xs)
-                        .background(.regularMaterial, in: Circle())
-                        .padding(Theme.Space.xs)
-                        .accessibilityLabel("En iCloud")
+                    // AL1: la nube dice cuánto bajaría al abrirlo.
+                    HStack(spacing: Theme.Space.xxs) {
+                        Image(systemName: "icloud")
+                        if let size = book.cloudSize { Text(CloudFiles.sizeText(size)).monospacedDigit() }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, Theme.Space.xs)
+                    .padding(.vertical, Theme.Space.xxs)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(Theme.Space.xs)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(book.cloudSize.map { "En iCloud, pesa \(CloudFiles.sizeText($0)); se baja al abrirlo" } ?? "En iCloud; se baja al abrirlo")
                 }
             }
     }
@@ -5215,3 +5221,4 @@ extension View {
             }
     }
 }
+

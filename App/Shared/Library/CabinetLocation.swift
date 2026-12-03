@@ -206,6 +206,39 @@ enum CloudFiles {
         return values.ubiquitousItemDownloadingStatus == .current
     }
 
+    /// Lo que pesa el archivo aunque no esté en el aparato (AL1: la nube dice cuánto bajaría).
+    /// En el Mac lo da el archivo; en el iPhone, su marcador «.nombre.icloud».
+    static func size(of url: URL) -> Int64? {
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize { return Int64(size) }
+        guard let data = try? Data(contentsOf: CloudFile.placeholder(for: url)),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let size = plist["NSURLFileSizeKey"] as? NSNumber else { return nil }
+        return size.int64Value
+    }
+
+    /// «47 MB», como lo dice Archivos.
+    static func sizeText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    /// Un libro de más de esto avisa cuánto pesa antes de bajarlo (AL1).
+    static let heavy: Int64 = 50_000_000
+
+    /// ¿El archivo vive en iCloud (se puede quitar del aparato y volver a bajar)?
+    static func isInCloud(_ url: URL) -> Bool {
+        CloudFile.isPlaceholder(url) || (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true
+    }
+
+    /// Lo quita de este aparato; sigue en iCloud y en tu biblioteca.
+    static func removeFromDevice(_ url: URL) throws {
+        try FileManager.default.evictUbiquitousItem(at: url)
+    }
+
+    /// Lo baja a este aparato sin abrirlo.
+    static func keepOnDevice(_ url: URL) {
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+    }
+
     /// Pide bajarlo y espera (hasta `timeout`) a que llegue.
     static func ensureDownloaded(_ url: URL, timeout: TimeInterval = 120) async -> Bool {
         if isDownloaded(url) { return true }

@@ -265,6 +265,7 @@ struct LibraryScreen: View {
                     }
                 }
                 .buttonStyle(PressableStyle())
+                .deviceCopyMenu(book)
             }
         }
     }
@@ -280,6 +281,7 @@ struct LibraryScreen: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .deviceCopyMenu(book)
                 .id(book.id)
             }
         }
