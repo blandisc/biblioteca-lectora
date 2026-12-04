@@ -17,6 +17,12 @@ final class PanelPlacementTests: XCTestCase {
         } } }
     }
 
+    func testOnlyAaStaysBelowTheBook() {
+        // BT2: «Aa» abajo con el libro a la vista; nada más.
+        XCTAssertEqual(PanelPlacement.choose(fold: .horizontal, sideBySide: false, lowerHalf: true, beside: false, typing: false,
+                                             toolsTallSheet: false, toolsAsSheets: false, livePreview: true), .lowerHalf)
+    }
+
     func testOtherShapes() {
         XCTAssertEqual(place(.vertical, typing: true), .page)
         XCTAssertEqual(place(nil), .sheet)

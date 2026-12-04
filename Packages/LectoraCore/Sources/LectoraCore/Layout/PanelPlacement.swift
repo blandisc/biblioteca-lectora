@@ -14,14 +14,16 @@ public enum PanelPlacement: Equatable, Sendable {
     case lowerHalf
 
     public static func choose(fold: WindowLayout.Fold.Axis?, sideBySide: Bool, lowerHalf: Bool, beside: Bool,
-                              typing: Bool, toolsTallSheet: Bool, toolsAsSheets: Bool) -> PanelPlacement {
+                              typing: Bool, toolsTallSheet: Bool, toolsAsSheets: Bool,
+                              livePreview: Bool = false) -> PanelPlacement {
         if (lowerHalf || beside) && sideBySide { return .page }
         guard !toolsAsSheets, let fold else { return .sheet }
         switch fold {
         case .vertical: return .page
         // Abierto de pie: una pantalla nueva, como en el iPhone. En la mitad de abajo se veía
         // apretado y no se entendía (Ajustes, 3 dic 2026).
-        case .horizontal: return .sheet
+        // Salvo «Aa» (BT2): abajo, con el libro a la vista arriba, para ver la letra cambiar en vivo.
+        case .horizontal: return livePreview ? .lowerHalf : .sheet
         }
     }
 }

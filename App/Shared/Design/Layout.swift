@@ -526,6 +526,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// (`sideBySide`, ronda 5, A6); con `-duo.half sheet`, de pie como hoja alta (D4-A). Abierto y de pie
     /// todo panel va en una mitad, este también (D4-B).
     var lowerHalf = false
+    /// «Aa» (BT2): abierto de pie va en la mitad de abajo para ver el libro cambiar arriba.
+    var livePreview = false
     /// En una ventana baja sin pliegue, en la mitad derecha junto a lo que lo abrió (`sideBySide`): ahí
     /// iOS abre toda hoja casi a todo lo alto y el resumen de la sesión quedaba con 40 % vacío (ronda 5,
     /// A15). Lo que va en la mitad de abajo (`lowerHalf`) también.
@@ -567,7 +569,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         PanelPlacement.choose(fold: window.fold?.axis,
                               sideBySide: window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil,
                               lowerHalf: lowerHalf, beside: beside, typing: typing,
-                              toolsTallSheet: Duo.toolsTallSheet, toolsAsSheets: Duo.toolsAsSheets)
+                              toolsTallSheet: Duo.toolsTallSheet, toolsAsSheets: Duo.toolsAsSheets,
+                              livePreview: livePreview)
         #else
         .sheet
         #endif
@@ -991,11 +994,11 @@ extension View {
     /// borrador en el pliego, para lo que se abre desde una pantalla que se rehace al doblar (la ficha).
     func sidePanel(isPresented: Binding<Bool>, side: WindowLayout.Side = .trailing, closeLabel: String? = nil,
                    spansWindow: Bool = false, wholeWindow: Bool = false, lowerHalf: Bool = false,
-                   typing: Bool = false, paper: PanelPaper? = nil, keep: String? = nil,
+                   typing: Bool = false, paper: PanelPaper? = nil, keep: String? = nil, livePreview: Bool = false,
                    @ViewBuilder content: @escaping () -> some View) -> some View {
         modifier(SidePanelModifier(isPresented: isPresented, side: side, closeLabel: closeLabel,
                                    spansWindow: spansWindow, wholeWindow: wholeWindow, lowerHalf: lowerHalf,
-                                   typing: typing, paper: paper, keep: keep, panel: content))
+                                   livePreview: livePreview, typing: typing, paper: paper, keep: keep, panel: content))
     }
 
     func sidePanel<Item: Identifiable>(item: Binding<Item?>, side: WindowLayout.Side = .trailing, lowerHalf: Bool = false,
