@@ -15,4 +15,16 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(screen.contains("findString("), "Y se busca adentro")
         XCTAssertTrue(screen.contains("Leer como cómic"), "El cómic se pide desde «Aa»")
     }
+
+    /// PM1 (4 dic 2026): el PDF tiene los mismos controles que un libro: marcador arriba y abajo el
+    /// panel de vidrio con índice, lupa, «Aa», la barra y «Pág. x de y». Y su «Aa» elige vista y fondo.
+    func testPDFControlsMatchTheBook() {
+        let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        for piece in ["BookmarkGlyph(", "ScrubberBar(", "Theme.Size.readingPanel", "Theme.Reader.panelInset", "Pág. "] {
+            XCTAssertTrue(screen.contains(piece), "Al PDF le falta lo del libro: \(piece)")
+        }
+        XCTAssertTrue(screen.contains("addBookmark(") && screen.contains("removeBookmark("), "En un PDF se ponen y quitan marcadores")
+        XCTAssertTrue(screen.contains(".twoUp") && screen.contains(".singlePageContinuous"), "Hoja por hoja, dos hojas y seguido")
+        XCTAssertTrue(screen.contains("PDFKind.panelSamplePages("), "El cómic se comprueba una vez, en unas cuantas hojas")
+    }
 }

@@ -603,6 +603,13 @@ enum Theme {
     enum Reader {
         /// PD1: lo que se ve del verde bajo un subrayado en un PDF.
         static let pdfHighlight: CGFloat = 0.3
+        /// VP1 · «Noche» en un PDF: invierte la hoja y regresa los colores a su tono.
+        static let pdfNightHue = Angle.degrees(180)
+        /// VP1 · Los fondos de un PDF: la hoja en blanco y la noche (la hoja invertida).
+        static let pdfWhite = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+        static let pdfNight = Color(light: 0x000000, dark: 0x000000)
+        /// Las letras de la página que guarda un marcador de PDF.
+        static let pdfBookmarkExcerpt = 120
         /// La prueba de velocidad: cuántas páginas pasa y cada cuánto.
         static let benchTurns = 20
         static let benchStep: Duration = .milliseconds(900)

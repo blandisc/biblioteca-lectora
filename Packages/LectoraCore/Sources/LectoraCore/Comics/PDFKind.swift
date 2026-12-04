@@ -25,4 +25,22 @@ public enum PDFKind {
         if textPages * 3 >= letters.count { return true }
         return textPages == 0 && pageCount > longScan
     }
+
+    // MARK: CQ1 · ¿Tiene cuadros?
+
+    /// Cuántas páginas se miran, una sola vez, al pedir «Leer como cómic».
+    public static let panelSamples = 12
+
+    /// Las páginas donde se buscan cuadros: repartidas, sin la portada.
+    public static func panelSamplePages(pageCount: Int) -> [Int] {
+        guard pageCount > 1 else { return pageCount == 1 ? [0] : [] }
+        let count = min(pageCount - 1, panelSamples)
+        return (0..<count).map { 1 + $0 * (pageCount - 1) / count }
+    }
+
+    /// Es cómic si al menos la mitad de las páginas miradas trae dos cuadros o más.
+    public static func hasPanels(panelsPerSample panels: [Int]) -> Bool {
+        guard !panels.isEmpty else { return false }
+        return panels.filter { $0 > 1 }.count * 2 >= panels.count
+    }
 }

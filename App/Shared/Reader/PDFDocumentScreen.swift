@@ -182,70 +182,174 @@ enum PDFAnchor {
     }
 }
 
+/// VP1 · Cómo se ve un PDF: la vista y el fondo, recordados para cada PDF.
+enum PDFLayout: String, CaseIterable, Identifiable {
+    case pages, spread, scroll
+    var id: Self { self }
+    var name: String {
+        switch self {
+        case .pages: "Hoja por hoja"
+        case .spread: "Dos hojas"
+        case .scroll: "Seguido"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .pages: "doc"
+        case .spread: "book"
+        case .scroll: "arrow.up.and.down.text.horizontal"
+        }
+    }
+}
+
+enum PDFPaper: String, CaseIterable, Identifiable {
+    case paper, white, night
+    var id: Self { self }
+    var name: String {
+        switch self {
+        case .paper: "Papel"
+        case .white: "Blanco"
+        case .night: "Noche"
+        }
+    }
+    var swatch: Color {
+        switch self {
+        case .paper: Theme.paper
+        case .white: Theme.Reader.pdfWhite
+        case .night: Theme.Reader.pdfNight
+        }
+    }
+}
+
+/// Lo que elegiste para un PDF, guardado con su libro.
+enum PDFLook {
+    static func layout(for book: UUID) -> PDFLayout {
+        UserDefaults.standard.string(forKey: "pdfLayout." + book.uuidString).flatMap(PDFLayout.init) ?? .pages
+    }
+    static func paper(for book: UUID) -> PDFPaper {
+        UserDefaults.standard.string(forKey: "pdfPaper." + book.uuidString).flatMap(PDFPaper.init) ?? .paper
+    }
+    static func save(_ layout: PDFLayout, _ paper: PDFPaper, for book: UUID) {
+        UserDefaults.standard.set(layout.rawValue, forKey: "pdfLayout." + book.uuidString)
+        UserDefaults.standard.set(paper.rawValue, forKey: "pdfPaper." + book.uuidString)
+    }
+}
+
+/// Una entrada del índice del PDF.
+struct PDFChapter: Identifiable {
+    let id: Int
+    let title: String
+    let page: Int
+    let depth: Int
+}
+
+extension PDFDocumentModel {
+    /// El índice del PDF, aplanado, en orden.
+    var chapters: [PDFChapter] {
+        guard let document, let root = document.outlineRoot else { return [] }
+        var found: [PDFChapter] = []
+        func walk(_ item: PDFOutline, depth: Int) {
+            for index in 0..<item.numberOfChildren {
+                guard let child = item.child(at: index) else { continue }
+                if let label = child.label, !label.isEmpty, let target = child.destination?.page {
+                    found.append(PDFChapter(id: found.count, title: label, page: document.index(for: target), depth: depth))
+                }
+                walk(child, depth: depth + 1)
+            }
+        }
+        walk(root, depth: 0)
+        return found
+    }
+
+    func go(to index: Int) {
+        guard let target = document?.page(at: min(max(0, index), pageCount - 1)) else { return }
+        view?.go(to: target)
+    }
+}
+
 struct PDFDocumentScreen: View {
     let readAsComic: () -> Void
     @State private var model: PDFDocumentModel
     @EnvironmentObject private var appModel: AppModel
+    @ObservedObject private var library = LibraryStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var searching = false
     @FocusState private var searchFocused: Bool
+    @State private var controlsShown = true
+    @State private var showingIndex = false
+    @State private var showingLook = false
+    @State private var layout: PDFLayout
+    @State private var paper: PDFPaper
+    @State private var chapters: [PDFChapter] = []
+    /// El número de hoja mientras arrastras la barra.
+    @State private var scrubbing: Int?
+    /// CQ1: la búsqueda de cuadros, de 0 a 1, mientras corre.
+    @State private var checking: Double?
+    @State private var checkTask: Task<Void, Never>?
+    @State private var noPanels = false
 
     init(bookFile: URL, bookID: UUID?, readAsComic: @escaping () -> Void) {
         self.readAsComic = readAsComic
-        _model = State(initialValue: PDFDocumentModel(file: bookFile, bookID: bookID))
+        let model = PDFDocumentModel(file: bookFile, bookID: bookID)
+        _model = State(initialValue: model)
+        _layout = State(initialValue: PDFLook.layout(for: model.bookID))
+        _paper = State(initialValue: PDFLook.paper(for: model.bookID))
     }
 
     var body: some View {
-        ZStack {
-            Theme.paper.ignoresSafeArea()
-            if let document = model.document {
-                PDFKitView(document: document, model: model)
-                    .ignoresSafeArea(edges: .bottom)
-                    .onAppear { model.drawHighlights(appModel.annotations) }
-            } else if let size = model.downloading {
-                FirstDownloadArt(text: "Bajando el PDF de iCloud · \(CloudFiles.sizeText(size))…")
-            } else if model.loading {
-                LoadingLine(text: "Abro el PDF…")
+        GeometryReader { window in
+            let wide = window.size.width > window.size.height && window.size.width >= Theme.Size.readingPanel
+            ZStack {
+                paper.swatch.ignoresSafeArea()
+                if let document = model.document {
+                    PDFKitView(document: document, model: model, layout: wide && layout == .pages ? .spread : layout)
+                        .colorMultiply(paper == .paper ? Theme.paper : Theme.Reader.pdfWhite)
+                        .modifier(NightPages(on: paper == .night))
+                        .ignoresSafeArea()
+                        .simultaneousGesture(TapGesture().onEnded {
+                            guard model.selection == nil else { return }
+                            withAnimation(Theme.Motion.standard) { controlsShown.toggle() }
+                        })
+                        .onAppear {
+                            model.drawHighlights(appModel.annotations)
+                            chapters = model.chapters
+                        }
+                } else if let size = model.downloading {
+                    FirstDownloadArt(text: "Bajando el PDF de iCloud · \(CloudFiles.sizeText(size))…")
+                } else if model.loading {
+                    LoadingLine(text: "Abro el PDF…")
+                }
             }
         }
-        .safeAreaInset(edge: .top) { topBar }
-        .safeAreaInset(edge: .bottom) { bottomBar }
+        .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
+        .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil || checking != nil || noPanels { bottom.transition(.opacity) } }
+        .environment(\.colorScheme, paper == .night ? .dark : .light)
         .task { await model.open(); if model.wantsComic { readAsComic() } }
         .onReceive(appModel.annotations.$revision) { _ in model.drawHighlights(appModel.annotations) }
+        .onChange(of: layout) { PDFLook.save(layout, paper, for: model.bookID) }
+        .onChange(of: paper) { PDFLook.save(layout, paper, for: model.bookID) }
+        .onDisappear { checkTask?.cancel() }
+        .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
+        .sidePanel(isPresented: $showingLook, lowerHalf: true,
+                   paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light), livePreview: true) { lookSheet }
         .errorAlert("No pude abrir el libro", message: $model.errorMessage, back: "Volver a la biblioteca") { dismiss() }
     }
 
-    private var topBar: some View {
-        HStack(spacing: Theme.Space.s) {
+    // MARK: Arriba: cerrar y marcador, como en los libros
+
+    private var topControls: some View {
+        HStack {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.down").roundInGlass()
             }
             .accessibilityLabel("Cerrar «\(model.title)»")
-            if searching {
-                TextField("Buscar en el PDF", text: $model.searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($searchFocused)
-                    .submitLabel(.search)
-                    .onSubmit { model.search() }
-                Button { searching = false; model.matches = [] } label: {
-                    Image(systemName: "xmark").roundInGlass()
+            Spacer()
+            if model.pageCount > 0 {
+                Button(action: toggleBookmark) {
+                    BookmarkGlyph(on: currentBookmark != nil).glassCircle()
                 }
-                .accessibilityLabel("Dejar de buscar")
-            } else {
-                Spacer()
-                Button { searching = true; searchFocused = true } label: {
-                    Image(systemName: "magnifyingglass").roundInGlass()
-                }
-                .accessibilityLabel("Buscar en el PDF")
-                Menu {
-                    Button { PDFReadMode.choose(.comic, for: model.bookID.uuidString); readAsComic() } label: {
-                        Label("Leer como cómic, cuadro por cuadro", systemImage: "rectangle.split.2x2")
-                    }
-                } label: {
-                    Text("Aa").roundInGlass()
-                }
-                .menuStyle(.button)
-                .accessibilityLabel("Cómo se lee")
+                .accessibilityLabel(currentBookmark == nil ? "Poner marcador en esta página" : "Quitar el marcador")
+                .sensoryFeedback(.selection, trigger: currentBookmark != nil)
             }
         }
         .buttonStyle(.plain)
@@ -253,8 +357,24 @@ struct PDFDocumentScreen: View {
         .padding(.horizontal, Theme.Reader.chromeInset)
     }
 
-    @ViewBuilder private var bottomBar: some View {
-        HStack(spacing: Theme.Space.s) {
+    private var currentBookmark: Bookmark? {
+        library.bookmarks(for: model.bookID).first { $0.cfi == "pdf:\(model.page)" }
+    }
+
+    private func toggleBookmark() {
+        if let mark = currentBookmark {
+            library.removeBookmark(id: mark.id)
+        } else {
+            let excerpt = model.document?.page(at: model.page)?.string.map { String($0.prefix(Theme.Reader.pdfBookmarkExcerpt)) }
+            library.addBookmark(Bookmark(bookID: model.bookID, cfi: "pdf:\(model.page)",
+                                         fraction: Double(model.page + 1) / Double(max(1, model.pageCount)), excerpt: excerpt))
+        }
+    }
+
+    // MARK: Abajo: el mismo panel que un libro
+
+    @ViewBuilder private var bottom: some View {
+        Group {
             if model.selection != nil {
                 Button { model.underline(appModel.annotations) } label: {
                     Label(SelectionAction.highlight.title, systemImage: SelectionAction.highlight.symbol)
@@ -263,24 +383,247 @@ struct PDFDocumentScreen: View {
                         .frame(minHeight: Theme.Size.tapTarget)
                         .glassPanel(cornerRadius: Theme.Radius.panel)
                 }
-            } else if !model.matches.isEmpty {
-                Button { model.nextMatch(forward: false) } label: { Image(systemName: "chevron.up").roundInGlass() }
-                    .accessibilityLabel("Anterior")
-                Text("Resultado \(model.match + 1) de \(model.matches.count)")
-                    .font(.subheadline.monospacedDigit())
-                Button { model.nextMatch(forward: true) } label: { Image(systemName: "chevron.down").roundInGlass() }
-                    .accessibilityLabel("Siguiente")
+            } else if let checking {
+                panel {
+                    HStack(spacing: Theme.Space.l) {
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            Text("Busco los cuadros de este PDF…").font(.subheadline)
+                            ProgressView(value: checking).tint(Theme.ink)
+                        }
+                        Button("Dejar de buscar cuadros") { checkTask?.cancel(); self.checking = nil }
+                            .font(.subheadlineMedium)
+                            .frame(minHeight: Theme.Size.tapTarget)
+                    }
+                }
+            } else if noPanels {
+                panel {
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        Text("No encontré cuadros en este PDF. Lo dejo en hoja completa.")
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack {
+                            Button("Intentar de todos modos") { noPanels = false; openAsComic() }
+                            Spacer()
+                            Button("Dejarlo en hoja completa") { noPanels = false }
+                        }
+                        .font(.subheadlineMedium)
+                        .frame(minHeight: Theme.Size.tapTarget)
+                    }
+                }
             } else if model.pageCount > 0 {
-                Text("Página \(model.page + 1) de \(model.pageCount)")
-                    .font(.subheadline.monospacedDigit())
-                    .padding(.horizontal, Theme.Space.l)
-                    .frame(minHeight: Theme.Size.tapTarget)
-                    .glassPanel(cornerRadius: Theme.Radius.panel)
+                panel { searching ? AnyView(searchCard) : AnyView(readingCard) }
             }
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
         .padding(.bottom, Theme.Space.s)
+    }
+
+    private func panel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, Theme.Reader.panelInset)
+            .padding(.vertical, Theme.Reader.panelInset)
+            .glassPanel(cornerRadius: Theme.Radius.panel, clipped: true)
+            .frame(maxWidth: Theme.Size.readingPanel)
+            .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+            .padding(.horizontal, Theme.Reader.chromeInset)
+    }
+
+    private var chapter: PDFChapter? { chapters.last { $0.page <= (scrubbing ?? model.page) } }
+
+    /// Arriba del capítulo, el título del PDF; sin índice, «Índice» invita a abrirlo.
+    private var eyebrow: String { chapter == nil ? "Índice" : model.title }
+
+    private var readingCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.s) {
+                Button { showingIndex = true } label: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionLabel(text: eyebrow, tone: Theme.secondaryInk)
+                            .lineLimit(1)
+                        Text(chapter?.title ?? model.title)
+                            .font(.rowTitle)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Índice y marcadores")
+                Button { searching = true; searchFocused = true } label: {
+                    Image(systemName: "magnifyingglass").roundInGlass()
+                }
+                .accessibilityLabel(SearchWording.inBook)
+                Button { showingLook = true } label: {
+                    Text("Aa").roundInGlass()
+                }
+                .accessibilityLabel("Cómo se ve el PDF")
+            }
+            ScrubberBar(value: Double(scrubbing ?? model.page) / Double(max(1, model.pageCount - 1)),
+                        onChange: { scrubbing = Int(($0 * Double(model.pageCount - 1)).rounded()) },
+                        onEnd: { if let scrubbing { model.go(to: scrubbing) }; scrubbing = nil })
+                .frame(height: Theme.Size.tapTarget)
+            Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var searchCard: some View {
+        VStack(spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.s) {
+                TextField(SearchWording.inBook, text: $model.searchText)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                    .onSubmit { model.search() }
+                Button { searching = false; model.matches = [] } label: {
+                    Image(systemName: "xmark").roundInGlass()
+                }
+                .accessibilityLabel("Dejar de buscar")
+            }
+            if !model.matches.isEmpty {
+                HStack {
+                    Button { model.nextMatch(forward: false) } label: { Image(systemName: "chevron.up").roundInGlass() }
+                        .accessibilityLabel("Anterior")
+                    Spacer()
+                    Text("\(model.match + 1) de \(model.matches.count)").font(.subheadline.monospacedDigit())
+                    Spacer()
+                    Button { model.nextMatch(forward: true) } label: { Image(systemName: "chevron.down").roundInGlass() }
+                        .accessibilityLabel("Siguiente")
+                }
+            }
+        }
+    }
+
+    // MARK: Índice y marcadores
+
+    private var indexSheet: some View {
+        NavigationStack {
+            List {
+                let marks = library.bookmarks(for: model.bookID)
+                    .compactMap { mark in PDFDocumentModel.page(from: mark.cfi).map { (mark, $0) } }
+                    .sorted { $0.1 < $1.1 }
+                if !marks.isEmpty {
+                    Section("Marcadores") {
+                        ForEach(marks, id: \.0.id) { mark, page in
+                            Button { model.go(to: page); showingIndex = false } label: {
+                                HStack {
+                                    Image(systemName: "bookmark.fill").foregroundStyle(Theme.highlight)
+                                    Text(chapters.last { $0.page <= page }?.title ?? "Página \(page + 1)").lineLimit(1)
+                                    Spacer()
+                                    Text("\(page + 1)").foregroundStyle(Theme.secondaryInk).monospacedDigit()
+                                }
+                            }
+                            .swipeActions { Button("Quitar", role: .destructive) { library.removeBookmark(id: mark.id) } }
+                        }
+                    }
+                }
+                Section(chapters.isEmpty ? "Este PDF no trae índice" : "Índice") {
+                    ForEach(chapters) { item in
+                        Button { model.go(to: item.page); showingIndex = false } label: {
+                            HStack {
+                                Text(item.title)
+                                    .font(item.id == chapter?.id ? .rowTitleMedium : .rowTitle)
+                                    .padding(.leading, item.depth == 0 ? 0 : Theme.Space.l)
+                                    .lineLimit(Theme.Size.labelLines)
+                                Spacer()
+                                Text("\(item.page + 1)").foregroundStyle(Theme.secondaryInk).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .pushedScreen(model.title, sheet: true)
+        }
+    }
+
+    // MARK: «Aa» · Cómo se ve el PDF
+
+    private var lookSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionHeader("Vista")
+                        SegmentedChoice(options: PDFLayout.allCases, selection: $layout) { item in
+                            Label(item.name, systemImage: item.symbol)
+                        }
+                        Text("Con la pantalla ancha (el teléfono acostado o el Duo abierto) van dos hojas solas.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionHeader("Fondo")
+                        HStack {
+                            ForEach(PDFPaper.allCases) { item in
+                                Button { paper = item } label: {
+                                    VStack(spacing: Theme.Space.xs) {
+                                        Circle().fill(item.swatch)
+                                            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                                            .overlay {
+                                                Circle().strokeBorder(item == paper ? Theme.ink : Theme.track,
+                                                                      lineWidth: item == paper ? Theme.Size.quoteRule : Theme.Size.hairline)
+                                            }
+                                        Text(item.name).font(.caption)
+                                            .foregroundStyle(item == paper ? Theme.ink : Theme.secondaryInk)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(item == paper ? .isSelected : [])
+                            }
+                        }
+                    }
+                    Button { showingLook = false; checkPanels() } label: {
+                        OptionRow(systemImage: "rectangle.split.2x2", title: "Leer como cómic, cuadro por cuadro",
+                                  detail: "Busco los cuadros una vez, en unas cuantas hojas. Si los hay, se queda así.")
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(Theme.Reader.panelInset)
+            }
+            .pushedScreen("Cómo se ve el PDF", sheet: true)
+        }
+        .sensoryFeedback(.selection, trigger: layout)
+        .sensoryFeedback(.selection, trigger: paper)
+    }
+
+    // MARK: CQ1 · Buscar cuadros una sola vez
+
+    private func checkPanels() {
+        let file = model.file
+        let samples = PDFKind.panelSamplePages(pageCount: model.pageCount)
+        checking = 0
+        checkTask = Task {
+            guard let pages = try? await Task.detached(priority: .userInitiated, operation: { try ComicPages(file: file) }).value else {
+                checking = nil; noPanels = true; return
+            }
+            var counts: [Int] = []
+            for (done, index) in samples.enumerated() {
+                if Task.isCancelled { return }
+                counts.append(await Task.detached(priority: .userInitiated) { pages.panels(index).count }.value)
+                checking = Double(done + 1) / Double(samples.count)
+            }
+            if Task.isCancelled { return }
+            checking = nil
+            if PDFKind.hasPanels(panelsPerSample: counts) { openAsComic() } else { noPanels = true }
+        }
+    }
+
+    private func openAsComic() {
+        PDFReadMode.choose(.comic, for: model.bookID.uuidString)
+        readAsComic()
+    }
+}
+
+/// «Noche»: la hoja al revés (negro sobre blanco → blanco sobre negro) sin cambiar el tono de los colores.
+private struct NightPages: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.colorInvert().hueRotation(Theme.Reader.pdfNightHue) } else { content }
     }
 }
 
@@ -294,30 +637,49 @@ private typealias ViewRepresentable = UIViewRepresentable
 private struct PDFKitView: ViewRepresentable {
     let document: PDFDocument
     let model: PDFDocumentModel
+    let layout: PDFLayout
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
     #if os(macOS)
     func makeNSView(context: Context) -> PDFView { make(context) }
-    func updateNSView(_ view: PDFView, context: Context) {}
+    func updateNSView(_ view: PDFView, context: Context) { apply(layout, to: view) }
     #else
     func makeUIView(context: Context) -> PDFView { make(context) }
-    func updateUIView(_ view: PDFView, context: Context) {}
+    func updateUIView(_ view: PDFView, context: Context) { apply(layout, to: view) }
     #endif
 
     private func make(_ context: Context) -> PDFView {
         let view = PDFView()
-        view.displayMode = .singlePageContinuous
-        view.displayDirection = .vertical
-        view.autoScales = true
-        view.backgroundColor = PlatformColor(Theme.paper)
+        // Blanco abajo: «Papel» lo tiñe y «Noche» lo invierte, desde SwiftUI.
+        view.backgroundColor = .white
         view.document = document
+        apply(layout, to: view)
         if let page = document.page(at: model.page) { view.go(to: page) }
         model.view = view
         let center = NotificationCenter.default
         center.addObserver(context.coordinator, selector: #selector(Coordinator.pageChanged(_:)), name: .PDFViewPageChanged, object: view)
         center.addObserver(context.coordinator, selector: #selector(Coordinator.selectionChanged(_:)), name: .PDFViewSelectionChanged, object: view)
         return view
+    }
+
+    /// Hoja por hoja se pasa de lado como un libro; dos hojas, con la portada sola; seguido, hacia abajo.
+    private func apply(_ layout: PDFLayout, to view: PDFView) {
+        let mode: PDFDisplayMode = switch layout {
+        case .pages: .singlePage
+        case .spread: .twoUp
+        case .scroll: .singlePageContinuous
+        }
+        guard view.displayMode != mode || view.document == nil else { return }
+        let page = view.currentPage
+        view.displayMode = mode
+        view.displaysAsBook = layout == .spread
+        view.displayDirection = layout == .scroll ? .vertical : .horizontal
+        #if os(iOS)
+        view.usePageViewController(layout == .pages)
+        #endif
+        view.autoScales = true
+        if let page { view.go(to: page) }
     }
 
     @MainActor final class Coordinator: NSObject {

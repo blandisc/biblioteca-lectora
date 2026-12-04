@@ -19,4 +19,20 @@ final class PDFKindTests: XCTestCase {
         // «Ventaja competitiva»: escaneado sin texto, 278 páginas.
         XCTAssertTrue(PDFKind.isDocument(lettersPerSample: Array(repeating: 0, count: 8), pageCount: 278))
     }
+
+    /// CQ1: pedir cómic mira 12 páginas repartidas una sola vez, nunca página por página.
+    func testPanelCheckLooksAtTwelveSpreadPagesOnce() {
+        let pages = PDFKind.panelSamplePages(pageCount: 300)
+        XCTAssertEqual(pages.count, 12)
+        XCTAssertEqual(Set(pages).count, 12)
+        XCTAssertFalse(pages.contains(0), "la portada no cuenta")
+        XCTAssertTrue(pages.allSatisfy { $0 < 300 })
+        XCTAssertEqual(PDFKind.panelSamplePages(pageCount: 5), [1, 2, 3, 4])
+    }
+
+    func testComicNeedsPanelsOnHalfTheSamples() {
+        XCTAssertTrue(PDFKind.hasPanels(panelsPerSample: [4, 5, 1, 3]))
+        XCTAssertFalse(PDFKind.hasPanels(panelsPerSample: [1, 1, 1, 3]))
+        XCTAssertFalse(PDFKind.hasPanels(panelsPerSample: []))
+    }
 }

@@ -700,6 +700,17 @@ su fecha. Lo que se entrega se reporta como dice [entrega.md](entrega.md).
 - **Renglón (LG-B):** lo demás en penumbra (`GuideShade`). Tocar baja un renglón; tocar en la orilla izquierda (`Reader.edgeZone`) lo regresa. En páginas la guía baja por la página y al pasar del último renglón la hoja da vuelta sola; en continuo la guía se queda a `Reader.guideAnchor` (38 %) de la pantalla y lo que sube es el texto. El círculo de vidrio con ✕ arriba a la izquierda la quita: todo lo del lector se cierra ahí, como el libro y la hendidura (antes la guía se cerraba abajo a la derecha y la hendidura arriba a la izquierda).
 - **Hendidura (HE-B por frase, HE-A por palabra):** `SlitScreen`, el texto desde la página que ves hasta el fin del capítulo pasa por una ranura entre dos `Hairline`, con `Reader.slitContext` pedazos antes y después a `Emphasis.aside`. Abajo, en una sola fila, frase o palabra a la izquierda (`FilterBar`, como en toda la app) y el ritmo a la derecha (con la letra más grande, debajo), de 200 a 400 palabras/min (empieza en 260; la investigación no respalda más). Cada oración termina con un respiro, y entre bloques (el título del capítulo y su primera frase, dos párrafos) hay un salto: nunca pasan juntos (UX-8b). Tocar pausa; deslizar regresa o adelanta. Al cerrar, el libro queda donde ibas. El corte y los tiempos viven en `LectoraCore/Guided/Slit.swift`, con sus pruebas (`SlitTests`).
 
+### Un PDF se maneja como un libro (4 dic 2026: PM1, VP1, CQ1)
+
+Arriba, la flecha que cierra y el marcador (`BookmarkGlyph`, cfi `pdf:<página>`). Abajo, el mismo panel
+de vidrio que un libro (`Reader.panelInset`, `Size.readingPanel`): el capítulo del índice del PDF (toca y
+abre índice y marcadores), lupa, «Aa», `ScrubberBar` y «Pág. x de y». Tocar la hoja esconde o enseña los
+controles. «Aa» abre «Cómo se ve el PDF»: Vista (`PDFLayout`: Hoja por hoja, Dos hojas, Seguido; con la
+ventana ancha van dos hojas solas), Fondo (`PDFPaper`: Papel, Blanco `Reader.pdfWhite`, Noche: la hoja
+invertida con `Reader.pdfNightHue`) y «Leer como cómic». Se recuerda por PDF (`PDFLook`). El cómic se
+comprueba una vez en `PDFKind.panelSamplePages` (12 hojas), con avance y para cancelar; sin cuadros,
+avisa y ofrece «Intentar de todos modos». Lo vigila `PDFReadsLikeABookTests`.
+
 ### Cómics cuadro por cuadro (3 dic 2026: CU-1 con E1, A1, M1, S1 y O1)
 
 Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza
