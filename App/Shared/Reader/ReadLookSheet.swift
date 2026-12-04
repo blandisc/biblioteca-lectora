@@ -115,9 +115,12 @@ struct LookTile: View {
 
     var body: some View {
         Button(action: action) {
-            IconTile(title: title, selected: selected) { LookPreview(art: art, active: selected) }
+            // Al elegirlo, su dibujo empieza la vuelta desde cero, como en «Pasar la hoja» del libro:
+            // antes entraba a medio movimiento.
+            IconTile(title: title, selected: selected) { LookPreview(art: art, active: selected).id(selected) }
         }
         .buttonStyle(PressableStyle())
+        .animation(Theme.Motion.select, value: selected)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -156,7 +159,8 @@ struct ReadTabs: View {
             .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-                    .strokeBorder(on ? Theme.ink : Theme.track, lineWidth: on ? Theme.Size.quoteRule : Theme.Size.hairline)
+                    // Sin raya cuando no está elegida, como los mosaicos de abajo: dos bordes distintos en una hoja.
+                    .strokeBorder(on ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
             }
             .overlay {
                 if kind == .comic, let searching {

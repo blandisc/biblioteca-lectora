@@ -47,7 +47,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
     func testReadSheetsShareTheirAir() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")
-        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)"] {
+        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select"] {
             XCTAssertTrue(book.contains(rule) && sheet.contains(rule), "La hoja del PDF y del cómic se arma como la del libro: \(rule)")
         }
     }
