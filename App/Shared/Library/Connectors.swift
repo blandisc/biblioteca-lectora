@@ -7,8 +7,13 @@ import Security
 enum ConnectorKeychain {
     private static let service = "Gabinete.conectores"
 
-    static func key(for connector: Connector) -> String? {
-        var query = baseQuery(connector)
+    static func key(for connector: Connector) -> String? { value(connector.rawValue) }
+    static func save(_ key: String, for connector: Connector) { set(key, connector.rawValue) }
+    static func delete(_ connector: Connector) { remove(connector.rawValue) }
+
+    /// Cualquier llave que deba viajar entre tus aparatos (también la de Google Books).
+    static func value(_ account: String) -> String? {
+        var query = baseQuery(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
@@ -16,23 +21,24 @@ enum ConnectorKeychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ key: String, for connector: Connector) {
-        delete(connector)
-        var item = baseQuery(connector)
+    static func set(_ key: String, _ account: String) {
+        remove(account)
+        guard !key.isEmpty else { return }
+        var item = baseQuery(account)
         item[kSecValueData as String] = Data(key.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(item as CFDictionary, nil)
     }
 
-    static func delete(_ connector: Connector) {
-        SecItemDelete(baseQuery(connector) as CFDictionary)
+    static func remove(_ account: String) {
+        SecItemDelete(baseQuery(account) as CFDictionary)
     }
 
-    private static func baseQuery(_ connector: Connector) -> [String: Any] {
+    private static func baseQuery(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: connector.rawValue,
+            kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: true,
         ]
     }

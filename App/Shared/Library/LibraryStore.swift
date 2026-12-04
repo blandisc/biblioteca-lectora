@@ -1061,7 +1061,7 @@ final class LibraryStore: ObservableObject {
 
     /// Búsqueda en Open Library (y en Google Books si diste una clave en Ajustes).
     private var service: MetadataService {
-        MetadataService(googleKey: UserDefaults.standard.string(forKey: MetadataKeys.googleKey))
+        MetadataService(googleKey: MetadataKeys.google)
     }
 
     /// Busca el libro en internet. Si es claramente el mismo libro, completa lo

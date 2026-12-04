@@ -41,6 +41,19 @@ enum AppearanceKeys {
 enum MetadataKeys {
     /// Clave propia de Google Books (opcional): sin ella solo se usa Open Library.
     static let googleKey = "metadata.googleBooksKey"
+
+    /// La clave vive en el Llavero de iCloud: la pones en la Mac y llega al iPhone.
+    /// Si quedó de antes en este aparato, se pasa al Llavero una vez.
+    static var google: String? {
+        get {
+            if let old = UserDefaults.standard.string(forKey: googleKey), !old.isEmpty {
+                ConnectorKeychain.set(old, googleKey)
+                UserDefaults.standard.removeObject(forKey: googleKey)
+            }
+            return ConnectorKeychain.value(googleKey)
+        }
+        set { ConnectorKeychain.set(newValue ?? "", googleKey) }
+    }
 }
 
 /// Cuenta, conexiones y apariencia. Se abre desde el Cuaderno.
@@ -53,7 +66,7 @@ struct SettingsScreen: View {
     @AppStorage(SessionKeys.counter) private var showsCounter = true
     @AppStorage(SessionKeys.summary) private var showsSummary = true
     @AppStorage(AppearanceKeys.mode) private var mode: AppearanceMode = .system
-    @AppStorage(MetadataKeys.googleKey) private var googleKey = ""
+    @State private var googleKey = MetadataKeys.google ?? ""
     @State private var choosingFolder = false
     @State private var migratingCalibre = false
     #if os(macOS)
@@ -251,6 +264,7 @@ extension SettingsScreen {
         } content: {
             LinkRow(title: "Fuente", value: googleKey.isEmpty ? "Open Library" : "Open Library y Google Books", chevron: false)
             FieldRow(title: "Clave de Google Books", prompt: "Pega tu clave", text: $googleKey)
+                .onChange(of: googleKey) { _, key in MetadataKeys.google = key.trimmingCharacters(in: .whitespacesAndNewlines) }
             let rules = LinkRow(title: "Reglas de autores y etiquetas",
                                 value: model.library.rules.isEmpty ? "Ninguna" : "\(model.library.rules.authors.count + model.library.rules.tags.count)")
             #if os(macOS)

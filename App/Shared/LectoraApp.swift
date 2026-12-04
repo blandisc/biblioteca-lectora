@@ -97,7 +97,10 @@ enum CalibreBatch {
         let deadline = ContinuousClock.now + .seconds(120)
         try? await Task.sleep(for: CloudFiles.settle)
         while model.library.waitingForCloud, ContinuousClock.now < deadline { try? await Task.sleep(for: CloudFiles.settle) }
-        do {
+        // Con la lista de iCloud a medias, los repetidos se duplicarían: mejor no traer nada (lote 10).
+        if model.library.waitingForCloud || model.library.books.isEmpty {
+            lines = ["error biblioteca_no_lista"]
+        } else { do {
             let entries = try await Task.detached { try CalibreLibrary.read(libraryAt: folder) }.value
             let plan = CalibreMigrationPlan(entries: entries, existing: model.library.books)
             let report = await model.library.migrateFromCalibre(folder, plan: plan, annotations: model.annotations)
@@ -107,11 +110,14 @@ enum CalibreBatch {
                 + report.failed.map { "fallo \($0.title): \($0.reason)" }
         } catch {
             lines = ["error \(error.localizedDescription)"]
-        }
+        } }
         // El informe va en la carpeta del lote, fuera de tu Gabinete.
         FileManager.default.createFile(atPath: folder.appendingPathComponent("informe.txt").path,
                                        contents: Data(lines.joined(separator: "\n").utf8))
         NSApplication.shared.terminate(nil)
+        // Una hoja abierta (la bienvenida) puede frenar el cierre: el lote ya quedó guardado.
+        try? await Task.sleep(for: CloudFiles.settle)
+        exit(0)
     }
 }
 #endif

@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Trae la biblioteca de Calibre a Gabinete lote por lote, sin pantalla (Gabinete Debug de la Mac).
-# Uso: scripts/calibre-lotes/migrar-todo.sh <desde> <hasta>   (ej. 5 103)
-# Por lote: arma 10 libros (del más viejo al más nuevo), los trae, espera a que suban a iCloud,
+# Uso: scripts/calibre-lotes/migrar-todo.sh <desde-libro> [tamaño]   (ej. 220 25; 0 = el más viejo)
+# Por lote: arma <tamaño> libros (10 si no lo dices) (del más viejo al más nuevo), los trae, espera a que suban a iCloud,
 # los suelta de la Mac y borra el lote. Bitácora: /tmp/calibre-lotes.log
 set -u
 CALIBRE="${CALIBRE:-$HOME/Library/CloudStorage/GoogleDrive-fernando.irachetag@gmail.com/My Drive/Libros y Artículos de Importancia/Biblioteca Calibre}"
@@ -11,12 +11,22 @@ LIB="$HOME/Library/Mobile Documents/iCloud~mx~iracheta~gabinete/Documents/Biblio
 LOG=/tmp/calibre-lotes.log
 HERE=${0:A:h}
 
-for n in $(seq $1 $2); do
-  dir=$TMP/calibre-lote-$n
+SIZE=${2:-10}
+for start in $(seq $1 $SIZE 5000); do
+  n="desde $start"
+  dir=$TMP/calibre-lote-$start
   rm -rf "$dir"
-  python3 "$HERE/armar-lote.py" "$CALIBRE" $n "$dir" >/dev/null 2>&1 || { echo "lote $n: no hay más libros" >> $LOG; break; }
+  out=$(python3 "$HERE/armar-lote.py" "$CALIBRE" 1 "$dir" --inicio $start --tamano $SIZE 2>&1 >/dev/null)
+  if [ ! -f "$dir/metadata.db" ] || echo "$out" | grep -q "No hay libros"; then echo "lote $n: se detuvo: ${out:-no hay más libros}" >> $LOG; break; fi
+  [ -n "$out" ] && echo "lote $n: $out" >> $LOG
   ids=($(sqlite3 "$dir/metadata.db" "select id from books"))
-  open -g -W "$APP" --args -calibre.autoimport "$dir"
+  # Si la biblioteca no había cargado, la app no trae nada: se reintenta hasta 3 veces.
+  for try in 1 2 3; do
+    rm -f "$dir/informe.txt"
+    open -g -W "$APP" --args -calibre.autoimport "$dir"
+    grep -q '^error' "$dir/informe.txt" 2>/dev/null || break
+    echo "lote $n: intento $try $(tr '\n' ' ' < "$dir/informe.txt")" >> $LOG
+  done
   echo "lote $n: $(tr '\n' ' ' < "$dir/informe.txt" 2>/dev/null || echo SIN INFORME)" >> $LOG
   # Esperar subida y soltar (Spotlight a veces lo tiene abierto unos minutos).
   for round in $(seq 1 40); do

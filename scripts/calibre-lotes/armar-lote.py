@@ -11,6 +11,7 @@ from pathlib import Path
 p = argparse.ArgumentParser()
 p.add_argument("origen"); p.add_argument("grupo", type=int); p.add_argument("destino")
 p.add_argument("--tamano", type=int, default=10)
+p.add_argument("--inicio", type=int, help="libro desde el que empieza (0 = el más viejo); reemplaza al grupo")
 a = p.parse_args()
 src, dst = Path(a.origen), Path(a.destino)
 if dst.exists():
@@ -21,7 +22,7 @@ dst.mkdir(parents=True)
 shutil.copy2(src / "metadata.db", dst / "metadata.db")
 db = sqlite3.connect(dst / "metadata.db")
 rows = db.execute("select id, path from books order by timestamp, id limit ? offset ?",
-                  (a.tamano, (a.grupo - 1) * a.tamano)).fetchall()
+                  (a.tamano, a.inicio if a.inicio is not None else (a.grupo - 1) * a.tamano)).fetchall()
 if not rows:
     sys.exit("No hay libros en ese grupo")
 keep = [r[0] for r in rows]
@@ -38,5 +39,8 @@ for table in ["data", "comments", "identifiers"]:
 db.commit(); db.execute("vacuum"); db.close()
 
 for _, path in rows:
+    # Una carpeta que Calibre menciona pero no está: el libro llega sin archivo y se avisa, el lote sigue.
+    if not (src / path).is_dir():
+        print(f"falta la carpeta {path}", file=sys.stderr); continue
     shutil.copytree(src / path, dst / path)   # leerlo obliga a Google Drive a bajarlo
 print(f"Grupo {a.grupo}: libros {keep[0]}–{keep[-1]} ({len(keep)}) en {dst}")
