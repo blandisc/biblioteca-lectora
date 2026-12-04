@@ -272,14 +272,17 @@ final class ComicReader {
 struct ComicReaderView: View {
     let bookFile: URL
     var bookID: UUID? = nil
+    /// TB2: un PDF pasa a la pestaña Página (el lector de documento). Un CBZ no tiene esa pestaña.
+    var readAsPage: (() -> Void)? = nil
 
     @State private var reader: ComicReader
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(bookFile: URL, bookID: UUID? = nil) {
+    init(bookFile: URL, bookID: UUID? = nil, readAsPage: (() -> Void)? = nil) {
         self.bookFile = bookFile
         self.bookID = bookID
+        self.readAsPage = readAsPage
         _reader = State(initialValue: ComicReader(file: bookFile, bookID: bookID))
     }
 
@@ -351,7 +354,12 @@ struct ComicReaderView: View {
         .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .sidePanel(isPresented: $showsLook, lowerHalf: true,
                    paper: PanelPaper(color: Theme.paper, scheme: .dark), livePreview: true) {
-            ComicLookSheet(reader: reader) { showsLook = false; coachSeen = false }
+            ReadLookSheet(tab: .comic, showsTabs: readAsPage != nil,
+                          choose: { if $0 == .page { showsLook = false; readAsPage?() } },
+                          comicView: $reader.view,
+                          direction: Binding(get: { reader.direction }, set: { reader.setDirection($0) }),
+                          motion: $reader.motion,
+                          showGuide: { showsLook = false; coachSeen = false })
         }
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
     }
@@ -657,60 +665,6 @@ enum ComicMotion: String, CaseIterable, Identifiable {
     var id: Self { self }
     var name: String { self == .glide ? "Viaja al cuadro" : "Se funde" }
     var symbol: String { self == .glide ? "arrow.up.left.and.arrow.down.right" : "circle.lefthalf.filled" }
-}
-
-/// La hoja «Aa» del cómic, con el mismo estilo que la de un libro: secciones con su rótulo y opciones lado a lado.
-private struct ComicLookSheet: View {
-    @Bindable var reader: ComicReader
-    let showGuide: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if !reader.document {
-                    section("Cómo se lee") {
-                        SegmentedChoice(options: ComicView.allCases, selection: $reader.view) { item in
-                            Label(item.name, systemImage: item.symbol)
-                        }
-                    }
-                    section("Orden") {
-                        SegmentedChoice(options: ComicReadingDirection.allCases,
-                                        selection: Binding(get: { reader.direction }, set: { reader.setDirection($0) })) { item in
-                            Label(item == .leftToRight ? "Izquierda a derecha" : "Manga", systemImage: item == .leftToRight ? "arrow.forward" : "arrow.backward")
-                        }
-                    }
-                    section("Al pasar de cuadro") {
-                        SegmentedChoice(options: ComicMotion.allCases, selection: $reader.motion) { item in
-                            Label(item.name, systemImage: item.symbol)
-                        }
-                    }
-                } else {
-                    section("Cómo se lee") {
-                        SegmentedChoice(options: [ComicView.page, .scroll], selection: $reader.view) { item in
-                            Label(item.name, systemImage: item.symbol)
-                        }
-                    }
-                }
-                Button(action: showGuide) {
-                    OptionRow(systemImage: "hand.tap", title: "Ver cómo se lee",
-                              detail: "Dónde tocar para avanzar, regresar y ver la página completa.")
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(Theme.Reader.panelInset)
-        }
-        .pushedScreen("Cómo se lee", sheet: true)
-        .sensoryFeedback(.selection, trigger: reader.view)
-        .sensoryFeedback(.selection, trigger: reader.direction)
-        .sensoryFeedback(.selection, trigger: reader.motion)
-    }
-
-    private func section(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader(title)
-            content()
-        }
-    }
 }
 
 /// «Seguido»: las páginas una bajo otra, como una tira; solo se dibujan las que están cerca.

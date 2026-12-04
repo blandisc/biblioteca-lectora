@@ -35,8 +35,11 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(pages.contains("Theme.Reader.comicLongestSide"), "Página de cómic sin tope de tamaño")
         let screen = text("App/Shared/Reader/ComicScreen.swift")
         XCTAssertTrue(screen.contains("Theme.Reader.comicThumbsKept"), "Miniaturas sin tope")
-        XCTAssertTrue(screen.contains("ComicLookSheet(") && screen.contains("SegmentedChoice("),
-                      "Las opciones del cómic van en su hoja «Aa», como en un libro")
+        XCTAssertTrue(screen.contains("ReadLookSheet("), "Las opciones del cómic van en la hoja «Cómo se lee», como en un libro")
+        let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        XCTAssertTrue(pdf.contains("ReadLookSheet("), "El PDF usa la misma hoja: pestañas Página y Cómic (TB2)")
+        let sheet = text("App/Shared/Reader/ReadLookSheet.swift")
+        XCTAssertTrue(sheet.contains("LookPreview(") && sheet.contains("ReadTabs("), "La hoja enseña cada opción con su dibujo vivo")
     }
 
     /// 4 dic 2026: con un PDF de varios GB la app se cerraba al abrir la hoja: el PDF estaba abierto dos

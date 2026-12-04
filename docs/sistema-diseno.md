@@ -711,6 +711,16 @@ invertida con `Reader.pdfNightHue`) y «Leer como cómic». Se recuerda por PDF 
 comprueba una vez en `PDFKind.panelSamplePages` (12 hojas), con avance y para cancelar; sin cuadros,
 avisa y ofrece «Intentar de todos modos». Lo vigila `PDFReadsLikeABookTests`.
 
+### «Cómo se lee» de un PDF o un cómic (4 dic 2026: TB2, QT1)
+
+Una sola hoja para los dos (`ReadLookSheet`). Arriba, dos pestañas grandes (`ReadTabs`): Página («Hoja
+entera») y Cómic («Cuadro a cuadro»), cada una con su ícono que se mueve cuando está elegida (la hoja que
+se voltea, los cuadros que se encienden). Cambiar de pestaña cambia de lector. Adentro, mosaicos vivos
+(`LookTile` con `LookPreview`, del tamaño `Size.lookArt`, una vuelta cada `Reader.lookLoop`), quietos con
+Reducir movimiento. Página: Vista y Fondo. Cómic: Cómo avanzas, Orden y Al pasar de cuadro. La primera vez
+que eliges Cómic en un PDF, un borde verde se llena alrededor de la pestaña mientras se buscan los cuadros
+(QT1); tocarla otra vez lo detiene. Un CBZ no lleva pestañas.
+
 ### Cómics cuadro por cuadro (3 dic 2026: CU-1 con E1, A1, M1, S1 y O1)
 
 Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza

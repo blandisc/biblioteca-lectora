@@ -322,13 +322,14 @@ struct PDFDocumentScreen: View {
             }
         }
         .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
-        .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil || checking != nil || noPanels { bottom.transition(.opacity) } }
+        .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil { bottom.transition(.opacity) } }
         .environment(\.colorScheme, paper == .night ? .dark : .light)
         .task { await model.open(); if model.wantsComic { readAsComic() } }
         .onReceive(appModel.annotations.$revision) { _ in model.drawHighlights(appModel.annotations) }
         .onChange(of: layout) { PDFLook.save(layout, paper, for: model.bookID) }
         .onChange(of: paper) { PDFLook.save(layout, paper, for: model.bookID) }
         .onDisappear { checkTask?.cancel() }
+        .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil } }
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
                    paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light), livePreview: true) { lookSheet }
@@ -382,33 +383,6 @@ struct PDFDocumentScreen: View {
                         .padding(.horizontal, Theme.Space.l)
                         .frame(minHeight: Theme.Size.tapTarget)
                         .glassPanel(cornerRadius: Theme.Radius.panel)
-                }
-            } else if let checking {
-                panel {
-                    HStack(spacing: Theme.Space.l) {
-                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                            Text("Busco los cuadros de este PDF…").font(.subheadline)
-                            ProgressView(value: checking).tint(Theme.ink)
-                        }
-                        Button("Dejar de buscar cuadros") { checkTask?.cancel(); self.checking = nil }
-                            .font(.subheadlineMedium)
-                            .frame(minHeight: Theme.Size.tapTarget)
-                    }
-                }
-            } else if noPanels {
-                panel {
-                    VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        Text("No encontré cuadros en este PDF. Lo dejo en hoja completa.")
-                            .font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack {
-                            Button("Intentar de todos modos") { noPanels = false; openAsComic() }
-                            Spacer()
-                            Button("Dejarlo en hoja completa") { noPanels = false }
-                        }
-                        .font(.subheadlineMedium)
-                        .frame(minHeight: Theme.Size.tapTarget)
-                    }
                 }
             } else if model.pageCount > 0 {
                 panel { searching ? AnyView(searchCard) : AnyView(readingCard) }
@@ -542,53 +516,13 @@ struct PDFDocumentScreen: View {
     // MARK: «Aa» · Cómo se ve el PDF
 
     private var lookSheet: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        SectionHeader("Vista")
-                        SegmentedChoice(options: PDFLayout.allCases, selection: $layout) { item in
-                            Label(item.name, systemImage: item.symbol)
-                        }
-                        Text("Con la pantalla ancha (el teléfono acostado o el Duo abierto) van dos hojas solas.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        SectionHeader("Fondo")
-                        HStack {
-                            ForEach(PDFPaper.allCases) { item in
-                                Button { paper = item } label: {
-                                    VStack(spacing: Theme.Space.xs) {
-                                        Circle().fill(item.swatch)
-                                            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                                            .overlay {
-                                                Circle().strokeBorder(item == paper ? Theme.ink : Theme.track,
-                                                                      lineWidth: item == paper ? Theme.Size.quoteRule : Theme.Size.hairline)
-                                            }
-                                        Text(item.name).font(.caption)
-                                            .foregroundStyle(item == paper ? Theme.ink : Theme.secondaryInk)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(item == paper ? .isSelected : [])
-                            }
-                        }
-                    }
-                    Button { showingLook = false; checkPanels() } label: {
-                        OptionRow(systemImage: "rectangle.split.2x2", title: "Leer como cómic, cuadro por cuadro",
-                                  detail: "Busco los cuadros una vez, en unas cuantas hojas. Si los hay, se queda así.")
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(Theme.Reader.panelInset)
-            }
-            .pushedScreen("Cómo se ve el PDF", sheet: true)
-        }
-        .sensoryFeedback(.selection, trigger: layout)
-        .sensoryFeedback(.selection, trigger: paper)
+        ReadLookSheet(tab: .page, searching: checking, noPanels: noPanels,
+                      choose: { tab in
+                          guard tab == .comic else { return }
+                          if checking != nil { checkTask?.cancel(); checking = nil } else { noPanels = false; checkPanels() }
+                      },
+                      retryComic: { noPanels = false; openAsComic() },
+                      layout: $layout, paper: $paper)
     }
 
     // MARK: CQ1 · Buscar cuadros una sola vez

@@ -14,7 +14,10 @@ struct BookReader: View {
         if bookFile.pathExtension.lowercased() == "pdf", !(asComic ?? PDFReader.opensAsComic(bookFile, bookID: bookID)) {
             PDFDocumentScreen(bookFile: bookFile, bookID: bookID) { asComic = true }
         } else if ComicPages.opens(bookFile) {
-            ComicReaderView(bookFile: bookFile, bookID: bookID)
+            ComicReaderView(bookFile: bookFile, bookID: bookID, readAsPage: bookFile.pathExtension.lowercased() == "pdf" ? {
+                PDFReadMode.choose(.document, for: (bookID ?? AnnotationStore.bookID(for: bookFile)).uuidString)
+                asComic = false
+            } : nil)
         } else {
             ReaderView(bookFile: bookFile, bookID: bookID, startCFI: startCFI)
         }

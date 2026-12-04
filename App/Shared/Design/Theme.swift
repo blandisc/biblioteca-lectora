@@ -443,6 +443,11 @@ enum Theme {
         static let appearanceWide: CGFloat = 600
         /// La hoja chiquita que enseña cada estilo de pasar la hoja en «Aa».
         static let turnPreview = CGSize(width: 18, height: 24)
+        /// TB2 · el dibujo de cada mosaico de «Cómo se lee» (PDF y cómic) y una hoja dentro de él.
+        static let lookArt = CGSize(width: 32, height: 24)
+        static let lookPage = CGSize(width: 14, height: 20)
+        /// TB2 · el ícono de las pestañas Página y Cómic.
+        static let lookTabIcon = CGSize(width: 22, height: 28)
         /// Barra de etapas de una sesión.
         static let stageBar: CGFloat = 8
         /// La barra de etapas fina, en la tarjeta de la sesión del lector: del grueso de una línea, no de un bloque.
@@ -721,6 +726,8 @@ enum Theme {
         /// La hoja de muestra en «Aa»: pausa entre vueltas (s) y sus renglones. La
         /// primera vuelta se adelanta `previewLead` (sale a 0,15 s de elegirla).
         static let previewPause: TimeInterval = 1
+        /// TB2 · una vuelta de los dibujos de «Cómo se lee».
+        static let lookLoop: TimeInterval = 2.4
         static let previewLead: TimeInterval = 0.85
         /// La muestra se mueve con la curva de la real pero más despacio (`previewPace`
         /// de su fuerza): en un mosaico chico, a la velocidad real no se alcanza a ver.
