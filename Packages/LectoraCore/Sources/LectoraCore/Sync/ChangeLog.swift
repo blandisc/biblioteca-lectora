@@ -12,9 +12,16 @@ public struct ChangeLog: Sendable {
     public let directory: URL
     public let deviceID: String
 
-    public init(directory: URL, deviceID: String) {
+    /// Una copia en este aparato de lo último que se leyó de cada registro. Los registros solo
+    /// crecen, así que una copia vieja es un principio válido: si iCloud está bajando la versión
+    /// nueva (la Mac escribe mientras migra), se lee la copia y la biblioteca no sale vacía
+    /// (3 dic 2026). Se sigue avisando que falta bajar el registro, para esperar lo nuevo.
+    public let cacheDirectory: URL?
+
+    public init(directory: URL, deviceID: String, cacheDirectory: URL? = nil) {
         self.directory = directory
         self.deviceID = deviceID
+        self.cacheDirectory = cacheDirectory
     }
 
     public var ownFile: URL {
@@ -92,11 +99,7 @@ public struct ChangeLog: Sendable {
         var changes: [Change] = []
         var skipped = 0
         var skippedFiles: [URL] = notDownloaded
-        for file in files {
-            guard let data = try? Data(contentsOf: file) else {
-                skippedFiles.append(file)
-                continue
-            }
+        let parse = { (data: Data) in
             for line in data.split(separator: 0x0A, omittingEmptySubsequences: true) {
                 if let change = try? decoder.decode(Change.self, from: Data(line)) {
                     changes.append(change)
@@ -104,6 +107,23 @@ public struct ChangeLog: Sendable {
                     skipped += 1
                 }
             }
+        }
+        if let cacheDirectory { try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true) }
+        for file in files {
+            guard let data = try? Data(contentsOf: file) else {
+                skippedFiles.append(file)
+                continue
+            }
+            parse(data)
+            if let copy = cacheDirectory?.appendingPathComponent(file.lastPathComponent),
+               (try? copy.resourceValues(forKeys: [.fileSizeKey]).fileSize) != data.count {
+                try? data.write(to: copy, options: .atomic)
+            }
+        }
+        // Lo que no se pudo leer de iCloud, de la última copia de este aparato.
+        for file in skippedFiles {
+            if let copy = cacheDirectory?.appendingPathComponent(file.lastPathComponent),
+               let data = try? Data(contentsOf: copy) { parse(data) }
         }
         return ReadResult(changes: changes, skippedLines: skipped, skipped: skippedFiles, notDownloaded: notDownloaded)
     }

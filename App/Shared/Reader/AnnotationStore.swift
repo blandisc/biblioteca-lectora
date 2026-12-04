@@ -2,9 +2,10 @@ import CryptoKit
 import Foundation
 import LectoraCore
 
-/// Subrayados y notas en el registro de cambios de este dispositivo (LectoraCore).
-/// Hoy vive en Application Support; con la sincronización (S3) la carpeta pasa a
-/// iCloud Drive sin cambiar este código.
+/// Subrayados y notas en el registro de cambios de este dispositivo (LectoraCore). Viven dentro
+/// del Gabinete (`Biblioteca/.lectora/subrayados`), un archivo por aparato como el registro de la
+/// biblioteca: en iCloud viajan a tus otros aparatos. Hasta el 3 dic 2026 se quedaban en cada
+/// aparato (Application Support) y lo que subrayabas en el iPhone no llegaba a la Mac.
 @MainActor
 final class AnnotationStore: ObservableObject {
     static let shared = AnnotationStore()
@@ -12,7 +13,7 @@ final class AnnotationStore: ObservableObject {
     /// Cambia con cada subrayado guardado o borrado, para refrescar el Cuaderno.
     @Published private(set) var revision = 0
 
-    private let log: ChangeLog
+    private var log: ChangeLog
     private let clock: HybridLogicalClock
     private var state = LibraryState()
 
@@ -24,6 +25,51 @@ final class AnnotationStore: ObservableObject {
             state.apply(result.changes)
             if let latest = state.latest { clock.receive(latest) }
         }
+    }
+
+    /// La carpeta de subrayados dentro de una biblioteca.
+    nonisolated static func directory(inLibrary root: URL) -> URL {
+        root.appendingPathComponent(".lectora/subrayados", isDirectory: true)
+    }
+
+    /// Usa los subrayados de esta biblioteca. La primera vez trae los que este aparato guardaba
+    /// por su cuenta (nunca pisa un archivo que ya esté ahí), así no se pierde ninguno.
+    func use(library root: URL) {
+        let destination = Self.directory(inLibrary: root)
+        guard destination.standardizedFileURL != log.directory.standardizedFileURL else { return }
+        let local = Self.defaultDirectory
+        Task.detached(priority: .utility) { [weak self] in
+            let manager = FileManager.default
+            try? manager.createDirectory(at: destination, withIntermediateDirectories: true)
+            let mine = (try? manager.contentsOfDirectory(at: local, includingPropertiesForKeys: nil)) ?? []
+            for file in mine where file.pathExtension == "jsonl" {
+                let target = destination.appendingPathComponent(file.lastPathComponent)
+                if !manager.fileExists(atPath: target.path) { try? manager.copyItem(at: file, to: target) }
+            }
+            let log = ChangeLog(directory: destination, deviceID: Self.deviceID)
+            let result = try? log.readAll()
+            await self?.adopt(log, result)
+        }
+    }
+
+    /// Vuelve a leer lo que llegó de tus otros aparatos.
+    func refreshFromCloud() {
+        let log = log
+        Task.detached(priority: .utility) { [weak self] in
+            CloudFiles.requestSmallFiles(in: log.directory)
+            let result = try? log.readAll()
+            await self?.adopt(log, result)
+        }
+    }
+
+    private func adopt(_ log: ChangeLog, _ result: ChangeLog.ReadResult?) {
+        guard let result else { return }
+        self.log = log
+        var fresh = LibraryState()
+        fresh.apply(result.changes)
+        if let latest = fresh.latest { clock.receive(latest) }
+        state = fresh
+        revision += 1
     }
 
     /// Libros que se juntaron en este, también en otro dispositivo (RB-3): sus subrayados

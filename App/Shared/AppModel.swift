@@ -57,6 +57,7 @@ final class AppModel: ObservableObject {
             // Otro Gabinete (Ajustes › Gabinete): sus notas van con él.
             self.library.$root.dropFirst().sink { [weak self] root in
                 self?.notes.use(cabinet: root.deletingLastPathComponent())
+                self?.annotations.use(library: root)
                 SessionStore.shared.use(root: root)
             },
         ]
@@ -65,6 +66,7 @@ final class AppModel: ObservableObject {
         #if os(iOS)
         SpotlightIndex.register(self)
         #endif
+        self.annotations.use(library: self.library.root)
         rebuildShelf()
         if Features.audiobook, LaunchOptions.listening { listening = currentBook }
     }

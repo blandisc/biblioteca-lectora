@@ -88,6 +88,7 @@ struct RootView: View {
                 if phase == .active {
                     model.library.refreshFromCloud()
                     model.notes.refreshFromCloud()
+                    model.annotations.refreshFromCloud()
                     sessions.refreshFromCloud()
                     ConnectorsStore.shared.start()
                 } else if phase == .background {

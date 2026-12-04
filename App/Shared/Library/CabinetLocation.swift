@@ -44,6 +44,14 @@ enum CabinetLocation {
             .appendingPathComponent("Documents", isDirectory: true)
     }
 
+    /// La copia en este aparato del registro de una biblioteca (`ChangeLog.cacheDirectory`): una por
+    /// biblioteca, nombrada por su ruta.
+    nonisolated static func logCopy(for root: URL) -> URL {
+        let name = String(root.standardizedFileURL.path.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }, radix: 36)
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("CopiaRegistro/\(name)", isDirectory: true)
+    }
+
     static func isAppCloud(_ cabinet: URL) -> Bool {
         cabinet.standardizedFileURL.path.contains("iCloud~mx~iracheta~gabinete")
     }

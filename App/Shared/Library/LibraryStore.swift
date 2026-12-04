@@ -210,7 +210,7 @@ final class LibraryStore: ObservableObject {
         try? FileManager.default.createDirectory(at: root.deletingLastPathComponent()
             .appendingPathComponent(CabinetLocation.notesFolder), withIntermediateDirectories: true)
         let device = AnnotationStore.deviceID
-        log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: device)
+        log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: device, cacheDirectory: CabinetLocation.logCopy(for: root))
         clock = HybridLogicalClock(node: device)
         reload()
         removeLeftoverCopies()
@@ -458,7 +458,8 @@ final class LibraryStore: ObservableObject {
     private func open(cabinet: URL) {
         root = CabinetLocation.library(in: cabinet)
         try? FileManager.default.createDirectory(at: CabinetLocation.notes(in: cabinet), withIntermediateDirectories: true)
-        log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: AnnotationStore.deviceID)
+        log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: AnnotationStore.deviceID,
+                        cacheDirectory: CabinetLocation.logCopy(for: root))
         // Otra biblioteca: lo de la anterior no se queda aunque la nueva esté vacía.
         state = LibraryState()
         books = []
