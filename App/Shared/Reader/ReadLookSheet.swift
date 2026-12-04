@@ -144,11 +144,14 @@ struct ReadTabs: View {
                 TabIcon(kind: kind, active: on)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.bodyStrong)
-                    Text(detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(Theme.Space.s)
+            // El mismo aire de lado que de arriba a abajo pide una tarjeta: con 8 el ícono tocaba la orilla.
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
             .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             .overlay {
@@ -244,16 +247,19 @@ struct ReadLookSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
+            // Como la hoja del libro: más aire entre secciones que dentro de cada una.
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if showsTabs {
-                    ReadTabs(tab: tab, searching: searching, choose: choose)
-                    if noPanels {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("No encontré cuadros en este PDF.").font(.footnote).foregroundStyle(Theme.secondaryInk)
-                            Spacer(minLength: Theme.Space.s)
-                            Button("Intentar de todos modos", action: retryComic).font(.footnoteMedium)
+                    // El aviso habla de las pestañas: va pegado a ellas, no a la distancia de una sección.
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        ReadTabs(tab: tab, searching: searching, choose: choose)
+                        if noPanels {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(alignment: .firstTextBaseline) { noPanelsText; Spacer(minLength: Theme.Space.s); retryButton }
+                                VStack(alignment: .leading, spacing: Theme.Space.xs) { noPanelsText; retryButton }
+                            }
+                            .transition(.opacity)
                         }
-                        .transition(.opacity)
                     }
                 }
                 if tab == .page { pageSections } else { comicSections }
@@ -266,12 +272,24 @@ struct ReadLookSheet: View {
                 }
             }
             .foregroundStyle(Theme.ink)
-            .padding(Theme.Reader.panelInset)
+            // Los márgenes de la hoja del libro; arriba ya está el título.
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xl)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
         }
         .pushedScreen("Cómo se lee", sheet: true)
         .sensoryFeedback(.selection, trigger: tab)
+    }
+
+    private var noPanelsText: some View {
+        Text("No encontré cuadros en este PDF.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var retryButton: some View {
+        Button("Intentar de todos modos", action: retryComic).font(.footnoteMedium).frame(minHeight: Theme.Size.tapTarget)
     }
 
     @ViewBuilder private var pageSections: some View {
@@ -286,10 +304,10 @@ struct ReadLookSheet: View {
         if let paper {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionHeader("Fondo")
-                HStack {
+                AdaptiveStack(rowAlignment: .top) {
                     ForEach(PDFPaper.allCases) { item in
                         Button { paper.wrappedValue = item } label: {
-                            VStack(spacing: Theme.Space.xs) {
+                            VStack(spacing: Theme.Space.s) {
                                 Text("Aa")
                                     .font(.bodyStrong)
                                     .foregroundStyle(item == .night ? Theme.Reader.pdfWhite : Theme.ink)
@@ -302,6 +320,8 @@ struct ReadLookSheet: View {
                                     }
                                 Text(item.name).font(.caption)
                                     .foregroundStyle(item == paper.wrappedValue ? Theme.ink : Theme.secondaryInk)
+                                    .lineLimit(Theme.Size.labelLines)
+                                    .multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: .infinity)
                         }

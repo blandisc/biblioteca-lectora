@@ -44,6 +44,14 @@ final class PDFReadsLikeABookTests: XCTestCase {
 
     /// 4 dic 2026: con un PDF de varios GB la app se cerraba al abrir la hoja: el PDF estaba abierto dos
     /// veces. Un PDF se abre una sola vez y la app pide el espacio grande de memoria.
+    /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
+    func testReadSheetsShareTheirAir() {
+        let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")
+        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)"] {
+            XCTAssertTrue(book.contains(rule) && sheet.contains(rule), "La hoja del PDF y del cómic se arma como la del libro: \(rule)")
+        }
+    }
+
     func testABigPDFIsOpenedOnce() {
         let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertFalse(screen.contains("ComicPages(file:"), "El PDF ya abierto se reusa: ComicPages(document:)")
