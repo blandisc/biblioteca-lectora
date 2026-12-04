@@ -10,7 +10,7 @@ struct DeviceCopyMenu: ViewModifier {
     private var here: String { DeviceKind.current.thisOne }
 
     func body(content: Content) -> some View {
-        if let file = book.file, CloudFiles.isInCloud(file) {
+        if let file = book.file, book.inCloud {
             content.contextMenu {
                 if book.inCloudOnly {
                     Button {

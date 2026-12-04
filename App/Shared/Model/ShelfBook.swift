@@ -13,6 +13,8 @@ struct ShelfBook: Identifiable, Hashable {
     var inCloudOnly: Bool
     /// Lo que pesa el libro si sigue en la nube (AL1: «☁︎ 47 MB» en la portada).
     var cloudSize: Int64? = nil
+    /// Vive en iCloud (se puede bajar o quitar de este aparato). Se mira al armar la lista, no al dibujar.
+    var inCloud = false
     var cover: CoverStyle
     /// Archivo local, si el libro está en este dispositivo.
     var file: URL? = nil
@@ -77,6 +79,8 @@ extension ShelfBook {
     init(book: Book, library: LibraryStore, seriesCount: Int? = nil) {
         let position = library.position(for: book.id)
         let progress = book.readingStatus == .finished ? 1 : (position?.fraction ?? 0)
+        let file = library.fileURL(for: book)
+        let status = file.map(CloudFiles.status)
         let days = book.addedAt.flatMap { (Date().timeIntervalSince($0) / 86_400).safeInt } ?? 999
         self.init(
             id: book.id.uuidString,
@@ -85,9 +89,9 @@ extension ShelfBook {
             progress: progress,
             addedDaysAgo: days,
             // En iCloud Drive con «Optimizar almacenamiento», el libro puede no estar bajado.
-            inCloudOnly: library.fileURL(for: book).map { !CloudFiles.isDownloaded($0) } ?? false,
+            inCloudOnly: status.map { !$0.downloaded } ?? false,
             cover: .generated(for: book.title),
-            file: library.fileURL(for: book),
+            file: file,
             note: book.series.map { series in
                 book.seriesIndex.flatMap(ShelfBook.number).map { "\(series.isolated) · \($0)" } ?? series
             // «Listo para leer» solo si no lo has empezado: junto a «2 % leído» se contradice.
@@ -104,7 +108,8 @@ extension ShelfBook {
             lastReadAt: position?.updatedAt,
             state: ReadingState(book.readingStatus, progress: progress)
         )
-        if inCloudOnly, let file { cloudSize = CloudFiles.size(of: file) }
+        inCloud = status?.inCloud ?? false
+        if inCloudOnly, let file { cloudSize = CloudFiles.cachedSize(of: file) }
     }
 
     /// «3» o «2.5». Un número no finito o gigante no se muestra (C5: `Int(inf)` cerraba la app).

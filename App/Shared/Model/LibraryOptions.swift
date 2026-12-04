@@ -33,6 +33,8 @@ enum LibraryFilter: Hashable, Identifiable {
     case state(ReadingState)
     case series
     case cloud
+    /// Bajados a este aparato: para leer sin conexión.
+    case onDevice
     case duplicates
     var id: Self { self }
 
@@ -40,7 +42,7 @@ enum LibraryFilter: Hashable, Identifiable {
     /// solo si hay alguno, como en la Mac (antes salían vacíos y el último se cortaba).
     static func options(for books: [ShelfBook]) -> [LibraryFilter] {
         let states = ReadingState.allCases.filter { $0 != .abandoned }.map(LibraryFilter.state)
-        let extra: [LibraryFilter] = [.state(.abandoned), .series, .cloud, .duplicates]
+        let extra: [LibraryFilter] = [.state(.abandoned), .series, .onDevice, .cloud, .duplicates]
         return [.all] + states + extra.filter { filter in books.contains(where: filter.includes) }
     }
 
@@ -50,6 +52,7 @@ enum LibraryFilter: Hashable, Identifiable {
         case .state(let state): state.group
         case .series: "Series"
         case .cloud: "Sin descargar"
+        case .onDevice: "Descargados"
         case .duplicates: Duplicates.title
         }
     }
@@ -60,6 +63,8 @@ enum LibraryFilter: Hashable, Identifiable {
         case .state(let state): book.state == state
         case .series: book.series != nil
         case .cloud: book.inCloudOnly
+        // Solo cuando tu biblioteca vive en iCloud: en un Gabinete local todo está aquí y sobra.
+        case .onDevice: book.inCloud && !book.inCloudOnly
         case .duplicates: book.possibleDuplicate
         }
     }

@@ -208,6 +208,30 @@ enum CloudFiles {
         return values.ubiquitousItemDownloadingStatus != .notDownloaded
     }
 
+    /// Dónde está un libro, en una sola consulta: armar la Biblioteca preguntaba tres veces por
+    /// libro y, con cientos en iCloud, se trababa al cambiar de pantalla (3 dic 2026).
+    struct Status: Equatable {
+        var inCloud: Bool
+        var downloaded: Bool
+    }
+
+    static func status(_ url: URL) -> Status {
+        if CloudFile.isPlaceholder(url) { return Status(inCloud: true, downloaded: false) }
+        guard let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+              values.isUbiquitousItem == true else { return Status(inCloud: false, downloaded: true) }
+        return Status(inCloud: true, downloaded: values.ubiquitousItemDownloadingStatus != .notDownloaded)
+    }
+
+    /// Lo que pesa un libro no cambia: se lee una vez (en el iPhone es abrir su marcador de iCloud).
+    @MainActor private static var sizes: [URL: Int64] = [:]
+
+    @MainActor static func cachedSize(of url: URL) -> Int64? {
+        if let known = sizes[url] { return known }
+        let size = size(of: url)
+        sizes[url] = size
+        return size
+    }
+
     /// Lo que pesa el archivo aunque no esté en el aparato (AL1: la nube dice cuánto bajaría).
     /// En el Mac lo da el archivo; en el iPhone, su marcador «.nombre.icloud».
     static func size(of url: URL) -> Int64? {

@@ -10,8 +10,16 @@ import SwiftUI
 final class DownloadCenter {
     static let shared = DownloadCenter()
 
-    /// Lo que va bajando: el archivo y cuánto lleva (0 a 1).
-    private(set) var progress: [URL: Double] = [:]
+    /// Cuánto lleva un libro (0 a 1). Uno por libro: cada avance redibuja solo su portada y su botón,
+    /// no la Biblioteca entera (se trababa al bajar, 3 dic 2026).
+    @MainActor @Observable
+    final class Progress {
+        var done: Double
+        init(_ done: Double) { self.done = done }
+    }
+
+    /// Lo que va bajando. La lista cambia solo cuando un libro empieza o termina.
+    private(set) var progress: [URL: Progress] = [:]
     /// Los que pediste aquí, para que «Bajando» se vea antes de que iCloud diga el primer número.
     private(set) var requested: Set<URL> = []
     /// Sube al quitar un libro de este aparato: iCloud no avisa y el botón debe pasar a la nube al momento.
@@ -24,6 +32,8 @@ final class DownloadCenter {
         query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
         query.predicate = NSPredicate(format: "%K == YES", NSMetadataUbiquitousItemIsDownloadingKey)
         query.valueListAttributes = [NSMetadataUbiquitousItemPercentDownloadedKey]
+        // iCloud avisa muchas veces por segundo: con agruparlo basta para que el anillo avance suave.
+        query.notificationBatchingInterval = Self.batching
         let center = NotificationCenter.default
         for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
             observers.append(center.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
@@ -41,6 +51,19 @@ final class DownloadCenter {
         case here
     }
 
+    /// Para la portada: solo lo que lleva si está bajando, sin preguntar nada al disco al dibujar.
+    func downloading(_ file: URL) -> Double? {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "screenshot.download") == "downloading" { return 0.62 }
+        #endif
+        let key = Self.key(file)
+        if let entry = progress[key] { return entry.done }
+        return requested.contains(key) ? 0 : nil
+    }
+
+    static let batching: TimeInterval = 0.25
+    static let changed = Notification.Name("Gabinete.descargas")
+
     func state(of file: URL) -> State {
         #if DEBUG
         // Capturas: `-screenshot.download cloud|downloading|here` pone el botón en ese estado.
@@ -53,7 +76,7 @@ final class DownloadCenter {
         #endif
         _ = revision
         guard CloudFiles.isInCloud(file) else { return .local }
-        if let done = progress[Self.key(file)] { return .downloading(done) }
+        if let entry = progress[Self.key(file)] { return .downloading(entry.done) }
         if CloudFiles.isDownloaded(file) { return .here }
         return requested.contains(Self.key(file)) ? .downloading(0) : .inCloud
     }
@@ -70,18 +93,27 @@ final class DownloadCenter {
         try? CloudFiles.removeFromDevice(file)
     }
 
-    func removed() { revision += 1 }
+    func removed() {
+        revision += 1
+        NotificationCenter.default.post(name: Self.changed, object: nil)
+    }
 
     /// Lo que está bajando ahora, para la lista de Ajustes.
     var active: [(file: URL, done: Double)] {
         let files = Set(progress.keys).union(requested)
         return files.filter { !CloudFiles.isDownloaded($0) }
-            .map { ($0, progress[$0] ?? 0) }
+            .map { ($0, progress[$0]?.done ?? 0) }
             .sorted { $0.file.lastPathComponent < $1.file.lastPathComponent }
     }
 
     /// La misma ruta para el mismo archivo: iCloud a veces la da con «/private» delante y la app sin él,
     /// y así el anillo se quedaba en cero aunque bajara.
+    /// Portadas, fichas y registros también bajan, pero no tienen botón: no despiertan a nadie.
+    private static func isBook(_ url: URL) -> Bool {
+        let name = url.lastPathComponent
+        return !(name == "cover.jpg" || name == "metadata.opf" || ["json", "jsonl", "md"].contains(url.pathExtension))
+    }
+
     private static func key(_ file: URL) -> URL { file.resolvingSymlinksInPath().standardizedFileURL }
 
     private func read() {
@@ -89,13 +121,21 @@ final class DownloadCenter {
         defer { query.enableUpdates() }
         var now: [URL: Double] = [:]
         for case let item as NSMetadataItem in query.results {
-            guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { continue }
+            guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL, Self.isBook(url) else { continue }
             let percent = (item.value(forAttribute: NSMetadataUbiquitousItemPercentDownloadedKey) as? Double) ?? 0
             now[Self.key(url)] = percent / 100
         }
-        progress = now
+        // Cambia la lista solo si un libro empezó o terminó; si no, solo avanza el de cada uno.
+        if Set(now.keys) != Set(progress.keys) {
+            progress = now.mapValues { done in Progress(done) }
+            // Un libro empezó o terminó: la Biblioteca vuelve a mirar cuáles están aquí (filtros, nubes).
+            NotificationCenter.default.post(name: Self.changed, object: nil)
+        } else {
+            for (url, done) in now where progress[url]?.done != done { progress[url]?.done = done }
+        }
         // Lo que ya llegó deja de contarse como pedido.
-        requested = requested.filter { !CloudFiles.isDownloaded($0) }
+        let arrived = requested.filter { now[$0] == nil && CloudFiles.isDownloaded($0) }
+        if !arrived.isEmpty { requested.subtract(arrived) }
     }
 }
 
@@ -110,12 +150,43 @@ struct DownloadButton: View {
     @EnvironmentObject private var model: AppModel
     private var here: String { DeviceKind.current.thisOne }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        switch center.state(of: file) {
+        let state = center.state(of: file)
+        content(state)
+            .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: Phase(state))
+            // Al tocar, un golpecito; al llegar, el de «listo».
+            .sensoryFeedback(trigger: Phase(state)) { old, new in
+                switch (old, new) {
+                case (.downloading, .here): .success
+                case (_, .downloading): .impact(weight: .light)
+                default: nil
+                }
+            }
+    }
+
+    /// El estado sin el número: cambia de botón solo al empezar, terminar o quitar.
+    private enum Phase: Equatable {
+        case local, inCloud, downloading, here
+        init(_ state: DownloadCenter.State) {
+            switch state {
+            case .local: self = .local
+            case .inCloud: self = .inCloud
+            case .downloading: self = .downloading
+            case .here: self = .here
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ state: DownloadCenter.State) -> some View {
+        switch state {
         case .local:
             EmptyView()
         case .inCloud:
             RoundIconButton(systemImage: "icloud.and.arrow.down", label: downloadLabel) { start() }
+                .transition(.scale.combined(with: .opacity))
                 .question("Este libro pesa \(heavyAsk.map(CloudFiles.sizeText) ?? "")", item: $heavyAsk) { _ in
                     Button("Bajarlo ahora") { center.download(file) }
                     Button("Ahora no", role: .cancel) {}
@@ -124,18 +195,13 @@ struct DownloadButton: View {
                 }
         case .downloading(let done):
             Button { center.stop(file) } label: {
-                ZStack {
-                    Circle().stroke(Theme.track, lineWidth: Theme.Size.quoteRule)
-                    Circle().trim(from: 0, to: max(done, Theme.Size.ringMinimum))
-                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: Theme.Size.quoteRule, lineCap: .round))
-                        .rotationEffect(Theme.Size.ringStart)
-                        .animation(Theme.Motion.standard, value: done)
-                    Image(systemName: "stop.fill").font(.footnote).foregroundStyle(Theme.accent)
-                }
-                .frame(width: Theme.Size.playRing, height: Theme.Size.playRing)
-                .sizeTarget()
+                DownloadRing(done: done, lineWidth: Theme.Size.quoteRule)
+                    .overlay { Image(systemName: "stop.fill").font(.footnote).foregroundStyle(Theme.accent) }
+                    .frame(width: Theme.Size.playRing, height: Theme.Size.playRing)
+                    .sizeTarget()
             }
             .buttonStyle(.plain)
+            .transition(.scale.combined(with: .opacity))
             .accessibilityLabel("Bajando, \(done.percentNumber) por ciento. Toca para parar")
         case .here:
             Menu {
@@ -151,6 +217,7 @@ struct DownloadButton: View {
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
+            .transition(.scale.combined(with: .opacity))
             .accessibilityLabel("En \(here). Opciones")
         }
     }
@@ -190,5 +257,30 @@ struct DownloadStatusText: View {
                 .monospacedDigit()
                 .foregroundStyle(Theme.secondaryInk)
         }
+    }
+}
+
+/// DS1 · El anillo de lo que baja, en el botón y en la portada. Mientras iCloud no dice cuánto lleva,
+/// un arco gira (quieto con Reducir movimiento); después se llena sin saltos.
+struct DownloadRing: View {
+    let done: Double
+    let lineWidth: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spinning = false
+
+    private var waiting: Bool { done <= 0 }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.track, lineWidth: lineWidth)
+            Circle().trim(from: 0, to: waiting ? Theme.Size.waitingArc : max(done, Theme.Size.ringMinimum))
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(Theme.Size.ringStart)
+                .rotationEffect(waiting && spinning ? Theme.Size.fullTurn : .zero)
+                .animation(Theme.Motion.unlessReduced(waiting ? Theme.Motion.waitingSpin : Theme.Motion.ringFill, reduceMotion), value: spinning)
+                .animation(Theme.Motion.unlessReduced(Theme.Motion.ringFill, reduceMotion), value: done)
+        }
+        .onAppear { spinning = waiting }
+        .onChange(of: waiting) { _, now in spinning = now }
     }
 }

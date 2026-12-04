@@ -485,6 +485,9 @@ enum Theme {
         /// El estante del dibujo de la biblioteca vacía.
         static let shelfArt: CGFloat = 128
         static let ringMinimum: Double = 0.03
+        /// El arco que gira mientras iCloud no dice cuánto lleva.
+        static let waitingArc: Double = 0.25
+        static let fullTurn = Angle.degrees(360)
         /// El anillo de bajada sobre una portada.
         static let coverRing: CGFloat = 16
         /// Alto de las barras de la semana y del año en el diario.
@@ -899,6 +902,12 @@ enum Theme {
         static func comic(_ reduceMotion: Bool) -> Animation { reduceMotion ? Motion.standard : Motion.comicGlide }
         /// Elegir una opción: un resorte corto, con un rebote apenas visible.
         static let select = Animation.spring(response: 0.35, dampingFraction: 0.7)
+        /// Bajando sin número todavía: un arco que gira, una vuelta por segundo (con Reducir movimiento, quieto).
+        static let waitingSpin = Animation.linear(duration: 1).repeatForever(autoreverses: false)
+        /// El anillo se llena sin saltos entre un aviso de iCloud y el siguiente.
+        static let ringFill = Animation.smooth(duration: 0.3)
+        /// La animación, o ninguna con Reducir movimiento.
+        static func unlessReduced(_ animation: Animation, _ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).
         static let stagger: Double = 0.04
         /// Una hoja que cambia de alto: despacio y sin rebote.

@@ -46,6 +46,9 @@ final class AppModel: ObservableObject {
         observations = [
             // La estantería se recalcula una vez por cambio de la biblioteca, no en cada vista.
             self.library.objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            // Un libro terminó de bajar o se quitó: cambian su nube y los filtros de descargados.
+            NotificationCenter.default.publisher(for: DownloadCenter.changed)
+                .sink { [weak self] _ in self?.scheduleShelfRebuild() },
             self.annotations.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
             self.notes.objectWillChange.sink { [weak self] _ in
                 self?.objectWillChange.send()
