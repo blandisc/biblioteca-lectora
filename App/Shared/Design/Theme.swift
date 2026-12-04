@@ -668,6 +668,8 @@ enum Theme {
         static let recentBooks = 3
         static let foundHighlights = 3
         static let searchRemember: TimeInterval = 1.2
+        /// Se busca cuando dejas de teclear un instante, no con cada letra.
+        static let searchSettle: TimeInterval = 0.15
         /// El texto del libro a esta distancia de las orillas, en páginas y en continuo y
         /// en todo iPhone.
         static let textMargin: CGFloat = 24

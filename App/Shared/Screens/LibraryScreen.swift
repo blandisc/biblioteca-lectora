@@ -31,7 +31,7 @@ struct LibraryScreen: View {
     private static let contentSpace = "biblioteca"
 
     private var books: [ShelfBook] {
-        sort.sorted(model.shelf.filter(filter.includes))
+        model.shelf(sortedBy: sort, filter: filter)
     }
 
     /// En portadas, cada serie se ve como una sola pila con su número de libros,

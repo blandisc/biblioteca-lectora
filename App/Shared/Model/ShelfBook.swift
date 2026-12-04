@@ -111,7 +111,9 @@ extension ShelfBook {
             state: ReadingState(book.readingStatus, progress: progress)
         )
         inCloud = facts.inCloud
-        if inCloudOnly, let file { cloudSize = CloudFiles.cachedSize(of: file) }
+        // Leído aparte con lo demás del disco (`FileFacts`): en la pantalla abría cientos de marcadores
+        // de iCloud al armar el estante (revisión 4 dic 2026).
+        if inCloudOnly { cloudSize = facts.cloudSize }
     }
 
     /// «3» o «2.5». Un número no finito o gigante no se muestra (C5: `Int(inf)` cerraba la app).
@@ -161,13 +163,17 @@ struct FileFacts: Equatable, Sendable {
     var inCloud: Bool
     var cloudOnly: Bool
     var hasCover: Bool
+    /// Lo que bajaría, si solo está en iCloud.
+    var cloudSize: Int64? = nil
 
     /// Mientras no se sabe: se supone bajado y con portada (la vista dibuja la tipográfica si no está).
     static let unknown = FileFacts(inCloud: false, cloudOnly: false, hasCover: true)
 
     static func read(file: URL?, cover: URL?) -> FileFacts {
         let status = file.map(CloudFiles.status)
-        return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: status.map { !$0.downloaded } ?? false,
-                         hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
+        let cloudOnly = status.map { !$0.downloaded } ?? false
+        return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: cloudOnly,
+                         hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) } ?? false,
+                         cloudSize: cloudOnly ? file.flatMap(CloudFiles.size) : nil)
     }
 }

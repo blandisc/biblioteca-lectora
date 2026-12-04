@@ -8,6 +8,9 @@ import SwiftUI
 struct SearchScreen: View {
     @EnvironmentObject private var model: AppModel
     @State private var query = ""
+    /// Lo encontrado para `term`; nil mientras se busca. Se calcula una vez por búsqueda: antes se
+    /// recorrían libros, subrayados y notas en cada dibujo, con cada letra (revisión 4 dic 2026).
+    @State private var found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])?
     @FocusState private var focused: Bool
     @State private var recents: [RecentSearches.Item] = []
     /// Lo que abres desde los resultados (en el pliego, en la página derecha).
@@ -92,8 +95,7 @@ struct SearchScreen: View {
                     }
                     if term.isEmpty {
                         start
-                    } else {
-                        let found = (books: books, highlights: highlights, notes: notes)
+                    } else if let found {
                         if found.books.isEmpty && found.highlights.isEmpty && found.notes.isEmpty {
                             EmptyState(title: "Sin resultados para «\(term.isolated)»",
                                        message: "Busqué cada palabra en títulos, autores, series y etiquetas, en tus subrayados y en tus notas. Para buscar dentro de un libro, ábrelo y toca la lupa.")
@@ -131,6 +133,13 @@ struct SearchScreen: View {
                 if LaunchOptions.demo == "saveShelf" { savingShelf = query }
                 #endif
             }
+            .task(id: term) {
+                found = nil
+                guard !term.isEmpty else { return }
+                try? await Task.sleep(for: .seconds(Theme.Reader.searchSettle))
+                guard !Task.isCancelled else { return }
+                found = (books: books, highlights: highlights, notes: notes)
+            }
             // Lo que buscaste queda entre tus recientes al dejar de escribir.
             .task(id: term) {
                 guard term.count >= 2 else { return }
@@ -145,7 +154,8 @@ struct SearchScreen: View {
 
     private func remember() {
         guard term.count >= 2 else { return }
-        recents = RecentSearches.add(term, count: books.count + highlights.count + notes.count, for: nil)
+        let found = found ?? (books: books, highlights: highlights, notes: notes)
+        recents = RecentSearches.add(term, count: found.books.count + found.highlights.count + found.notes.count, for: nil)
     }
 
     // MARK: Vacía

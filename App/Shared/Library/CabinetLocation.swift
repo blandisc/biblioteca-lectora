@@ -230,16 +230,6 @@ enum CloudFiles {
         return Status(inCloud: true, downloaded: values.ubiquitousItemDownloadingStatus != .notDownloaded)
     }
 
-    /// Lo que pesa un libro no cambia: se lee una vez (en el iPhone es abrir su marcador de iCloud).
-    @MainActor private static var sizes: [URL: Int64] = [:]
-
-    @MainActor static func cachedSize(of url: URL) -> Int64? {
-        if let known = sizes[url] { return known }
-        let size = size(of: url)
-        sizes[url] = size
-        return size
-    }
-
     /// Lo que pesa el archivo aunque no esté en el aparato (AL1: la nube dice cuánto bajaría).
     /// En el Mac lo da el archivo; en el iPhone, su marcador «.nombre.icloud».
     static func size(of url: URL) -> Int64? {

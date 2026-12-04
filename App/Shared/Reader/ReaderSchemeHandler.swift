@@ -52,30 +52,45 @@ final class ReaderSchemeHandler: NSObject, WKURLSchemeHandler {
         // pantalla y mapeado del disco, no copiado a memoria; antes la app se congelaba al abrirlo.
         let id = ObjectIdentifier(urlSchemeTask)
         running.insert(id)
+        // Por partes: el libro entero en memoria se copiaba otra vez a WebKit, y un EPUB ilustrado de
+        // cientos de MB ocupaba el doble (revisión 4 dic 2026). Se deja de leer si el lector se cierra.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe)
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.running.remove(id) != nil else { return }
-                guard let data else {
+            guard let handle = try? FileHandle(forReadingFrom: fileURL),
+                  let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.running.remove(id) != nil else { return }
                     urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
-                    return
                 }
-                let response = HTTPURLResponse(
-                    url: url,
-                    statusCode: 200,
-                    httpVersion: "HTTP/1.1",
-                    headerFields: [
-                        "Content-Type": Self.mimeType(for: fileURL),
-                        "Content-Length": String(data.count),
-                        "Cache-Control": "no-store",
-                    ]
-                )!
-                urlSchemeTask.didReceive(response)
-                urlSchemeTask.didReceive(data)
-                urlSchemeTask.didFinish()
+                return
+            }
+            defer { try? handle.close() }
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: [
+                    "Content-Type": Self.mimeType(for: fileURL),
+                    "Content-Length": String(size),
+                    "Cache-Control": "no-store",
+                ]
+            )
+            var started = false
+            while true {
+                let chunk = (try? handle.read(upToCount: Self.chunkBytes)) ?? nil
+                let last = chunk == nil || chunk?.isEmpty == true || (chunk?.count ?? 0) < Self.chunkBytes
+                let alive = DispatchQueue.main.sync { [weak self] () -> Bool in
+                    guard let self, self.running.contains(id) else { return false }
+                    if !started, let response { urlSchemeTask.didReceive(response); started = true }
+                    if let chunk, !chunk.isEmpty { urlSchemeTask.didReceive(chunk) }
+                    if last { self.running.remove(id); urlSchemeTask.didFinish() }
+                    return true
+                }
+                if !alive || last { return }
             }
         }
     }
+
+    private static let chunkBytes = 2 * 1024 * 1024
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
         running.remove(ObjectIdentifier(urlSchemeTask))

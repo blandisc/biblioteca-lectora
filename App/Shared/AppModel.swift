@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Todos los libros, en el orden del catálogo.
-    @Published private(set) var shelf: [ShelfBook] = []
+    @Published private(set) var shelf: [ShelfBook] = [] { didSet { sortedShelves = [:] } }
     private var shelfByID: [String: ShelfBook] = [:]
     /// Los más recientes primero (lo último que añadiste).
     private var recent: [ShelfBook] = []
@@ -89,6 +89,17 @@ final class AppModel: ObservableObject {
             self?.rebuildShelf()
         }
     }
+
+    /// El estante filtrado y ordenado, guardado hasta que el estante cambie: la biblioteca lo pedía en
+    /// cada dibujo y ordenar mil libros por título cuesta (revisión 4 dic 2026).
+    func shelf(sortedBy sort: LibrarySort, filter: LibraryFilter) -> [ShelfBook] {
+        let key = "\(sort)|\(filter)"
+        if let kept = sortedShelves[key] { return kept }
+        let sorted = sort.sorted(shelf.filter(filter.includes))
+        sortedShelves[key] = sorted
+        return sorted
+    }
+    private var sortedShelves: [String: [ShelfBook]] = [:]
 
     /// Al pasar de página solo cambia un libro: se rehace ese, no los mil.
     private func refreshPosition(of id: UUID) {
