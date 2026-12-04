@@ -174,7 +174,7 @@ final class DuoPulidoTests: XCTestCase {
     func testOpenStandingIsOneScroll() {
         let spread = source("Layout.swift")
         XCTAssertTrue(spread.contains("var halves: Bool? = nil"), "Por omisión, Spread sigue la regla")
-        XCTAssertTrue(spread.contains("if halves ?? window.tabletop,"), "Dos mitades solo a medio abrir")
+        XCTAssertTrue(spread.contains("if halves == true,"), "Nunca dos pantallas arriba/abajo por sí solo, ni a medio abrir (3 dic 2026)")
         XCTAssertFalse(spread.contains("halves: Bool = true"), "Ninguna entrada a Spread fuerza las dos mitades")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("if window.isShort || window.tabletop || typeSize.isAccessibilitySize {"),
                       "A medio abrir, la ficha pone la portada chica junto al título, que cabe arriba del pliegue")

@@ -252,7 +252,9 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
         // Con el pliegue de lado a lado, siempre una por mitad, aunque lo de arriba no quepa entero o la
         // letra sea la más grande: cada mitad se desplaza sola y nada cae en la arista (ronda 7, B6, B7, B9:
         // el mes del Diario y la Mesa con letra grande cruzaban el pliegue).
-        if halves ?? window.tabletop, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
+        // Arriba y abajo del pliegue, solo si quien lo usa lo pide: a medio abrir se veían dos pantallas
+        // partidas, una arriba y otra abajo, y no gustó (3 dic 2026).
+        if halves == true, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
             return .halves(top: halves.top.height)
         }
         if window.isShort, !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
