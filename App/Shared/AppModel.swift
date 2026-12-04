@@ -97,6 +97,49 @@ final class AppModel: ObservableObject {
         shelfByID = Dictionary(uniqueKeysWithValues: shelf.map { ($0.id, $0) })
         recent = LibrarySort.recent.sorted(shelf)
         scheduleSpotlight()
+        updateArrival()
+    }
+
+    // MARK: PB1 · Tu biblioteca llegando de iCloud
+
+    /// En qué va tu biblioteca cuando llega de iCloud; nada cuando ya está aquí.
+    @Published private(set) var arrival: LibraryArrival?
+    private var coverWatch: Task<Void, Never>?
+
+    private func updateArrival() {
+        let pending = shelf.filter(\.coverPending)
+        if library.waitingForCloud && shelf.isEmpty {
+            arrival = .asking
+        } else if !pending.isEmpty {
+            let arrived = shelf.filter { !$0.coverPending }.map { ShelfSpine(id: $0.id, color: $0.cover.background, title: $0.title) }
+            arrival = .arranging(arrived: arrived, total: shelf.count)
+            let ids = Set(pending.compactMap(\.bookID))
+            watchCovers(library.books.filter { ids.contains($0.id) }.compactMap(library.coverFile))
+        } else if arrival == .asking || arrival?.spines.isEmpty == false {
+            // Acaba de llegar todo: «Tu biblioteca está aquí» un momento, y se va.
+            arrival = shelf.isEmpty ? nil : .done(total: shelf.count)
+            Task { [weak self] in
+                try? await Task.sleep(for: Theme.Shelf.doneStays)
+                if case .done = self?.arrival { self?.arrival = nil }
+            }
+        }
+    }
+
+    /// Mientras bajan portadas, vuelve a mirar cada tanto; cuando llega alguna, se rehace la estantería.
+    private func watchCovers(_ covers: [URL]) {
+        guard coverWatch == nil else { return }
+        coverWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: CloudFiles.settle)
+                let coming = await Task.detached { covers.filter(CloudFile.isPlaceholder).count }.value
+                guard let self else { return }
+                if coming != covers.count {
+                    coverWatch = nil
+                    library.objectWillChange.send()
+                    return
+                }
+            }
+        }
     }
 
     /// Tus libros y notas en la búsqueda del iPhone (Spotlight), al día con lo que hay.

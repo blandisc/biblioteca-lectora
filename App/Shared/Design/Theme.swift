@@ -906,6 +906,11 @@ enum Theme {
         static let waitingSpin = Animation.linear(duration: 1).repeatForever(autoreverses: false)
         /// El anillo se llena sin saltos entre un aviso de iCloud y el siguiente.
         static let ringFill = Animation.smooth(duration: 0.3)
+        /// La caída de un lomo del estante (PB1): el tiempo corre parejo, la física está en `FallPlan`.
+        static func fall(_ seconds: Double) -> Animation { .linear(duration: seconds) }
+        static let shelfLean = Animation.spring(Theme.Shelf.straighten)
+        static let shelfGlow = Theme.Shelf.glowBreath
+        static let whisper = Theme.Shelf.whisper
         /// La animación, o ninguna con Reducir movimiento.
         static func unlessReduced(_ animation: Animation, _ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).
@@ -1130,5 +1135,82 @@ extension View {
         #else
         self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         #endif
+    }
+}
+
+extension Theme {
+    /// PB1 · El estante donde se acomoda tu biblioteca cuando llega de iCloud (`ArrivalShelf`).
+    enum Shelf {
+        static let woodTop = Color(light: 0xD9B48A, dark: 0x9A7550)
+        static let wood = Color(light: 0xB3845A, dark: 0x7A5838)
+        static let woodDeep = Color(light: 0x6F4A2C, dark: 0x432F1D)
+        static let glow = Color(light: 0xFFE0A5, dark: 0xFFCD82).opacity(0.32)
+        static let shade = Color.black.opacity(0.24)
+        static let shine = Color.white.opacity(0.14)
+        static let gilt = Color(light: 0xF2D79A, dark: 0xD9BC7E).opacity(0.85)
+        static let label = Color(light: 0xF5ECD6, dark: 0xE6DCC4).opacity(0.85)
+        static let contact = Color.black.opacity(0.32)
+
+        /// Alto del estante (con su tabla) en grande y en la tarjeta de Ajustes.
+        static let height: CGFloat = 132
+        static let compactHeight: CGFloat = 52
+        static let board: CGFloat = 14
+        static let compactBoard: CGFloat = 5
+        static let gap: CGFloat = 1
+        static let inset: CGFloat = 8
+        static let bothInsets: CGFloat = inset * 2
+        /// Grosor de un lomo y su alto (parte del alto útil del estante).
+        static let spineWidth: ClosedRange<CGFloat> = 9...17
+        static let compactScale: CGFloat = 0.42
+        static let spineHeight: ClosedRange<CGFloat> = 0.6...1
+        static let band: CGFloat = 1.5
+        static let corner: CGFloat = 1.5
+        static let contactHeight: CGFloat = 5
+        /// Cuánto se recarga el último en su vecino mientras el estante no está lleno.
+        static let lean: Double = 0.19
+        /// Uno cae cada tanto, aunque lleguen cincuenta de golpe: el número sí va exacto.
+        static let cadence: Duration = .milliseconds(280)
+        /// Cada libro cae a su manera: desde qué alto, ladeado cuánto, corrido hacia dónde y cuánto rebota.
+        static let drop: ClosedRange<Double> = 80...170
+        static let slideDrop: ClosedRange<Double> = 14...30
+        static let slide: ClosedRange<Double> = 24...56
+        static let tilt: ClosedRange<Double> = 2...14
+        static let drift: ClosedRange<Double> = -7...7
+        static let bounce: ClosedRange<Double> = 0.16...0.38
+        static let gravity: Double = 2600
+        /// Bajo este alto un rebote ya no se ve: el libro se queda quieto.
+        static let restHeight: Double = 1.2
+        static let maxBounces = 3
+        static let rock = Spring(duration: 0.5, bounce: 0.45)
+        static let straighten = Spring(duration: 0.4, bounce: 0.2)
+        static let slideTime: Double = 0.42
+        /// La frase «Llegó…» se queda lo que tarda en leerse.
+        static let whisper = Animation.easeOut(duration: 0.45)
+        static let glowBreath = Animation.easeInOut(duration: 3.5).repeatForever(autoreverses: true)
+        static let glowDim: Double = 0.8
+        static let glowFull: Double = 1
+        /// «Tu biblioteca está aquí» se queda esto y se va.
+        static let doneStays: Duration = .seconds(4)
+        /// Lo que se mece un libro que cayó ladeado, después de tocar la madera.
+        static let rockTail: Double = 0.45
+        static let contactHalf: CGFloat = 2.5
+        /// Dónde van los filetes, la etiqueta y el título en el lomo (parte de su alto).
+        static let bandTop: CGFloat = 0.06
+        static let bandBottom: CGFloat = 0.08
+        static let labelTop: CGFloat = 0.28
+        static let labelHeight: CGFloat = 0.2
+        static let titleTop: CGFloat = 0.26
+        static let titleHeight: CGFloat = 0.42
+        static let titleWidth: CGFloat = 1.5
+        /// Cuántos lomos llevan etiqueta de papel y cuántos título en línea.
+        static let labelShare: Double = 0.35
+        static let titleShare: Double = 0.8
+        /// Cuánto se mece al caer ladeado: amortiguado y su ritmo.
+        static let rockDamping: Double = 9
+        static let rockSpeed: Double = 26
+        /// Tamaño de la luz de la lámpara respecto del estante.
+        static let glowScale: CGFloat = 1.6
+        static let thread: CGFloat = 150
+        static let threadHeight: CGFloat = 2
     }
 }

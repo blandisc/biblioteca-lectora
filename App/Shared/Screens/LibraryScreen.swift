@@ -95,6 +95,12 @@ struct LibraryScreen: View {
                             AccentIconButton(systemImage: LibraryAction.addBooks.symbol, label: LibraryAction.addBooks.title) { model.addBooks() }.disabled(model.addBooksBlocked != nil)
                         }
 
+                        // PB1: mientras bajan las portadas, el estante dice cómo va (con libros ya a la vista).
+                        if let arrival = model.arrival, arrival != .asking {
+                            ArrivalCard(arrival: arrival, compact: true)
+                                .padding(.vertical, Theme.Space.s)
+                                .transition(.opacity)
+                        }
                         // Sin libros no hay nada que filtrar (auditoría 8): el vacío dice qué hacer.
                         if !model.shelf.isEmpty {
                             FilterBar(items: LibraryFilter.options(for: model.shelf), selection: $filter) { $0.title }

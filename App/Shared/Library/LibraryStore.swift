@@ -443,6 +443,18 @@ final class LibraryStore: ObservableObject {
         open(cabinet: CabinetLocation.local)
     }
 
+    /// Vuelve a iCloud (TG1): quita el «no» de antes y hace lo que hace la app al abrir (IC1).
+    func useAppCloud() async throws {
+        try ensureIdle()
+        guard !waitingForCloud else { throw LocationError.downloadingLibrary }
+        UserDefaults.standard.removeObject(forKey: CabinetLocation.cloudDeclinedKey)
+        if !isLocal {
+            CabinetLocation.forget()
+            open(cabinet: CabinetLocation.local)
+        }
+        await joinAppCloud()
+    }
+
     private func open(cabinet: URL) {
         root = CabinetLocation.library(in: cabinet)
         try? FileManager.default.createDirectory(at: CabinetLocation.notes(in: cabinet), withIntermediateDirectories: true)
@@ -719,6 +731,16 @@ final class LibraryStore: ObservableObject {
 
     func fileURL(for book: Book) -> URL? {
         book.filePath.map { root.appendingPathComponent($0) }
+    }
+
+    /// Su portada está en iCloud y todavía no baja a este aparato (PB1: aún no se acomoda en el estante).
+    func coverIsComing(for book: Book) -> Bool {
+        coverFile(for: book).map(CloudFile.isPlaceholder) ?? false
+    }
+
+    /// Dónde va la portada del libro, esté o no en este aparato.
+    func coverFile(for book: Book) -> URL? {
+        book.folderPath.map { root.appendingPathComponent($0).appendingPathComponent(CalibreLayout.coverFileName) }
     }
 
     func coverURL(for book: Book) -> URL? {

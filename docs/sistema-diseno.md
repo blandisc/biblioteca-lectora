@@ -354,6 +354,7 @@ se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada 
 | `ReadingFormat` | Cómo se escriben los números de una sesión (tiempo y palabras) | Sesión, Diario |
 | `ShareCard`, `ShareSessionButton` | Tarjeta verde fichero de una sesión, para compartir como imagen | Resumen al cerrar, una sesión pasada |
 | `CoverChoiceRow`, `CoverChoiceCell` | Portadas para elegir (fila o cuadrícula); la elegida con borde `selection` | Vista previa, ficha › Elegir portada |
+| `ArrivalShelf`, `ArrivalCard`, `LibraryArrival`, `ShelfSpine`, `SpineLook`, `SpineDice`, `FallPlan` | PB1: tu biblioteca llegando de iCloud como un estante; cada lomo cae a su manera (derecho, ladeado o deslizándose), sembrada por el libro; Reduce Motion los pone quietos | Biblioteca vacía mientras baja, arriba de la Biblioteca, Ajustes › Tu Gabinete |
 
 ## Recetas
 

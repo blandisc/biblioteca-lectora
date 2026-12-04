@@ -67,12 +67,10 @@ struct SettingsScreen: View {
     @AppStorage(SessionKeys.summary) private var showsSummary = true
     @AppStorage(AppearanceKeys.mode) private var mode: AppearanceMode = .system
     @State private var googleKey = MetadataKeys.google ?? ""
-    @State private var choosingFolder = false
     @State private var migratingCalibre = false
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
-    @State private var chosenFolder: URL?
     /// «Ordenar la biblioteca» mueve carpetas: primero dice qué va a hacer (UX-6a).
     @State private var confirmingTidy = false
     @State private var errorMessage: String?
@@ -104,22 +102,6 @@ struct SettingsScreen: View {
         // Todo Ajustes en su papel hondo: el lomo del pliego (ronda 11, B2) y el panel de Calibre, su marco
         // y lo de adentro (ronda 12, C3).
         .environment(\.formPaper, Theme.sunken)
-        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url): chosenFolder = url
-            case .failure(let error): errorMessage = error.localizedDescription
-            }
-        }
-        .question(dialogTitle, item: $chosenFolder) { folder in
-            if CabinetLocation.hasLibrary(in: folder) {
-                Button("Abrir la biblioteca que ya está ahí") { run { try model.library.use(cabinet: folder) } }
-            } else {
-                Button("Mover mi Gabinete ahí") { run { try await model.library.move(toCabinet: folder) } }
-            }
-            Button("Dejar el Gabinete donde está", role: .cancel) {}
-        } message: { _ in
-            Text(dialogMessage)
-        }
         .noticeAlert(model.library.tidyReport?.notDone == nil ? "Ordené tu biblioteca" : "No ordené tu biblioteca", message: Binding(
             // El informe vive en la biblioteca: si saliste de Ajustes mientras ordenaba, sale al volver.
             get: { model.library.tidyReport.map(describe) }, set: { if $0 == nil { model.library.tidyReport = nil } }
@@ -153,6 +135,7 @@ extension SettingsScreen {
                     switch page {
                     case .rules: RulesScreen()
                     case .connector(let connector): ConnectorScreen(connector: connector)
+                    case .location: CabinetLocationScreen()
                     }
                 }
                 .toolbar {
@@ -312,17 +295,17 @@ extension SettingsScreen {
                        moving: model.library.moving || LaunchOptions.cabinet == "moving")
                 .id(Self.cabinet)
         } content: {
-            if model.library.moving {
-                LoadingLine(text: "Moviendo tu Gabinete…")
-                    .frame(minHeight: Theme.Size.row)
-            } else {
-                Button { choosingFolder = true } label: { LinkRow(title: "Mover a otra carpeta o a iCloud Drive") }
-                    .disabled(busy || model.cabinetChangeBlocked != nil)
-                if !model.library.isLocal {
-                    Button { run { try model.library.useLocalCabinet() } } label: { LinkRow(title: "Volver a la carpeta de este dispositivo") }
-                        .disabled(busy || model.cabinetChangeBlocked != nil)
-                }
+            // TG1: primero cómo está (llegando, o dónde vive y al día); dónde se guarda, una pantalla adentro.
+            if let arrival = model.arrival {
+                ArrivalCard(arrival: arrival, compact: true)
+                    .padding(.vertical, Theme.Space.s)
             }
+            let location = LinkRow(title: "Dónde se guarda", value: model.library.moving ? "Moviendo…" : placeName)
+            #if os(macOS)
+            Button { macPage = .location } label: { location }
+            #else
+            NavigationLink(value: SettingsPage.location) { location }
+            #endif
             if !model.library.isLocal { spaceRows }
             Button {
                 #if os(macOS)
@@ -427,6 +410,15 @@ extension SettingsScreen {
         return .folder(model.library.cabinet.deletingLastPathComponent().lastPathComponent)
     }
 
+    /// Dónde vive, en pocas palabras, para la fila «Dónde se guarda».
+    private var placeName: String {
+        switch place {
+        case .iCloud: "iCloud"
+        case .device: "Solo \(DeviceKind.current.thisOne)"
+        case .folder(let name): name
+        }
+    }
+
     private static let colophon = "colofon"
     private static let bookData = "datos"
     private static let cabinet = "gabinete"
@@ -434,19 +426,6 @@ extension SettingsScreen {
 
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-    }
-
-    private var dialogTitle: String {
-        guard let folder = chosenFolder else { return "" }
-        return CabinetLocation.hasLibrary(in: folder) ? "Ya hay un Gabinete aquí" : "¿Mover tu Gabinete a «\(folder.lastPathComponent.isolated)»?"
-    }
-
-    private var dialogMessage: String {
-        guard let folder = chosenFolder else { return "" }
-        if CabinetLocation.hasLibrary(in: folder) {
-            return "Uso esa biblioteca (por ejemplo, la de tu Mac). La de este dispositivo se queda donde está."
-        }
-        return "Copio tus libros y notas, compruebo la copia y luego borro la de este dispositivo."
     }
 
     private func run(_ action: @escaping () async throws -> Void) {
@@ -478,10 +457,12 @@ extension SettingsScreen {
 enum MacSettingsPage: Identifiable {
     case rules
     case connector(Connector)
+    case location
 
     var id: String {
         switch self {
         case .rules: "reglas"
+        case .location: "ubicacion"
         case .connector(let connector): connector.rawValue
         }
     }
@@ -495,6 +476,7 @@ enum MacSettingsPage: Identifiable {
 enum SettingsPage: Hashable {
     case rules
     case connector(Connector)
+    case location
 }
 
 extension View {
@@ -506,6 +488,7 @@ extension View {
                 switch page {
                 case .rules: RulesScreen()
                 case .connector(let connector): ConnectorScreen(connector: connector)
+                case .location: CabinetLocationScreen()
                 }
             }
             .id(page)

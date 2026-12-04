@@ -8,6 +8,6 @@ final class CloudOpeningTests: XCTestCase {
         let text = store.lines.joined(separator: "\n")
         let refresh = try XCTUnwrap(text.range(of: "func refreshFromCloud() {"))
         let body = text[refresh.upperBound...].prefix(600)
-        XCTAssertTrue(body.contains("if !isLocal, books.isEmpty { waitingForCloud = true }"))
+        XCTAssertTrue(body.contains("if listsCloud { waitingForCloud = true }"))
     }
 }

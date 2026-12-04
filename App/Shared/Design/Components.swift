@@ -3659,9 +3659,18 @@ struct LibraryEmptyState: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            EmptyShelfArt(fromCloud: kind == .downloading)
-                .padding(.top, Theme.Space.xxxl)
-            if kind.offersAdd {
+            if kind == .downloading {
+                // PB1: el estante vacío bajo su luz, esperando la lista de iCloud.
+                ArrivalCard(arrival: .asking)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Theme.Space.xxxl)
+            } else {
+                EmptyShelfArt(fromCloud: false)
+                    .padding(.top, Theme.Space.xxxl)
+            }
+            if kind == .downloading {
+                EmptyView()
+            } else if kind.offersAdd {
                 EmptyState(title: kind.copy.title, message: kind.copy.message,
                            actionTitle: LibraryAction.addBooks.title, systemImage: LibraryAction.addBooks.symbol, action: add)
             } else {

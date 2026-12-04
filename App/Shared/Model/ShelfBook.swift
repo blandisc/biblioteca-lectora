@@ -15,6 +15,8 @@ struct ShelfBook: Identifiable, Hashable {
     var cloudSize: Int64? = nil
     /// Vive en iCloud (se puede bajar o quitar de este aparato). Se mira al armar la lista, no al dibujar.
     var inCloud = false
+    /// Su portada sigue en camino desde iCloud (PB1).
+    var coverPending = false
     var cover: CoverStyle
     /// Archivo local, si el libro está en este dispositivo.
     var file: URL? = nil
@@ -109,6 +111,7 @@ extension ShelfBook {
             state: ReadingState(book.readingStatus, progress: progress)
         )
         inCloud = status?.inCloud ?? false
+        coverPending = coverImage == nil && library.coverIsComing(for: book)
         if inCloudOnly, let file { cloudSize = CloudFiles.cachedSize(of: file) }
     }
 
