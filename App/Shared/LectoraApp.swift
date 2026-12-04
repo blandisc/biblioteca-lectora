@@ -18,6 +18,9 @@ struct LectoraApp: App {
         WindowGroup("Gabinete", id: "biblioteca") {
             RootView(model: model)
                 .tint(Theme.accent)
+                #if os(macOS) && DEBUG
+                .task { await CalibreBatch.runIfAsked(model) }
+                #endif
         }
         #if os(macOS)
         .defaultSize(width: Theme.Mac.defaultWindow.width, height: Theme.Mac.defaultWindow.height)
@@ -77,6 +80,36 @@ private struct CalibreWindow: View {
     var body: some View {
         CalibreMigrationScreen(finishTitle: "Ver mi biblioteca")
             .environment(\.closePanel, PanelClose { dismissWindow(id: CalibreMigrationScreen.windowID) })
+    }
+}
+#endif
+
+#if os(macOS) && DEBUG
+/// Migrar Calibre por lotes sin tocar la pantalla (scripts/calibre-lotes): con
+/// `-calibre.autoimport <carpeta>` trae ese lote con el mismo motor que «Traer de Calibre»,
+/// deja `informe.txt` en la carpeta y cierra la app. Solo en Debug.
+enum CalibreBatch {
+    @MainActor static func runIfAsked(_ model: AppModel) async {
+        guard let path = UserDefaults.standard.string(forKey: "calibre.autoimport") else { return }
+        let folder = URL(fileURLWithPath: path)
+        var lines: [String] = []
+        // Espero a que la lista de iCloud esté lista: así los repetidos se reconocen.
+        let deadline = ContinuousClock.now + .seconds(120)
+        try? await Task.sleep(for: .seconds(3))
+        while model.library.waitingForCloud, ContinuousClock.now < deadline { try? await Task.sleep(for: .seconds(1)) }
+        do {
+            let entries = try await Task.detached { try CalibreLibrary.read(libraryAt: folder) }.value
+            let plan = CalibreMigrationPlan(entries: entries, existing: model.library.books)
+            let report = await model.library.migrateFromCalibre(folder, plan: plan, annotations: model.annotations)
+            lines = ["traidos \(report.imported)", "ya_estaban \(report.alreadyHere)", "subrayados \(report.annotations)",
+                     "total \(model.library.books.count)"]
+                + report.withoutFiles.map { "sin_archivo \($0)" }
+                + report.failed.map { "fallo \($0.title): \($0.reason)" }
+        } catch {
+            lines = ["error \(error.localizedDescription)"]
+        }
+        try? lines.joined(separator: "\n").write(to: folder.appendingPathComponent("informe.txt"), atomically: true, encoding: .utf8)
+        NSApplication.shared.terminate(nil)
     }
 }
 #endif
