@@ -147,6 +147,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         #if os(iOS)
         webView.isOpaque = false
         webView.backgroundColor = .clear
+        // Las asas de la selección, del verde del subrayado (no del azul del sistema).
+        webView.tintColor = UIColor(Theme.accent)
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         #else

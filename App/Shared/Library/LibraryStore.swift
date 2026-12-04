@@ -498,10 +498,21 @@ final class LibraryStore: ObservableObject {
         let folder = root, log = log
         // Lo que guardes mientras se lee no se pierde: se aplica encima de la lectura.
         let token = writesDuringRead.begin()
+        // Lo que ya está en este aparato se enseña enseguida: antes esperaba hasta 30 s la lista de
+        // iCloud y la biblioteca salía vacía al abrir (3 dic 2026).
+        let quick = listsCloud ? writesDuringRead.begin() : nil
         Task.detached(priority: .utility) { [weak self] in
+            if let quick {
+                if let here = try? log.readAll(), !here.changes.isEmpty {
+                    await self?.reload(with: here, token: quick, ifStillAt: folder)
+                } else {
+                    await MainActor.run { _ = self?.writesDuringRead.end(quick) }
+                }
+            }
             CloudFiles.requestSmallFiles(in: folder)
             // Sin libros, la carpeta puede verse vacía aunque iCloud tenga tus registros: se le pregunta a él.
-            let listed = listsCloud ? await CloudListing.pendingLogs(in: folder.appendingPathComponent(".lectora/registro")) : []
+            let stillEmpty = await MainActor.run { self?.books.isEmpty ?? false }
+            let listed = listsCloud && stillEmpty ? await CloudListing.pendingLogs(in: folder.appendingPathComponent(".lectora/registro")) : []
             listed.forEach(CloudFile.requestDownload)
             try? await Task.sleep(for: CloudFiles.settle)
             // El registro se lee fuera del hilo de la interfaz: con años de lectura pesa (RB, A7).

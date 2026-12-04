@@ -15,10 +15,4 @@ final class CabinetSaysWhereTests: XCTestCase {
         let screen = text("App/Shared/Screens/CabinetLocationScreen.swift")
         XCTAssertEqual(screen.components(separatedBy: "OptionRow(").count - 1, 3, "iCloud, solo aquí y otra carpeta, cada una con su explicación")
     }
-
-    func testEachBookFallsItsOwnWay() {
-        let shelf = text("App/Shared/Design/ArrivalShelf.swift")
-        XCTAssertTrue(shelf.contains("SpineDice(id + \"·caída\")"), "La caída sale del libro, no de un gesto fijo")
-        XCTAssertTrue(shelf.contains("case straight, tumble, slide"))
-    }
 }

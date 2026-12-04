@@ -117,6 +117,8 @@ const getCSS = ({ lineHeight, justify, hyphenate, fontFamily, fontScale, flow, s
     ${pageMarkCSS({ flow, textColor: colors.textColor })}
     ${chapterCSS(colors)}
     body { font-family: ${fontFamily} !important; }
+    /* Lo que eliges es del mismo color que el subrayado que deja (antes azul y luego verde, 3 dic 2026). */
+    ::selection { background-color: color-mix(in srgb, ${colors.linkColor ?? 'currentColor'} 26%, transparent); }
     ${flow === 'scrolled' && scrollTop ? `body { padding-top: ${scrollTop}px !important; }` : ''}
     body *:not(code):not(pre):not(kbd):not(samp) { font-family: inherit !important; }
     /* El aire entre renglones es el nuestro aunque el libro ponga el suyo con
@@ -725,14 +727,16 @@ const onLoad = ({ detail: { doc, index } }) => {
 const freshHighlights = new Set()
 const drawingPencil = (rects, options) => {
     const g = pencil(rects, options)
-    let delay = 0
-    for (const path of g.children) {
-        const duration = Math.min(520, 140 + Number(path.dataset.width ?? 0) * 1.1)
+    // Rápido, como un marcador de verdad: cada renglón en ≤ 180 ms y todo el trazo en ≤ 360 ms.
+    // Antes cada renglón tardaba hasta medio segundo, uno tras otro, y se sentía lento (3 dic 2026).
+    const lines = [...g.children]
+    const step = lines.length > 1 ? Math.min(60, 180 / (lines.length - 1)) : 0
+    lines.forEach((path, i) => {
+        const duration = Math.min(180, 90 + Number(path.dataset.width ?? 0) * 0.4)
         path.style.strokeDasharray = '1'
         path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-            { duration, delay, easing: 'cubic-bezier(0.33, 1, 0.68, 1)', fill: 'both' })
-        delay += duration * 0.85
-    }
+            { duration, delay: i * step, easing: 'cubic-bezier(0.25, 1, 0.5, 1)', fill: 'both' })
+    })
     return g
 }
 

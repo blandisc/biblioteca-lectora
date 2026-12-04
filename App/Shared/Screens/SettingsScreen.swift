@@ -295,11 +295,7 @@ extension SettingsScreen {
                        moving: model.library.moving || LaunchOptions.cabinet == "moving")
                 .id(Self.cabinet)
         } content: {
-            // TG1: primero cómo está (llegando, o dónde vive y al día); dónde se guarda, una pantalla adentro.
-            if let arrival = model.arrival {
-                ArrivalCard(arrival: arrival, compact: true)
-                    .padding(.vertical, Theme.Space.s)
-            }
+            // TG1: dónde se guarda, una pantalla adentro.
             let location = LinkRow(title: "Dónde se guarda", value: model.library.moving ? "Moviendo…" : placeName)
             #if os(macOS)
             Button { macPage = .location } label: { location }
