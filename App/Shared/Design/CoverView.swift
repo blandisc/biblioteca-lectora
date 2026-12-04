@@ -28,12 +28,18 @@ struct CoverView: View {
     var image: URL? = nil
     /// Portada nítida (la Mesa la pide para todo lo que muestra).
     @Environment(\.crispCovers) private var crisp
+    /// La portada descifrada fuera de la pantalla: al bajar por la biblioteca, cada portada nueva
+    /// se descifraba al dibujarse y el scroll se trababa (4 dic 2026).
+    @State private var loaded: CGImage?
+    /// El archivo no dio imagen: se dibuja la portada tipográfica.
+    @State private var unreadable: URL?
+    private var picture: CGImage? { image.flatMap { CoverImaging.cached($0) } ?? loaded }
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             ZStack(alignment: .topLeading) {
-                if let image, let picture = CoverImaging.image(at: image) {
+                if let picture {
                     if Self.fills(picture) {
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
                             .frame(width: width, height: proxy.size.height)
@@ -42,6 +48,9 @@ struct CoverView: View {
                         // Cuadrada o apaisada: entera, sin estirarse ni recortarse.
                         FittedCover(image: Image(decorative: picture, scale: 1))
                     }
+                } else if let image, image != unreadable {
+                    // Mientras llega la imagen, solo el color: sin título que parpadee.
+                    style.background
                 } else {
                 style.background
                 VStack(alignment: style.illustration == .windmill ? .center : .leading, spacing: width * Theme.CoverArt.gap) {
@@ -101,6 +110,13 @@ struct CoverView: View {
                 x: 0, y: crisp ? Theme.CoverArt.crispShadowY : Theme.CoverArt.shadowY)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), de \(author)")
+        .task(id: image) {
+            loaded = nil
+            guard let image, CoverImaging.cached(image) == nil else { return }
+            let picture = await Task.detached(priority: .userInitiated) { CoverImaging.image(at: image) }.value
+            guard !Task.isCancelled else { return }
+            if let picture { loaded = picture } else { unreadable = image }
+        }
     }
 
     /// ¿La imagen es (casi) 2∶3? Entonces llena el marco; si no, cabe entera (UX-2e).

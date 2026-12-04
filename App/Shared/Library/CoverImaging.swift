@@ -53,6 +53,9 @@ enum CoverImaging {
         return image
     }
 
+    /// La imagen si ya se descifró antes; nunca toca el disco (se puede llamar al dibujar).
+    static func cached(_ url: URL) -> CGImage? { cache.object(forKey: url as NSURL) }
+
     static func forget(_ url: URL) {
         cache.removeObject(forKey: url as NSURL)
     }
