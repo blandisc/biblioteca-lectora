@@ -217,7 +217,7 @@ final class LibraryStore: ObservableObject {
         let device = AnnotationStore.deviceID
         log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: device, cacheDirectory: CabinetLocation.logCopy(for: root))
         clock = HybridLogicalClock(node: device)
-        reload()
+        startFromThisDevice()
         removeLeftoverCopies()
     }
 
@@ -489,7 +489,7 @@ final class LibraryStore: ObservableObject {
         repairTask?.cancel()
         waitingForCloud = false
         cloudGaveUp = false
-        reload()
+        startFromThisDevice()
         refreshFromCloud()
     }
 
@@ -588,6 +588,15 @@ final class LibraryStore: ObservableObject {
             }
         }
         if let error = coordinationError ?? copyError { throw error }
+    }
+
+    /// Al abrir: en iCloud, lo último que se leyó en este aparato, al instante; el registro de iCloud se
+    /// lee después, fuera de la pantalla (`refreshFromCloud`). Leerlo aquí congelaba el arranque si
+    /// iCloud lo estaba bajando: la app de la Mac no abría su ventana (revisión 4 dic 2026).
+    private func startFromThisDevice() {
+        if isLocal { reload(); return }
+        let cached = log.readCachedCopies()
+        apply(cached.changes, notDownloaded: [])
     }
 
     func reload() {

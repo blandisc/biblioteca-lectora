@@ -127,6 +127,10 @@ public struct ChangeLog: Sendable {
 
     /// Lo que guardé de cada registro en este aparato, marcado como no leído de la carpeta: quien
     /// lee vuelve a intentar con iCloud y, mientras, enseña esto.
+    /// Solo la última copia de este aparato, sin tocar iCloud: es instantáneo. Al arrancar, leer un
+    /// registro que iCloud está bajando dejaba la app sin abrir ventana (Mac, revisión 4 dic 2026).
+    public func readCachedCopies() -> ReadResult { readCopies() }
+
     private func readCopies() -> ReadResult {
         guard let cacheDirectory,
               let copies = try? FileManager.default.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: nil)

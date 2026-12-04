@@ -62,6 +62,8 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(text("App/Shared/Screens/SearchScreen.swift").contains("searchSettle"), "Buscar espera a que dejes de teclear")
         XCTAssertFalse(text("App/Shared/Reader/ReaderSchemeHandler.swift").contains("Data(contentsOf:"), "El libro se entrega por partes, no entero")
         XCTAssertFalse(text("App/Shared/Model/ShelfBook.swift").contains("cachedSize"), "El tamaño en iCloud se lee fuera de la pantalla")
+        let start = store.components(separatedBy: "func startFromThisDevice(").last?.components(separatedBy: "\n    }").first ?? ""
+        XCTAssertTrue(start.contains("readCachedCopies"), "Al abrir, el estante sale de lo que ya está en este aparato; iCloud se lee después, sin congelar la ventana")
     }
 
     func testABigPDFIsOpenedOnce() {
