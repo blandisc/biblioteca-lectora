@@ -50,5 +50,11 @@ final class PDFReadsLikeABookTests: XCTestCase {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../App/Entitlements/Lectora-iOS.entitlements")
         let entitlements = (try? String(contentsOf: url.standardized, encoding: .utf8)) ?? ""
         XCTAssertTrue(entitlements.contains("extended-virtual-addressing"), "Sin espacio grande, un PDF enorme cierra la app")
+        for file in ["App/Shared/Library/LibraryStore.swift", "App/Shared/Library/MetadataExtractor.swift"] {
+            for line in text(file).components(separatedBy: "\n") where line.contains("PDFDocument(url:") {
+                XCTAssertTrue(line.contains("autoreleasepool") || text(file).contains("autoreleasepool { readPDFMetadata"),
+                              "\(file): un PDF abierto solo para mirarlo se suelta al instante")
+            }
+        }
     }
 }

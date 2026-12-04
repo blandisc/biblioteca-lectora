@@ -127,7 +127,12 @@ final class MetadataExtractor: NSObject, WKNavigationDelegate {
         loading = nil
     }
 
+    /// Suelta el PDF en cuanto termina: importar muchos seguidos no debe acumular archivos abiertos.
     nonisolated static func pdfMetadata(_ file: URL) -> ExtractedMetadata {
+        autoreleasepool { readPDFMetadata(file) }
+    }
+
+    nonisolated private static func readPDFMetadata(_ file: URL) -> ExtractedMetadata {
         var metadata = ExtractedMetadata()
         guard let document = PDFDocument(url: file) else { return metadata }
         let attributes = document.documentAttributes ?? [:]

@@ -912,7 +912,7 @@ final class LibraryStore: ObservableObject {
         if let problem = BookFileCheck.problem(fileExtension: file.pathExtension, header: header, size: size) {
             return problem
         }
-        if file.pathExtension.lowercased() == "pdf", (PDFDocument(url: file)?.pageCount ?? 0) == 0 {
+        if file.pathExtension.lowercased() == "pdf", autoreleasepool(invoking: { PDFDocument(url: file)?.pageCount ?? 0 }) == 0 {
             return "No es un PDF que pueda abrir."
         }
         return nil
