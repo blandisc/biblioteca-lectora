@@ -49,7 +49,7 @@ final class ComicPages: @unchecked Sendable {
             guard let page = document.page(at: index) else { return nil }
             let box = page.bounds(for: .cropBox)
             guard box.width > 0, box.height > 0 else { return nil }
-            let scale = width / box.width
+            let scale = min(width / box.width, Theme.Reader.comicLongestSide / max(box.width, box.height))
             let size = CGSize(width: (box.width * scale).rounded(), height: (box.height * scale).rounded())
             guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                           bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

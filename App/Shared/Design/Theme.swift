@@ -800,6 +800,13 @@ enum Theme {
         static let comicPinchOut = 0.85
         static let comicPinchIn = 1.15
         static let comicSharpness: CGFloat = 3
+        /// El lado más largo de una página dibujada, en píxeles: más grande se acababa la memoria al
+        /// pasar de cuadro a página completa con el Duo abierto (4 dic 2026).
+        static let comicLongestSide: CGFloat = 3000
+        /// Cuántas miniaturas se guardan a la vez; las más lejanas se sueltan.
+        static let comicThumbsKept = 60
+        /// «Seguido»: lo fino que se dibuja cada página al deslizar (menos que un cuadro, se ve entera).
+        static let comicScrollSharpness: CGFloat = 2
         /// CM1: las miniaturas de la tira de abajo y de «Todas las páginas» (EX1).
         static let comicGridThumb: CGFloat = 96
         static let comicGridPage = CGSize(width: 96, height: 139)

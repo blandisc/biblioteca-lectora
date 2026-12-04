@@ -27,4 +27,15 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(screen.contains(".twoUp") && screen.contains(".singlePageContinuous"), "Hoja por hoja, dos hojas y seguido")
         XCTAssertTrue(screen.contains("PDFKind.panelSamplePages("), "El cómic se comprueba una vez, en unas cuantas hojas")
     }
+
+    /// 4 dic 2026: el cómic se cerraba sin memoria al pasar a página completa. Una página nunca se
+    /// dibuja más grande que `comicLongestSide` y las miniaturas tienen tope.
+    func testComicPagesHaveAMemoryCap() {
+        let pages = text("App/Shared/Reader/ComicPages.swift")
+        XCTAssertTrue(pages.contains("Theme.Reader.comicLongestSide"), "Página de cómic sin tope de tamaño")
+        let screen = text("App/Shared/Reader/ComicScreen.swift")
+        XCTAssertTrue(screen.contains("Theme.Reader.comicThumbsKept"), "Miniaturas sin tope")
+        XCTAssertTrue(screen.contains("ComicLookSheet(") && screen.contains("SegmentedChoice("),
+                      "Las opciones del cómic van en su hoja «Aa», como en un libro")
+    }
 }
