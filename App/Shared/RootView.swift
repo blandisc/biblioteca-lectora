@@ -30,6 +30,11 @@ struct RootView: View {
 
     var body: some View {
         tabs
+            #if os(iOS)
+            // Ajustes cuelga de la pantalla entera, una sola vez: colgado del engrane (y uno por pestaña)
+            // se abría del tamaño del botón en el iPhone, una ventanita que no dejaba hacer nada.
+            .settingsSheet(isPresented: $model.settingsShown)
+            #endif
             .modifier(MiniPlayerAccessory(book: model.listening))
             .environmentObject(model)
             .environment(\.bookOpeningNamespace, opening)

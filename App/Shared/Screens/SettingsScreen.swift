@@ -569,7 +569,6 @@ struct SettingsButton: View {
 
     var body: some View {
         IconButton(systemImage: "gearshape", label: "Ajustes") { model.settingsShown = true }
-            .settingsSheet(isPresented: $model.settingsShown)
             .onAppear { if opensForCapture, LaunchOptions.screen == "settings" { model.settingsShown = true } }
     }
 }
