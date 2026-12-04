@@ -41,9 +41,16 @@ struct RootView: View {
             .preferredColorScheme(mode.colorScheme)
             .task {
                 await model.seedForScreenshotsIfNeeded()
-                if LaunchOptions.opensFirstBook,
-                   let first = LaunchOptions.book.flatMap({ title in model.shelf.first { $0.title.contains(title) } }) ?? model.currentBook {
-                    model.open(first)
+                // Abre un libro al arrancar (capturas y la prueba de velocidad): espera a que tu
+                // biblioteca esté leída, sin detener lo demás del arranque.
+                if LaunchOptions.opensFirstBook {
+                    Task {
+                        let deadline = ContinuousClock.now + Theme.Reader.benchWait
+                        while model.shelf.isEmpty, ContinuousClock.now < deadline { try? await Task.sleep(for: Theme.Reader.benchStep) }
+                        if let first = LaunchOptions.book.flatMap({ title in model.shelf.first { $0.title.contains(title) } }) ?? model.currentBook {
+                            model.open(first)
+                        }
+                    }
                 }
                 // IC1: tu Gabinete vive en iCloud Drive para llegar a tus otros aparatos.
                 if !LaunchOptions.frozen, !LaunchOptions.seed { await model.library.joinAppCloud() }

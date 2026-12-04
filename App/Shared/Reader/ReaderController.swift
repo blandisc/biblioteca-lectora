@@ -164,6 +164,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// Abre un libro (copia local) y, si existe, vuelve a la última posición.
     func open(bookFile: URL, bookID: UUID? = nil, lastCFI: String? = nil, fraction: Double? = nil) {
+        Perf.begin("Abrir libro")
         // Saltar de A a B en menos de `positionSettle`: la última página de A se guarda en A.
         flushPosition()
         schemeHandler.bookFile = bookFile
@@ -223,6 +224,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     }
 
     private func turn(forward: Bool) {
+        Perf.begin("Pasar página")
         #if os(iOS)
         if !isScrolled, let pages {
             pages.turn(forward: forward)
@@ -578,6 +580,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                 self.pendingOpen = nil
             }
         case "opened":
+            Perf.end("Abrir libro")
             title = body["title"] as? String
             language = body["language"] as? String
             let entries = (body["toc"] as? [[String: Any]]) ?? []
@@ -590,6 +593,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         case "marks":
             bookmarksOnPage = Set(body["cfis"] as? [String] ?? [])
         case "relocate":
+            Perf.end("Pasar página")
             // Un avance que no es número (NaN de foliate en secciones de dos páginas)
             // no mueve nada: se queda el último bueno.
             let fraction = (body["fraction"] as? Double)?.readingFraction ?? location?.fraction ?? 0

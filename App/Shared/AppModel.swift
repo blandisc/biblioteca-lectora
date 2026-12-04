@@ -90,15 +90,41 @@ final class AppModel: ObservableObject {
     }
 
     private func rebuildShelf() {
+        Perf.begin("Armar estante")
+        defer { Perf.end("Armar estante") }
         let duplicates = Set(library.duplicateGroups().joined().map(\.id))
         shelf = library.books.map { book in
-            var shelfBook = ShelfBook(book: book, library: library)
+            var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[book.id] ?? .unknown)
             shelfBook.possibleDuplicate = duplicates.contains(book.id)
             return shelfBook
         }
         shelfByID = Dictionary(uniqueKeysWithValues: shelf.map { ($0.id, $0) })
         recent = LibrarySort.recent.sorted(shelf)
         scheduleSpotlight()
+        refreshFileFacts()
+    }
+
+    /// Lo que se sabe del disco de cada libro (`FileFacts`), leído fuera del hilo de la pantalla.
+    private var fileFacts: [UUID: FileFacts] = [:]
+    private var factsTask: Task<Void, Never>?
+
+    /// Relee el disco de todos los libros aparte y rehace la estantería solo si algo cambió.
+    private func refreshFileFacts() {
+        factsTask?.cancel()
+        let wanted = library.books.map { (id: $0.id, file: library.fileURL(for: $0), cover: library.coverFile(for: $0)) }
+        factsTask = Task { [weak self] in
+            let fresh = await Task.detached(priority: .utility) {
+                var facts: [UUID: FileFacts] = [:]
+                for book in wanted {
+                    if Task.isCancelled { return facts }
+                    facts[book.id] = FileFacts.read(file: book.file, cover: book.cover)
+                }
+                return facts
+            }.value
+            guard let self, !Task.isCancelled, fresh != fileFacts else { return }
+            fileFacts = fresh
+            rebuildShelf()
+        }
     }
 
     /// Tus libros y notas en la búsqueda del iPhone (Spotlight), al día con lo que hay.

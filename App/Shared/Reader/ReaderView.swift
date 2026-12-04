@@ -53,9 +53,7 @@ struct ReaderView: View {
     @State private var pageTops: [TopInset.Shape: CGFloat] = [:]
     /// La forma de la ventana (pliegue, baja, franja): de ella sale el pliego del libro.
     @Environment(\.windowLayout) private var window
-    #if DEBUG
     @State private var demoStarted = false
-    #endif
     @State private var noteText = ""
     @AppStorage(ReaderKeys.font) private var font: ReaderFont = .newYork
     @AppStorage(ReaderKeys.scale) private var scale = 1.0
@@ -604,6 +602,7 @@ extension ReaderView {
             #if DEBUG
             runDemo()
             #endif
+            runBench()
         }
         .onChange(of: bookmarkCFIs, initial: true) { _, cfis in controller.setBookmarks(cfis) }
         .onChange(of: palette) { _, _ in applyStyle() }
@@ -804,6 +803,21 @@ extension ReaderView {
             controller.removeHighlight(cfi: cfi)
         case .close:
             break
+        }
+    }
+
+    /// La prueba de velocidad (`scripts/rendimiento`, `-screenshot.demo bench`): espera a que el libro
+    /// se acomode y pasa 20 páginas, una cada `Theme.Reader.benchStep`. También en Release, para
+    /// medir la app como la usas.
+    private func runBench() {
+        guard !demoStarted, LaunchOptions.demo == "bench" else { return }
+        demoStarted = true
+        Task { @MainActor in
+            while !controller.isSettled { try? await Task.sleep(for: Theme.Reader.benchStep) }
+            for index in 0..<Theme.Reader.benchTurns {
+                index % 5 == 4 ? controller.previous() : controller.next()
+                try? await Task.sleep(for: Theme.Reader.benchStep)
+            }
         }
     }
 

@@ -56,7 +56,10 @@ final class LibraryStore: ObservableObject {
 
     @Published private(set) var books: [Book] = [] {
         // Lo que se calcula sobre toda la biblioteca se recalcula solo cuando cambian los libros (RB, A8).
-        didSet { duplicatesCache = nil; incompleteCache = nil }
+        didSet {
+            duplicatesCache = nil; incompleteCache = nil
+            if oldValue.isEmpty, !books.isEmpty { Perf.end("Ver tu biblioteca") }
+        }
     }
     private var duplicatesCache: [[Book]]?
     private var incompleteCache: [UUID]?
@@ -205,6 +208,7 @@ final class LibraryStore: ObservableObject {
     private var lastImport: Task<[Result<ImportOutcome, Error>], Never>?
 
     init(root: URL = LibraryStore.defaultRoot) {
+        Perf.begin("Ver tu biblioteca")
         self.root = root
         pendingWrites = PendingWrites.forCabinet(root.deletingLastPathComponent())
         try? FileManager.default.createDirectory(at: root.deletingLastPathComponent()
@@ -742,7 +746,8 @@ final class LibraryStore: ObservableObject {
     }
 
     func fileURL(for book: Book) -> URL? {
-        book.filePath.map { root.appendingPathComponent($0) }
+        // Con `directoryHint` no se pregunta al disco si es carpeta: con mil libros eso trababa la estantería.
+        book.filePath.map { root.appending(path: $0, directoryHint: .notDirectory) }
     }
 
     /// Su portada está en iCloud y todavía no baja a este aparato (PB1: aún no se acomoda en el estante).
@@ -752,7 +757,9 @@ final class LibraryStore: ObservableObject {
 
     /// Dónde va la portada del libro, esté o no en este aparato.
     func coverFile(for book: Book) -> URL? {
-        book.folderPath.map { root.appendingPathComponent($0).appendingPathComponent(CalibreLayout.coverFileName) }
+        book.folderPath.map {
+            root.appending(path: $0, directoryHint: .isDirectory).appending(path: CalibreLayout.coverFileName, directoryHint: .notDirectory)
+        }
     }
 
     func coverURL(for book: Book) -> URL? {

@@ -42,6 +42,8 @@ final class PDFDocumentModel {
     }
 
     func open() async {
+        Perf.begin("Abrir PDF")
+        defer { Perf.end("Abrir PDF") }
         if !CloudFiles.isDownloaded(file) {
             downloading = CloudFiles.size(of: file) ?? 0
             let arrived = await CloudFiles.ensureDownloaded(file)

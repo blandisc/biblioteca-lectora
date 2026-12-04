@@ -76,11 +76,13 @@ extension CoverStyle {
 extension ShelfBook {
     /// Libro de la biblioteca real.
     @MainActor
-    init(book: Book, library: LibraryStore, seriesCount: Int? = nil) {
+    /// `facts`: lo que ya se sabe de sus archivos, leído fuera del hilo de la pantalla
+    /// (`AppModel.fileFacts`). Sin ellos los lee aquí, uno por uno, y con mil libros eso trababa la app.
+    init(book: Book, library: LibraryStore, seriesCount: Int? = nil, facts: FileFacts? = nil) {
         let position = library.position(for: book.id)
         let progress = book.readingStatus == .finished ? 1 : (position?.fraction ?? 0)
         let file = library.fileURL(for: book)
-        let status = file.map(CloudFiles.status)
+        let facts = facts ?? FileFacts.read(file: file, cover: library.coverFile(for: book))
         let days = book.addedAt.flatMap { (Date().timeIntervalSince($0) / 86_400).safeInt } ?? 999
         self.init(
             id: book.id.uuidString,
@@ -89,7 +91,7 @@ extension ShelfBook {
             progress: progress,
             addedDaysAgo: days,
             // En iCloud Drive con «Optimizar almacenamiento», el libro puede no estar bajado.
-            inCloudOnly: status.map { !$0.downloaded } ?? false,
+            inCloudOnly: facts.cloudOnly,
             cover: .generated(for: book.title),
             file: file,
             note: book.series.map { series in
@@ -99,7 +101,7 @@ extension ShelfBook {
             seriesCount: seriesCount,
             lastSentence: position?.excerpt,
             bookID: book.id,
-            coverImage: library.coverURL(for: book),
+            coverImage: facts.hasCover ? library.coverFile(for: book) : nil,
             series: book.series,
             seriesIndex: book.seriesIndex,
             addedAt: book.addedAt,
@@ -108,7 +110,7 @@ extension ShelfBook {
             lastReadAt: position?.updatedAt,
             state: ReadingState(book.readingStatus, progress: progress)
         )
-        inCloud = status?.inCloud ?? false
+        inCloud = facts.inCloud
         if inCloudOnly, let file { cloudSize = CloudFiles.cachedSize(of: file) }
     }
 
@@ -150,5 +152,22 @@ enum SeriesIndexInput: Equatable {
         case .number(let value): value
         case .invalid: current
         }
+    }
+}
+
+/// Lo que la estantería necesita saber del disco de cada libro: si está solo en iCloud y si tiene
+/// portada. Leerlo cuesta (en iCloud, cada archivo es una consulta): se lee aparte y se guarda.
+struct FileFacts: Equatable, Sendable {
+    var inCloud: Bool
+    var cloudOnly: Bool
+    var hasCover: Bool
+
+    /// Mientras no se sabe: se supone bajado y con portada (la vista dibuja la tipográfica si no está).
+    static let unknown = FileFacts(inCloud: false, cloudOnly: false, hasCover: true)
+
+    static func read(file: URL?, cover: URL?) -> FileFacts {
+        let status = file.map(CloudFiles.status)
+        return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: status.map { !$0.downloaded } ?? false,
+                         hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
     }
 }

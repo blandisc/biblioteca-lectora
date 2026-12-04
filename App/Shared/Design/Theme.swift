@@ -604,6 +604,10 @@ enum Theme {
     enum Reader {
         /// PD1: lo que se ve del verde bajo un subrayado en un PDF.
         static let pdfHighlight: CGFloat = 0.3
+        /// La prueba de velocidad: cuántas páginas pasa y cada cuánto.
+        static let benchTurns = 20
+        static let benchStep: Duration = .milliseconds(900)
+        static let benchWait: Duration = .seconds(90)
         /// Una sesión larga: desde 20 minutos seguidos. La Mesa la nombra («tu sesión más larga de la
         /// semana») y un día con menos en el Diario es de hojear (ronda 7, C14).
         static let longSession: TimeInterval = 20 * 60

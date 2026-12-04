@@ -106,6 +106,7 @@ final class ComicReader {
         // Un documento no tiene cuadros: no los busco (buscarlos en cada página de un PDF de 400 trababa la app).
         let known = document ? [ComicPanel.wholePage] : plan.panels(on: target)
         loading = true
+        Perf.begin("Página de cómic")
         loadTask?.cancel()
         loadTask = Task {
             let found: [ComicPanel]
@@ -125,6 +126,7 @@ final class ComicReader {
             page = target
             panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
             loading = false
+            Perf.end("Página de cómic")
             save()
             prepare(after: target)
         }
