@@ -481,15 +481,20 @@ final class LibraryStore: ObservableObject {
         retryWaitingFiles()
         // Sin libros todavía, iCloud aún no dice cuáles hay: «Bajando tu biblioteca», nunca una
         // pantalla vacía (en el iPhone no salía nada unos segundos, 3 dic 2026). La lectura lo corrige.
-        if !isLocal, books.isEmpty { waitingForCloud = true }
+        let listsCloud = !isLocal && books.isEmpty
+        if listsCloud { waitingForCloud = true }
         let folder = root, log = log
         // Lo que guardes mientras se lee no se pierde: se aplica encima de la lectura.
         let token = writesDuringRead.begin()
         Task.detached(priority: .utility) { [weak self] in
             CloudFiles.requestSmallFiles(in: folder)
+            // Sin libros, la carpeta puede verse vacía aunque iCloud tenga tus registros: se le pregunta a él.
+            let listed = listsCloud ? await CloudListing.pendingLogs(in: folder.appendingPathComponent(".lectora/registro")) : []
+            listed.forEach(CloudFile.requestDownload)
             try? await Task.sleep(for: CloudFiles.settle)
             // El registro se lee fuera del hilo de la interfaz: con años de lectura pesa (RB, A7).
             let result = try? log.readAll()
+            await self?.expectLogs(listed)
             await self?.reload(with: result, token: token, ifStillAt: folder)
         }
     }
@@ -629,8 +634,15 @@ final class LibraryStore: ObservableObject {
             + "y vuelvo a leerlo cuando regreses a la app, con conexión."
     }
 
+    /// Registros que iCloud dijo que hay y aún no bajan (`CloudListing`): se sigue esperando por ellos
+    /// aunque la carpeta todavía no muestre ni su marcador.
+    private var listedLogs: Set<URL> = []
+
+    fileprivate func expectLogs(_ logs: [URL]) { listedLogs.formUnion(logs) }
+
     private func apply(_ changes: [Change]?, notDownloaded: [URL] = []) {
-        waitForLogs(notDownloaded)
+        listedLogs = listedLogs.filter { !CloudFiles.isDownloaded($0) }
+        waitForLogs(notDownloaded + listedLogs.filter { listed in !notDownloaded.contains { $0.lastPathComponent.contains(listed.lastPathComponent) } })
         var fresh = LibraryState()
         // Con algún registro sin bajar, lo que llegó se suma a lo que ya tenías (auditoría 4): se
         // aplican los registros que sí bajaron, las reglas, los estantes y «Por revisar», y ningún
