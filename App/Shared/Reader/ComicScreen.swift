@@ -103,7 +103,8 @@ final class ComicReader {
         guard let pages, pages.count > 0 else { return }
         let target = min(max(0, target), pages.count - 1)
         let width = max(self.width, Theme.Size.tapTarget) * Theme.Reader.comicSharpness
-        let known = plan.panels(on: target)
+        // Un documento no tiene cuadros: no los busco (buscarlos en cada página de un PDF de 400 trababa la app).
+        let known = document ? [ComicPanel.wholePage] : plan.panels(on: target)
         loading = true
         loadTask?.cancel()
         loadTask = Task {
@@ -131,7 +132,7 @@ final class ComicReader {
 
     /// Busca de una vez los cuadros de la página que sigue, para que pasar de página no espere.
     private func prepare(after page: Int) {
-        guard let pages, page + 1 < pages.count, plan.pages[page + 1] == nil else { return }
+        guard !document, let pages, page + 1 < pages.count, plan.pages[page + 1] == nil else { return }
         let next = page + 1
         Task {
             let found = await Task.detached(priority: .utility) { pages.panels(next) }.value
@@ -156,7 +157,8 @@ final class ComicReader {
         }
     }
 
-    func toggleWholePage() { wholePage.toggle() }
+    /// En un documento no hay cuadros que buscar: siempre la página completa.
+    func toggleWholePage() { guard !document else { return }; wholePage.toggle() }
 
     func setDirection(_ new: ComicReadingDirection) {
         guard new != direction else { return }
@@ -259,10 +261,10 @@ struct ComicReaderView: View {
                         .transition(.opacity)
                 }
                 if reader.loading, let size = reader.downloading {
-                    FirstDownloadArt(text: "Bajando el cómic de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
+                    FirstDownloadArt(text: "Bajando \(reader.document ? "el PDF" : "el cómic") de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
                 } else if reader.loading {
                     ProgressView(reader.downloading.map { "Bajando el cómic de iCloud · \(CloudFiles.sizeText($0))…" }
-                                 ?? (reader.image == nil ? "Abro el cómic…" : "Busco los cuadros…"))
+                                 ?? (reader.document ? "Abro la página…" : reader.image == nil ? "Abro el cómic…" : "Busco los cuadros…"))
                         .tint(Theme.paper)
                         .foregroundStyle(Theme.paper)
                 }
@@ -389,6 +391,8 @@ struct ComicReaderView: View {
     /// Las herramientas del cómic, redondas y en vidrio como buscar y «Aa» en un libro.
     private var tools: some View {
         HStack(spacing: Theme.Space.s) {
+            // Un documento no tiene cuadros ni orden de cómic: sin esos botones (antes «cuadros» lo trababa).
+            if !reader.document {
             Button {
                 withAnimation(Theme.Motion.comic(reduceMotion)) { reader.toggleWholePage() }
             } label: {
@@ -405,6 +409,7 @@ struct ComicReaderView: View {
             }
             .menuStyle(.button)
             .accessibilityLabel("Orden de lectura y ayuda")
+            }
         }
     }
 
