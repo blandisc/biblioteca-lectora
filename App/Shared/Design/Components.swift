@@ -3599,7 +3599,7 @@ enum EmptyCopy {
                           message: "Añade EPUB, PDF, MOBI o cómics. Leo sus datos, les busco portada y los guardo ordenados en una carpeta que Calibre también puede abrir.")
     /// El registro de tu biblioteca sigue en iCloud (p. ej. el primer arranque en un aparato nuevo):
     /// no es una biblioteca vacía (auditoría 3).
-    static let stillDownloading = (title: "Bajando tu biblioteca",
+    static let stillDownloading = (title: "Trayendo tu biblioteca de iCloud",
                                    message: "Ya le pedí a iCloud tu biblioteca. Tus libros aparecen aquí en cuanto baje; deja la app abierta y con conexión.")
     /// Esperé a iCloud y tu biblioteca no llegó (auditoría 4): ya no digo que estoy bajando para
     /// siempre; te dejo añadir libros o volver a la bienvenida.
@@ -3669,11 +3669,15 @@ struct LibraryEmptyState: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            EmptyShelfArt(fromCloud: kind == .downloading)
-                .padding(.top, Theme.Space.xxxl)
             if kind == .downloading {
-                LoadingLine(text: kind.copy.title)
-                    .frame(maxWidth: .infinity, minHeight: Theme.Size.row)
+                CloudShelfWaiting()
+                    .padding(.top, Theme.Space.l)
+            } else {
+                EmptyShelfArt()
+                    .padding(.top, Theme.Space.xxxl)
+            }
+            if kind == .downloading {
+                EmptyView()
             } else if kind.offersAdd {
                 EmptyState(title: kind.copy.title, message: kind.copy.message,
                            actionTitle: LibraryAction.addBooks.title, systemImage: LibraryAction.addBooks.symbol, action: add)
@@ -5297,14 +5301,54 @@ struct CloudTripArt: View {
 
 /// La biblioteca vacía: un estante con dos libros y el hueco del tuyo, que entra una vez (sin moverse
 /// con Reducir movimiento). Mientras baja tu biblioteca de iCloud, el libro espera en la nube.
+/// CL1 · «Tus lomos en gris»: mientras tu biblioteca baja de iCloud, la estantería ya está en su
+/// lugar, con portadas en gris, y una línea fina arriba dice qué pasa. Igual en la Mesa y en la
+/// Biblioteca. Las portadas grises no se mueven; solo la línea recorre, y con Reducir movimiento se
+/// queda quieta (3 dic 2026; reemplaza «Bajando tu biblioteca» con su ícono).
+struct CloudShelfWaiting: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweeping = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                GeometryReader { box in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.track)
+                        Capsule().fill(Theme.accent)
+                            .frame(width: box.size.width * Theme.Size.sweepShare)
+                            .offset(x: sweeping ? box.size.width * Theme.Size.sweepTravel : 0)
+                    }
+                }
+                .frame(height: Theme.Size.quoteRule)
+                Text(EmptyCopy.stillDownloading.title)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
+            .accessibilityElement(children: .combine)
+            CoverGrid {
+                ForEach(0..<Theme.Size.waitingCovers, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
+                        .fill(Theme.track)
+                        .aspectRatio(Theme.Size.coverAspect, contentMode: .fit)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(Theme.Motion.sweep) { sweeping = true }
+        }
+    }
+}
+
 struct EmptyShelfArt: View {
-    var fromCloud = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var placed = false
 
     var body: some View {
         VStack(spacing: Theme.Space.xs) {
-            Image(systemName: fromCloud ? "icloud.and.arrow.down" : "plus")
+            Image(systemName: "plus")
                 .font(.icon)
                 .foregroundStyle(Theme.accent)
                 .opacity(placed ? Theme.Opacity.gone : Theme.Opacity.shown)
@@ -5322,7 +5366,6 @@ struct EmptyShelfArt: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityHidden(true)
         .task {
-            guard !fromCloud else { return }
             if reduceMotion { placed = true; return }
             try? await Task.sleep(for: Theme.Motion.artStep)
             withAnimation(Theme.Motion.sheet) { placed = true }
