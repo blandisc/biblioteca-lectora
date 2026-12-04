@@ -9,13 +9,12 @@ final class PanelPlacementTests: XCTestCase {
                               typing: typing, toolsTallSheet: tall, toolsAsSheets: false)
     }
 
-    func testUprightNothingOpensOverTheFold() {
-        // «Sesión terminada» (beside), «Editar datos» (typing), las herramientas y «Aa» (lowerHalf).
-        XCTAssertEqual(place(.horizontal, beside: true), .lowerHalf, "C1")
-        XCTAssertEqual(place(.horizontal), .lowerHalf, "B8")
-        XCTAssertEqual(place(.horizontal, typing: true), .upperHalf, "C3: el teclado va abajo")
-        XCTAssertEqual(place(.horizontal, lowerHalf: true, beside: true, typing: true), .upperHalf, "Buscar en el libro")
-        XCTAssertEqual(place(.horizontal, lowerHalf: true), .lowerHalf, "«Aa»")
+    func testUprightEverythingOpensAsANewScreen() {
+        // Abierto de pie: Ajustes, «Editar datos», las herramientas, «Aa», Buscar… una pantalla nueva,
+        // nunca la mitad de abajo (3 dic 2026).
+        for typing in [false, true] { for lowerHalf in [false, true] { for beside in [false, true] {
+            XCTAssertEqual(place(.horizontal, lowerHalf: lowerHalf, beside: beside, typing: typing), .sheet)
+        } } }
     }
 
     func testOtherShapes() {
@@ -23,12 +22,5 @@ final class PanelPlacementTests: XCTestCase {
         XCTAssertEqual(place(nil), .sheet)
         XCTAssertEqual(place(nil, sideBySide: true, beside: true), .page, "Junto al libro en una ventana baja")
         XCTAssertEqual(place(nil, sideBySide: true), .sheet)
-    }
-
-    func testTallSheetOptionStillWorks() {
-        XCTAssertEqual(place(.horizontal, lowerHalf: true, tall: true), .sheet, "C8: «Aa» con -duo.half sheet")
-        XCTAssertEqual(place(.horizontal, lowerHalf: true, typing: true, tall: true), .upperHalf)
-        XCTAssertEqual(PanelPlacement.choose(fold: .horizontal, sideBySide: false, lowerHalf: false, beside: false,
-                                             typing: false, toolsTallSheet: false, toolsAsSheets: true), .sheet)
     }
 }

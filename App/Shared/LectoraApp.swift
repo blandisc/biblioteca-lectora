@@ -95,8 +95,8 @@ enum CalibreBatch {
         var lines: [String] = []
         // Espero a que la lista de iCloud esté lista: así los repetidos se reconocen.
         let deadline = ContinuousClock.now + .seconds(120)
-        try? await Task.sleep(for: .seconds(3))
-        while model.library.waitingForCloud, ContinuousClock.now < deadline { try? await Task.sleep(for: .seconds(1)) }
+        try? await Task.sleep(for: CloudFiles.settle)
+        while model.library.waitingForCloud, ContinuousClock.now < deadline { try? await Task.sleep(for: CloudFiles.settle) }
         do {
             let entries = try await Task.detached { try CalibreLibrary.read(libraryAt: folder) }.value
             let plan = CalibreMigrationPlan(entries: entries, existing: model.library.books)
@@ -108,7 +108,9 @@ enum CalibreBatch {
         } catch {
             lines = ["error \(error.localizedDescription)"]
         }
-        try? lines.joined(separator: "\n").write(to: folder.appendingPathComponent("informe.txt"), atomically: true, encoding: .utf8)
+        // El informe va en la carpeta del lote, fuera de tu Gabinete.
+        FileManager.default.createFile(atPath: folder.appendingPathComponent("informe.txt").path,
+                                       contents: Data(lines.joined(separator: "\n").utf8))
         NSApplication.shared.terminate(nil)
     }
 }
