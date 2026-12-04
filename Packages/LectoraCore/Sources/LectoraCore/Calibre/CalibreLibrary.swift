@@ -60,7 +60,14 @@ public enum CalibreLibrary {
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("calibre-\(UUID().uuidString).db")
         try FileManager.default.copyItem(at: database, to: copy)
         defer { try? FileManager.default.removeItem(at: copy) }
-        return try readDatabase(at: copy)
+        // Calibre a veces anota un formato cuyo archivo ya no está (en la migración de Fernando,
+        // dos libros con solo portada y datos): ese no cuenta, y se usa otro formato si lo hay;
+        // sin ninguno, el libro queda «Sin archivo en Calibre» en vez de fallar (4 dic 2026).
+        return try readDatabase(at: copy).map { entry in
+            var entry = entry
+            entry.formats = entry.formats.filter { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.value).path) }
+            return entry
+        }
     }
 
     #if canImport(SQLite3)

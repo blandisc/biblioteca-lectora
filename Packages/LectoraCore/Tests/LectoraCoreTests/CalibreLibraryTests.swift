@@ -61,6 +61,12 @@ final class CalibreLibraryTests: XCTestCase {
         INSERT INTO annotations VALUES (3, 1, 'EPUB', 'local', 'viewer', 1700000002, 'a3', 'bookmark', '{"title": "Marcador"}', '');
         """
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        // Los archivos que Calibre anota, en su carpeta: solo cuentan los que de verdad están.
+        let book = folder.appendingPathComponent("Isaac Asimov/Fundacion (1)")
+        try FileManager.default.createDirectory(at: book, withIntermediateDirectories: true)
+        for ext in ["epub", "pdf"] {
+            FileManager.default.createFile(atPath: book.appendingPathComponent("Fundacion - Isaac Asimov.\(ext)").path, contents: Data())
+        }
     }
 
     override func tearDownWithError() throws {
@@ -106,6 +112,19 @@ final class CalibreLibraryTests: XCTestCase {
         let again = CalibreMigrationPlan(entries: entries, existing: [Book(title: "Otro título", identifiers: ["calibre": "uuid-1"])])
         XCTAssertEqual(again.alreadyHere.count, 1)
         XCTAssertTrue(again.toImport.isEmpty)
+    }
+
+    /// Calibre anota un formato cuyo archivo ya no está: se usa otro, y sin ninguno el libro queda
+    /// «Sin archivo en Calibre» en vez de fallar al traerlo (migración de Fernando, 4 dic 2026).
+    func testFormatsMissingOnDiskDoNotCount() throws {
+        let book = folder.appendingPathComponent("Isaac Asimov/Fundacion (1)")
+        try FileManager.default.removeItem(at: book.appendingPathComponent("Fundacion - Isaac Asimov.epub"))
+        XCTAssertEqual(try CalibreLibrary.read(libraryAt: folder).first?.preferredFile,
+                       "Isaac Asimov/Fundacion (1)/Fundacion - Isaac Asimov.pdf")
+        try FileManager.default.removeItem(at: book.appendingPathComponent("Fundacion - Isaac Asimov.pdf"))
+        let plan = CalibreMigrationPlan(entries: try CalibreLibrary.read(libraryAt: folder), existing: [])
+        XCTAssertTrue(plan.toImport.isEmpty)
+        XCTAssertEqual(Set(plan.withoutFiles.map(\.book.title)), ["Fundación", "Sin archivo"])
     }
 
     func testNotACalibreFolder() {
