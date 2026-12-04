@@ -65,8 +65,11 @@ final class PDFDocumentModel {
         // Un escaneo sin texto (casi siempre un cómic) va al lector de cuadros, salvo que hayas elegido.
         let key = bookID.uuidString
         if PDFReadMode.chosen(for: key) == nil {
-            let letters = PDFKind.samples(pageCount: opened.pageCount).map { opened.page(at: $0)?.string?.filter(\.isLetter).count ?? 0 }
-            let isDocument = PDFKind.isDocument(lettersPerSample: letters, pageCount: opened.pageCount)
+            // Mirar si tiene texto abre varias páginas: fuera de la pantalla, o se traba.
+            let isDocument = await Task.detached(priority: .userInitiated) {
+                let letters = PDFKind.samples(pageCount: opened.pageCount).map { opened.page(at: $0)?.string?.filter(\.isLetter).count ?? 0 }
+                return PDFKind.isDocument(lettersPerSample: letters, pageCount: opened.pageCount)
+            }.value
             PDFReadMode.choose(isDocument ? .document : .comic, for: key)
             if !isDocument { loading = false; wantsComic = true; return }
         }

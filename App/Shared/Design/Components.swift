@@ -5308,36 +5308,43 @@ struct CloudTripArt: View {
 struct CloudShelfWaiting: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sweeping = false
+    /// Cuántos de los tres libros ya aparecieron: entran uno por uno y vuelven a empezar (4 dic 2026).
+    @State private var shown = 0
+    private static let glyphs = ["book.closed", "books.vertical", "book.closed.fill"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                GeometryReader { box in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.track)
-                        Capsule().fill(Theme.accent)
-                            .frame(width: box.size.width * Theme.Size.sweepShare)
-                            .offset(x: sweeping ? box.size.width * Theme.Size.sweepTravel : 0)
-                    }
-                }
-                .frame(height: Theme.Size.quoteRule)
-                Text(EmptyCopy.stillDownloading.title)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondaryInk)
-            }
-            .accessibilityElement(children: .combine)
-            CoverGrid {
-                ForEach(0..<Theme.Size.waitingCovers, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
-                        .fill(Theme.track)
-                        .aspectRatio(Theme.Size.coverAspect, contentMode: .fit)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(alignment: .bottom, spacing: Theme.Space.xs) {
+                ForEach(Array(Self.glyphs.enumerated()), id: \.offset) { index, glyph in
+                    Image(systemName: glyph)
+                        .foregroundStyle(index == Self.glyphs.count - 1 ? Theme.accent : Theme.secondaryInk)
+                        .opacity(index < shown ? Theme.Opacity.shown : Theme.Opacity.gone)
                 }
             }
+            .font(.artGlyph)
             .accessibilityHidden(true)
+            GeometryReader { box in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.track)
+                    Capsule().fill(Theme.accent)
+                        .frame(width: box.size.width * Theme.Size.sweepShare)
+                        .offset(x: sweeping ? box.size.width * Theme.Size.sweepTravel : 0)
+                }
+            }
+            .frame(width: Theme.Size.shelfArt, height: Theme.Size.quoteRule)
+            .accessibilityHidden(true)
+            Text(EmptyCopy.stillDownloading.title)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
         }
-        .onAppear {
-            guard !reduceMotion else { return }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task {
+            if reduceMotion { shown = Self.glyphs.count; return }
             withAnimation(Theme.Motion.sweep) { sweeping = true }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Theme.Motion.artStep)
+                withAnimation(Theme.Motion.fade) { shown = shown >= Self.glyphs.count ? 0 : shown + 1 }
+            }
         }
     }
 }
@@ -5348,10 +5355,6 @@ struct EmptyShelfArt: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xs) {
-            Image(systemName: "plus")
-                .font(.icon)
-                .foregroundStyle(Theme.accent)
-                .opacity(placed ? Theme.Opacity.gone : Theme.Opacity.shown)
             HStack(alignment: .bottom, spacing: Theme.Space.xs) {
                 Image(systemName: "book.closed").foregroundStyle(Theme.secondaryInk)
                 Image(systemName: "books.vertical").foregroundStyle(Theme.ink)

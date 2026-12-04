@@ -95,18 +95,13 @@ public struct ChangeLog: Sendable {
                   !present.contains(name) else { return nil }
             return directory.appendingPathComponent(name)
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        let decoder = JSONDecoder()
         var changes: [Change] = []
         var skipped = 0
         var skippedFiles: [URL] = notDownloaded
         let parse = { (data: Data) in
-            for line in data.split(separator: 0x0A, omittingEmptySubsequences: true) {
-                if let change = try? decoder.decode(Change.self, from: Data(line)) {
-                    changes.append(change)
-                } else {
-                    skipped += 1
-                }
-            }
+            let (found, bad) = Self.decode(lines: data.split(separator: 0x0A, omittingEmptySubsequences: true))
+            changes += found
+            skipped += bad
         }
         if let cacheDirectory { try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true) }
         for file in files {
@@ -126,6 +121,34 @@ public struct ChangeLog: Sendable {
                let data = try? Data(contentsOf: copy) { parse(data) }
         }
         return ReadResult(changes: changes, skippedLines: skipped, skipped: skippedFiles, notDownloaded: notDownloaded)
+    }
+
+    /// Descifra las líneas en paralelo, en tramos, uno por núcleo: con años de registro, una por
+    /// una tardaba casi medio segundo al abrir la app (4 dic 2026). El orden se conserva.
+    static func decode(lines: [Data.SubSequence]) -> (changes: [Change], skipped: Int) {
+        let chunk = 512
+        let parts = (lines.count + chunk - 1) / chunk
+        guard parts > 1 else { return decode(lines[...]) }
+        var results = [(changes: [Change], skipped: Int)](repeating: ([], 0), count: parts)
+        results.withUnsafeMutableBufferPointer { slots in
+            let slots = slots
+            DispatchQueue.concurrentPerform(iterations: parts) { part in
+                let start = part * chunk
+                slots[part] = decode(lines[start..<min(start + chunk, lines.count)])
+            }
+        }
+        return (results.flatMap(\.changes), results.reduce(0) { $0 + $1.skipped })
+    }
+
+    private static func decode(_ lines: ArraySlice<Data.SubSequence>) -> (changes: [Change], skipped: Int) {
+        let decoder = JSONDecoder()
+        var changes: [Change] = []
+        changes.reserveCapacity(lines.count)
+        var skipped = 0
+        for line in lines {
+            if let change = try? decoder.decode(Change.self, from: Data(line)) { changes.append(change) } else { skipped += 1 }
+        }
+        return (changes, skipped)
     }
 }
 

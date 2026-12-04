@@ -485,7 +485,6 @@ enum Theme {
         /// El estante del dibujo de la biblioteca vacía.
         static let shelfArt: CGFloat = 128
         /// CL1: portadas grises mientras baja la biblioteca, y lo que ocupa el tramo que recorre la línea.
-        static let waitingCovers = 9
         static let sweepShare: CGFloat = 0.3
         static let sweepTravel: CGFloat = 0.7
         static let ringMinimum: Double = 0.03
@@ -906,6 +905,8 @@ enum Theme {
         static let press = Animation.easeOut(duration: 0.15)
         /// CL1: el tramo de la línea fina va y viene mientras baja la biblioteca.
         static let sweep = Animation.easeInOut(duration: 1.1).repeatForever(autoreverses: true)
+        /// Los tres libros de la espera entran fundiéndose, uno por uno.
+        static let fade = Animation.easeInOut(duration: 0.4)
         /// Cómics (M1): la vista viaja de un cuadro al siguiente en un tercio de segundo; con Reducir
         /// movimiento, en vez de viajar se funde con `standard`.
         /// Cada parada del libro que viaja en el dibujo de iCloud (`CloudTripArt`).

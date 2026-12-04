@@ -78,7 +78,10 @@ final class ComicReader {
             pages = opened
             pageCount = opened.count
             // Lo que se detecta la primera vez queda anotado: así la ficha («Abrir como») dice lo que pasó.
-            let mode = PDFReadMode.chosen(for: key) ?? (opened.looksLikeDocument ? .document : .comic)
+            // Mirar si tiene texto abre varias páginas: fuera de la pantalla, o se traba.
+            var mode = PDFReadMode.chosen(for: key)
+            if mode == nil { mode = await Task.detached(priority: .userInitiated) { opened.looksLikeDocument }.value ? .document : .comic }
+            guard let mode else { return }
             PDFReadMode.choose(mode, for: key)
             document = mode == .document
             if document { wholePage = true }
