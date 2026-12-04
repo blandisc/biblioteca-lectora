@@ -18,6 +18,11 @@ final class LibraryTravelsTests: XCTestCase {
         try FileManager.default.removeItem(at: mac.ownFile)
         try FileManager.default.createDirectory(at: mac.ownFile, withIntermediateDirectories: true) // ilegible como archivo
         XCTAssertEqual(try phone.readAll().changes.count, 1, "La biblioteca no sale vacía mientras baja")
+        // Al arrancar, iCloud a veces todavía no abre la carpeta: tus libros salen de la copia, al instante.
+        try FileManager.default.removeItem(at: folder)
+        let offline = try phone.readAll()
+        XCTAssertEqual(offline.changes.count, 1, "Sin la carpeta de iCloud tus libros salen igual")
+        XCTAssertFalse(offline.isComplete, "Y se vuelve a leer cuando iCloud la abra")
     }
 
     func testHighlightsLiveInTheCabinet() {

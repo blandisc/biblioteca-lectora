@@ -80,10 +80,12 @@ public struct ChangeLog: Sendable {
     /// Lee los cambios de todos los dispositivos. Solo lanza si no se puede listar la carpeta:
     /// un archivo o una línea dañada se salta y se reporta, sin perder los demás.
     public func readAll() throws -> ReadResult {
-        guard FileManager.default.fileExists(atPath: directory.path) else {
-            return ReadResult(changes: [], skippedLines: 0)
+        // Sin la carpeta (iCloud aún no la abre al arrancar la app), lo último que se leyó en este
+        // aparato: tus libros salen de inmediato y sin internet, como en Libros de Apple (4 dic 2026).
+        guard FileManager.default.fileExists(atPath: directory.path),
+              let entries = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+            return readCopies()
         }
-        let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let files = entries
             .filter { $0.pathExtension == "jsonl" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -121,6 +123,26 @@ public struct ChangeLog: Sendable {
                let data = try? Data(contentsOf: copy) { parse(data) }
         }
         return ReadResult(changes: changes, skippedLines: skipped, skipped: skippedFiles, notDownloaded: notDownloaded)
+    }
+
+    /// Lo que guardé de cada registro en este aparato, marcado como no leído de la carpeta: quien
+    /// lee vuelve a intentar con iCloud y, mientras, enseña esto.
+    private func readCopies() -> ReadResult {
+        guard let cacheDirectory,
+              let copies = try? FileManager.default.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: nil)
+                .filter({ $0.pathExtension == "jsonl" }), !copies.isEmpty else {
+            return ReadResult(changes: [], skippedLines: 0)
+        }
+        var changes: [Change] = []
+        var skipped = 0
+        for copy in copies {
+            guard let data = try? Data(contentsOf: copy) else { continue }
+            let (found, bad) = Self.decode(lines: data.split(separator: 0x0A, omittingEmptySubsequences: true))
+            changes += found
+            skipped += bad
+        }
+        let missing = copies.map { directory.appendingPathComponent($0.lastPathComponent) }
+        return ReadResult(changes: changes, skippedLines: skipped, skipped: missing, notDownloaded: missing)
     }
 
     /// Descifra las líneas en paralelo, en tramos, uno por núcleo: con años de registro, una por
