@@ -33,11 +33,11 @@ struct BookDetailScreen: View {
             // título entero (1 dic 2026), como la Mesa (`compact`).
             if window.isShort || window.tabletop || typeSize.isAccessibilitySize {
                 HStack(alignment: .top, spacing: Theme.Space.l) {
-                    ShelfCover(book: live).frame(width: Theme.Size.coverHeroShort)
+                    ShelfCover(book: live, showsDownload: false).frame(width: Theme.Size.coverHeroShort)
                     names(alignment: .leading)
                 }
             } else {
-                ShelfCover(book: live)
+                ShelfCover(book: live, showsDownload: false)
                     .frame(width: Theme.Size.coverDetail)
                     .padding(.top, Theme.Space.l)
                 names(alignment: .center)
@@ -145,7 +145,7 @@ struct BookDetailScreen: View {
         .toolbar {
             if record != nil {
                 ScreenAction {
-                    BarMenu(title: "Editar") {
+                    BarMenu(title: "Editar", systemImage: "square.and.pencil") {
                         Button { editing = true } label: { Label("Escribir a mano", systemImage: "pencil") }
                         Button { searching = true } label: { Label(LibraryAction.findData.title, systemImage: LibraryAction.findData.symbol) }
                         Button { choosingCover = true } label: { Label("Elegir portada de internet", systemImage: "photo.on.rectangle") }

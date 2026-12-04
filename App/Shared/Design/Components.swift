@@ -1314,11 +1314,14 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
 struct ShelfCover: View {
     let book: ShelfBook
     var showsRibbon = false
+    /// La ficha del libro dice la descarga una vez, junto a «Empezar a leer»: en la portada
+    /// también se repetía (3 dic 2026).
+    var showsDownload = true
 
     var body: some View {
         CoverView(title: book.title, author: book.author, style: book.cover, showsRibbon: showsRibbon, image: book.coverImage)
             .overlay(alignment: .bottomTrailing) {
-                if book.inCloud, let file = book.file, let done = DownloadCenter.shared.downloading(file) {
+                if showsDownload, book.inCloud, let file = book.file, let done = DownloadCenter.shared.downloading(file) {
                     // DS1: mientras baja, la portada lleva el anillo con lo que lleva.
                     DownloadRing(done: done, lineWidth: Theme.Size.quoteRule)
                     .frame(width: Theme.Size.coverRing, height: Theme.Size.coverRing)
@@ -1326,7 +1329,7 @@ struct ShelfCover: View {
                     .background(.regularMaterial, in: Circle())
                     .padding(Theme.Space.xs)
                     .accessibilityLabel("Bajando, \(done.percentNumber) por ciento")
-                } else if book.inCloudOnly {
+                } else if showsDownload, book.inCloudOnly {
                     // AL1: la nube dice cuánto bajaría al abrirlo.
                     HStack(spacing: Theme.Space.xxs) {
                         Image(systemName: "icloud")
@@ -2428,13 +2431,20 @@ extension View {
 /// iOS lo pintaba con el verde de la app (regla 1).
 struct BarMenu<Content: View>: View {
     let title: String
+    /// Con ícono, la barra muestra el ícono y `title` queda para VoiceOver: una palabra suelta
+    /// («Editar») flotaba sobre la portada de la ficha (3 dic 2026).
+    var systemImage: String? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
         Menu {
             content
         } label: {
-            Text(title).foregroundStyle(Theme.ink)
+            if let systemImage {
+                Image(systemName: systemImage).foregroundStyle(Theme.ink).accessibilityLabel(title)
+            } else {
+                Text(title).foregroundStyle(Theme.ink)
+            }
         }
         .tint(Theme.ink)
     }

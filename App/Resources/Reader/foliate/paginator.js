@@ -800,6 +800,15 @@ export class Paginator extends HTMLElement {
     get end() {
         return this.start + this.size
     }
+    // Lectora: cuánto se estira el continuo más allá de sus orillas (el rebote de iOS):
+    // negativo arriba del principio, positivo pasado el final; 0 dentro.
+    get overscroll() {
+        if (!this.scrolled || !this.#view) return 0
+        const raw = this.#container[this.scrollProp]
+        if (raw < 0) return raw
+        const past = raw + this.size - this.viewSize
+        return past > 0 ? past : 0
+    }
     get page() {
         return Math.floor(((this.start + this.end) / 2) / this.size)
     }

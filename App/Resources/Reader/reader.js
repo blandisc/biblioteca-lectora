@@ -235,29 +235,58 @@ reducedMotion?.addEventListener?.('change', applyStyle)
 // El margen en puntos depende del ancho: al girar se recalcula.
 window.addEventListener('resize', applyStyle)
 
-// En continuo, foliate muestra un capítulo a la vez. Al llegar al final y seguir
-// jalando hacia arriba, pasa al siguiente; al principio y jalando hacia abajo, al
-// anterior. Así se lee de corrido, sin botones.
-const pullThreshold = 64
+// En continuo, foliate muestra un capítulo a la vez. Al llegar a una orilla y seguir
+// jalando, pasa al vecino: al final, al siguiente (desde su principio); al principio, al
+// anterior (desde su final). Antes la orilla se miraba solo al poner el dedo: llegar con un
+// deslizón no contaba y había que jalar otra vez, y se sentía atorado capítulo por capítulo
+// (3 dic 2026). Ahora cuenta el estirón desde que tocas la orilla, con el dedo o con el rebote.
+const pullThreshold = 56
 let selecting = false
+let crossing = false
+const cross = dir => {
+    if (crossing || selecting) return
+    crossing = true
+    navigator.vibrate?.(8)
+    Promise.resolve(dir > 0 ? view.next() : view.prev()).finally(() => setTimeout(() => { crossing = false }, 400))
+}
+const atEdge = renderer => renderer.viewSize - renderer.end <= 2 ? 1 : renderer.start <= 0 ? -1 : 0
+let watchingBounce = null
+const watchBounce = renderer => {
+    if (!renderer || watchingBounce === renderer) return
+    watchingBounce = renderer
+    renderer.addEventListener('scroll', () => {
+        if (!renderer.scrolled) return
+        const over = renderer.overscroll ?? 0
+        if (over > pullThreshold) cross(1)
+        else if (over < -pullThreshold) cross(-1)
+    })
+}
 const watchPull = doc => {
-    let startY = null
-    let edge = null
+    let edgeY = null, edge = 0
+    watchBounce(view?.renderer)
     doc.addEventListener('wheel', touched, { passive: true })
     doc.addEventListener('touchstart', event => {
         touched()
         const renderer = view?.renderer
-        if (!renderer?.scrolled || event.touches.length > 1) { startY = event.touches[0]?.screenY ?? null; edge = null; return }
-        startY = event.touches[0].screenY
-        edge = renderer.viewSize - renderer.end <= 2 ? 'end' : renderer.start <= 0 ? 'start' : null
+        edgeY = null; edge = 0
+        if (!renderer?.scrolled || event.touches.length > 1) return
+        edge = atEdge(renderer)
+        if (edge) edgeY = event.touches[0].screenY
+    }, { passive: true })
+    doc.addEventListener('touchmove', event => {
+        const renderer = view?.renderer
+        if (!renderer?.scrolled || event.touches.length > 1) return
+        const now = atEdge(renderer)
+        if (now && now !== edge) { edge = now; edgeY = event.touches[0].screenY }
+        else if (!now) { edge = 0; edgeY = null }
     }, { passive: true })
     doc.addEventListener('touchend', event => {
         const renderer = view?.renderer
-        if (startY == null || !edge || !renderer?.scrolled) return
-        const dy = startY - (event.changedTouches[0]?.screenY ?? startY)
-        startY = null
-        if (edge === 'end' && dy > pullThreshold) view.next()
-        else if (edge === 'start' && dy < -pullThreshold) view.prev()
+        if (edgeY == null || !edge || !renderer?.scrolled) return
+        const dy = edgeY - (event.changedTouches[0]?.screenY ?? edgeY)
+        edgeY = null
+        if (edge > 0 && dy > pullThreshold) cross(1)
+        else if (edge < 0 && dy < -pullThreshold) cross(-1)
     }, { passive: true })
 }
 
