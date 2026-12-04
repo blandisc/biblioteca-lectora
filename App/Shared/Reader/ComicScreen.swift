@@ -412,7 +412,10 @@ struct ComicReaderView: View {
                 }
                 .accessibilityLabel("Todas las páginas")
                 .accessibilityValue(reader.title)
-                tools
+                // Un PDF que es documento no lleva opciones de cómic.
+                if !reader.document {
+                    tools
+                }
             }
             ScrubberBar(value: reader.progress, enabled: reader.pageCount > 1,
                         onChange: { scrubPage = page(at: $0) },

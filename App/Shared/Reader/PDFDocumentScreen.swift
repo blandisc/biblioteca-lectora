@@ -459,12 +459,12 @@ struct PDFDocumentScreen: View {
             if !model.matches.isEmpty {
                 HStack {
                     Button { model.nextMatch(forward: false) } label: { Image(systemName: "chevron.up").roundInGlass() }
-                        .accessibilityLabel("Anterior")
+                        .accessibilityLabel("Ir al resultado anterior")
                     Spacer()
                     Text("\(model.match + 1) de \(model.matches.count)").font(.subheadline.monospacedDigit())
                     Spacer()
                     Button { model.nextMatch(forward: true) } label: { Image(systemName: "chevron.down").roundInGlass() }
-                        .accessibilityLabel("Siguiente")
+                        .accessibilityLabel("Ir al siguiente resultado")
                 }
             }
         }

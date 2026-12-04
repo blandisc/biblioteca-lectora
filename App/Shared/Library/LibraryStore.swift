@@ -512,12 +512,12 @@ final class LibraryStore: ObservableObject {
                 if let here = try? log.readAll(), !here.changes.isEmpty {
                     await self?.reload(with: here, token: quick, ifStillAt: folder)
                 } else {
-                    await MainActor.run { _ = self?.writesDuringRead.end(quick) }
+                    await MainActor.run { [weak self] in _ = self?.writesDuringRead.end(quick) }
                 }
             }
             CloudFiles.requestSmallFiles(in: folder)
             // Sin libros, la carpeta puede verse vacía aunque iCloud tenga tus registros: se le pregunta a él.
-            let stillEmpty = await MainActor.run { self?.books.isEmpty ?? false }
+            let stillEmpty = await MainActor.run { [weak self] in self?.books.isEmpty ?? false }
             let listed = listsCloud && stillEmpty ? await CloudListing.pendingLogs(in: folder.appendingPathComponent(".lectora/registro")) : []
             listed.forEach(CloudFile.requestDownload)
             try? await Task.sleep(for: CloudFiles.settle)
