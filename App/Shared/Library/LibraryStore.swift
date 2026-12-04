@@ -479,6 +479,9 @@ final class LibraryStore: ObservableObject {
     /// portadas y metadatos que falten y vuelve a leer el catálogo.
     func refreshFromCloud() {
         retryWaitingFiles()
+        // Sin libros todavía, iCloud aún no dice cuáles hay: «Bajando tu biblioteca», nunca una
+        // pantalla vacía (en el iPhone no salía nada unos segundos, 3 dic 2026). La lectura lo corrige.
+        if !isLocal, books.isEmpty { waitingForCloud = true }
         let folder = root, log = log
         // Lo que guardes mientras se lee no se pierde: se aplica encima de la lectura.
         let token = writesDuringRead.begin()
