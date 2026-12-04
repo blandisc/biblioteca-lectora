@@ -16,7 +16,7 @@ for n in $(seq $1 $2); do
   rm -rf "$dir"
   python3 "$HERE/armar-lote.py" "$CALIBRE" $n "$dir" >/dev/null 2>&1 || { echo "lote $n: no hay más libros" >> $LOG; break; }
   ids=($(sqlite3 "$dir/metadata.db" "select id from books"))
-  open -W "$APP" --args -calibre.autoimport "$dir"
+  open -g -W "$APP" --args -calibre.autoimport "$dir"
   echo "lote $n: $(tr '\n' ' ' < "$dir/informe.txt" 2>/dev/null || echo SIN INFORME)" >> $LOG
   # Esperar subida y soltar (Spotlight a veces lo tiene abierto unos minutos).
   for round in $(seq 1 40); do
