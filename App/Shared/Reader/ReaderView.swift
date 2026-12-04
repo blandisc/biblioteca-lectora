@@ -1342,7 +1342,7 @@ private struct ReadingFolio<Counter: View>: View {
                         // El más largo que quepa entero en un renglón, nunca cortado.
                         ViewThatFits(in: .horizontal) {
                             Text(footerText)
-                            ForEach(footerShorter, id: \.self) { Text($0) }
+                            ForEach(Array(footerShorter.enumerated()), id: \.offset) { Text($0.element) }
                         }
                         .monospacedDigit()
                         .lineLimit(1)

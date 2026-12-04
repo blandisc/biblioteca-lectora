@@ -1160,7 +1160,7 @@ extension CountLine {
             ViewThatFits(in: .horizontal) {
                 CapsText(text: pairs.joined(separator: " · "))
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    ForEach(pairs, id: \.self) { CapsText(text: $0) }
+                    ForEach(Array(pairs.enumerated()), id: \.offset) { CapsText(text: $0.element) }
                 }
             }
         } else {
@@ -1181,7 +1181,7 @@ struct DotLine: View {
         ViewThatFits(in: .horizontal) {
             Text(parts.joined(separator: " · ")).lineLimit(1)
             VStack(alignment: alignment, spacing: Theme.Space.xxs) {
-                ForEach(parts, id: \.self) { Text($0) }
+                ForEach(Array(parts.enumerated()), id: \.offset) { Text($0.element) }
             }
         }
     }
@@ -1658,7 +1658,7 @@ struct WholeWordsText: View {
     private var candidate: some View {
         WordWidthLayout {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Self.words(text), id: \.self) { Text($0) }
+                ForEach(Array(Self.words(text).enumerated()), id: \.offset) { Text($0.element) }
             }
             .fixedSize(horizontal: true, vertical: true)
             .hidden()

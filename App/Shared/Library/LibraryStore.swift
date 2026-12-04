@@ -59,9 +59,12 @@ final class LibraryStore: ObservableObject {
         // Lo que se calcula sobre toda la biblioteca se recalcula solo cuando cambian los libros (RB, A8).
         didSet {
             duplicatesCache = nil; incompleteCache = nil
+            booksByID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             if oldValue.isEmpty, !books.isEmpty { Perf.end("Ver tu biblioteca") }
         }
     }
+    /// Buscar un libro por su id no recorre toda la biblioteca (se usa en ~50 lugares).
+    private var booksByID: [UUID: Book] = [:]
     private var duplicatesCache: [[Book]]?
     private var incompleteCache: [UUID]?
     /// «Por revisar»: libros con datos dudosos y sus candidatos de internet.
@@ -704,7 +707,7 @@ final class LibraryStore: ObservableObject {
         loadReviews()
     }
 
-    func book(id: UUID) -> Book? { books.first { $0.id == id } }
+    func book(id: UUID) -> Book? { booksByID[id] }
 
     /// Rutas guardadas antes con otras mayúsculas que las del disco: se corrigen al abrir, no
     /// solo al editar u «Ordenar» (auditoría de medios). Solo mira los libros que «no están».
@@ -2124,7 +2127,13 @@ final class LibraryStore: ObservableObject {
 
     /// Lo del disco, salvo que aquí haya cambios que todavía no se pudieron escribir: esos mandan.
     private func settled(_ url: URL) -> Data? {
-        pendingWrites.has(url.lastPathComponent) ? nil : try? Data(contentsOf: url)
+        // Un archivo de iCloud que aún no baja no se espera aquí: llega después y se vuelve a leer.
+        guard !pendingWrites.has(url.lastPathComponent) else { return nil }
+        guard CloudFiles.isDownloaded(url) else {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            return nil
+        }
+        return try? Data(contentsOf: url)
     }
 
     private func loadReviews() {

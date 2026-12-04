@@ -64,6 +64,20 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertFalse(text("App/Shared/Model/ShelfBook.swift").contains("cachedSize"), "El tamaño en iCloud se lee fuera de la pantalla")
         let start = store.components(separatedBy: "func startFromThisDevice(").last?.components(separatedBy: "\n    }").first ?? ""
         XCTAssertTrue(start.contains("readCachedCopies"), "Al abrir, el estante sale de lo que ya está en este aparato; iCloud se lee después, sin congelar la ventana")
+        XCTAssertTrue(store.contains("booksByID[id]"), "Buscar un libro no recorre toda la biblioteca")
+        let settled = store.components(separatedBy: "func settled(").last?.components(separatedBy: "\n    }").first ?? ""
+        XCTAssertTrue(settled.contains("isDownloaded"), "Lo que no ha bajado de iCloud no se espera con la ventana abierta")
+    }
+
+    /// Un texto con palabras o datos repetidos («de la casa de la») se dibuja completo: cada pedazo
+    /// tiene su lugar, nunca su texto como identidad.
+    func testRepeatedWordsKeepTheirPlace() {
+        for file in ["App/Shared/Design/Components.swift", "App/Shared/Reader/ReaderView.swift"] {
+            let source = text(file)
+            for pattern in ["ForEach(pairs, id: \\.self)", "ForEach(parts, id: \\.self)", "ForEach(Self.words(text), id: \\.self)", "ForEach(footerShorter, id: \\.self)"] {
+                XCTAssertFalse(source.contains(pattern), "\(file): \(pattern)")
+            }
+        }
     }
 
     func testABigPDFIsOpenedOnce() {
