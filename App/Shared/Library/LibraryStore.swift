@@ -1,3 +1,4 @@
+import Combine
 import CryptoKit
 import Foundation
 import LectoraCore
@@ -2179,8 +2180,13 @@ final class LibraryStore: ObservableObject {
         // Si tu registro sigue en iCloud sin bajar, la posición espera en el dispositivo (auditoría 2).
         appendOrKeep(changes)
         state.apply(changes)
-        objectWillChange.send()
+        // Solo cambia ese libro: avisar a toda la biblioteca rehacía el estante entero (~1000 libros)
+        // en cada página que pasabas (revisión 4 dic 2026).
+        positionSaved.send(bookID)
     }
+
+    /// Un libro guardó dónde vas; el estante cambia solo ese libro.
+    let positionSaved = PassthroughSubject<UUID, Never>()
 
     // MARK: Interno
 

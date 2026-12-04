@@ -47,9 +47,18 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
     func testReadSheetsShareTheirAir() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")
-        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select"] {
+        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select", "CloseButton("] {
             XCTAssertTrue(book.contains(rule) && sheet.contains(rule), "La hoja del PDF y del cómic se arma como la del libro: \(rule)")
         }
+    }
+
+    /// Pasar de página no rehace el estante entero ni relee el disco de toda la biblioteca.
+    func testTurningAPageTouchesOneBook() {
+        let store = text("App/Shared/Library/LibraryStore.swift")
+        let save = store.components(separatedBy: "func savePosition(").last?.components(separatedBy: "\n    }").first ?? ""
+        XCTAssertFalse(save.contains("objectWillChange"), "Guardar dónde vas avisa solo de ese libro")
+        XCTAssertTrue(text("App/Shared/AppModel.swift").contains("factsKey"), "El disco se relee solo si cambian los libros")
+        XCTAssertTrue(text("App/Shared/Library/CoverImaging.swift").contains("totalCostLimit"), "Las portadas en memoria tienen tope")
     }
 
     func testABigPDFIsOpenedOnce() {

@@ -248,11 +248,18 @@ struct ReadLookSheet: View {
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
     var showGuide: (() -> Void)?
+    private let close = SheetDismiss()
 
     var body: some View {
         ScrollView {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                // Su ✕ en el renglón del rótulo, como la hoja del libro: solo se cerraba arrastrándola, y
+                // la barra con su título grande dejaba aire muerto arriba.
+                SectionHeader(title: "Cómo se lee") {
+                    CloseButton(label: "Volver a la lectura", style: .glass) { close() }
+                }
+                .frame(minHeight: Theme.Size.tapTarget)
                 if showsTabs {
                     // El aviso habla de las pestañas: va pegado a ellas, no a la distancia de una sección.
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -278,12 +285,12 @@ struct ReadLookSheet: View {
             .foregroundStyle(Theme.ink)
             // Los márgenes de la hoja del libro; arriba ya está el título.
             .padding(.horizontal, Theme.Space.xl)
-            .padding(.top, Theme.Space.s)
+            .padding(.top, Theme.Space.xl)
             .padding(.bottom, Theme.Space.xl)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
         }
-        .pushedScreen("Cómo se lee", sheet: true)
+        .pushedScreen("Cómo se lee", bar: false)
         .sensoryFeedback(.selection, trigger: tab)
     }
 

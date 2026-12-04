@@ -113,7 +113,8 @@ struct CoverView: View {
         .task(id: image) {
             loaded = nil
             guard let image, CoverImaging.cached(image) == nil else { return }
-            let picture = await Task.detached(priority: .userInitiated) { CoverImaging.image(at: image) }.value
+            // Debajo de lo que se ve: al recorrer rápido, las portadas visibles van primero.
+            let picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image) }.value
             guard !Task.isCancelled else { return }
             if let picture { loaded = picture } else { unreadable = image }
         }

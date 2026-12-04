@@ -46,6 +46,7 @@ final class AppModel: ObservableObject {
         observations = [
             // La estantería se recalcula una vez por cambio de la biblioteca, no en cada vista.
             self.library.objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            self.library.positionSaved.sink { [weak self] id in self?.refreshPosition(of: id) },
             // Un libro terminó de bajar o se quitó: cambian su nube y los filtros de descargados.
             NotificationCenter.default.publisher(for: DownloadCenter.changed)
                 .sink { [weak self] _ in self?.scheduleShelfRebuild() },
@@ -89,6 +90,17 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Al pasar de página solo cambia un libro: se rehace ese, no los mil.
+    private func refreshPosition(of id: UUID) {
+        guard let index = shelf.firstIndex(where: { $0.id == id.uuidString }),
+              let book = library.books.first(where: { $0.id == id }) else { return }
+        var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[id] ?? .unknown)
+        shelfBook.possibleDuplicate = shelf[index].possibleDuplicate
+        shelf[index] = shelfBook
+        shelfByID[shelfBook.id] = shelfBook
+        recent = LibrarySort.recent.sorted(shelf)
+    }
+
     private func rebuildShelf() {
         Perf.begin("Armar estante")
         defer { Perf.end("Armar estante") }
@@ -98,7 +110,8 @@ final class AppModel: ObservableObject {
             shelfBook.possibleDuplicate = duplicates.contains(book.id)
             return shelfBook
         }
-        shelfByID = Dictionary(uniqueKeysWithValues: shelf.map { ($0.id, $0) })
+        // Un id repetido no debe cerrar la app al abrirla: se queda el primero.
+        shelfByID = Dictionary(shelf.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         recent = LibrarySort.recent.sorted(shelf)
         scheduleSpotlight()
         refreshFileFacts()
@@ -107,11 +120,17 @@ final class AppModel: ObservableObject {
     /// Lo que se sabe del disco de cada libro (`FileFacts`), leído fuera del hilo de la pantalla.
     private var fileFacts: [UUID: FileFacts] = [:]
     private var factsTask: Task<Void, Never>?
+    private var factsKey: [String] = []
 
     /// Relee el disco de todos los libros aparte y rehace la estantería solo si algo cambió.
     private func refreshFileFacts() {
-        factsTask?.cancel()
         let wanted = library.books.map { (id: $0.id, file: library.fileURL(for: $0), cover: library.coverFile(for: $0)) }
+        // Releer el disco de mil libros solo si cambió qué libros hay o dónde están: antes se releía con
+        // cualquier cambio (una nota, un dato editado), miles de lecturas en iCloud (revisión 4 dic 2026).
+        let key = wanted.map { "\($0.id)\($0.file?.path ?? "")\($0.cover?.path ?? "")" }
+        if key == factsKey, factsTask != nil { return }
+        factsKey = key
+        factsTask?.cancel()
         factsTask = Task { [weak self] in
             let fresh = await Task.detached(priority: .utility) {
                 var facts: [UUID: FileFacts] = [:]

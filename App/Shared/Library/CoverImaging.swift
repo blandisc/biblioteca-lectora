@@ -37,7 +37,17 @@ enum CoverImaging {
     }
     #endif
 
-    private static let cache = NSCache<NSURL, CGImage>()
+    /// Con tope: sin él, recorrer mil portadas podía guardar más de 1 GB (revisión 4 dic 2026).
+    private static let cache: NSCache<NSURL, CGImage> = {
+        let cache = NSCache<NSURL, CGImage>()
+        cache.totalCostLimit = cacheBytes
+        return cache
+    }()
+    private static let cacheBytes = 120 * 1024 * 1024
+
+    private static func keep(_ image: CGImage, for url: URL) {
+        cache.setObject(image, forKey: url as NSURL, cost: image.bytesPerRow * image.height)
+    }
 
     /// Imagen lista para mostrar; se reduce a 600 px para no cargar portadas enormes.
     static func image(at url: URL) -> CGImage? {
@@ -49,7 +59,7 @@ enum CoverImaging {
             kCGImageSourceCreateThumbnailWithTransform: true,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        cache.setObject(image, forKey: url as NSURL)
+        keep(image, for: url)
         return image
     }
 
@@ -67,7 +77,7 @@ enum CoverImaging {
     static func remember(_ data: Data, for url: URL) {
         downloaded.setObject(data as NSData, forKey: url as NSURL)
         if cache.object(forKey: url as NSURL) == nil, let image = thumbnail(of: data) {
-            cache.setObject(image, forKey: url as NSURL)
+            keep(image, for: url)
         }
     }
 
