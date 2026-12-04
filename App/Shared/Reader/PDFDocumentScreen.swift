@@ -594,13 +594,11 @@ struct PDFDocumentScreen: View {
     // MARK: CQ1 · Buscar cuadros una sola vez
 
     private func checkPanels() {
-        let file = model.file
+        guard let document = model.document else { return }
+        let pages = ComicPages(document: document)
         let samples = PDFKind.panelSamplePages(pageCount: model.pageCount)
         checking = 0
         checkTask = Task {
-            guard let pages = try? await Task.detached(priority: .userInitiated, operation: { try ComicPages(file: file) }).value else {
-                checking = nil; noPanels = true; return
-            }
             var counts: [Int] = []
             for (done, index) in samples.enumerated() {
                 if Task.isCancelled { return }
@@ -615,6 +613,9 @@ struct PDFDocumentScreen: View {
 
     private func openAsComic() {
         PDFReadMode.choose(.comic, for: model.bookID.uuidString)
+        // Suelta este PDF antes de que el lector de cuadros abra el suyo: dos copias de un PDF grande no caben.
+        model.view = nil
+        model.document = nil
         readAsComic()
     }
 }

@@ -28,6 +28,13 @@ final class ComicPages: @unchecked Sendable {
     private let lock = NSLock()
     let count: Int
 
+    /// Usa el PDF que ya está abierto: abrirlo otra vez reserva su archivo entero de nuevo, y con un
+    /// cómic de varios GB la app se quedaba sin espacio y se cerraba (4 dic 2026).
+    init(document: PDFDocument) {
+        source = .pdf(document)
+        count = document.pageCount
+    }
+
     init(file: URL) throws {
         if file.pathExtension.lowercased() == "pdf" {
             guard let document = PDFDocument(url: file), document.pageCount > 0 else { throw ComicArchive.Failure.damaged }

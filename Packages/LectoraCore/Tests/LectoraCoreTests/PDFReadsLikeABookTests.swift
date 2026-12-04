@@ -38,4 +38,14 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(screen.contains("ComicLookSheet(") && screen.contains("SegmentedChoice("),
                       "Las opciones del cómic van en su hoja «Aa», como en un libro")
     }
+
+    /// 4 dic 2026: con un PDF de varios GB la app se cerraba al abrir la hoja: el PDF estaba abierto dos
+    /// veces. Un PDF se abre una sola vez y la app pide el espacio grande de memoria.
+    func testABigPDFIsOpenedOnce() {
+        let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        XCTAssertFalse(screen.contains("ComicPages(file:"), "El PDF ya abierto se reusa: ComicPages(document:)")
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../App/Entitlements/Lectora-iOS.entitlements")
+        let entitlements = (try? String(contentsOf: url.standardized, encoding: .utf8)) ?? ""
+        XCTAssertTrue(entitlements.contains("extended-virtual-addressing"), "Sin espacio grande, un PDF enorme cierra la app")
+    }
 }
