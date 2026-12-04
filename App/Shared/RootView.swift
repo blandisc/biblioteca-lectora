@@ -106,6 +106,10 @@ struct RootView: View {
             // Primer arranque: dónde vive tu Gabinete, tus libros y Readwise.
             .modifier(WelcomeCover(isPresented: $showsWelcome, model: model))
             .onChange(of: welcomeSeen) { _, seen in if seen { showsWelcome = false } }
+            // Si tus libros llegan de iCloud con la bienvenida abierta, no era un Gabinete vacío: se quita sola.
+            .onChange(of: model.library.books.isEmpty) { _, empty in
+                if !empty, LaunchOptions.screen != "welcome" { showsWelcome = false }
+            }
             // Tu biblioteca no bajó de iCloud: desde el vacío puedes volver a la bienvenida (auditoría 4).
             .onChange(of: model.welcomeRequested) { _, asked in
                 guard asked else { return }
