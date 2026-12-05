@@ -721,9 +721,9 @@ final class RondaCincoDuoTests: XCTestCase {
     func testReaderToolsCloseLikeAppearance() {
         XCTAssertTrue(flat(source("ReaderToolsSheet.swift")).contains(flat("CloseButton(label: \"Volver al libro\", style: .bar)")))
         XCTAssertFalse(source("ReaderToolsSheet.swift").contains("BarButton(\"Volver al libro\")"))
-        // «Aa» lleva una sola ✕, la de su rótulo, en hoja y en su página (1 dic 2026).
+        // «Aa» es una tarjeta: se cierra con su asa, sin ✕ (5 dic 2026).
         XCTAssertFalse(source("ReaderView.swift").contains("closeLabel: \"Volver al libro\""))
-        XCTAssertEqual(source("ReaderAppearance.swift").components(separatedBy: "CloseButton(label: \"Volver al libro\"").count, 2)
+        XCTAssertFalse(source("ReaderAppearance.swift").contains("CloseButton("))
     }
 
     /// Ronda 9, A10 y B14; ronda 10, C1: la nota se guarda sola, con una sola salida mientras escribes.
@@ -743,7 +743,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(flat(source("SettingsScreen.swift")).contains(flat(".environment(\\.formPaper, Theme.sunken)")), "A7")
         XCTAssertTrue(flat(source("Components.swift")).contains(flat(".modifier(FormPaper())")), "A7")
         XCTAssertFalse(flat(source("Components.swift")).contains(flat(".readingColumn().background(Theme.paper.ignoresSafeArea())")), "A7")
-        XCTAssertTrue(flat(source("ReaderAppearance.swift")).contains(flat("SectionHeader(title: \"Letra\") { CloseButton(label: \"Volver al libro\", style: .glass) { dismiss() } }")), "A4")
+        XCTAssertTrue(source("ReaderAppearance.swift").contains("SectionHeader(\"Letra\")"), "A4")
         XCTAssertTrue(source("Components.swift").contains("foregroundStyle(confirm.disabled ? Theme.secondaryInk : Theme.onAction)"), "A3")
         // Ronda 11, B2 y B8: el lomo del pliego y los paneles abiertos en él llevan el papel de quien los arma.
         let layout = flat(source("Layout.swift"))

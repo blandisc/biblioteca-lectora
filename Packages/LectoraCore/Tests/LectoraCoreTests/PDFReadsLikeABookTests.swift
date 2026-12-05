@@ -44,12 +44,27 @@ final class PDFReadsLikeABookTests: XCTestCase {
 
     /// 4 dic 2026: con un PDF de varios GB la app se cerraba al abrir la hoja: el PDF estaba abierto dos
     /// veces. Un PDF se abre una sola vez y la app pide el espacio grande de memoria.
+    /// 5 dic 2026: el PDF no se aleja más que la página entera (se veía diminuta y rebotaba); en «Seguido» la
+    /// barra de abajo sí mueve la página; lo que baja de iCloud llena su anillo, sin girar ni renglón de velocidad.
+    func testPDFZoomScrubAndDownloadRing() {
+        let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        XCTAssertTrue(pdf.contains("view.minScaleFactor = fit"), "Nunca más chico que la página entera")
+        XCTAssertTrue(pdf.contains("PDFDestination(page: target"), "En Seguido, la barra lleva a la página")
+        let ring = text("App/Shared/Library/DownloadCenter.swift")
+        XCTAssertFalse(ring.contains("repeatForever") || ring.contains("DownloadStatusText"), "El anillo se llena; no gira")
+    }
+
     /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
     func testReadSheetsShareTheirAir() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")
-        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select", "CloseButton("] {
+        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select", "SectionHeader("] {
             XCTAssertTrue(book.contains(rule) && sheet.contains(rule), "La hoja del PDF y del cómic se arma como la del libro: \(rule)")
         }
+        // Las dos son tarjetas: se cierran con su asa, sin ✕, y con el mismo aire abajo (5 dic 2026).
+        for hoja in [book, sheet] { XCTAssertFalse(hoja.contains("CloseButton("), "Las hojas «Aa» no llevan ✕") }
+        XCTAssertTrue(sheet.contains(".padding(.bottom, Theme.Space.s)"), "Sin renglón vacío abajo")
+        // En Noche la hoja también es de noche, y cada círculo de fondo conserva su color.
+        XCTAssertTrue(text("App/Shared/Reader/PDFDocumentScreen.swift").contains(".environment(\\.colorScheme, paper == .night ? .dark : .light)\n    }"))
     }
 
     /// Pasar de página no rehace el estante entero ni relee el disco de toda la biblioteca.

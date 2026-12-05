@@ -260,8 +260,6 @@ struct ReadLookSheet: View {
     var comicView: Binding<ComicView>?
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
-    var showGuide: (() -> Void)?
-    private let close = SheetDismiss()
     /// Lo que mide la hoja por dentro: abre a esa altura, sin la mitad de abajo vacía.
     @State private var contentHeight: CGFloat = 0
 
@@ -269,12 +267,8 @@ struct ReadLookSheet: View {
         ScrollView {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                // Su ✕ en el renglón del rótulo, como la hoja del libro: solo se cerraba arrastrándola, y
-                // la barra con su título grande dejaba aire muerto arriba.
-                SectionHeader(title: "Cómo se lee") {
-                    CloseButton(label: "Volver a la lectura", style: .glass) { close() }
-                }
-                .frame(minHeight: Theme.Size.tapTarget)
+                // Una tarjeta: se cierra con su asa de arriba, como la hoja del libro (Fernando, 5 dic 2026).
+                SectionHeader("Cómo se lee")
                 if showsTabs {
                     // El aviso habla de las pestañas: va pegado a ellas, no a la distancia de una sección.
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -289,19 +283,13 @@ struct ReadLookSheet: View {
                     }
                 }
                 if tab == .page { pageSections } else { comicSections }
-                if let showGuide {
-                    Button(action: showGuide) {
-                        Label("Ver cómo se lee", systemImage: "hand.tap").font(.footnoteMedium)
-                    }
-                    .buttonStyle(.plain)
-                    .frame(minHeight: Theme.Size.tapTarget)
-                }
             }
             .foregroundStyle(Theme.ink)
             // Los márgenes de la hoja del libro; arriba ya está el título.
             .padding(.horizontal, Theme.Space.xl)
             .padding(.top, Theme.Space.xl)
-            .padding(.bottom, Theme.Space.xl)
+            // El mismo aire de abajo que la hoja del libro: con xl sobraba un renglón vacío.
+            .padding(.bottom, Theme.Space.s)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
             .measuresSheet($contentHeight)
@@ -342,6 +330,8 @@ struct ReadLookSheet: View {
                                     .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
                                     .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
                                     .background(item.swatch, in: Circle())
+                                    // Cada círculo con su propio color, también con la hoja en Noche: «Papel» salía oscuro.
+                                    .environment(\.colorScheme, item == .night ? .dark : .light)
                                     .overlay {
                                         Circle().strokeBorder(item == paper.wrappedValue ? Theme.ink : Theme.track,
                                                               lineWidth: item == paper.wrappedValue ? Theme.Size.quoteRule : Theme.Size.hairline)

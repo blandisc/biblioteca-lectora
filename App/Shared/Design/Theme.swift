@@ -493,9 +493,6 @@ enum Theme {
         static let sweepShare: CGFloat = 0.3
         static let sweepTravel: CGFloat = 0.7
         static let ringMinimum: Double = 0.03
-        /// El arco que gira mientras iCloud no dice cuánto lleva.
-        static let waitingArc: Double = 0.25
-        static let fullTurn = Angle.degrees(360)
         /// El anillo de bajada sobre una portada.
         static let coverRing: CGFloat = 16
         /// Alto de las barras de la semana y del año en el diario.
@@ -611,6 +608,8 @@ enum Theme {
         /// VP1 · «Noche» en un PDF: invierte la hoja y regresa los colores a su tono.
         static let pdfNightHue = Angle.degrees(180)
         /// VP1 · Los fondos de un PDF: la hoja en blanco y la noche (la hoja invertida).
+        /// Cuánto se puede acercar un PDF, contando desde la hoja completa.
+        static let pdfMaxZoom: CGFloat = 5
         static let pdfWhite = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
         static let pdfNight = Color(light: 0x000000, dark: 0x000000)
         /// Las letras de la página que guarda un marcador de PDF.
@@ -942,8 +941,6 @@ enum Theme {
         static func comic(_ reduceMotion: Bool) -> Animation { reduceMotion ? Motion.standard : Motion.comicGlide }
         /// Elegir una opción: un resorte corto, con un rebote apenas visible.
         static let select = Animation.spring(response: 0.35, dampingFraction: 0.7)
-        /// Bajando sin número todavía: un arco que gira, una vuelta por segundo (con Reducir movimiento, quieto).
-        static let waitingSpin = Animation.linear(duration: 1).repeatForever(autoreverses: false)
         /// El anillo se llena sin saltos entre un aviso de iCloud y el siguiente.
         static let ringFill = Animation.smooth(duration: 0.3)
         /// La animación, o ninguna con Reducir movimiento.

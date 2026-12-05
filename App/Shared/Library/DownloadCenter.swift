@@ -244,43 +244,20 @@ struct DownloadButton: View {
     }
 }
 
-/// DS1 · Cuánto lleva lo que baja, en palabras: «62 % · 231 de 372 MB».
-struct DownloadStatusText: View {
-    let file: URL
-    @State private var center = DownloadCenter.shared
-
-    var body: some View {
-        if case .downloading(let done) = center.state(of: file) {
-            let total = CloudFiles.size(of: file) ?? 0
-            DotLine(parts: [done.percentText, "\(CloudFiles.sizeText(Int64(Double(total) * done))) de \(CloudFiles.sizeText(total))"])
-                .font(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(Theme.secondaryInk)
-        }
-    }
-}
-
-/// DS1 · El anillo de lo que baja, en el botón y en la portada. Mientras iCloud no dice cuánto lleva,
-/// un arco gira (quieto con Reducir movimiento); después se llena sin saltos.
+/// DS1 · El anillo de lo que baja, en el botón y en la portada: se llena con lo que lleva, sin girar.
+/// Mientras iCloud aún no dice cuánto, queda una pizca quieta; girar parecía atorado (Fernando, 5 dic 2026).
 struct DownloadRing: View {
     let done: Double
     let lineWidth: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spinning = false
-
-    private var waiting: Bool { done <= 0 }
 
     var body: some View {
         ZStack {
             Circle().stroke(Theme.track, lineWidth: lineWidth)
-            Circle().trim(from: 0, to: waiting ? Theme.Size.waitingArc : max(done, Theme.Size.ringMinimum))
+            Circle().trim(from: 0, to: max(done, Theme.Size.ringMinimum))
                 .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(Theme.Size.ringStart)
-                .rotationEffect(waiting && spinning ? Theme.Size.fullTurn : .zero)
-                .animation(Theme.Motion.unlessReduced(waiting ? Theme.Motion.waitingSpin : Theme.Motion.ringFill, reduceMotion), value: spinning)
                 .animation(Theme.Motion.unlessReduced(Theme.Motion.ringFill, reduceMotion), value: done)
         }
-        .onAppear { spinning = waiting }
-        .onChange(of: waiting) { _, now in spinning = now }
     }
 }

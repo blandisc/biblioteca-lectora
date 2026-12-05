@@ -251,7 +251,6 @@ final class DuoPulidoTests: XCTestCase {
     /// 18 pt y casi tocaba los mosaicos con el Duo abierto, 1 dic 2026). Los botones de arriba del lector
     /// dejan arriba el mismo aire que a los lados.
     func testCloseButtonsKeepTheirAir() {
-        XCTAssertTrue(source("ReaderAppearance.swift").contains(".frame(minHeight: Theme.Size.tapTarget)"))
         XCTAssertTrue(source("Theme.swift").contains("static let chromeEdge: CGFloat = 16"))
     }
 

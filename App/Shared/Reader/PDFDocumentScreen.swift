@@ -331,7 +331,11 @@ extension PDFDocumentModel {
     }
     func go(to index: Int) {
         guard let target = document?.page(at: min(max(0, index), pageCount - 1)) else { return }
-        view?.go(to: target)
+        // A la orilla de arriba de la hoja: en «Seguido», `go(to: página)` a veces no movía nada y solo
+        // cambiaba el número.
+        let top = CGPoint(x: 0, y: target.bounds(for: .cropBox).maxY)
+        view?.go(to: PDFDestination(page: target, at: top))
+        pageChanged(to: min(max(0, index), pageCount - 1))
     }
 }
 
@@ -621,6 +625,8 @@ struct PDFDocumentScreen: View {
                       // «Hoja por hoja» ahí sí deja una (antes no cambiaba nada).
                       layout: Binding(get: { shown(wide: isWide) }, set: { layout = $0; oneInWide = $0 == .pages }),
                       paper: $paper)
+            // La hoja sale de la pantalla y no hereda su Noche: se oscurecía solo el PDF.
+            .environment(\.colorScheme, paper == .night ? .dark : .light)
     }
 
     // MARK: CQ1 · Buscar cuadros una sola vez
@@ -697,16 +703,27 @@ private struct PDFKitView: ViewRepresentable {
 
     #if os(macOS)
     func makeNSView(context: Context) -> PDFView { make(context) }
-    func updateNSView(_ view: PDFView, context: Context) { apply(layout, to: view) }
+    func updateNSView(_ view: PDFView, context: Context) { apply(layout, to: view); fitZoom(view) }
     #else
     func makeUIView(context: Context) -> PDFView { make(context) }
-    func updateUIView(_ view: PDFView, context: Context) { apply(layout, to: view) }
+    func updateUIView(_ view: PDFView, context: Context) { apply(layout, to: view); fitZoom(view) }
     #endif
+
+    /// Alejarse se detiene en la hoja completa: antes la dejaba diminuta y luego rebotaba de golpe.
+    private func fitZoom(_ view: PDFView) {
+        DispatchQueue.main.async {
+            let fit = view.scaleFactorForSizeToFit
+            guard fit > 0 else { return }
+            view.minScaleFactor = fit
+            view.maxScaleFactor = fit * Theme.Reader.pdfMaxZoom
+        }
+    }
 
     private func make(_ context: Context) -> PDFView {
         let view = PDFView()
-        // Blanco abajo: «Papel» lo tiñe y «Noche» lo invierte, desde SwiftUI.
-        view.backgroundColor = .white
+        // Transparente alrededor de las hojas: se ve el fondo elegido (papel, blanco o, en Noche, negro).
+        // Antes era blanco, y en Noche lo de alrededor quedaba claro o volteado.
+        view.backgroundColor = .clear
         view.document = document
         apply(layout, to: view)
         if let page = document.page(at: model.page) { view.go(to: page) }
@@ -734,6 +751,7 @@ private struct PDFKitView: ViewRepresentable {
         #endif
         view.autoScales = true
         if let page { view.go(to: page) }
+        fitZoom(view)
     }
 
     @MainActor final class Coordinator: NSObject {

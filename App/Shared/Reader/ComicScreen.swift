@@ -476,8 +476,7 @@ struct ComicReaderView: View {
                           choose: { if $0 == .page { showsLook = false; readAsPage?() } },
                           comicView: $reader.view,
                           direction: Binding(get: { reader.direction }, set: { reader.setDirection($0) }),
-                          motion: $reader.motion,
-                          showGuide: { showsLook = false; coachSeen = false })
+                          motion: $reader.motion)
         }
         .question(reader.document ? "No pude bajar el PDF de iCloud" : "No pude bajar el cómic de iCloud", isPresented: $reader.cloudFailed) {
             Button("Volver a intentarlo") { Task { await reader.retryDownload() } }
@@ -615,7 +614,7 @@ struct ComicReaderView: View {
             HStack(spacing: Theme.Space.s) {
                 coachZone("hand.tap", forwardIsLeft ? "\(step) siguiente" : "\(step) anterior")
                 coachZone("circle.dashed", reader.document ? "Enseña o esconde los botones"
-                          : "Enseña o esconde los botones\n\nDoble toque: la página completa")
+                          : "Enseña o esconde los botones\n\nPellizca para ver la página completa")
                 coachZone("hand.tap", forwardIsLeft ? "\(step) anterior" : "\(step) siguiente")
             }
             .padding(Theme.Space.l)

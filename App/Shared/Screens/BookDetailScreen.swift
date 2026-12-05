@@ -85,14 +85,12 @@ struct BookDetailScreen: View {
     @ViewBuilder
     private var action: some View {
         if let file = live.file {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                HStack(spacing: Theme.Space.s) {
-                    PrimaryButton(title: live.state.openAction, fillsWidth: true) {
-                        model.open(live)
-                    }
-                    DownloadButton(file: file)
+            // Lo que baja se ve solo en el anillo del botón, sin renglón de velocidad abajo (5 dic 2026).
+            HStack(spacing: Theme.Space.s) {
+                PrimaryButton(title: live.state.openAction, fillsWidth: true) {
+                    model.open(live)
                 }
-                DownloadStatusText(file: file)
+                DownloadButton(file: file)
             }
         } else {
             Text("Aún no está en este dispositivo")

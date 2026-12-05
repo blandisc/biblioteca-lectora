@@ -290,7 +290,6 @@ struct ReaderAppearanceSheet: View {
     /// En una página o la mitad de arriba la hora y el wifi caen sobre el renglón de «Letra» y su ✕.
     @Environment(\.panelBelowClock) private var panelBelowClock
     /// Se abre como hoja o como panel: `SheetDismiss` cierra los dos (ronda 11, C5).
-    private let dismiss = SheetDismiss()
     @Environment(\.openerHeight) private var openerHeight
     /// Si el contenido pasa de `Window.peekSheetShare` de la ventana: entonces se desplaza.
     @State private var tall = false
@@ -517,15 +516,8 @@ struct ReaderAppearanceSheet: View {
     private var letterSection: some View {
             // Letra: cuatro mosaicos 2×2 con su «Aa», su nombre y qué la hace distinta.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                // Siempre trae su ✕, en hoja y en su página: solo se cerraba arrastrándola (ronda 10, A4).
-                // En el lugar de la derecha de su rótulo, como toda acción de una sección (ronda 11, C4).
-                SectionHeader(title: "Letra") {
-                    CloseButton(label: "Volver al libro", style: .glass) { dismiss() }
-                }
-                // El renglón mide lo que la ✕: colgaba 18 pt bajo el rótulo y casi tocaba los mosaicos con
-                // el Duo abierto (1 dic 2026). Así su aire de abajo es el de siempre.
-                .frame(minHeight: Theme.Size.tapTarget)
-                .padding(.bottom, Theme.Space.s)
+                // Una tarjeta: se cierra con su asa de arriba, sin ✕ (Fernando, 5 dic 2026).
+                SectionHeader("Letra")
                 // La muestra junto al nombre, siempre: arriba dejaba medio mosaico vacío a la derecha
                 // (Fernando, 1 dic 2026). El nombre usa dos renglones si no cabe; con la letra más grande,
                 // un mosaico por renglón.
