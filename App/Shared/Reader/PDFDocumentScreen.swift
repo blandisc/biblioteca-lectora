@@ -116,6 +116,8 @@ final class PDFDocumentModel {
 
     /// Las hojas donde pinté subrayados: al repintar solo se limpian esas.
     @ObservationIgnored private var highlighted: Set<Int> = []
+    /// Miniaturas de la barra de abajo ya hechas.
+    @ObservationIgnored fileprivate var thumbnails: [Int: CGImage] = [:]
 
     /// Pinta los subrayados de este PDF (los tuyos de cualquier aparato) sobre sus páginas.
     func drawHighlights(_ store: AnnotationStore) {
@@ -307,6 +309,23 @@ extension PDFDocumentModel {
         return found
     }
 
+    /// La miniatura de una hoja para la barra de abajo. La hace PDFKit (`PDFPage.thumbnail`), en el hilo
+    /// de la pantalla porque es el mismo PDF que se ve; es chica y se guardan las últimas.
+    func thumbnail(_ index: Int) -> CGImage? {
+        if let kept = thumbnails[index] { return kept }
+        guard let page = document?.page(at: index) else { return nil }
+        let size = CGSize(width: Theme.Reader.scrubThumb.width * Theme.Reader.comicSharpness,
+                          height: Theme.Reader.scrubThumb.height * Theme.Reader.comicSharpness)
+        let image = page.thumbnail(of: size, for: .cropBox)
+        #if os(macOS)
+        let drawn = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        #else
+        let drawn = image.cgImage
+        #endif
+        if thumbnails.count > Theme.Reader.comicThumbsKept { thumbnails = [:] }
+        thumbnails[index] = drawn
+        return drawn
+    }
     func go(to index: Int) {
         guard let target = document?.page(at: min(max(0, index), pageCount - 1)) else { return }
         view?.go(to: target)
@@ -489,10 +508,10 @@ struct PDFDocumentScreen: View {
                 }
                 .accessibilityLabel("Cómo se ve el PDF")
             }
-            ScrubberBar(value: Double(scrubbing ?? model.page) / Double(max(1, model.pageCount - 1)),
-                        onChange: { scrubbing = Int(($0 * Double(model.pageCount - 1)).rounded()) },
-                        onEnd: { if let scrubbing { model.go(to: scrubbing) }; scrubbing = nil })
-                .frame(height: Theme.Size.tapTarget)
+            PageScrubber(page: model.page, count: model.pageCount, label: "Avance en el PDF",
+                         thumbnail: { model.thumbnail($0) },
+                         jump: { model.go(to: $0) },
+                         dragging: $scrubbing)
             Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.secondaryInk)

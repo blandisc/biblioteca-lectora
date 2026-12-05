@@ -20,7 +20,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// panel de vidrio con índice, lupa, «Aa», la barra y «Pág. x de y». Y su «Aa» elige vista y fondo.
     func testPDFControlsMatchTheBook() {
         let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
-        for piece in ["BookmarkGlyph(", "ScrubberBar(", "Theme.Size.readingPanel", "Theme.Reader.panelInset", "Pág. "] {
+        for piece in ["BookmarkGlyph(", "PageScrubber(", "Theme.Size.readingPanel", "Theme.Reader.panelInset", "Pág. "] {
             XCTAssertTrue(screen.contains(piece), "Al PDF le falta lo del libro: \(piece)")
         }
         XCTAssertTrue(screen.contains("addBookmark(") && screen.contains("removeBookmark("), "En un PDF se ponen y quitan marcadores")
@@ -96,6 +96,9 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(pdf.contains("No aparece «"), "Buscar dice cuando no hay resultados")
         XCTAssertTrue(comic.contains(".scrollPosition(id: $visible"), "«Seguido» guarda la página de arriba, no la última que asomó")
         XCTAssertTrue(comic.contains("library.addBookmark"), "Los marcadores del cómic son los de la biblioteca y viajan")
+        // La barra de abajo: un solo componente con miniatura, que no rehace el lector al arrastrar.
+        XCTAssertTrue(comic.contains("PageScrubber(") && pdf.contains("PageScrubber("), "Cambiar de hoja con la barra enseña la miniatura")
+        XCTAssertFalse(comic.contains("ScrubberBar(") || pdf.contains("ScrubberBar("), "Nadie arma su propia barra de hojas")
     }
 
     /// Un texto con palabras o datos repetidos («de la casa de la») se dibuja completo: cada pedazo

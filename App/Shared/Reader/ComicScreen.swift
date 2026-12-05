@@ -350,6 +350,12 @@ final class ComicReader {
     }
 
     /// La miniatura de una página (se dibuja una vez, fuera de la pantalla).
+    /// La miniatura de una página para la barra de abajo: la de la tira si ya está, o se dibuja.
+    func thumbnail(_ index: Int) async -> CGImage? {
+        await loadThumb(index)
+        return thumbs[index]
+    }
+
     func loadThumb(_ index: Int) async {
         guard thumbs[index] == nil, let pages else { return }
         let width = Theme.Reader.comicThumbDrawn
@@ -548,11 +554,11 @@ struct ComicReaderView: View {
                     tools
                 }
             }
-            ScrubberBar(value: reader.progress, enabled: reader.pageCount > 1,
-                        onChange: { scrubPage = page(at: $0) },
-                        onEnd: { if let target = scrubPage { reader.jump(to: target) }; scrubPage = nil })
-                .accessibilityLabel(reader.document ? "Avance en el PDF" : "Avance en el cómic")
-                .accessibilityValue(reader.positionText)
+            PageScrubber(page: reader.page, count: reader.pageCount,
+                         label: reader.document ? "Avance en el PDF" : "Avance en el cómic",
+                         thumbnail: { await reader.thumbnail($0) },
+                         jump: { reader.jump(to: $0) },
+                         dragging: $scrubPage)
             HStack {
                 Text(scrubPage.map { "Ir a la página \($0 + 1)" } ?? reader.positionText)
                     .monospacedDigit()
