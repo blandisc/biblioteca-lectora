@@ -270,13 +270,20 @@ const cross = dir => {
     const release = setTimeout(() => { crossing = false }, 1500)
     setTimeout(() => {
         const renderer = view?.renderer
-        const go = dir > 0 ? (renderer?.nextSection?.() ?? view.next()) : view.prev()
+        const go = dir > 0 ? (renderer?.nextSection?.() ?? view.next()) : (renderer?.prevSectionEnd?.() ?? view.prev())
         Promise.resolve(go).finally(() => setTimeout(() => {
             clearTimeout(release); crossing = false; showPull(0, 0)
         }, 300))
     }, pullSettle)
 }
-const atEdge = renderer => renderer.viewSize - renderer.end <= 2 ? 1 : renderer.start <= 0 ? -1 : 0
+// Arriba cuenta también el rebote: ahí `start` mide lo estirado y no es 0.
+// Un capítulo que cabe entero toca las dos orillas: decide hacia dónde va el dedo (`toward`).
+const atEdge = (renderer, toward = 1) => {
+    const over = renderer.overscroll ?? 0
+    const top = over < 0 || renderer.start <= 2
+    const bottom = over > 0 || renderer.viewSize - renderer.end <= 2
+    return top && bottom ? (toward < 0 ? -1 : 1) : top ? -1 : bottom ? 1 : 0
+}
 // Cuánto jalas pasada la orilla: el rebote de iOS o, si no rebota, lo que avanza el dedo (con
 // resistencia: la mitad).
 const pullOf = (renderer, finger) => {
@@ -285,6 +292,7 @@ const pullOf = (renderer, finger) => {
 }
 let watchingBounce = null
 let fingerPull = 0
+let lastY = null
 const follow = renderer => {
     if (crossing || !renderer?.scrolled) return
     const pull = pullOf(renderer, fingerPull)
@@ -306,7 +314,7 @@ const watchPull = doc => {
     doc.addEventListener('touchstart', event => {
         touched()
         const renderer = view?.renderer
-        edgeY = null; edge = 0; fingerPull = 0
+        edgeY = null; edge = 0; fingerPull = 0; lastY = event.touches[0]?.screenY ?? null
         if (!renderer?.scrolled || event.touches.length > 1) return
         edge = atEdge(renderer)
         if (edge) edgeY = event.touches[0].screenY
@@ -314,7 +322,9 @@ const watchPull = doc => {
     doc.addEventListener('touchmove', event => {
         const renderer = view?.renderer
         if (!renderer?.scrolled || event.touches.length > 1) return
-        const now = atEdge(renderer)
+        const y = event.touches[0].screenY
+        const now = atEdge(renderer, lastY == null ? 1 : (lastY > y ? 1 : lastY < y ? -1 : edge || 1))
+        lastY = y
         if (now && now !== edge) { edge = now; edgeY = event.touches[0].screenY }
         else if (!now) { edge = 0; edgeY = null; fingerPull = 0 }
         if (edgeY != null) {

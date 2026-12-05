@@ -1120,6 +1120,13 @@ export class Paginator extends HTMLElement {
     next(distance) {
         return this.#turnPage(1, distance)
     }
+    // Lectora: al capítulo anterior, desde su final (en continuo, jalando arriba). `prev()` en pleno
+    // rebote de iOS solo subía al principio del mismo capítulo: el rebote cuenta como «no estás arriba».
+    prevSectionEnd() {
+        const index = this.#adjacentIndex(-1)
+        if (index == null) return
+        return this.goTo({ index, anchor: () => 1 })
+    }
     prevSection() {
         return this.goTo({ index: this.#adjacentIndex(-1) })
     }

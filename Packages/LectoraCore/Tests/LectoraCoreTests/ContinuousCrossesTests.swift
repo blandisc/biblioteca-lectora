@@ -24,6 +24,8 @@ final class ContinuousCrossesTests: XCTestCase {
         XCTAssertTrue(reader.contains("post('pull', { dir, progress: 1, ready: true })"))
         XCTAssertTrue(reader.contains("const release = setTimeout(() => { crossing = false }"), "Nunca trabado")
         XCTAssertFalse(reader.contains("readDown"), "No pasa solo a media inercia")
+        XCTAssertTrue(reader.contains("renderer?.prevSectionEnd?.()"), "Jalando arriba va al final del capítulo anterior")
+        XCTAssertTrue(reader.contains("const top = over < 0 || renderer.start <= 2"), "El rebote de arriba cuenta como orilla")
         let controller = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderController.swift"), encoding: .utf8)
         XCTAssertTrue(controller.contains("pullFeedback.impactOccurred()"))
         let view = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderView.swift"), encoding: .utf8)
