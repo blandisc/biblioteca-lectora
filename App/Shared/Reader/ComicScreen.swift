@@ -34,6 +34,10 @@ final class ComicReader {
     private let key: String
     private var width: CGFloat = 0
     private var loadTask: Task<Void, Never>?
+    /// Páginas ya dibujadas antes de que llegues (la que sigue y la de antes), al ancho de ahora.
+    private var ready: [Int: CGImage] = [:]
+    private var readyWidth: CGFloat = 0
+    private var preparing: Task<Void, Never>?
 
     private let bookID: UUID?
 
@@ -42,8 +46,7 @@ final class ComicReader {
         title = bookID.flatMap { id in LibraryStore.shared.books.first { $0.id == id }?.title }
             ?? file.deletingPathExtension().lastPathComponent
         key = bookID?.uuidString ?? file.deletingPathExtension().lastPathComponent
-        store = ComicPlanStore(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Comics", isDirectory: true))
+        store = .app
         plan = store.load(key)
         // EX7: donde ibas en otro aparato (llega con tu biblioteca de iCloud) manda sobre lo de aquí.
         if let bookID, let cfi = LibraryStore.shared.position(for: bookID)?.cfi, let synced = Self.place(from: cfi) {
@@ -106,25 +109,32 @@ final class ComicReader {
     func show(page target: Int, panel wanted: Int, last: Bool = false) {
         guard let pages, pages.count > 0 else { return }
         let target = min(max(0, target), pages.count - 1)
-        let width = max(self.width, Theme.Size.tapTarget) * Theme.Reader.comicSharpness
+        let width = drawWidth
+        if readyWidth != width { ready = [:]; readyWidth = width }
         // Un documento no tiene cuadros: no los busco (buscarlos en cada página de un PDF de 400 trababa la app).
         let known = document ? [ComicPanel.wholePage] : plan.panels(on: target)
-        loading = true
+        let cached = ready[target]
+        // La página ya dibujada aparece al instante: sin «cargando» ni esperar a otra tarea.
+        loading = cached == nil
         Perf.begin("Página de cómic")
         loadTask?.cancel()
         loadTask = Task {
-            let found: [ComicPanel]
-            if let known { found = known } else {
-                found = await Task.detached(priority: .userInitiated) { pages.panels(target) }.value
+            let drawn: CGImage?
+            if let cached { drawn = cached } else {
+                drawn = await Task.detached(priority: .userInitiated) { pages.image(target, width: width) }.value
             }
-            let drawn = await Task.detached(priority: .userInitiated) { pages.image(target, width: width) }.value
+            let found: [ComicPanel]
+            if let known { found = known } else if let drawn {
+                found = await Task.detached(priority: .userInitiated) { ComicPages.panels(in: drawn) }.value
+            } else { found = [.wholePage] }
             guard !Task.isCancelled else { return }
             if known == nil { plan.pages[target] = found }
             let ordered = ComicPlan.ordered(found, direction: direction)
             image = drawn
             facing = nil
             if spread, target + 1 < pages.count {
-                facing = await Task.detached(priority: .userInitiated) { pages.image(target + 1, width: width) }.value
+                facing = ready[target + 1]
+                if facing == nil { facing = await Task.detached(priority: .userInitiated) { pages.image(target + 1, width: width) }.value }
             }
             panels = ordered
             page = target
@@ -132,17 +142,31 @@ final class ComicReader {
             loading = false
             Perf.end("Página de cómic")
             save()
-            prepare(after: target)
+            prepare(around: target)
         }
     }
 
-    /// Busca de una vez los cuadros de la página que sigue, para que pasar de página no espere.
-    private func prepare(after page: Int) {
-        guard !document, let pages, page + 1 < pages.count, plan.pages[page + 1] == nil else { return }
-        let next = page + 1
-        Task {
-            let found = await Task.detached(priority: .utility) { pages.panels(next) }.value
-            plan.pages[next] = found
+    private var drawWidth: CGFloat { max(self.width, Theme.Size.tapTarget) * Theme.Reader.comicSharpness }
+
+    /// Dibuja de una vez la página que sigue (y la de antes) con sus cuadros, para que pasar de página
+    /// no espere. Solo se guardan esas: un cómic de 400 páginas no se queda entero en memoria.
+    private func prepare(around page: Int) {
+        guard let pages else { return }
+        let width = drawWidth
+        let step = spread && wholePage ? 2 : 1
+        let wanted = [page + step, page - step].filter { (0..<pages.count).contains($0) }
+        ready = ready.filter { wanted.contains($0.key) || (spread && wanted.contains($0.key - 1)) }
+        preparing?.cancel()
+        preparing = Task {
+            for index in wanted where ready[index] == nil {
+                guard !Task.isCancelled else { return }
+                let drawn = await Task.detached(priority: .utility) { pages.image(index, width: width) }.value
+                guard !Task.isCancelled, let drawn, width == readyWidth else { return }
+                ready[index] = drawn
+                if !document, plan.pages[index] == nil {
+                    plan.pages[index] = await Task.detached(priority: .utility) { ComicPages.panels(in: drawn) }.value
+                }
+            }
         }
     }
 
@@ -362,6 +386,8 @@ struct ComicReaderView: View {
                           showGuide: { showsLook = false; coachSeen = false })
         }
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
+        // Capturas: «Aa» abierta de una vez (`-screenshot.screen appearance`).
+        .onAppear { if LaunchOptions.screen == "appearance" { coachSeen = true; showsLook = true } }
     }
 
     @State private var showsAllPages = false

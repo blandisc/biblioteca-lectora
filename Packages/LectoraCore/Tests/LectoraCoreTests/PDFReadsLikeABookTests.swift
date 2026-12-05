@@ -69,6 +69,17 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(settled.contains("isDownloaded"), "Lo que no ha bajado de iCloud no se espera con la ventana abierta")
     }
 
+    /// Regla: los cuadros de un PDF se buscan una sola vez. Cada página se dibuja una vez (los cuadros
+    /// salen de esa misma imagen), la que sigue queda lista antes de llegar, y lo que la hoja ya miró se
+    /// recuerda para ese libro (4 dic 2026: «siempre está buscando los cuadros»).
+    func testPanelsAreFoundOnce() {
+        let comic = text("App/Shared/Reader/ComicScreen.swift")
+        XCTAssertFalse(comic.contains("pages.panels(target)"), "Los cuadros salen de la página ya dibujada")
+        XCTAssertTrue(comic.contains("ready[target]"), "La página que sigue ya está dibujada al llegar")
+        let sheet = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        XCTAssertTrue(sheet.contains("plan.hasPanels"), "La hoja no vuelve a buscar si ya miró")
+    }
+
     /// Un texto con palabras o datos repetidos («de la casa de la») se dibuja completo: cada pedazo
     /// tiene su lugar, nunca su texto como identidad.
     func testRepeatedWordsKeepTheirPlace() {

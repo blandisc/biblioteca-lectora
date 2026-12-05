@@ -39,6 +39,8 @@ struct LookPreview: View {
             Canvas { context, canvas in draw(&context, canvas, p) }
         }
         .frame(width: size.width, height: size.height)
+        // El dibujo no se sale de su lugar: «cuadro por cuadro» se acerca y antes asomaba cortado.
+        .clipped()
         .accessibilityHidden(true)
     }
 
@@ -88,16 +90,27 @@ struct LookPreview: View {
                 let slot = art == .leftToRight ? i : 2 - i
                 box(CGRect(x: Double(slot) * (w + gap), y: top, width: w, height: page.height), i == lit ? ink : faint)
             }
-        case .glide:
-            let x = (s.width - page.height / 2 * 1.5) * Self.ease(p < 0.5 ? p * 2 : 2 - p * 2)
-            let side = page.height * 0.6
-            box(CGRect(x: x, y: (s.height - side) / 2, width: side, height: side), ink)
-        case .fade:
-            let side = page.height * 0.6
-            let shade = GraphicsContext.Shading.color(Theme.ink.opacity(Self.pulse(p)))
-            box(CGRect(x: (s.width - side) / 2, y: (s.height - side) / 2, width: side, height: side), shade)
+        case .glide, .fade:
+            // Dos cuadros; el que se lee está en tinta. «Viaja»: el marco va del primero al segundo.
+            // «Se funde»: el primero se apaga mientras el segundo se enciende, sin moverse.
+            let gap = r, w = (s.width - gap) / 2
+            let left = CGRect(x: 0, y: top, width: w, height: page.height)
+            let right = CGRect(x: w + gap, y: top, width: w, height: page.height)
+            box(left, faint); box(right, faint)
+            if art == .glide {
+                let t = Self.ease(p < 0.5 ? p * 2 : 2 - p * 2)
+                box(left.offsetBy(dx: (w + gap) * t, dy: 0), ink)
+            } else {
+                // Quieto se ve a medio fundir (los dos a media tinta), distinto de «Viaja».
+                let t = 0.6 + 0.4 * sin(p * 2 * .pi)
+                box(left, .color(Theme.ink.opacity(t)))
+                box(right, .color(Theme.ink.opacity(Self.other(t))))
+            }
         }
     }
+
+    /// La tinta del segundo cuadro al fundirse: sube mientras la del primero baja.
+    private static func other(_ t: Double) -> Double { 1.2 - t }
 
     private static func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
     /// Se apaga y se vuelve a encender una vez por vuelta (de 1 a 0,2 y de regreso).
@@ -249,6 +262,8 @@ struct ReadLookSheet: View {
     var motion: Binding<ComicMotion>?
     var showGuide: (() -> Void)?
     private let close = SheetDismiss()
+    /// Lo que mide la hoja por dentro: abre a esa altura, sin la mitad de abajo vacía.
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -289,7 +304,9 @@ struct ReadLookSheet: View {
             .padding(.bottom, Theme.Space.xl)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
+            .measuresSheet($contentHeight)
         }
+        .fitsSheet(content: contentHeight)
         .pushedScreen("Cómo se lee", bar: false)
         .sensoryFeedback(.selection, trigger: tab)
     }

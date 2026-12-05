@@ -7,7 +7,7 @@ final class DocumentHasNoPanelsTests: XCTestCase {
         let screen = DesignRulesTests.sources("App").first { $0.path == "App/Shared/Reader/ComicScreen.swift" }?
             .lines.joined(separator: "\n") ?? ""
         XCTAssertTrue(screen.contains("document ? [ComicPanel.wholePage]"), "Al enseñar una página de documento no busco cuadros")
-        XCTAssertTrue(screen.contains("guard !document, let pages"), "Ni preparo los de la página que sigue")
+        XCTAssertTrue(screen.contains("if !document, plan.pages[index] == nil"), "Ni busco los de la página que sigue")
         XCTAssertTrue(screen.contains("guard !document else { return }; wholePage.toggle()"), "Ni dejo cambiar a cuadro por cuadro")
         XCTAssertTrue(screen.contains("if !reader.document {"), "Ni enseño los botones de cómic")
     }

@@ -324,7 +324,12 @@ struct PDFDocumentScreen: View {
         .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
         .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil { bottom.transition(.opacity) } }
         .environment(\.colorScheme, paper == .night ? .dark : .light)
-        .task { await model.open(); if model.wantsComic { readAsComic() } }
+        .task {
+            await model.open()
+            if model.wantsComic { readAsComic(); return }
+            // Capturas: «Aa» abierta de una vez (`-screenshot.screen appearance`).
+            if LaunchOptions.screen == "appearance" { showingLook = true }
+        }
         .onReceive(appModel.annotations.$revision) { _ in model.drawHighlights(appModel.annotations) }
         .onChange(of: layout) { PDFLook.save(layout, paper, for: model.bookID) }
         .onChange(of: paper) { PDFLook.save(layout, paper, for: model.bookID) }
@@ -529,6 +534,13 @@ struct PDFDocumentScreen: View {
 
     private func checkPanels() {
         guard let document = model.document else { return }
+        let key = model.bookID.uuidString
+        var plan = ComicPlanStore.app.load(key)
+        // Ya se miró una vez: no se vuelve a buscar (antes cada visita a «Cómic» repetía la búsqueda).
+        if let known = plan.hasPanels {
+            if known { openAsComic() } else { noPanels = true }
+            return
+        }
         let pages = ComicPages(document: document)
         let samples = PDFKind.panelSamplePages(pageCount: model.pageCount)
         checking = 0
@@ -536,12 +548,18 @@ struct PDFDocumentScreen: View {
             var counts: [Int] = []
             for (done, index) in samples.enumerated() {
                 if Task.isCancelled { return }
-                counts.append(await Task.detached(priority: .userInitiated) { pages.panels(index).count }.value)
+                let found = await Task.detached(priority: .userInitiated) { pages.panels(index) }.value
+                // Los cuadros que ya se encontraron se quedan: el lector no los vuelve a buscar.
+                plan.pages[index] = found
+                counts.append(found.count)
                 checking = Double(done + 1) / Double(samples.count)
             }
             if Task.isCancelled { return }
             checking = nil
-            if PDFKind.hasPanels(panelsPerSample: counts) { openAsComic() } else { noPanels = true }
+            let has = PDFKind.hasPanels(panelsPerSample: counts)
+            plan = ComicPlanStore.app.load(key).merging(found: plan.pages, hasPanels: has)
+            try? ComicPlanStore.app.save(plan, for: key)
+            if has { openAsComic() } else { noPanels = true }
         }
     }
 

@@ -77,6 +77,12 @@ final class ComicPages: @unchecked Sendable {
     /// Los cuadros de la página, buscados en una copia chica en grises.
     func panels(_ index: Int) -> [ComicPanel] {
         guard let image = image(index, width: CGFloat(ComicPanelFinder.sampleWidth)) else { return [.wholePage] }
+        return Self.panels(in: image)
+    }
+
+    /// Los cuadros de una página ya dibujada: se buscan en una copia chica de esa misma imagen, sin
+    /// volver a dibujar el PDF (antes cada página se dibujaba dos veces y pasar de página tardaba el doble).
+    static func panels(in image: CGImage) -> [ComicPanel] {
         let width = Int(ComicPanelFinder.sampleWidth)
         let height = max(1, Int((CGFloat(image.height) * CGFloat(width) / CGFloat(image.width)).rounded()))
         var pixels = [UInt8](repeating: .max, count: width * height)
@@ -84,12 +90,19 @@ final class ComicPages: @unchecked Sendable {
             guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
                                           bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
                                           bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .low
             context.draw(image, in: CGRect(origin: .zero, size: CGSize(width: width, height: height)))
             return true
         }
         guard drawn else { return [.wholePage] }
         return ComicPanelFinder.panels(in: GrayPage(width: width, height: height, pixels: pixels))
     }
+}
+
+extension ComicPlanStore {
+    /// Donde la app guarda lo que ya sabe de cada cómic (sus cuadros, si los tiene y dónde ibas).
+    static let app = ComicPlanStore(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Comics", isDirectory: true))
 }
 
 /// DT2: cómo se abre un PDF. Sin elección tuya, lo decide `ComicPages.looksLikeDocument`; desde la

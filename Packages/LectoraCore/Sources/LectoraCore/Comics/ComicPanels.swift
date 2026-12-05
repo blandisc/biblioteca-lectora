@@ -176,8 +176,18 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     public var pages: [Int: [ComicPanel]] = [:]
     public var page = 0
     public var panel = 0
+    /// Lo que salió al mirar si el PDF tiene cuadros: así no se vuelve a buscar (nil: no se ha mirado).
+    public var hasPanels: Bool?
 
     public init() {}
+
+    /// Este plan con los cuadros recién buscados y lo que salió de mirarlos; dónde ibas no cambia.
+    public func merging(found: [Int: [ComicPanel]], hasPanels: Bool) -> ComicPlan {
+        var plan = self
+        plan.pages.merge(found) { kept, _ in kept }
+        plan.hasPanels = hasPanels
+        return plan
+    }
 
     /// Los cuadros de una página en el orden de este libro. Se guardan de izquierda a derecha; para
     /// manga se reordena cada banda (los cuadros que comparten renglón) de derecha a izquierda.
