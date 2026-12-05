@@ -22,6 +22,8 @@ enum LaunchOptions {
     static var screen: String? { UserDefaults.standard.string(forKey: "screenshot.screen") }
     /// En el lector de PDF o cómic, la barra de abajo arrastrada hasta esta hoja (`-screenshot.scrub 200`),
     /// para revisar dónde sale su miniatura.
+    /// Saltar a esa página como al soltar la barra de abajo (`-screenshot.jump 15`), para probar que la hoja se mueve.
+    static var jump: Int? { UserDefaults.standard.object(forKey: "screenshot.jump").map { _ in UserDefaults.standard.integer(forKey: "screenshot.jump") } }
     static var scrub: Int? { UserDefaults.standard.object(forKey: "screenshot.scrub").map { _ in UserDefaults.standard.integer(forKey: "screenshot.scrub") } }
     /// En la Biblioteca, el filtro ya elegido: el título de uno («Leyendo», «Por leer», «Series»…),
     /// para revisar que el conteo cuente lo que ves (`-screenshot.filter Leyendo`).

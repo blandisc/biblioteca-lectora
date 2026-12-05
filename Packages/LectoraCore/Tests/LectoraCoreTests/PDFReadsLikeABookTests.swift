@@ -50,6 +50,10 @@ final class PDFReadsLikeABookTests: XCTestCase {
         let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertTrue(pdf.contains("view.minScaleFactor = fit"), "Nunca más chico que la página entera")
         XCTAssertTrue(pdf.contains("PDFDestination(page: target"), "En Seguido, la barra lleva a la página")
+        let bar = text("App/Shared/Design/Components.swift")
+        XCTAssertTrue(bar.contains(".updating($touching)") && bar.contains("guard !now, dragging else { return }"),
+                      "Si iOS cancela el arrastre de la barra, igual va a la hoja donde quedó el dedo")
+        XCTAssertTrue(pdf.contains("view.autoScales = true\n        }"), "En Seguido la hoja cabe a lo ancho")
         let ring = text("App/Shared/Library/DownloadCenter.swift")
         XCTAssertFalse(ring.contains("repeatForever") || ring.contains("DownloadStatusText"), "El anillo se llena; no gira")
     }

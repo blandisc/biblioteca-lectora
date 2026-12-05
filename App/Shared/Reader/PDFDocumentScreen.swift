@@ -408,6 +408,7 @@ struct PDFDocumentScreen: View {
             if model.wantsComic { readAsComic(false); return }
             // Capturas: «Aa» abierta de una vez (`-screenshot.screen appearance`).
             if LaunchOptions.screen == "appearance" { showingLook = true }
+            if let jump = LaunchOptions.jump { try? await Task.sleep(for: .seconds(Theme.Motion.sheetSettle)); model.go(to: jump) }
         }
         .onReceive(appModel.annotations.$revision) { _ in model.drawHighlights(appModel.annotations) }
         .onChange(of: layout) { PDFLook.save(layout, paper, for: model.bookID) }
@@ -715,8 +716,12 @@ private struct PDFKitView: ViewRepresentable {
         DispatchQueue.main.async {
             let fit = view.scaleFactorForSizeToFit
             guard fit > 0 else { return }
+            // Solo si cambió: volver a ponerlo en cada repintado reacomodaba la hoja.
+            guard abs(view.minScaleFactor - fit) > Theme.Reader.pdfZoomSlack else { return }
             view.minScaleFactor = fit
             view.maxScaleFactor = fit * Theme.Reader.pdfMaxZoom
+            // Que vuelva a ajustarse al ancho con el tope nuevo: en «Seguido» quedaba cortada a la derecha.
+            view.autoScales = true
         }
     }
 

@@ -4358,6 +4358,9 @@ struct ScrubberBar: View {
     let onEnd: () -> Void
     @State private var dragging = false
     @State private var vertical = false
+    /// El dedo sigue en la barra. Si iOS cancela el arrastre (en «Seguido» el PDF se quedaba con el toque),
+    /// no llega `onEnded`: el número cambiaba y la hoja no (5 dic 2026). Al soltarse, igual se va.
+    @GestureState private var touching = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -4377,6 +4380,7 @@ struct ScrubberBar: View {
             .contentShape(Rectangle().inset(by: -Theme.Size.scrubberReach))
             .gesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($touching) { _, touching, _ in touching = true }
                     .onChanged { drag in
                         guard enabled, width > 0, !vertical else { return }
                         let dx = abs(drag.translation.width), dy = abs(drag.translation.height)
@@ -4396,6 +4400,12 @@ struct ScrubberBar: View {
                         onEnd()
                     }
             )
+            .onChange(of: touching) { _, now in
+                // Cancelado a medio arrastre: va a donde quedó el dedo, como al soltar.
+                guard !now, dragging else { return }
+                dragging = false; vertical = false
+                onEnd()
+            }
         }
         .frame(height: Theme.Size.scrubberHeight)
         .opacity(enabled ? Theme.Emphasis.rest : Theme.Emphasis.pressed)

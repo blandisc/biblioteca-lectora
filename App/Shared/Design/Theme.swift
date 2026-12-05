@@ -610,6 +610,8 @@ enum Theme {
         /// VP1 · Los fondos de un PDF: la hoja en blanco y la noche (la hoja invertida).
         /// Cuánto se puede acercar un PDF, contando desde la hoja completa.
         static let pdfMaxZoom: CGFloat = 5
+        /// Diferencia de zoom que no cuenta como cambio (redondeos de PDFKit).
+        static let pdfZoomSlack: CGFloat = 0.001
         static let pdfWhite = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
         static let pdfNight = Color(light: 0x000000, dark: 0x000000)
         /// Las letras de la página que guarda un marcador de PDF.
