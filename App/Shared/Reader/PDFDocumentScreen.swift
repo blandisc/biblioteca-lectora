@@ -340,7 +340,7 @@ extension PDFDocumentModel {
 }
 
 struct PDFDocumentScreen: View {
-    let readAsComic: () -> Void
+    let readAsComic: (_ fromLook: Bool) -> Void
     @State private var model: PDFDocumentModel
     @EnvironmentObject private var appModel: AppModel
     @ObservedObject private var library = LibraryStore.shared
@@ -363,8 +363,9 @@ struct PDFDocumentScreen: View {
     @State private var checkTask: Task<Void, Never>?
     @State private var noPanels = false
 
-    init(bookFile: URL, bookID: UUID?, readAsComic: @escaping () -> Void) {
+    init(bookFile: URL, bookID: UUID?, lookOpen: Bool = false, readAsComic: @escaping (_ fromLook: Bool) -> Void) {
         self.readAsComic = readAsComic
+        _showingLook = State(initialValue: lookOpen)
         let model = PDFDocumentModel(file: bookFile, bookID: bookID)
         _model = State(initialValue: model)
         _layout = State(initialValue: PDFLook.layout(for: model.bookID))
@@ -404,7 +405,7 @@ struct PDFDocumentScreen: View {
         .environment(\.colorScheme, paper == .night ? .dark : .light)
         .task {
             await model.open()
-            if model.wantsComic { readAsComic(); return }
+            if model.wantsComic { readAsComic(false); return }
             // Capturas: «Aa» abierta de una vez (`-screenshot.screen appearance`).
             if LaunchOptions.screen == "appearance" { showingLook = true }
         }
@@ -417,7 +418,7 @@ struct PDFDocumentScreen: View {
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
                    paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light), livePreview: true) { lookSheet }
         .question("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed) {
-            Button("Volver a intentarlo") { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic() } } }
+            Button("Volver a intentarlo") { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic(false) } } }
             Button("Volver a la biblioteca", role: .cancel) { dismiss() }
         } message: { Text("Revisa tu conexión.") }
         .errorAlert("No pude abrir el libro", message: $model.errorMessage, back: "Volver a la biblioteca") { dismiss() }
@@ -675,7 +676,7 @@ struct PDFDocumentScreen: View {
         // Suelta este PDF antes de que el lector de cuadros abra el suyo: dos copias de un PDF grande no caben.
         model.view = nil
         model.document = nil
-        readAsComic()
+        readAsComic(showingLook)
     }
 }
 

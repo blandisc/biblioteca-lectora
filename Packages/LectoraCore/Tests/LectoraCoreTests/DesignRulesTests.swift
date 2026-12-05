@@ -1190,7 +1190,7 @@ final class DesignRulesTests: XCTestCase {
         if !layout.contains("Theme.shade.opacity(Theme.Emphasis.panelShade)") || layout.contains("ink.opacity(Theme.Emphasis.panelShade)") {
             duo.append("El velo de la otra página no es Theme.shade")
         }
-        if !layout.contains("paper?.color ?? Theme.paper") || !source("ReaderAppearance.swift").contains("ScrollView { content }") {
+        if !layout.contains("paper?.color ?? Theme.paper") || !source("ReadSheet.swift").contains("ScrollView { content }") {
             duo.append("«Aa» en una página: pierde el papel del libro o no se desplaza")
         }
         //     La página derecha de lista | detalle: lo que se abre de cortesía se quita al dejar el

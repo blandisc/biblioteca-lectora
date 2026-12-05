@@ -292,10 +292,6 @@ struct ReaderAppearanceSheet: View {
     /// Se abre como hoja o como panel: `SheetDismiss` cierra los dos (ronda 11, C5).
     @Environment(\.openerHeight) private var openerHeight
     /// Si el contenido pasa de `Window.peekSheetShare` de la ventana: entonces se desplaza.
-    @State private var tall = false
-    @State private var detent = PresentationDetent.height(Theme.Size.appearanceSheet)
-    @State private var detents: Set<PresentationDetent> = [.height(Theme.Size.appearanceSheet)]
-    @State private var measured = false
     /// Ya se abrió la hoja: lo que aparezca de aquí en adelante entra animado.
     @State private var opened = false
     /// La fila de la hoja ocupa su lugar / ya se desvaneció (se va en dos tiempos).
@@ -354,44 +350,9 @@ struct ReaderAppearanceSheet: View {
                 // Abajo ya está el margen de la raya de inicio: con 24 pt más sobraban ~80 pt vacíos (1 dic 2026).
                 .contentMargins(.bottom, Theme.Space.s, for: .scrollContent)
                 .background(palette.background.ignoresSafeArea())
-        } else if typeSize.isAccessibilitySize {
-            // Con la letra más grande no cabe en una hoja a su medida: va a todo lo alto y se desplaza.
-            ScrollView { content }
-                .presentationDetents([.large])
         } else {
-            // Pegado arriba, aunque la hoja aún no tenga su alto nuevo: lo de arriba nunca baja; al
-            // crecer, la hoja sube y lo nuevo aparece desde abajo. Si no cabe en
-            // `Window.peekSheetShare` de la ventana, abre a esa altura y se desplaza (A15).
-            ScrollView {
-                content
-                    // Nunca se aprieta: mientras la hoja cambia de alto, los textos que se
-                    // encogen para caber (los de «Fondo») se achicaban y volvían a crecer.
-                    .fixedSize(horizontal: false, vertical: true)
-                    // La hoja mide lo que mide su contenido: sin espacio muerto abajo.
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resize(to: $0) }
-            }
-            .scrollDisabled(!tall)
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
-            .presentationDetents(detents, selection: $detent)
-        }
-    }
-
-    private func resize(to height: CGFloat) {
-        let peek = WindowLayout.peekSheet(content: height, opener: openerHeight, share: Theme.Window.peekSheetShare)
-        tall = peek.tall
-        let target = PresentationDetent.height(peek.height)
-        // Más alta que su tope, también se puede subir a todo lo alto.
-        let settled: Set<PresentationDetent> = tall ? [target, .large] : [target]
-        // Ya la subiste a todo lo alto: se queda ahí.
-        guard target != detent, !(tall && detent == .large) else { detents = settled; return }
-        // Al abrir, sin animación: la hoja sale ya con su alto.
-        guard measured else { measured = true; detents = settled; detent = target; return }
-        detents = settled.union([detent])
-        Task { @MainActor in
-            withAnimation(Theme.Motion.sheet) { detent = target }
-            try? await Task.sleep(for: .seconds(Theme.Motion.sheetSettle))
-            if detent == target { detents = settled }
+            // La misma tarjeta que la del PDF y el cómic: abre a su alto y crece con la misma curva.
+            content.readSheet()
         }
     }
 

@@ -260,11 +260,8 @@ struct ReadLookSheet: View {
     var comicView: Binding<ComicView>?
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
-    /// Lo que mide la hoja por dentro: abre a esa altura, sin la mitad de abajo vacía.
-    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
-        ScrollView {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 // Una tarjeta: se cierra con su asa de arriba, como la hoja del libro (Fernando, 5 dic 2026).
@@ -292,9 +289,7 @@ struct ReadLookSheet: View {
             .padding(.bottom, Theme.Space.s)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
-            .measuresSheet($contentHeight)
-        }
-        .fitsSheet(content: contentHeight)
+            .readSheet()
         .pushedScreen("Cómo se lee", bar: false)
         .sensoryFeedback(.selection, trigger: tab)
     }

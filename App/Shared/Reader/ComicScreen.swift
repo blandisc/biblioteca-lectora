@@ -402,7 +402,8 @@ struct ComicReaderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(bookFile: URL, bookID: UUID? = nil, readAsPage: (() -> Void)? = nil) {
+    init(bookFile: URL, bookID: UUID? = nil, readAsPage: (() -> Void)? = nil, lookOpen: Bool = false) {
+        _showsLook = State(initialValue: lookOpen)
         self.bookFile = bookFile
         self.bookID = bookID
         self.readAsPage = readAsPage
@@ -473,7 +474,7 @@ struct ComicReaderView: View {
         .sidePanel(isPresented: $showsLook, lowerHalf: true,
                    paper: PanelPaper(color: Theme.paper, scheme: .dark), livePreview: true) {
             ReadLookSheet(tab: .comic, showsTabs: readAsPage != nil,
-                          choose: { if $0 == .page { showsLook = false; readAsPage?() } },
+                          choose: { if $0 == .page { readAsPage?() } },
                           comicView: $reader.view,
                           direction: Binding(get: { reader.direction }, set: { reader.setDirection($0) }),
                           motion: $reader.motion)
