@@ -40,7 +40,8 @@ private struct ReadSheet: ViewModifier {
     }
 
     private func resize(to height: CGFloat) {
-        let peek = WindowLayout.peekSheet(content: height, opener: openerHeight, share: Theme.Window.peekSheetShare)
+        let share = openerHeight <= Theme.Window.peekSheetSmallWindow ? Theme.Window.peekSheetShareSmall : Theme.Window.peekSheetShare
+        let peek = WindowLayout.peekSheet(content: height, opener: openerHeight, share: share)
         tall = peek.tall
         let target = PresentationDetent.height(peek.height)
         // Más alta que su tope, también se puede subir a todo lo alto.

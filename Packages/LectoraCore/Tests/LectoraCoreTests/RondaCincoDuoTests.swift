@@ -375,7 +375,9 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertEqual(WindowLayout.peekSheet(content: 500, opener: 0, share: 0.6).height, 500, "Sin ventana conocida, su contenido")
         let sheet = source("ReadSheet.swift")
         XCTAssertTrue(source("ReaderAppearance.swift").contains("content.readSheet()") && source("ReadLookSheet.swift").contains(".readSheet()"), "Las dos tarjetas «Aa» abren y crecen igual")
-        XCTAssertTrue(sheet.contains("WindowLayout.peekSheet(content: height, opener: openerHeight, share: Theme.Window.peekSheetShare)"))
+        // Con el Duo cerrado abre hasta 0,8 de la pantalla, no a la mitad.
+        XCTAssertTrue(sheet.contains("openerHeight <= Theme.Window.peekSheetSmallWindow ? Theme.Window.peekSheetShareSmall"))
+        XCTAssertTrue(sheet.contains("WindowLayout.peekSheet(content: height, opener: openerHeight, share: share)"))
         XCTAssertTrue(sheet.contains("tall ? [target, .large] : [target]"), "Más alta que su tope se puede subir")
     }
 
