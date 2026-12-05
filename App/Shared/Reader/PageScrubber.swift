@@ -31,15 +31,10 @@ struct PageScrubber: View {
                         dragging?.wrappedValue = nil
                     })
             .frame(height: Theme.Size.tapTarget)
-            .overlay(alignment: .topLeading) {
-                if let target {
-                    GeometryReader { box in
-                        bubble(target)
-                            .offset(x: bubbleX(target, in: box.size.width), y: -Theme.Reader.scrubThumbLift)
-                    }
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-                }
+            // La miniatura no va aquí adentro: el panel de vidrio la recortaba. La pantalla la dibuja
+            // encima de todo (`scrubBubbleHost`), sobre el lugar de la barra.
+            .anchorPreference(key: ScrubBubbleKey.self, value: .bounds) { bar in
+                target.map { ScrubBubble(bar: bar, x: bubbleXShare($0), view: AnyView(bubble($0))) }
             }
             .animation(Theme.Motion.select, value: target == nil)
             // Solo se dibuja la miniatura de la hoja donde está el dedo; si sigue moviéndose, la anterior se suelta.
@@ -49,6 +44,7 @@ struct PageScrubber: View {
                 guard !Task.isCancelled, self.target == target else { return }
                 thumb = drawn; thumbPage = target
             }
+            .onChange(of: count, initial: true) { if let shot = LaunchOptions.scrub, count > 0 { target = min(shot, count - 1) } }
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityValue("Página \(page + 1) de \(count)")
@@ -57,11 +53,9 @@ struct PageScrubber: View {
             }
     }
 
-    /// La miniatura va sobre el dedo, sin salirse por las orillas de la barra.
-    private func bubbleX(_ index: Int, in total: CGFloat) -> CGFloat {
-        let width = Theme.Reader.scrubThumb.width
-        let center = total * Double(index) / Double(max(1, count - 1))
-        return min(max(0, center - width / 2), total - width)
+    /// Dónde va el dedo sobre la barra, de 0 a 1.
+    private func bubbleXShare(_ index: Int) -> CGFloat {
+        CGFloat(index) / CGFloat(max(1, count - 1))
     }
 
     private func bubble(_ index: Int) -> some View {
@@ -80,5 +74,40 @@ struct PageScrubber: View {
         }
         .padding(Theme.Space.s)
         .glassPanel(cornerRadius: Theme.Radius.tile)
+    }
+}
+
+/// La miniatura de la barra, para que la pantalla la dibuje fuera del panel que la recortaría.
+struct ScrubBubble {
+    let bar: Anchor<CGRect>
+    let x: CGFloat
+    let view: AnyView
+
+    /// Su centro: sobre el dedo y arriba de la barra, sin salirse por las orillas.
+    static func spot(over bar: CGRect, at share: CGFloat) -> CGPoint {
+        let half = Theme.Reader.scrubThumb.width / 2
+        let lift = Theme.Reader.scrubThumbLift
+        let center = bar.minX + bar.width * share
+        return CGPoint(x: min(max(center, bar.minX + half), bar.maxX - half), y: bar.minY - lift)
+    }
+}
+
+struct ScrubBubbleKey: PreferenceKey {
+    static let defaultValue: ScrubBubble? = nil
+    static func reduce(value: inout ScrubBubble?, nextValue: () -> ScrubBubble?) { value = value ?? nextValue() }
+}
+
+extension View {
+    /// Dibuja la miniatura de `PageScrubber` encima de todo, sobre el dedo, sin salirse de la pantalla.
+    func scrubBubbleHost() -> some View {
+        overlayPreferenceValue(ScrubBubbleKey.self) { bubble in
+            if let bubble {
+                GeometryReader { screen in
+                    bubble.view.position(ScrubBubble.spot(over: screen[bubble.bar], at: bubble.x))
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
     }
 }

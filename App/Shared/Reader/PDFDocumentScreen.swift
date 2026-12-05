@@ -396,6 +396,7 @@ struct PDFDocumentScreen: View {
         }
         .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
         .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil { bottom.transition(.opacity) } }
+        .scrubBubbleHost()
         .environment(\.colorScheme, paper == .night ? .dark : .light)
         .task {
             await model.open()

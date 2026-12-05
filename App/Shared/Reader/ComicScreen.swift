@@ -467,6 +467,7 @@ struct ComicReaderView: View {
             }
         }
         .overlay { if !coachSeen { coach } }
+        .scrubBubbleHost()
         .animation(Theme.Motion.standard, value: reader.chrome)
         .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .sidePanel(isPresented: $showsLook, lowerHalf: true,

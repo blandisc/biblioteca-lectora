@@ -20,6 +20,9 @@ enum LaunchOptions {
     /// `settings` (Ajustes); en la Mesa, `diary` (el Diario, también en la Mac) o `summary` (el resumen
     /// «Sesión terminada», como al cerrar un libro); en el lector, `contents`, `booksearch`, `marks` o `appearance` («Aa»).
     static var screen: String? { UserDefaults.standard.string(forKey: "screenshot.screen") }
+    /// En el lector de PDF o cómic, la barra de abajo arrastrada hasta esta hoja (`-screenshot.scrub 200`),
+    /// para revisar dónde sale su miniatura.
+    static var scrub: Int? { UserDefaults.standard.object(forKey: "screenshot.scrub").map { _ in UserDefaults.standard.integer(forKey: "screenshot.scrub") } }
     /// En la Biblioteca, el filtro ya elegido: el título de uno («Leyendo», «Por leer», «Series»…),
     /// para revisar que el conteo cuente lo que ves (`-screenshot.filter Leyendo`).
     static var filter: String? { UserDefaults.standard.string(forKey: "screenshot.filter") }

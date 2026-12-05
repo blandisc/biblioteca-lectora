@@ -821,8 +821,8 @@ enum Theme {
         static let comicGridPage = CGSize(width: 96, height: 139)
         /// La miniatura que sale sobre el dedo al arrastrar la barra de abajo.
         static let scrubThumb = CGSize(width: 72, height: 104)
-        /// Cuánto sube esa miniatura sobre la barra: su alto, su número y aire para el dedo.
-        static let scrubThumbLift: CGFloat = 168
+        /// Cuánto sube el centro de esa miniatura sobre la barra: la mitad de su alto con su número, y aire.
+        static let scrubThumbLift: CGFloat = 84
         /// Lo fino que se dibuja una miniatura (el ancho de la grande, por la nitidez de la pantalla).
         static let comicThumbDrawn: CGFloat = 288
         /// Lo oscuro que queda detrás de la guía de la primera vez.
