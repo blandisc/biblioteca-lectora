@@ -293,6 +293,8 @@ struct ReaderView: View {
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
         .onChange(of: tools, initial: true) { _, now in if let now { toolsTyping = now == .search } }
+        // En continuo, «Siguiente capítulo» se llena mientras jalas en la orilla.
+        .overlay { if flow == .scrolled { ChapterPullHint(pull: controller.pull) } }
         // Tras ir a un resultado: anterior y siguiente sin abrir otra vez la lista.
         .overlay(alignment: .bottom) {
             if let index = controller.searchIndex, !showsChrome, !showsSession, tools == nil,

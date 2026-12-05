@@ -50,12 +50,12 @@ const pageMarkCSS = ({ flow, textColor }) => {
                     linear-gradient(${line}, ${line}) right center / calc(50% - 2.2em) 1px no-repeat !important;
     }
     body::after {
-        content: 'Siguiente capítulo' !important;
+        content: 'Jala para el siguiente capítulo' !important;
         display: block !important; text-align: center !important; text-indent: 0 !important;
         font: 500 0.75rem/1 -apple-system, system-ui, sans-serif !important;
         letter-spacing: 0.04em; color: ${ink} !important; margin: 2.4em 0 1.2em !important;
-        background: linear-gradient(${line}, ${line}) left center / calc(50% - 6em) 1px no-repeat,
-                    linear-gradient(${line}, ${line}) right center / calc(50% - 6em) 1px no-repeat !important;
+        background: linear-gradient(${line}, ${line}) left center / calc(50% - 9em) 1px no-repeat,
+                    linear-gradient(${line}, ${line}) right center / calc(50% - 9em) 1px no-repeat !important;
     }`
 }
 
@@ -245,40 +245,59 @@ reducedMotion?.addEventListener?.('change', applyStyle)
 // El margen en puntos depende del ancho: al girar se recalcula.
 window.addEventListener('resize', applyStyle)
 
-// En continuo, foliate muestra un capítulo a la vez. Al llegar a una orilla y seguir
-// jalando, pasa al vecino: al final, al siguiente (desde su principio); al principio, al
-// anterior (desde su final). Antes la orilla se miraba solo al poner el dedo: llegar con un
-// deslizón no contaba y había que jalar otra vez, y se sentía atorado capítulo por capítulo
-// (3 dic 2026). Ahora cuenta el estirón desde que tocas la orilla, con el dedo o con el rebote.
-const pullThreshold = 56
+// En continuo, foliate muestra un capítulo a la vez. Pasar al vecino se siente como «jalar para
+// actualizar»: en la orilla sigues jalando, abajo aparece «Siguiente capítulo» y se va llenando
+// (la app lo dibuja, `pull`); al llenarse, la app da un toque en la mano y, un instante después,
+// pasa (al siguiente desde su principio; al anterior desde su final). Antes había que jalar dos
+// veces, y el paso automático al llegar al final se trababa a media inercia (5 dic 2026).
+const pullThreshold = 72
+const pullSettle = 220
 let selecting = false
 let crossing = false
+let pullShown = 0
+const showPull = (dir, progress) => {
+    const value = Math.round(Math.min(1, Math.max(0, progress)) * 20) / 20
+    if (value === pullShown && dir === lastPullDir) return
+    pullShown = value; lastPullDir = dir
+    post('pull', { dir, progress: value })
+}
+let lastPullDir = 0
 const cross = dir => {
     if (crossing || selecting) return
     crossing = true
-    navigator.vibrate?.(8)
-    Promise.resolve(dir > 0 ? view.next() : view.prev()).finally(() => setTimeout(() => { crossing = false }, 400))
+    post('pull', { dir, progress: 1, ready: true })
+    // Si foliate no contesta, el lector no se queda trabado para siempre.
+    const release = setTimeout(() => { crossing = false }, 1500)
+    setTimeout(() => {
+        const renderer = view?.renderer
+        const go = dir > 0 ? (renderer?.nextSection?.() ?? view.next()) : view.prev()
+        Promise.resolve(go).finally(() => setTimeout(() => {
+            clearTimeout(release); crossing = false; showPull(0, 0)
+        }, 300))
+    }, pullSettle)
 }
 const atEdge = renderer => renderer.viewSize - renderer.end <= 2 ? 1 : renderer.start <= 0 ? -1 : 0
-// Hacia adelante no hay que jalar: al llegar al final del capítulo leyendo, pasa solo al
-// siguiente; la raya «Siguiente capítulo» dice dónde cambió (Fernando, 5 dic 2026). Solo
-// si bajaste tú en este capítulo: abrir uno corto que ya cabe entero no lo salta.
+// Cuánto jalas pasada la orilla: el rebote de iOS o, si no rebota, lo que avanza el dedo (con
+// resistencia: la mitad).
+const pullOf = (renderer, finger) => {
+    const over = renderer.overscroll ?? 0
+    return Math.abs(over) > Math.abs(finger) ? over : finger
+}
 let watchingBounce = null
-let readDown = false
-let lastStart = 0
+let fingerPull = 0
+const follow = renderer => {
+    if (crossing || !renderer?.scrolled) return
+    const pull = pullOf(renderer, fingerPull)
+    const dir = pull > 0 ? 1 : pull < 0 ? -1 : 0
+    // Hacia arriba solo si hay capítulo antes; hacia abajo, si hay después.
+    const progress = Math.abs(pull) / pullThreshold
+    showPull(dir, dir ? progress : 0)
+    if (dir && progress >= 1) cross(dir)
+}
 const watchBounce = renderer => {
     if (!renderer || watchingBounce === renderer) return
     watchingBounce = renderer
-    renderer.addEventListener('scroll', () => {
-        if (!renderer.scrolled) return
-        if (renderer.start > lastStart + 2) readDown = true
-        else if (renderer.start < lastStart - 2) readDown = false
-        lastStart = renderer.start
-        if (readDown && atEdge(renderer) === 1) { readDown = false; cross(1); return }
-        const over = renderer.overscroll ?? 0
-        if (over > pullThreshold) cross(1)
-        else if (over < -pullThreshold) cross(-1)
-    })
+    renderer.addEventListener('scroll', () => follow(renderer))
 }
 const watchPull = doc => {
     let edgeY = null, edge = 0
@@ -287,7 +306,7 @@ const watchPull = doc => {
     doc.addEventListener('touchstart', event => {
         touched()
         const renderer = view?.renderer
-        edgeY = null; edge = 0
+        edgeY = null; edge = 0; fingerPull = 0
         if (!renderer?.scrolled || event.touches.length > 1) return
         edge = atEdge(renderer)
         if (edge) edgeY = event.touches[0].screenY
@@ -297,16 +316,19 @@ const watchPull = doc => {
         if (!renderer?.scrolled || event.touches.length > 1) return
         const now = atEdge(renderer)
         if (now && now !== edge) { edge = now; edgeY = event.touches[0].screenY }
-        else if (!now) { edge = 0; edgeY = null }
+        else if (!now) { edge = 0; edgeY = null; fingerPull = 0 }
+        if (edgeY != null) {
+            const dy = (edgeY - event.touches[0].screenY) / 2
+            fingerPull = edge > 0 ? Math.max(0, dy) : Math.min(0, dy)
+        }
+        follow(renderer)
     }, { passive: true })
-    doc.addEventListener('touchend', event => {
-        const renderer = view?.renderer
-        if (edgeY == null || !edge || !renderer?.scrolled) return
-        const dy = edgeY - (event.changedTouches[0]?.screenY ?? edgeY)
-        edgeY = null
-        if (edge > 0 && dy > pullThreshold) cross(1)
-        else if (edge < 0 && dy < -pullThreshold) cross(-1)
-    }, { passive: true })
+    const end = () => {
+        edgeY = null; edge = 0; fingerPull = 0
+        if (!crossing) showPull(0, 0)
+    }
+    doc.addEventListener('touchend', end, { passive: true })
+    doc.addEventListener('touchcancel', end, { passive: true })
 }
 
 // Texto del rango sin los títulos (h1–h6): «Capítulo primero» no es parte de la frase.

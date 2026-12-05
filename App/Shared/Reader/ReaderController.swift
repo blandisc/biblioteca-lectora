@@ -235,7 +235,12 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         evaluate(forward ? "window.lectora.next()" : "window.lectora.prev()")
     }
 
+    /// Cuánto jalas en la orilla del capítulo, aparte: solo lo mira su aviso, no todo el lector.
+    let pull = ChapterPull()
+
     #if os(iOS)
+    /// El toque en la mano al llenarse el «jala para el siguiente capítulo».
+    private let pullFeedback = UIImpactFeedbackGenerator(style: .medium)
     private let turnFeedback = UIImpactFeedbackGenerator(style: .soft)
 
     /// Un toque muy leve en la mano al pasar a la página siguiente (se apaga en «Aa»).
@@ -670,6 +675,13 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             (body["dir"] as? Int ?? 1) > 0 ? next() : previous()
         case "tap":
             if let x = body["x"] as? Double { onTap?(x) }
+        case "pull":
+            // En continuo, cuánto jalas en la orilla para cambiar de capítulo (`ChapterPull`).
+            let dir = body["dir"] as? Int ?? 0, progress = (body["progress"] as? NSNumber)?.doubleValue ?? 0
+            if pull.dir != dir || pull.progress != progress { pull.dir = dir; pull.progress = progress }
+            #if os(iOS)
+            if body["ready"] as? Bool == true { pullFeedback.impactOccurred() }
+            #endif
         case "selecting":
             isSelecting = body["active"] as? Bool ?? false
             hasSelection = isSelecting

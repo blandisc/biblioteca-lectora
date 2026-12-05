@@ -14,14 +14,20 @@ final class ContinuousCrossesTests: XCTestCase {
         XCTAssertTrue(paginator.contains("get overscroll()"))
     }
 
-    /// 5 dic 2026: hacia adelante no hay que jalar dos veces: al llegar leyendo al final del capítulo pasa
-    /// solo al siguiente, y una raya «Siguiente capítulo» marca dónde cambió.
-    func testReadingDownCrossesByItself() throws {
+    /// 5 dic 2026: cambiar de capítulo en continuo es «jalar para actualizar»: el aviso se llena, la app da
+    /// un toque en la mano (la web de iOS no vibra) y pasa; si foliate no contesta, el lector no se queda trabado.
+    func testPullToChangeChapter() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let reader = try String(contentsOf: root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
-        XCTAssertTrue(reader.contains("if (readDown && atEdge(renderer) === 1) { readDown = false; cross(1); return }"))
-        XCTAssertTrue(reader.contains("content: 'Siguiente capítulo'"))
+        XCTAssertFalse(reader.contains("navigator.vibrate"), "En iOS la web no vibra: vibra la app")
+        XCTAssertTrue(reader.contains("post('pull', { dir, progress: 1, ready: true })"))
+        XCTAssertTrue(reader.contains("const release = setTimeout(() => { crossing = false }"), "Nunca trabado")
+        XCTAssertFalse(reader.contains("readDown"), "No pasa solo a media inercia")
+        let controller = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderController.swift"), encoding: .utf8)
+        XCTAssertTrue(controller.contains("pullFeedback.impactOccurred()"))
+        let view = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderView.swift"), encoding: .utf8)
+        XCTAssertTrue(view.contains("ChapterPullHint(pull: controller.pull)"))
     }
 
     func testBookPageShowsDownloadOnce() {

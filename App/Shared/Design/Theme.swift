@@ -500,6 +500,8 @@ enum Theme {
         static let ringMinimum: Double = 0.03
         /// El anillo de bajada sobre una portada.
         static let coverRing: CGFloat = 16
+        /// El anillo de «Siguiente capítulo» que se llena al jalar en continuo.
+        static let pullRing: CGFloat = 22
         /// Alto de las barras de la semana y del año en el diario.
         static let weekChart: CGFloat = 112
         static let yearChart: CGFloat = 80
@@ -615,6 +617,8 @@ enum Theme {
         /// VP1 · Los fondos de un PDF: la hoja en blanco y la noche (la hoja invertida).
         /// Cuánto se puede acercar un PDF, contando desde la hoja completa.
         static let pdfMaxZoom: CGFloat = 5
+        /// «Siguiente capítulo» ya se lee entero a media jalada.
+        static let pullFadeIn: Double = 2
         /// Diferencia de zoom que no cuenta como cambio (redondeos de PDFKit).
         static let pdfZoomSlack: CGFloat = 0.001
         static let pdfWhite = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
