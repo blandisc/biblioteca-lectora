@@ -109,6 +109,11 @@ final class PDFDocumentModel {
         drawHighlights(store)
     }
 
+    /// Buscando todavía, y lo último que se terminó de buscar (para decir «sin resultados»).
+    var finding = false
+    var searched: String?
+    @ObservationIgnored private var findObservers: [NSObjectProtocol] = []
+
     /// Las hojas donde pinté subrayados: al repintar solo se limpian esas.
     @ObservationIgnored private var highlighted: Set<Int> = []
 
@@ -136,11 +141,44 @@ final class PDFDocumentModel {
 
     // MARK: Buscar
 
+    /// Busca por partes, sin congelar la pantalla: el primer resultado aparece en cuanto se encuentra y
+    /// los demás se van sumando (antes un PDF de cientos de hojas dejaba la app quieta varios segundos).
     func search() {
-        guard let document, !searchText.isEmpty else { matches = []; return }
-        matches = document.findString(searchText, withOptions: [.caseInsensitive, .diacriticInsensitive])
-        match = 0
-        showMatch()
+        guard let document else { return }
+        document.cancelFindString()
+        matches = []; match = 0; searched = nil
+        guard !searchText.isEmpty else { return }
+        finding = true
+        let wanted = searchText
+        findObservers = [
+            NotificationCenter.default.addObserver(forName: .PDFDocumentDidFindMatch, object: document, queue: .main) { [weak self] note in
+                guard let found = note.userInfo?["PDFDocumentFoundSelection"] as? PDFSelection else { return }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.matches.append(found)
+                    if self.matches.count == 1 { self.showMatch() }
+                }
+            },
+            NotificationCenter.default.addObserver(forName: .PDFDocumentDidEndFind, object: document, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.finding = false
+                    self.searched = wanted
+                    self.findObservers.forEach(NotificationCenter.default.removeObserver)
+                    self.findObservers = []
+                }
+            },
+        ]
+        document.beginFindString(searchText, withOptions: [.caseInsensitive, .diacriticInsensitive])
+    }
+
+    /// Dejar de buscar: suelta la búsqueda en curso y lo marcado.
+    func endSearch() {
+        document?.cancelFindString()
+        findObservers.forEach(NotificationCenter.default.removeObserver)
+        findObservers = []
+        matches = []; finding = false; searched = nil
+        clearSelection()
     }
 
     func nextMatch(forward: Bool) {
@@ -286,6 +324,9 @@ struct PDFDocumentScreen: View {
     @State private var controlsShown = true
     @State private var showingIndex = false
     @State private var showingLook = false
+    /// La pantalla es ancha (iPad, Mac, Duo abierto) y elegiste ahí una sola hoja.
+    @State private var isWide = false
+    @State private var oneInWide = false
     @State private var layout: PDFLayout
     @State private var paper: PDFPaper
     @State private var chapters: [PDFChapter] = []
@@ -310,7 +351,7 @@ struct PDFDocumentScreen: View {
             ZStack {
                 paper.swatch.ignoresSafeArea()
                 if let document = model.document {
-                    PDFKitView(document: document, model: model, layout: wide && layout == .pages ? .spread : layout)
+                    PDFKitView(document: document, model: model, layout: shown(wide: wide))
                         .colorMultiply(paper == .paper ? Theme.paper : Theme.Reader.pdfWhite)
                         .modifier(NightPages(on: paper == .night))
                         .ignoresSafeArea()
@@ -328,6 +369,8 @@ struct PDFDocumentScreen: View {
                     LoadingLine(text: "Abro el PDF…")
                 }
             }
+            .onAppear { isWide = wide }
+            .onChange(of: wide) { _, now in isWide = now }
         }
         .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
         .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil { bottom.transition(.opacity) } }
@@ -465,17 +508,23 @@ struct PDFDocumentScreen: View {
                     .focused($searchFocused)
                     .submitLabel(.search)
                     .onSubmit { model.search() }
-                Button { searching = false; model.matches = []; model.clearSelection() } label: {
+                Button { searching = false; model.endSearch() } label: {
                     Image(systemName: "xmark").roundInGlass()
                 }
                 .accessibilityLabel("Dejar de buscar")
             }
-            if !model.matches.isEmpty {
+            if model.matches.isEmpty, model.finding {
+                LoadingLine(text: "Buscando…")
+            } else if model.matches.isEmpty, let searched = model.searched {
+                Text("No aparece «\(searched)» en este PDF.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if !model.matches.isEmpty {
                 HStack {
                     Button { model.nextMatch(forward: false) } label: { Image(systemName: "chevron.up").roundInGlass() }
                         .accessibilityLabel("Ir al resultado anterior")
                     Spacer()
-                    Text("\(model.match + 1) de \(model.matches.count)").font(.subheadline.monospacedDigit())
+                    Text(model.finding ? "\(model.match + 1) de \(model.matches.count)…" : "\(model.match + 1) de \(model.matches.count)").font(.subheadline.monospacedDigit())
                     Spacer()
                     Button { model.nextMatch(forward: true) } label: { Image(systemName: "chevron.down").roundInGlass() }
                         .accessibilityLabel("Ir al siguiente resultado")
@@ -527,6 +576,11 @@ struct PDFDocumentScreen: View {
         }
     }
 
+    /// Lo que se ve: en pantalla ancha, dos hojas salvo que hayas pedido una.
+    private func shown(wide: Bool) -> PDFLayout {
+        wide && layout == .pages && !oneInWide ? .spread : layout
+    }
+
     // MARK: «Aa» · Cómo se ve el PDF
 
     private var lookSheet: some View {
@@ -536,7 +590,10 @@ struct PDFDocumentScreen: View {
                           if checking != nil { checkTask?.cancel(); checking = nil } else { noPanels = false; checkPanels() }
                       },
                       retryComic: { noPanels = false; openAsComic() },
-                      layout: $layout, paper: $paper)
+                      // «Aa» marca lo que ves: en pantalla ancha, «Dos hojas» aunque no lo hayas elegido; y elegir
+                      // «Hoja por hoja» ahí sí deja una (antes no cambiaba nada).
+                      layout: Binding(get: { shown(wide: isWide) }, set: { layout = $0; oneInWide = $0 == .pages }),
+                      paper: $paper)
     }
 
     // MARK: CQ1 · Buscar cuadros una sola vez

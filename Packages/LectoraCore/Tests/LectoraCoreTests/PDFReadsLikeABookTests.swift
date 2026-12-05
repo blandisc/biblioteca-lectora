@@ -12,7 +12,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(router.contains("PDFDocumentScreen("), "Un PDF va primero al lector de documento")
         let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertTrue(screen.contains("SelectionAction.highlight"), "En un PDF se subraya")
-        XCTAssertTrue(screen.contains("findString("), "Y se busca adentro")
+        XCTAssertTrue(screen.contains("FindString("), "Y se busca adentro")
         XCTAssertTrue(screen.contains("Leer como cómic"), "El cómic se pide desde «Aa»")
     }
 
@@ -92,6 +92,10 @@ final class PDFReadsLikeABookTests: XCTestCase {
         let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertFalse(pdf.contains("for index in 0..<document.pageCount"), "Los subrayados no recorren todo el PDF")
         XCTAssertTrue(pdf.contains("model.selection != nil, !searching"), "Buscar no se vuelve «Subrayar»")
+        XCTAssertTrue(pdf.contains("beginFindString"), "Buscar no congela la pantalla")
+        XCTAssertTrue(pdf.contains("No aparece «"), "Buscar dice cuando no hay resultados")
+        XCTAssertTrue(comic.contains(".scrollPosition(id: $visible"), "«Seguido» guarda la página de arriba, no la última que asomó")
+        XCTAssertTrue(comic.contains("library.addBookmark"), "Los marcadores del cómic son los de la biblioteca y viajan")
     }
 
     /// Un texto con palabras o datos repetidos («de la casa de la») se dibuja completo: cada pedazo

@@ -54,7 +54,20 @@ final class ComicReader {
             plan.page = synced.page
             plan.panel = synced.panel
         }
-        marks = Set(UserDefaults.standard.array(forKey: "comicMarks." + key) as? [Int] ?? [])
+        let saved = Set(UserDefaults.standard.array(forKey: "comicMarks." + key) as? [Int] ?? [])
+        if let bookID {
+            // Los marcadores son los mismos que en «Página» y viajan a tus otros aparatos. Los que guardaba
+            // antes solo este lector se pasan una vez a la biblioteca.
+            let library = LibraryStore.shared
+            let have = Set(library.bookmarks(for: bookID).compactMap { Self.markedPage($0.cfi) })
+            for page in saved.subtracting(have) {
+                library.addBookmark(Bookmark(bookID: bookID, cfi: "pdf:\(page)", fraction: 0, excerpt: nil))
+            }
+            UserDefaults.standard.removeObject(forKey: "comicMarks." + key)
+            marks = have.union(saved)
+        } else {
+            marks = saved
+        }
         direction = plan.direction
     }
 
@@ -98,6 +111,7 @@ final class ComicReader {
             let opened = try await Task.detached(priority: .userInitiated) { try ComicPages(file: file) }.value
             pages = opened
             pageCount = opened.count
+            aspects = await Task.detached(priority: .userInitiated) { opened.aspects() }.value
             // Lo que se detecta la primera vez queda anotado: así la ficha («Abrir como») dice lo que pasó.
             // Mirar si tiene texto abre varias páginas: fuera de la pantalla, o se traba.
             var mode = PDFReadMode.chosen(for: key)
@@ -247,8 +261,16 @@ final class ComicReader {
     /// Una página para «Seguido», dibujada fuera de la pantalla.
     func scrollImage(_ index: Int, width: CGFloat) async -> CGImage? {
         guard let pages else { return nil }
-        return await Task.detached(priority: .userInitiated) { pages.image(index, width: width) }.value
+        let flag = CancelFlag()
+        // Si la página ya salió de la pantalla antes de su turno, no se dibuja.
+        return await withTaskCancellationHandler {
+            await Task.detached(priority: .userInitiated) { pages.image(index, width: width, unless: flag) }.value
+        } onCancel: { flag.cancel() }
     }
+
+    /// La forma de cada página (alto entre ancho), leída una vez al abrir: «Seguido» aparta su lugar
+    /// exacto y no salta cuando llega la imagen.
+    var aspects: [CGFloat] = []
 
     /// Al deslizar en «Seguido», la página que ves es dónde vas.
     func scrolled(to index: Int) {
@@ -308,14 +330,35 @@ final class ComicReader {
 
     func toggleMark() {
         if marks.contains(page) { marks.remove(page) } else { marks.insert(page) }
-        UserDefaults.standard.set(Array(marks).sorted(), forKey: "comicMarks." + key)
+        guard let bookID else {
+            UserDefaults.standard.set(Array(marks).sorted(), forKey: "comicMarks." + key)
+            return
+        }
+        let library = LibraryStore.shared
+        if let mark = library.bookmarks(for: bookID).first(where: { Self.markedPage($0.cfi) == page }) {
+            library.removeBookmark(id: mark.id)
+        } else {
+            library.addBookmark(Bookmark(bookID: bookID, cfi: "pdf:\(page)",
+                                         fraction: Double(page + 1) / Double(max(1, pageCount)), excerpt: nil))
+        }
+    }
+
+    /// «pdf:11» → página 11: el mismo marcador en el cómic y en «Página».
+    static func markedPage(_ cfi: String) -> Int? {
+        guard cfi.hasPrefix("pdf:") else { return nil }
+        return Int(cfi.dropFirst(4))
     }
 
     /// La miniatura de una página (se dibuja una vez, fuera de la pantalla).
     func loadThumb(_ index: Int) async {
         guard thumbs[index] == nil, let pages else { return }
         let width = Theme.Reader.comicThumbDrawn
-        if let drawn = await Task.detached(priority: .utility, operation: { pages.image(index, width: width) }).value {
+        let flag = CancelFlag()
+        // Al recorrer la cuadrícula rápido, las que ya no ves no se dibujan.
+        let drawn = await withTaskCancellationHandler {
+            await Task.detached(priority: .utility) { pages.image(index, width: width, unless: flag) }.value
+        } onCancel: { flag.cancel() }
+        if let drawn {
             thumbs[index] = drawn
             // Un cómic de 400 páginas no guarda 400 miniaturas: suelta las más lejanas.
             if thumbs.count > Theme.Reader.comicThumbsKept {
@@ -390,7 +433,8 @@ struct ComicReaderView: View {
             .accessibilityElement()
             .accessibilityLabel(reader.wholePage ? "Página completa" : "Cuadro")
             .accessibilityValue(reader.positionText)
-            .accessibilityHint("Desliza arriba o abajo para cambiar de cuadro.")
+            .accessibilityHint(reader.wholePage ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro.")
+            .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
             .accessibilityAdjustableAction { direction in
                 reader.move(forward: direction == .increment)
             }
@@ -467,7 +511,7 @@ struct ComicReaderView: View {
                     .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
                     .glassCircle()
             }
-            .accessibilityLabel("Cerrar cómic")
+            .accessibilityLabel(reader.document ? "Cerrar el PDF" : "Cerrar el cómic")
             Spacer()
             Button { withAnimation(Theme.Motion.standard) { reader.toggleMark() } } label: {
                 BookmarkGlyph(on: reader.marks.contains(reader.page)).glassCircle()
@@ -507,7 +551,7 @@ struct ComicReaderView: View {
             ScrubberBar(value: reader.progress, enabled: reader.pageCount > 1,
                         onChange: { scrubPage = page(at: $0) },
                         onEnd: { if let target = scrubPage { reader.jump(to: target) }; scrubPage = nil })
-                .accessibilityLabel("Avance en el cómic")
+                .accessibilityLabel(reader.document ? "Avance en el PDF" : "Avance en el cómic")
                 .accessibilityValue(reader.positionText)
             HStack {
                 Text(scrubPage.map { "Ir a la página \($0 + 1)" } ?? reader.positionText)
@@ -543,7 +587,7 @@ struct ComicReaderView: View {
         Button { showsLook = true } label: {
             Text("Aa").roundInGlass()
         }
-        .accessibilityLabel("Cómo se lee el cómic")
+        .accessibilityLabel(reader.document ? "Cómo se lee el PDF" : "Cómo se lee el cómic")
     }
 
     /// Lo que avanza un toque: en un documento, la página; en un cómic, el cuadro.
@@ -763,6 +807,7 @@ enum ComicMotion: String, CaseIterable, Identifiable {
 private struct ComicScrollPages: View {
     let reader: ComicReader
     let width: CGFloat
+    @State private var visible: Int?
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -771,11 +816,15 @@ private struct ComicScrollPages: View {
                     ForEach(0..<reader.pageCount, id: \.self) { index in
                         ComicScrollPage(reader: reader, index: index, width: width)
                             .id(index)
-                            .onAppear { reader.scrolled(to: index) }
                     }
                 }
+                .scrollTargetLayout()
             }
-            .onAppear { scroller.scrollTo(reader.page, anchor: .top) }
+            // Dónde vas es la página de arriba, no la última que asomó: antes, al abrir, las primeras
+            // páginas aparecían un instante y tu lugar guardado regresaba a la 1.
+            .scrollPosition(id: $visible, anchor: .top)
+            .onAppear { visible = reader.page; scroller.scrollTo(reader.page, anchor: .top) }
+            .onChange(of: visible) { _, now in if let now { reader.scrolled(to: now) } }
         }
     }
 }
@@ -786,12 +835,17 @@ private struct ComicScrollPage: View {
     let width: CGFloat
     @State private var image: CGImage?
 
+    private var placeholderAspect: CGFloat {
+        let known = reader.aspects.indices.contains(index) ? reader.aspects[index] : 0
+        return known > 0 ? known : Theme.Reader.comicGridPage.height / Theme.Reader.comicGridPage.width
+    }
+
     var body: some View {
         Group {
             if let image {
                 Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFit()
             } else {
-                Color.clear.aspectRatio(Theme.Reader.comicGridPage.width / Theme.Reader.comicGridPage.height, contentMode: .fit)
+                Color.clear.frame(height: width * placeholderAspect)
             }
         }
         .frame(width: width)

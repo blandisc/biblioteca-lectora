@@ -84,6 +84,16 @@ final class ComicPages: @unchecked Sendable {
         }
     }
 
+    /// Alto entre ancho de cada página de un PDF (vacío en un CBZ: sus imágenes no se abren para saberlo).
+    func aspects() -> [CGFloat] {
+        lock.lock(); defer { lock.unlock() }
+        guard case .pdf(let document) = source else { return [] }
+        return (0..<document.pageCount).map { index in
+            guard let box = document.page(at: index)?.bounds(for: .cropBox), box.width > 0 else { return 0 }
+            return box.height / box.width
+        }
+    }
+
     /// Los cuadros de la página, buscados en una copia chica en grises.
     /// nil si la página no se pudo dibujar: eso no cuenta como «sin cuadros».
     func panels(_ index: Int) -> [ComicPanel]? {
