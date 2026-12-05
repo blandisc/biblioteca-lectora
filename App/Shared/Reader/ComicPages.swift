@@ -48,9 +48,12 @@ final class ComicPages: @unchecked Sendable {
         }
     }
 
-    /// La página `index` dibujada a `width` puntos de ancho (en un CBZ, la imagen tal cual).
-    func image(_ index: Int, width: CGFloat) -> CGImage? {
+    /// La página `index` dibujada a `width` puntos de ancho. Con `unless`, si ya nadie la quiere cuando
+    /// le toca su turno, no se dibuja: antes las páginas que pasaste rápido se dibujaban todas en fila
+    /// delante de la que sí querías ver.
+    func image(_ index: Int, width: CGFloat, unless flag: CancelFlag? = nil) -> CGImage? {
         lock.lock(); defer { lock.unlock() }
+        if flag?.isCancelled == true { return nil }
         switch source {
         case .pdf(let document):
             guard let page = document.page(at: index) else { return nil }
@@ -70,13 +73,21 @@ final class ComicPages: @unchecked Sendable {
         case .cbz(let archive):
             guard let data = try? archive.image(at: index),
                   let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-            return CGImageSourceCreateImageAtIndex(source, 0, nil)
+            // Ya reducida al tamaño que se va a ver: una página de 3000×4500 pesaba 54 MB al abrirse entera.
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: Int(min(max(width, 1), Theme.Reader.comicLongestSide)),
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         }
     }
 
     /// Los cuadros de la página, buscados en una copia chica en grises.
-    func panels(_ index: Int) -> [ComicPanel] {
-        guard let image = image(index, width: CGFloat(ComicPanelFinder.sampleWidth)) else { return [.wholePage] }
+    /// nil si la página no se pudo dibujar: eso no cuenta como «sin cuadros».
+    func panels(_ index: Int) -> [ComicPanel]? {
+        guard let image = image(index, width: CGFloat(ComicPanelFinder.sampleWidth)) else { return nil }
         return Self.panels(in: image)
     }
 
@@ -103,6 +114,14 @@ extension ComicPlanStore {
     /// Donde la app guarda lo que ya sabe de cada cómic (sus cuadros, si los tiene y dónde ibas).
     static let app = ComicPlanStore(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Comics", isDirectory: true))
+}
+
+/// Una bandera para soltar un dibujo pendiente: la tarea que lo pidió se canceló.
+final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+    func cancel() { lock.lock(); cancelled = true; lock.unlock() }
 }
 
 /// DT2: cómo se abre un PDF. Sin elección tuya, lo decide `ComicPages.looksLikeDocument`; desde la

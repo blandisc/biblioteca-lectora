@@ -42,6 +42,7 @@ final class ComicReader {
     private let bookID: UUID?
 
     init(file: URL, bookID: UUID?) {
+        self.file = file
         self.bookID = bookID
         title = bookID.flatMap { id in LibraryStore.shared.books.first { $0.id == id }?.title }
             ?? file.deletingPathExtension().lastPathComponent
@@ -55,8 +56,25 @@ final class ComicReader {
         }
         marks = Set(UserDefaults.standard.array(forKey: "comicMarks." + key) as? [Int] ?? [])
         direction = plan.direction
-        Task { await open(file) }
     }
+
+    private let file: URL
+    private var started = false
+    /// Abre el cómic una sola vez, desde la vista (`.task`). Antes lo abría el `init`, y SwiftUI crea un
+    /// lector nuevo cada vez que se rehace la pantalla: cada uno abría el PDF entero y guardaba su página.
+    func start() async {
+        guard !started else { return }
+        started = true
+        await open(file)
+    }
+
+    /// Al cerrar: lo que se estaba dibujando ya no escribe nada.
+    func stop() {
+        loadTask?.cancel(); preparing?.cancel()
+        if pages != nil { plan.page = page; plan.panel = panel; write() }
+    }
+    /// La página no se pudo dibujar (dañada o sin memoria): se dice, no se queda en negro.
+    var pageFailed = false
 
     /// El cuadro que se ve, en fracciones de la página.
     var focus: ComicPanel {
@@ -109,33 +127,44 @@ final class ComicReader {
     func show(page target: Int, panel wanted: Int, last: Bool = false) {
         guard let pages, pages.count > 0 else { return }
         let target = min(max(0, target), pages.count - 1)
+        // Sin el ancho de la pantalla todavía, se espera: dibujar a 0 dejaba una página diminuta y sus
+        // cuadros mal buscados guardados para siempre. `fit(width:)` la pide al llegar.
+        guard width > 0 else { page = target; panel = wanted; return }
         let width = drawWidth
         if readyWidth != width { ready = [:]; readyWidth = width }
         // Un documento no tiene cuadros: no los busco (buscarlos en cada página de un PDF de 400 trababa la app).
         let known = document ? [ComicPanel.wholePage] : plan.panels(on: target)
         let cached = ready[target]
+        let pair = spread && wholePage && target + 1 < pages.count ? target + 1 : nil
+        let cachedFacing = pair.flatMap { ready[$0] }
         // La página ya dibujada aparece al instante: sin «cargando» ni esperar a otra tarea.
         loading = cached == nil
         Perf.begin("Página de cómic")
         loadTask?.cancel()
-        loadTask = Task {
+        loadTask = Task { [weak self] in
             let drawn: CGImage?
             if let cached { drawn = cached } else {
                 drawn = await Task.detached(priority: .userInitiated) { pages.image(target, width: width) }.value
             }
-            let found: [ComicPanel]
-            if let known { found = known } else if let drawn {
+            var found = known
+            if found == nil, let drawn {
                 found = await Task.detached(priority: .userInitiated) { ComicPages.panels(in: drawn) }.value
-            } else { found = [.wholePage] }
-            guard !Task.isCancelled else { return }
-            if known == nil { plan.pages[target] = found }
-            let ordered = ComicPlan.ordered(found, direction: direction)
-            image = drawn
-            facing = nil
-            if spread, target + 1 < pages.count {
-                facing = ready[target + 1]
-                if facing == nil { facing = await Task.detached(priority: .userInitiated) { pages.image(target + 1, width: width) }.value }
             }
+            var facing = cachedFacing
+            if let pair, facing == nil {
+                facing = await Task.detached(priority: .userInitiated) { pages.image(pair, width: width) }.value
+            }
+            // Todo cambia junto y solo si este paso sigue siendo el último que pediste: antes un toque
+            // rápido dejaba la imagen de una página con los cuadros y la posición de otra.
+            guard let self, !Task.isCancelled else { return }
+            if let drawn { ready[target] = drawn }
+            if let pair, let facing { ready[pair] = facing }
+            // Lo que salió de una página que no se pudo dibujar no se guarda: se vuelve a intentar.
+            if known == nil, drawn != nil, let found { plan.pages[target] = found }
+            let ordered = ComicPlan.ordered(found ?? [.wholePage], direction: direction)
+            image = drawn
+            self.facing = facing
+            pageFailed = drawn == nil
             panels = ordered
             page = target
             panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
@@ -153,14 +182,23 @@ final class ComicReader {
     private func prepare(around page: Int) {
         guard let pages else { return }
         let width = drawWidth
-        let step = spread && wholePage ? 2 : 1
-        let wanted = [page + step, page - step].filter { (0..<pages.count).contains($0) }
-        ready = ready.filter { wanted.contains($0.key) || (spread && wanted.contains($0.key - 1)) }
+        let pairs = spread && wholePage
+        let step = pairs ? 2 : 1
+        // A dos páginas, la de enfrente también (antes cada pliego dibujaba su segunda hoja al llegar).
+        let wanted = (pairs ? [page + 2, page + 3, page - 2, page - 1] : [page + 1, page - 1])
+            .filter { (0..<pages.count).contains($0) }
+        // La que estás viendo se queda: regresar una página ya no la vuelve a dibujar.
+        let keep = Set(wanted + [page, page + step - 1])
+        ready = ready.filter { keep.contains($0.key) }
         preparing?.cancel()
-        preparing = Task {
+        let flag = CancelFlag()
+        preparing = Task { [weak self] in
+            guard let self else { return }
             for index in wanted where ready[index] == nil {
                 guard !Task.isCancelled else { return }
-                let drawn = await Task.detached(priority: .utility) { pages.image(index, width: width) }.value
+                let drawn = await withTaskCancellationHandler {
+                    await Task.detached(priority: .utility) { pages.image(index, width: width, unless: flag) }.value
+                } onCancel: { flag.cancel() }
                 guard !Task.isCancelled, let drawn, width == readyWidth else { return }
                 ready[index] = drawn
                 if !document, plan.pages[index] == nil {
@@ -231,7 +269,9 @@ final class ComicReader {
         let newPage = plan.page != page
         plan.page = page
         plan.panel = panel
-        try? store.save(plan, for: key)
+        // El archivo se escribe al cambiar de página y al cerrar, no en cada cuadro (antes, cada toque
+        // reescribía todo lo que se sabe del cómic).
+        if newPage || !savedOnce { write() }
         // EX7: la página y el cuadro viajan a tus otros aparatos (al cambiar de página, no en cada cuadro).
         if newPage || !savedOnce, let bookID, pageCount > 0 {
             savedOnce = true
@@ -240,6 +280,12 @@ final class ComicReader {
         }
     }
     private var savedOnce = false
+
+    /// Escribe el plan sin borrar lo que la hoja del PDF haya anotado mientras (si tiene cuadros).
+    private func write() {
+        if plan.hasPanels == nil { plan.hasPanels = store.load(key).hasPanels }
+        try? store.save(plan, for: key)
+    }
 
     /// «comic:11:2» → página 11, cuadro 2.
     static func place(from cfi: String) -> (page: Int, panel: Int)? {
@@ -331,14 +377,7 @@ struct ComicReaderView: View {
                         .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
                         .transition(.opacity)
                 }
-                if reader.loading, let size = reader.downloading {
-                    FirstDownloadArt(text: "Bajando \(reader.document ? "el PDF" : "el cómic") de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
-                } else if reader.loading {
-                    ProgressView(reader.downloading.map { "Bajando el cómic de iCloud · \(CloudFiles.sizeText($0))…" }
-                                 ?? (reader.document ? "Abro la página…" : reader.image == nil ? "Abro el cómic…" : "Busco los cuadros…"))
-                        .tint(Theme.paper)
-                        .foregroundStyle(Theme.paper)
-                }
+                status
             }
             .animation(Theme.Motion.comic(fades), value: reader.focus)
             .animation(Theme.Motion.comic(fades), value: reader.page)
@@ -386,8 +425,30 @@ struct ComicReaderView: View {
                           showGuide: { showsLook = false; coachSeen = false })
         }
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
+        .task { await reader.start() }
+        .onDisappear { reader.stop() }
         // Capturas: «Aa» abierta de una vez (`-screenshot.screen appearance`).
         .onAppear { if LaunchOptions.screen == "appearance" { coachSeen = true; showsLook = true } }
+    }
+
+    /// Bajando, abriendo, la página que viene o la que no se pudo dibujar.
+    @ViewBuilder private var status: some View {
+        if reader.loading, let size = reader.downloading {
+            FirstDownloadArt(text: "Bajando \(reader.document ? "el PDF" : "el cómic") de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
+        } else if reader.loading, reader.image == nil {
+            ProgressView(reader.document ? "Abro el PDF…" : "Abro el cómic…")
+                .tint(Theme.paper)
+                .foregroundStyle(Theme.paper)
+        } else if reader.loading {
+            // Con la página de antes a la vista, solo un aviso chico de que la siguiente viene.
+            ProgressView().tint(Theme.paper).accessibilityLabel("Abro la página")
+        } else if reader.pageFailed {
+            VStack(spacing: Theme.Space.l) {
+                Text("No pude dibujar la página \(reader.page + 1).").font(.body).foregroundStyle(Theme.paper)
+                Button("Volver a intentarlo") { reader.show(page: reader.page, panel: 0) }
+                    .buttonStyle(.bordered).tint(Theme.paper)
+            }
+        }
     }
 
     @State private var showsAllPages = false
@@ -535,14 +596,14 @@ struct ComicReaderView: View {
     private var forwardIsLeft: Bool { reader.direction == .rightToLeft }
 
     private func taps(width: CGFloat) -> some Gesture {
-        SpatialTapGesture(count: 2)
-            .onEnded { _ in withAnimation(Theme.Motion.comic(fades)) { reader.toggleWholePage() } }
-            .exclusively(before: SpatialTapGesture().onEnded { tap in
-                let share = tap.location.x / max(width, 1)
-                if share >= Theme.Reader.nextZone { reader.move(forward: !forwardIsLeft) }
-                else if share <= Theme.Reader.edgeZone { reader.move(forward: forwardIsLeft) }
-                else { reader.chrome.toggle() }
-            })
+        // Un toque avanza al instante: sin doble toque que esperar (antes cada toque esperaba unas
+        // décimas a ver si venía otro). Ver la página completa es pellizcar o «Aa».
+        SpatialTapGesture().onEnded { tap in
+            let share = tap.location.x / max(width, 1)
+            if share >= Theme.Reader.nextZone { reader.move(forward: !forwardIsLeft) }
+            else if share <= Theme.Reader.edgeZone { reader.move(forward: forwardIsLeft) }
+            else { reader.chrome.toggle() }
+        }
     }
 
     private var swipe: some Gesture {
@@ -557,6 +618,8 @@ struct ComicReaderView: View {
     private var pinch: some Gesture {
         MagnifyGesture()
             .onEnded { value in
+                // Un documento siempre va a página completa: pellizcar no lo pone en cuadros.
+                guard !reader.document else { return }
                 if !reader.wholePage, value.magnification < Theme.Reader.comicPinchOut {
                     withAnimation(Theme.Motion.comic(fades)) { reader.wholePage = true }
                 } else if reader.wholePage, value.magnification > Theme.Reader.comicPinchIn {

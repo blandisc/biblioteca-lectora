@@ -80,6 +80,20 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(sheet.contains("plan.hasPanels"), "La hoja no vuelve a buscar si ya miró")
     }
 
+    /// Regla: el lector abre el libro una vez y lo que ya no quieres ver no se dibuja. Revisión de tres
+    /// revisores, 4 dic 2026.
+    func testReaderWorksOnlyForWhatYouSee() {
+        let comic = text("App/Shared/Reader/ComicScreen.swift")
+        XCTAssertFalse(comic.contains("Task { await open(file) }"), "Abrir va en la vista, no en el init (SwiftUI crea lectores de más)")
+        XCTAssertTrue(comic.contains("unless: flag"), "Lo que pasaste rápido no se dibuja en fila")
+        XCTAssertTrue(comic.contains("ready[target] = drawn"), "Regresar una página no la vuelve a dibujar")
+        XCTAssertFalse(comic.contains("SpatialTapGesture(count: 2)"), "Un toque avanza sin esperar un doble toque")
+        XCTAssertTrue(text("App/Shared/Reader/ComicPages.swift").contains("kCGImageSourceThumbnailMaxPixelSize"), "Un CBZ se abre ya reducido")
+        let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        XCTAssertFalse(pdf.contains("for index in 0..<document.pageCount"), "Los subrayados no recorren todo el PDF")
+        XCTAssertTrue(pdf.contains("model.selection != nil, !searching"), "Buscar no se vuelve «Subrayar»")
+    }
+
     /// Un texto con palabras o datos repetidos («de la casa de la») se dibuja completo: cada pedazo
     /// tiene su lugar, nunca su texto como identidad.
     func testRepeatedWordsKeepTheirPlace() {

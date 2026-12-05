@@ -109,13 +109,18 @@ final class PDFDocumentModel {
         drawHighlights(store)
     }
 
+    /// Las hojas donde pinté subrayados: al repintar solo se limpian esas.
+    @ObservationIgnored private var highlighted: Set<Int> = []
+
     /// Pinta los subrayados de este PDF (los tuyos de cualquier aparato) sobre sus páginas.
     func drawHighlights(_ store: AnnotationStore) {
         guard let document else { return }
-        for index in 0..<document.pageCount {
+        // Solo las hojas que ya tenían subrayados: antes recorría las 1,000 hojas de un PDF en cada cambio.
+        for index in highlighted {
             guard let page = document.page(at: index) else { continue }
             for old in page.annotations where old.userName == PDFAnchor.owner { page.removeAnnotation(old) }
         }
+        highlighted = []
         for note in store.annotations(forBook: bookID) {
             guard let cfi = note.cfi, let boxes = PDFAnchor.decode(cfi) else { continue }
             for box in boxes {
@@ -124,6 +129,7 @@ final class PDFDocumentModel {
                 mark.color = PlatformColor(Theme.accent).withAlphaComponent(Theme.Reader.pdfHighlight)
                 mark.userName = PDFAnchor.owner
                 page.addAnnotation(mark)
+                highlighted.insert(box.page)
             }
         }
     }
@@ -142,6 +148,8 @@ final class PDFDocumentModel {
         match = (match + (forward ? 1 : matches.count - 1)) % matches.count
         showMatch()
     }
+
+    func clearSelection() { view?.clearSelection(); selection = nil }
 
     private func showMatch() {
         guard matches.indices.contains(match) else { return }
@@ -381,7 +389,8 @@ struct PDFDocumentScreen: View {
 
     @ViewBuilder private var bottom: some View {
         Group {
-            if model.selection != nil {
+            // Mientras buscas, el resultado marcado no es algo que elegiste: sigue la tarjeta «2 de 9».
+            if model.selection != nil, !searching {
                 Button { model.underline(appModel.annotations) } label: {
                     Label(SelectionAction.highlight.title, systemImage: SelectionAction.highlight.symbol)
                         .font(.bodyStrong)
@@ -456,7 +465,7 @@ struct PDFDocumentScreen: View {
                     .focused($searchFocused)
                     .submitLabel(.search)
                     .onSubmit { model.search() }
-                Button { searching = false; model.matches = [] } label: {
+                Button { searching = false; model.matches = []; model.clearSelection() } label: {
                     Image(systemName: "xmark").roundInGlass()
                 }
                 .accessibilityLabel("Dejar de buscar")
@@ -548,17 +557,25 @@ struct PDFDocumentScreen: View {
             var counts: [Int] = []
             for (done, index) in samples.enumerated() {
                 if Task.isCancelled { return }
-                let found = await Task.detached(priority: .userInitiated) { pages.panels(index) }.value
-                // Los cuadros que ya se encontraron se quedan: el lector no los vuelve a buscar.
-                plan.pages[index] = found
-                counts.append(found.count)
+                // Una página que no se pudo dibujar no cuenta: si no, un PDF quedaba «sin cuadros» para siempre.
+                // En el hilo de la pantalla, una página a la vez: el PDF es el mismo que se está viendo y PDFKit
+                // no aguanta dibujarlo desde dos hilos (podía tronar). Entre página y página la pantalla respira.
+                await Task.yield()
+                if let found = pages.panels(index) {
+                    // Los cuadros que ya se encontraron se quedan: el lector no los vuelve a buscar.
+                    plan.pages[index] = found
+                    counts.append(found.count)
+                }
                 checking = Double(done + 1) / Double(samples.count)
             }
             if Task.isCancelled { return }
             checking = nil
             let has = PDFKind.hasPanels(panelsPerSample: counts)
-            plan = ComicPlanStore.app.load(key).merging(found: plan.pages, hasPanels: has)
-            try? ComicPlanStore.app.save(plan, for: key)
+            // Solo se recuerda si se pudieron mirar todas las muestras.
+            if counts.count == samples.count {
+                plan = ComicPlanStore.app.load(key).merging(found: plan.pages, hasPanels: has)
+                try? ComicPlanStore.app.save(plan, for: key)
+            }
             if has { openAsComic() } else { noPanels = true }
         }
     }
