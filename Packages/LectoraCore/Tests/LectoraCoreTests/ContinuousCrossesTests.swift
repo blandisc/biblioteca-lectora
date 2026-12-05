@@ -14,6 +14,16 @@ final class ContinuousCrossesTests: XCTestCase {
         XCTAssertTrue(paginator.contains("get overscroll()"))
     }
 
+    /// 5 dic 2026: hacia adelante no hay que jalar dos veces: al llegar leyendo al final del capítulo pasa
+    /// solo al siguiente, y una raya «Siguiente capítulo» marca dónde cambió.
+    func testReadingDownCrossesByItself() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let reader = try String(contentsOf: root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
+        XCTAssertTrue(reader.contains("if (readDown && atEdge(renderer) === 1) { readDown = false; cross(1); return }"))
+        XCTAssertTrue(reader.contains("content: 'Siguiente capítulo'"))
+    }
+
     func testBookPageShowsDownloadOnce() {
         let detail = DesignRulesTests.sources("App").first { $0.path == "App/Shared/Screens/BookDetailScreen.swift" }?.lines.joined() ?? ""
         XCTAssertFalse(detail.isEmpty)

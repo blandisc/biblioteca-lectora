@@ -48,6 +48,14 @@ const pageMarkCSS = ({ flow, textColor }) => {
         letter-spacing: 0.04em; color: ${ink} !important; margin: 1.6em 0 !important;
         background: linear-gradient(${line}, ${line}) left center / calc(50% - 2.2em) 1px no-repeat,
                     linear-gradient(${line}, ${line}) right center / calc(50% - 2.2em) 1px no-repeat !important;
+    }
+    body::after {
+        content: 'Siguiente capítulo' !important;
+        display: block !important; text-align: center !important; text-indent: 0 !important;
+        font: 500 0.75rem/1 -apple-system, system-ui, sans-serif !important;
+        letter-spacing: 0.04em; color: ${ink} !important; margin: 2.4em 0 1.2em !important;
+        background: linear-gradient(${line}, ${line}) left center / calc(50% - 6em) 1px no-repeat,
+                    linear-gradient(${line}, ${line}) right center / calc(50% - 6em) 1px no-repeat !important;
     }`
 }
 
@@ -252,12 +260,21 @@ const cross = dir => {
     Promise.resolve(dir > 0 ? view.next() : view.prev()).finally(() => setTimeout(() => { crossing = false }, 400))
 }
 const atEdge = renderer => renderer.viewSize - renderer.end <= 2 ? 1 : renderer.start <= 0 ? -1 : 0
+// Hacia adelante no hay que jalar: al llegar al final del capítulo leyendo, pasa solo al
+// siguiente; la raya «Siguiente capítulo» dice dónde cambió (Fernando, 5 dic 2026). Solo
+// si bajaste tú en este capítulo: abrir uno corto que ya cabe entero no lo salta.
 let watchingBounce = null
+let readDown = false
+let lastStart = 0
 const watchBounce = renderer => {
     if (!renderer || watchingBounce === renderer) return
     watchingBounce = renderer
     renderer.addEventListener('scroll', () => {
         if (!renderer.scrolled) return
+        if (renderer.start > lastStart + 2) readDown = true
+        else if (renderer.start < lastStart - 2) readDown = false
+        lastStart = renderer.start
+        if (readDown && atEdge(renderer) === 1) { readDown = false; cross(1); return }
         const over = renderer.overscroll ?? 0
         if (over > pullThreshold) cross(1)
         else if (over < -pullThreshold) cross(-1)
