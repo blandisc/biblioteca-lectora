@@ -99,6 +99,8 @@ final class PDFReadsLikeABookTests: XCTestCase {
         // La barra de abajo: un solo componente con miniatura, que no rehace el lector al arrastrar.
         XCTAssertTrue(comic.contains("PageScrubber(") && pdf.contains("PageScrubber("), "Cambiar de hoja con la barra enseña la miniatura")
         XCTAssertFalse(comic.contains("ScrubberBar(") || pdf.contains("ScrubberBar("), "Nadie arma su propia barra de hojas")
+        XCTAssertTrue(comic.contains("isPresented: $reader.cloudFailed") && pdf.contains("isPresented: $model.cloudFailed"), "Si iCloud falla, se puede volver a intentar ahí")
+        XCTAssertTrue(comic.contains(".task(id: reader.thumbs[index] == nil)"), "Una miniatura a la vista nunca se queda en blanco")
     }
 
     /// Un texto con palabras o datos repetidos («de la casa de la») se dibuja completo: cada pedazo

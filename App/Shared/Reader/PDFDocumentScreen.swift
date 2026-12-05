@@ -50,7 +50,7 @@ final class PDFDocumentModel {
             downloading = nil
             guard arrived else {
                 loading = false
-                errorMessage = "No pude bajar el PDF de iCloud. Revisa tu conexión e inténtalo de nuevo."
+                cloudFailed = true
                 return
             }
         }
@@ -108,6 +108,9 @@ final class PDFDocumentModel {
         self.selection = nil
         drawHighlights(store)
     }
+
+    /// No bajó de iCloud: se ofrece volver a intentarlo ahí mismo.
+    var cloudFailed = false
 
     /// Buscando todavía, y lo último que se terminó de buscar (para decir «sin resultados»).
     var finding = false
@@ -408,6 +411,10 @@ struct PDFDocumentScreen: View {
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
                    paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light), livePreview: true) { lookSheet }
+        .question("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed) {
+            Button("Volver a intentarlo") { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic() } } }
+            Button("Volver a la biblioteca", role: .cancel) { dismiss() }
+        } message: { Text("Revisa tu conexión.") }
         .errorAlert("No pude abrir el libro", message: $model.errorMessage, back: "Volver a la biblioteca") { dismiss() }
     }
 

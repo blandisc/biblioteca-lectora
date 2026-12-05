@@ -86,6 +86,10 @@ final class ComicReader {
         loadTask?.cancel(); preparing?.cancel()
         if pages != nil { plan.page = page; plan.panel = panel; write() }
     }
+    /// No bajó de iCloud: se ofrece volver a intentarlo ahí mismo.
+    var cloudFailed = false
+    func retryDownload() async { loading = true; await open(file) }
+
     /// La página no se pudo dibujar (dañada o sin memoria): se dice, no se queda en negro.
     var pageFailed = false
 
@@ -103,7 +107,7 @@ final class ComicReader {
             downloading = nil
             guard arrived else {
                 loading = false
-                errorMessage = "No pude bajar el cómic de iCloud. Revisa tu conexión e inténtalo de nuevo."
+                cloudFailed = true
                 return
             }
         }
@@ -474,6 +478,10 @@ struct ComicReaderView: View {
                           motion: $reader.motion,
                           showGuide: { showsLook = false; coachSeen = false })
         }
+        .question(reader.document ? "No pude bajar el PDF de iCloud" : "No pude bajar el cómic de iCloud", isPresented: $reader.cloudFailed) {
+            Button("Volver a intentarlo") { Task { await reader.retryDownload() } }
+            Button("Volver a la biblioteca", role: .cancel) { dismiss() }
+        } message: { Text("Revisa tu conexión.") }
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
         .task { await reader.start() }
         .onDisappear { reader.stop() }
@@ -741,7 +749,8 @@ private struct ComicThumb: View {
                 .strokeBorder(index == reader.page ? Theme.accent : .clear, lineWidth: Theme.Size.quoteRule))
         }
         .buttonStyle(.plain)
-        .task { await reader.loadThumb(index) }
+        // Si se soltó para hacer lugar mientras seguía a la vista, se vuelve a dibujar (antes quedaba en blanco).
+        .task(id: reader.thumbs[index] == nil) { await reader.loadThumb(index) }
         .accessibilityLabel("Página \(index + 1)" + (reader.marks.contains(index) ? ", con marcador" : ""))
         .accessibilityAddTraits(index == reader.page ? .isSelected : [])
     }

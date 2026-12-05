@@ -571,7 +571,7 @@ extension ReaderView {
                 }
                 for _ in 0..<Theme.Reader.followAttempts {
                     guard await CloudFiles.ensureDownloaded(file) else {
-                        controller.errorMessage = "No pude bajar el libro de iCloud. Revisa tu conexión e inténtalo de nuevo."
+                        controller.errorMessage = "No pude bajar el libro de iCloud. Revisa tu conexión y vuelve a abrirlo desde la biblioteca."
                         return
                     }
                     let now = currentFile ?? bookFile
