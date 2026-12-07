@@ -255,11 +255,30 @@ const pullSettle = 220
 let selecting = false
 let crossing = false
 let pullShown = 0
+// El nombre del capítulo al que vas, para el aviso: el primer renglón del índice de esa sección.
+let sectionLabels = null
+const neighborTitle = dir => {
+    const book = view?.book
+    if (!book?.sections || !dir) return null
+    if (!sectionLabels) {
+        sectionLabels = new Map()
+        for (const item of flattenTOC(book.toc ?? [])) {
+            const id = item.href && book.splitTOCHref ? book.splitTOCHref(item.href)?.[0] : null
+            if (id != null && item.label && !sectionLabels.has(id)) sectionLabels.set(id, item.label)
+        }
+    }
+    let index = view.lastLocation?.section?.current
+    if (index == null) return null
+    for (index += dir; index >= 0 && index < book.sections.length; index += dir)
+        if (book.sections[index]?.linear !== 'no') return sectionLabels.get(book.sections[index].id) ?? null
+    return null
+}
 const showPull = (dir, progress) => {
     const value = Math.round(Math.min(1, Math.max(0, progress)) * 20) / 20
     if (value === pullShown && dir === lastPullDir) return
+    const title = dir && dir !== lastPullDir ? neighborTitle(dir) : undefined
     pullShown = value; lastPullDir = dir
-    post('pull', { dir, progress: value })
+    post('pull', title === undefined ? { dir, progress: value } : { dir, progress: value, title })
 }
 let lastPullDir = 0
 const cross = dir => {

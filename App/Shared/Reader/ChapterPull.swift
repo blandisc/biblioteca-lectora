@@ -5,6 +5,8 @@ import SwiftUI
 final class ChapterPull: ObservableObject {
     @Published var dir = 0
     @Published var progress = 0.0
+    /// El nombre del capítulo al que vas, si el índice lo tiene.
+    @Published var title: String?
     /// Ya jalaste lo bastante: pasa de capítulo.
     var full: Bool { progress >= 1 }
 }
@@ -29,7 +31,14 @@ struct ChapterPullHint: View {
                         Image(systemName: down ? "arrow.down" : "arrow.up").font(.badge)
                     }
                     .frame(width: Theme.Size.pullRing, height: Theme.Size.pullRing)
-                    Text(down ? "Siguiente capítulo" : "Capítulo anterior").font(.footnoteMedium)
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        Text(pull.full ? (down ? "Pasando al siguiente" : "Regresando") : (down ? "Siguiente capítulo" : "Capítulo anterior"))
+                            .font(.footnoteMedium)
+                            .contentTransition(.opacity)
+                        if let title = pull.title {
+                            Text(title).font(.footnote).foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText)).lineLimit(1)
+                        }
+                    }
                 }
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, Theme.Space.l)

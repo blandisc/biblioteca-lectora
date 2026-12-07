@@ -678,6 +678,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         case "pull":
             // En continuo, cuánto jalas en la orilla para cambiar de capítulo (`ChapterPull`).
             let dir = body["dir"] as? Int ?? 0, progress = (body["progress"] as? NSNumber)?.doubleValue ?? 0
+            if body.keys.contains("title") { pull.title = body["title"] as? String }
             if pull.dir != dir || pull.progress != progress { pull.dir = dir; pull.progress = progress }
             #if os(iOS)
             if body["ready"] as? Bool == true { pullFeedback.impactOccurred() }
