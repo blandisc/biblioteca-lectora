@@ -333,14 +333,4 @@ final class AuditoriaSeisTests: XCTestCase {
         }
         XCTAssertEqual(tight, [], "Cuenta el trabajo (lo leído, lo escrito), no los segundos: en una Mac ocupada falla")
     }
-
-    // MARK: Regla 16 · Las reglas están escritas
-
-    func testRulesAreWritten() throws {
-        let design = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("docs/sistema-diseno.md"), encoding: .utf8)
-        XCTAssertTrue(design.contains("no traigo ni añado libros por ningún lado") && design.contains("`testNothingComesInWhileDownloading`"))
-        let architecture = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("docs/arquitectura.md"), encoding: .utf8)
-        XCTAssertTrue(architecture.contains("Deshacer tampoco deja las cosas a medias"))
-        XCTAssertTrue(architecture.contains("`StagedMove`"))
-    }
 }

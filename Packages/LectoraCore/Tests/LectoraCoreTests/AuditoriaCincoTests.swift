@@ -314,14 +314,4 @@ final class AuditoriaCincoTests: XCTestCase {
         let script = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("scripts/screenshots.sh"), encoding: .utf8)
         XCTAssertTrue(script.contains("-screenshot.cloud downloading"))
     }
-
-    // MARK: Regla 16 · Las reglas están escritas
-
-    func testRulesAreWritten() throws {
-        let design = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("docs/sistema-diseno.md"), encoding: .utf8)
-        XCTAssertTrue(design.contains("toda salida cierra la pantalla"))
-        XCTAssertTrue(design.contains("`testEveryWelcomeExitClosesIt`"))
-        let architecture = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("docs/arquitectura.md"), encoding: .utf8)
-        XCTAssertTrue(architecture.contains("Lo que guardas se guarda sobre lo de ahora"))
-    }
 }

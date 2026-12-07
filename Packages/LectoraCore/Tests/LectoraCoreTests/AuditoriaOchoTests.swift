@@ -64,10 +64,6 @@ final class AuditoriaOchoTests: XCTestCase {
         XCTAssertTrue(source("ReaderController.swift", in: "App/Shared/Reader").contains("func follow(bookFile: URL) {"))
         XCTAssertTrue(body(of: "static func isDownloaded(_ url: URL) -> Bool {", in: source("CabinetLocation.swift"))
             .contains("if CloudFile.isPlaceholder(url) { return false }"))
-
-        // La regla está escrita en el sistema de diseño.
-        let doc = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("docs/sistema-diseno.md"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(doc.contains("el libro que lees no se cierra porque cambie de carpeta"))
     }
 
     // MARK: A2 · Mientras bajo tu biblioteca de iCloud no muevo ni cambio de Gabinete

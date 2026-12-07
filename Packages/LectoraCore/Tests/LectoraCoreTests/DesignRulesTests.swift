@@ -512,6 +512,56 @@ final class DesignRulesTests: XCTestCase {
         check(problems, "Excepción sin motivo en la tabla «Excepciones» de docs/sistema-diseno.md")
     }
 
+    /// RC1 (7 dic 2026): las reglas viven en una sola tabla, «Principios» de docs/sistema-diseno.md.
+    /// Cada prueba que nombra existe, cada principio tiene al menos una, y toda prueba de reglas (las
+    /// de los archivos de abajo) está en alguna fila: así ninguna regla queda sin escribir ni sin prueba.
+    func testEveryPrincipleNamesItsTests() {
+        let section = Self.doc.components(separatedBy: "## Principios").dropFirst().first?
+            .components(separatedBy: "\n## ").first ?? ""
+        let rows = section.components(separatedBy: "\n").filter { $0.hasPrefix("| ") && !$0.hasPrefix("| #") }
+        let tick = try! NSRegularExpression(pattern: "`(test\\w+|\\w+Tests)`")
+        var named: [String] = []
+        var problems: [String] = []
+        for row in rows {
+            let cells = row.components(separatedBy: " | ")
+            guard cells.count >= 3, let number = Int(cells[0].dropFirst(2)) else { continue }
+            let last = cells[2]
+            let tests = tick.matches(in: last, range: NSRange(last.startIndex..., in: last))
+                .compactMap { Range($0.range(at: 1), in: last).map { String(last[$0]) } }
+            if tests.isEmpty { problems.append("El principio \(number) no tiene prueba") }
+            named += tests
+        }
+        if rows.count != 14 { problems.append("La tabla tiene \(rows.count) principios, no 14") }
+
+        // Todas las funciones de prueba del paquete y de AppTests.
+        let testRoots = ["Packages/LectoraCore/Tests", "AppTests"]
+        let files = testRoots.flatMap { folder -> [URL] in
+            let base = Self.root.appendingPathComponent(folder)
+            let walk = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)
+            return (walk?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
+        }
+        let funcRegex = try! NSRegularExpression(pattern: #"func (test\w+)"#)
+        var existing = Set<String>()
+        var guarded = Set<String>()
+        let ruleFiles = ["DesignRulesTests", "DuoPulidoTests", "NadaSePierdeTests", "RapidoTests", "GabineteAppTests",
+                         "LectorPulidoTests", "GuiasCalmasTests", "CoversDontTouchDiskTests", "CoversLoadOffScreenTests",
+                         "ShelfNeverStatsOnMainTests"]
+        for file in files {
+            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            let name = file.deletingPathExtension().lastPathComponent
+            existing.insert(name)
+            let isRules = ruleFiles.contains(name) || name.hasPrefix("Auditoria") || name.hasPrefix("Ronda")
+            for match in funcRegex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard let range = Range(match.range(at: 1), in: text) else { continue }
+                existing.insert(String(text[range]))
+                if isRules { guarded.insert(String(text[range])) }
+            }
+        }
+        problems += named.filter { !existing.contains($0) }.map { "`\($0)` no existe" }
+        problems += guarded.subtracting(named).sorted().map { "`\($0)` no está en ningún principio" }
+        check(problems, "La tabla «Principios» de docs/sistema-diseno.md no cuadra con las pruebas")
+    }
+
     // MARK: Decisiones de diseño
 
     /// 30 oct 2026: el lápiz rojo se fue; el verde hoja (accent) marca lo tuyo.

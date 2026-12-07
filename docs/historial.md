@@ -1,0 +1,44 @@
+# Historial de decisiones
+
+Lo que pasó una vez y por qué se decidió así. Las reglas vigentes están en
+[sistema-diseno.md § Principios](sistema-diseno.md#principios); esto es solo memoria. El texto
+completo de las reglas anteriores (las nueve de la libreta, la tabla de la casa, «Cómo se cuida»)
+queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
+
+## Octubre y noviembre de 2026
+
+- **30 oct:** el lápiz rojo se fue; lo tuyo va en verde. Cinzel solo para la marca y los rótulos.
+- **18 nov:** fechas y porcentajes en español aunque el dispositivo no lo esté.
+- **19 nov (pulida):** nunca se suman tokens; toda pantalla usa su receta; el ícono verde va al final
+  del encabezado; ningún texto dice «pronto»; saltar nunca es el botón oscuro; los grises pasan el
+  contraste; todo porcentaje sale de `percentText`; todo `Form` lleva `.formScreen()`.
+- **22 nov:** ninguna pantalla arma a mano su fondo ni su título en línea.
+- **24 nov:** auditoría del lector: la hoja nunca se queda a media vuelta ni brinca; leyendo, nada
+  vibra solo; ninguna letra de menos de 12 (SB-3). Controles en páginas sin franja detrás (D3-B); texto
+  a 24 pt de las orillas con 1,45 de aire entre renglones (D1-B, D2-B).
+- **25 nov:** la libreta del futuro reemplaza a la de cuero; todos los renglones a la misma distancia;
+  el marcador en continuo es un hilo con su cinta (MC-E1).
+- **26 nov:** sistema elegido (AC-3, SD-1 a SD-8, AJ-B): verde botella como único acento, `Theme.Green`
+  como única fuente del verde, sin 12 ni 6 en la escala (SD-2), la prueba y el lint leen la misma lista
+  (SD-1). La Mac se viste de papel (MG-1, MX-B). Ajustes en tarjetas ilustradas (AJ-D). Lectura guiada
+  (LG-B, HE-A, HE-B). Sin advertencias de Xcode.
+- **27 nov:** el iPhone Duo; Por revisar también en la Mac (UX-5); nada prometido se enseña (UX-8a);
+  dos textos nunca se pegan (UX-7, UX-8b); el verde de la Mac es el de Gabinete.
+- **29 y 30 nov:** auditoría y rediseño del Duo (ronda 2: R2-D1-B a R2-D9-A).
+
+## Diciembre de 2026
+
+- **1 dic (Duo usado a mano):** los nombres bajo una portada nunca terminan en «…»; con un panel
+  abierto la barra de pestañas se hace a un lado; las pestañas son la `TabView` de iOS (T-1); la
+  bisagra la dice iOS (`ReservedRegion`, E-1B); una portada en una fila nunca toca la raya; la Mesa
+  abierta es solo Mesa (M-1).
+- **2 dic:** Ajustes de una sola columna, también con el Duo abierto (antes a lo ancho de las dos
+  páginas daba el destello gris).
+- **3 dic:** cómics cuadro por cuadro (CU-1); la tarjeta de abajo del lector respira 16 por lado.
+- **4 dic:** un PDF se maneja como un libro (PM1, VP1, CQ1) y «Cómo se lee» (TB2, QT1); portadas
+  fuera del hilo de la pantalla.
+- **6 dic:** con Reducir movimiento nada se desliza en las pestañas (B12); ningún vacío sin salida
+  (C4 · P2); pulido de las lecturas guiadas y del lector.
+- **7 dic:** nada se pierde, nada se cuelga (P1: «Borrados recientemente», `Deadline`); rápido con mil
+  libros; lo que la app guarda se prueba de verdad (P3, `GabineteAppTests`); las reglas se consolidan en
+  catorce principios (RC1).

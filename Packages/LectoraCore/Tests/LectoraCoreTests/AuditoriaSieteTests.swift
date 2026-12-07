@@ -53,10 +53,6 @@ final class AuditoriaSieteTests: XCTestCase {
         // Si tú cambias el título, sí se renombra (como siempre).
         XCTAssertEqual(try folder.save(text: "# 2. Desarrollo\n\nHola", fileName: "1. Introducción").fileName, "2. Desarrollo")
         XCTAssertNil(folder.read(folder.file(for: "1. Introducción")))
-
-        // La regla está escrita en la guía del repo.
-        let guide = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("CLAUDE.md"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(guide.contains("Gabinete nunca cambia el nombre de tus notas por su cuenta"))
     }
 
     // MARK: B2 · La vista previa solo quita las marcas de una lista de verdad

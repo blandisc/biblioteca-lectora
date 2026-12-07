@@ -233,12 +233,4 @@ final class AuditoriaCuatroTests: XCTestCase {
         XCTAssertEqual(index.matches("OTRO AUTOR", in: root), ["otro autor"])
         XCTAssertEqual(index.listings(of: root), 1)
     }
-
-    // MARK: Regla 16 · La regla está escrita
-
-    func testRuleIsWritten() throws {
-        let docs = DesignRulesTests.root.appendingPathComponent("docs/arquitectura.md")
-        let text = try String(contentsOf: docs, encoding: .utf8)
-        XCTAssertTrue(text.contains("Mientras ordeno o muevo tu Gabinete, lo que cambias no se pierde ni se revierte"))
-    }
 }

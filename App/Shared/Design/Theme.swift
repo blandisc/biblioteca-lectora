@@ -97,6 +97,7 @@ enum Theme {
     /// ventana nativa, su barra lateral, la tabla y la ficha. Los controles son los de macOS,
     /// con el papel, la tinta y las letras de Gabinete.
     enum Mac {
+        /// La ventana más chica de la Mac: toda hoja cabe bajo su barra (`sheetMax`).
         static let window = CGSize(width: 1100, height: 620)
         /// Al abrirla por primera vez: cabe la tabla con sus columnas y la ficha.
         static let defaultWindow = CGSize(width: 1360, height: 820)
@@ -158,6 +159,8 @@ enum Theme {
 
     /// La forma de la ventana (`WindowLayout`): con qué medidas una pantalla es
     /// baja o tiene una franja del sistema al costado. Nunca se pregunta qué aparato es.
+    /// El iPhone Duo cerrado mide 466 × 678 de pie (la hora y las pestañas en una franja al costado);
+    /// abierto, 669 × 951 de pie o 951 × 669 acostado, con el pliegue a la mitad.
     enum Window {
         /// Lo más ancho de pie de un iPhone de una pantalla (440, con aire): más ancha y sin pliegue es el
         /// Duo cerrado, con la hora en el renglón de la barra (`clockInBar`).
@@ -397,6 +400,7 @@ enum Theme {
         static let equalizerHeight: CGFloat = 12
         /// Alto de botones; ancho de botones redondos.
         static let control: CGFloat = 46
+        /// Portadas por lugar: la de la Mesa (`coverHero`), la de la ficha (`coverDetail`) y la de una fila (`coverRow`).
         static let coverHero: CGFloat = 132
         /// La portada de la Mesa en una ventana baja (un iPhone acostado, el Duo cerrado acostado).
         static let coverHeroShort: CGFloat = 88
@@ -406,6 +410,7 @@ enum Theme {
         static let coverRowText: CGFloat = coverRow + Space.rowGap
         /// La raya del paso de capítulo en continuo, llena (CB-1).
         static let chapterLine: CGFloat = 120
+        /// La portada chiquita de una mención y la del editor de datos.
         static let coverMini: CGFloat = 26
         static let coverEditor: CGFloat = 84
         /// Alto mínimo de un campo de texto largo (sinopsis).
@@ -444,6 +449,7 @@ enum Theme {
         static let coverCaptionLinesLarge = 4
         /// Columnas de las letras en «Aa» (una sola con la letra más grande).
         static let fontColumns = 2
+        /// La línea finísima que separa secciones; el grueso de la barra de avance y de la raya de una cita.
         static let hairline: CGFloat = 0.5
         static let progress: CGFloat = 2
         static let quoteRule: CGFloat = 2
@@ -490,6 +496,7 @@ enum Theme {
         static let stageRow: CGFloat = 26
         /// La gráfica de etapas entera: una fila por etapa.
         static func stageChart(rows: Int) -> CGFloat { Size.stageRow * CGFloat(rows) }
+        /// El lugar de la marca de color junto a cada etapa.
         static let stageMark: CGFloat = 16
         /// Muestra de color en la leyenda de etapas.
         static let legendSwatch: CGFloat = 8
@@ -567,6 +574,7 @@ enum Theme {
     enum CoverArt {
         /// Hasta dónde sube la cola de golondrina de la cinta de lectura (`Ribbon`), por su ancho.
         static let ribbonNotch: CGFloat = 0.9
+        /// Margen, aire entre título y autor, letra del título y del autor, y lo más que se achica el título: fracciones del ancho.
         static let inset: CGFloat = 0.09
         static let gap: CGFloat = 0.05
         static let title: CGFloat = 0.14
@@ -612,6 +620,7 @@ enum Theme {
         static let crispShadowDark = 0.45
         static let crispShadowRadius: CGFloat = 16
         static let crispShadowY: CGFloat = 14
+        /// Los dibujos geométricos de las portadas generadas (molino, círculos, anillos), por el ancho.
         static let windmill = CGSize(width: 0.55, height: 0.6)
         static let circles = CGSize(width: 0.6, height: 0.3)
         static let circlesOverlap: CGFloat = 0.12
@@ -973,6 +982,7 @@ enum Theme {
         static let spotlightSettle: Duration = .seconds(2)
         /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto.
         static let positionSettle: Duration = .seconds(2)
+        /// Cambios de estado (`standard`) y la respuesta al tocar (`press`).
         static let standard = Animation.snappy(duration: 0.25)
         static let press = Animation.easeOut(duration: 0.15)
         /// CL1: el tramo de la línea fina va y viene mientras baja la biblioteca.
