@@ -203,6 +203,12 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(raw("App/Shared/Reader/ReadSheet.swift").contains("(panelPaper ?? Theme.paper)"))
     }
 
+    /// Todo menú de orden lleva un ícono por opción (7 dic 2026).
+    func testSortMenusHaveIcons() {
+        XCTAssertTrue(raw("App/Shared/Design/Components/Filters.swift").contains("Label(title($0), systemImage: icon($0))"))
+        XCTAssertTrue(raw("App/Shared/Model/LibraryOptions.swift").contains("case lastRead"), "Se puede ordenar por leídos hace poco")
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

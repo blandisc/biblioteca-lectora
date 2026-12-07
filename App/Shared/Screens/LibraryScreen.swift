@@ -116,7 +116,7 @@ struct LibraryScreen: View {
                             CountLine(text: summary(books)) {
                                 // Sin libros a la vista no hay nada que ordenar (auditoría 4).
                                 if !books.isEmpty {
-                                    SortMenu(options: LibrarySort.allCases, selection: $sort) { $0.rawValue }
+                                    SortMenu(options: LibrarySort.allCases, selection: $sort, icon: \.icon) { $0.title }
                                 }
                                 // Con la letra más grande no hay índice A–Z: un menú salta a la letra.
                                 if jumpsByLetter(books) {

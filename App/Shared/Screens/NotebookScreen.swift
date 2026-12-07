@@ -14,6 +14,7 @@ struct NotebookScreen: View {
         case recent = "Recientes"
         case books = "Por libro"
         var id: Self { self }
+        var icon: String { self == .recent ? "clock" : "books.vertical" }
     }
 
     @EnvironmentObject private var model: AppModel
@@ -99,7 +100,7 @@ struct NotebookScreen: View {
             CountLine(text: notes.count.counted("nota", "notas"))
         case .highlights:
             CountLine(text: highlights.count.counted("subrayado", "subrayados")) {
-                SortMenu(options: HighlightOrder.allCases, selection: $order) { $0.rawValue }
+                SortMenu(options: HighlightOrder.allCases, selection: $order, icon: \.icon) { $0.rawValue }
             }
         }
     }

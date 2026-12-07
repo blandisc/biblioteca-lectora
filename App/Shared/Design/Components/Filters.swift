@@ -86,12 +86,14 @@ extension CountLine where Trailing == EmptyView {
 struct SortMenu<Option: Hashable & Identifiable>: View {
     let options: [Option]
     @Binding var selection: Option
+    /// Cada opción con su ícono (7 dic 2026): se reconoce de un vistazo.
+    let icon: (Option) -> String
     let title: (Option) -> String
 
     var body: some View {
         Menu {
             Picker("Ordenar por", selection: $selection) {
-                ForEach(options) { Text(title($0)).tag($0) }
+                ForEach(options) { Label(title($0), systemImage: icon($0)).tag($0) }
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
