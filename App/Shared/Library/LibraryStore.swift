@@ -764,6 +764,9 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Su portada está en iCloud y todavía no baja a este aparato (PB1: aún no se acomoda en el estante).
+    /// Tiene portada aquí o en camino desde iCloud: nunca se baja una de internet encima de la que viene.
+    func hasCover(_ book: Book) -> Bool { coverURL(for: book) != nil || coverIsComing(for: book) }
+
     func coverIsComing(for book: Book) -> Bool {
         coverFile(for: book).map(CloudFile.isPlaceholder) ?? false
     }

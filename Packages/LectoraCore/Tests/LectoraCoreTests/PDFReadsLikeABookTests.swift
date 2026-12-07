@@ -216,6 +216,15 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(review.contains("AttributedString(\" → \")"))
     }
 
+    /// Una portada que aún viene de iCloud cuenta como portada: se espera a que baje y nunca se baja
+    /// otra de internet encima (7 dic 2026, portadas que no cargaban en el iPhone).
+    func testCoverOnItsWayIsACover() {
+        XCTAssertTrue(raw("App/Shared/Model/ShelfBook.swift").contains("|| CloudFile.isPlaceholder($0)"))
+        XCTAssertTrue(raw("App/Shared/Design/CoverView.swift").contains("CloudFiles.ensureDownloaded(image"))
+        let metadata = raw("App/Shared/Library/LibraryStore+Metadata.swift")
+        XCTAssertFalse(metadata.contains("if coverURL(for: book) == nil { cover = await"), "Autocompletar respeta la portada que viene")
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

@@ -104,7 +104,7 @@ extension LibraryStore {
             // Ya tiene portada: «le faltan datos» se vuelve a calcular (no cambian los libros).
             incompleteCache = nil
         }
-        try writeOPF(book, hasCover: coverURL(for: book) != nil)
+        try writeOPF(book, hasCover: hasCover(book))
         try record(book)
         return book
     }

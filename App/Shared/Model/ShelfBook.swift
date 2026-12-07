@@ -173,7 +173,7 @@ struct FileFacts: Equatable, Sendable {
         let status = file.map(CloudFiles.status)
         let cloudOnly = status.map { !$0.downloaded } ?? false
         return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: cloudOnly,
-                         hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) } ?? false,
+                         hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) || CloudFile.isPlaceholder($0) } ?? false,
                          cloudSize: cloudOnly ? file.flatMap(CloudFiles.size) : nil)
     }
 }

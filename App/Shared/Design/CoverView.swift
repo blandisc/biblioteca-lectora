@@ -114,6 +114,10 @@ struct CoverView: View {
             loaded = nil
             guard let image, CoverImaging.cached(image) == nil else { return }
             // Debajo de lo que se ve: al recorrer rápido, las portadas visibles van primero.
+            // Aún no baja de iCloud (7 dic 2026: en el iPhone casi todas llegaban después y se quedaban
+            // tipográficas): se pide y se espera antes de leerla, en vez de darla por ilegible.
+            if !CloudFiles.isDownloaded(image) { _ = await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait) }
+            guard !Task.isCancelled else { return }
             let picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image) }.value
             guard !Task.isCancelled else { return }
             if let picture { loaded = picture } else { unreadable = image }

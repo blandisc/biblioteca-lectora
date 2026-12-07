@@ -44,7 +44,7 @@ extension LibraryStore {
         if result.decision == .apply, !askAlways, let best = result.candidates.first,
            AutoFill.allowsAutoApply(best, declined: declined[bookID] ?? []) {
             var cover: Data?
-            if coverURL(for: book) == nil { cover = await service.cover(for: best, language: book.language, title: book.title) }
+            if !hasCover(book) { cover = await service.cover(for: best, language: book.language, title: book.title) }
             guard stillHere(bookID, in: cabinet) else { return nil }
             // Pudo cambiar mientras se buscaba (lo editaste): se completa lo más reciente.
             let current = self.book(id: bookID) ?? book
@@ -326,7 +326,7 @@ extension LibraryStore {
                   let best = candidates.first, AutoFill.allowsAutoApply(best, declined: declined[id] ?? []),
                   let book = book(id: id) else { continue }
             var cover: Data?
-            if coverURL(for: book) == nil { cover = await service.cover(for: best, language: book.language, title: book.title) }
+            if !hasCover(book) { cover = await service.cover(for: best, language: book.language, title: book.title) }
             // Pudo cambiar mientras se bajaba la portada: se completa lo más reciente.
             let current = self.book(id: id) ?? book
             let filledIn = rules.apply(to: MetadataMatcher.fillMissing(current, from: best))
@@ -396,7 +396,7 @@ extension LibraryStore {
     /// Los libros a los que les falta portada, sinopsis, ISBN, editorial o año.
     func incompleteBooks() -> [UUID] {
         if let incompleteCache { return incompleteCache }
-        let ids = books.filter { BatchLookup.needsData($0, hasCover: coverURL(for: $0) != nil) }.map(\.id)
+        let ids = books.filter { BatchLookup.needsData($0, hasCover: hasCover($0)) }.map(\.id)
         incompleteCache = ids
         return ids
     }
