@@ -468,8 +468,7 @@ struct ComicReaderView: View {
                           choose: { if $0 == .page { readAsPage?() } },
                           comicView: $reader.view,
                           direction: Binding(get: { reader.direction }, set: { reader.setDirection($0) }),
-                          motion: $reader.motion,
-                          paperColor: Theme.Reader.comicSheet)
+                          motion: $reader.motion)
                 // El escenario del cómic es negro: su tarjeta también es de noche, como hoja y como panel.
                 .environment(\.colorScheme, .dark)
         }

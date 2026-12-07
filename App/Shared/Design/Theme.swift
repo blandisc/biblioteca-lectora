@@ -198,8 +198,8 @@ enum Theme {
         static let shortMeasure: CGFloat = 680
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
-        /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15).
-        static let peekSheetShare: CGFloat = 0.5
+        /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15). Con la mitad, la del cómic y PDF se cortaba (Fernando, 6 dic 2026).
+        static let peekSheetShare: CGFloat = 0.7
         /// En una ventana chica (el Duo cerrado, unos 680 pt) la mitad dejaba la tarjeta «Aa» en 340 pt: casi
         /// todo se desplazaba (Fernando, 5 dic 2026). Ahí sube hasta 0,8 y el libro aún se asoma arriba.
         static let peekSheetShareSmall: CGFloat = 0.8

@@ -631,7 +631,7 @@ struct PDFDocumentScreen: View {
                       // «Aa» marca lo que ves: en pantalla ancha, «Dos hojas» aunque no lo hayas elegido; y elegir
                       // «Hoja por hoja» ahí sí deja una (antes no cambiaba nada).
                       layout: Binding(get: { shown(wide: isWide) }, set: { layout = $0; oneInWide = $0 == .pages }),
-                      paper: $paper, paperColor: paper.swatch)
+                      paper: $paper)
             // La hoja sale de la pantalla y no hereda su Noche: se oscurecía solo el PDF.
             .environment(\.colorScheme, paper == .night ? .dark : .light)
     }

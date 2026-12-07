@@ -261,8 +261,6 @@ struct ReadLookSheet: View {
     var comicView: Binding<ComicView>?
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
-    /// El papel de la tarjeta: el fondo que elegiste para leer.
-    var paperColor: Color?
 
     var body: some View {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
@@ -288,7 +286,7 @@ struct ReadLookSheet: View {
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
             .tint(Theme.ink)
-            .readSheet(paper: paperColor)
+            .readSheet()
         .sensoryFeedback(.selection, trigger: tab)
     }
 
