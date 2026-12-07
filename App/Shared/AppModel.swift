@@ -20,7 +20,10 @@ final class AppModel: ObservableObject {
     let annotations: AnnotationStore
     let notes: NotesStore
     @Published var importing = false
-    @Published var openBook: OpenBook?
+    @Published var openBook: OpenBook? {
+        // Al cerrar el libro se ponen al día las posiciones que esperaban (`refreshPosition`).
+        didSet { if openBook == nil, oldValue != nil { flushPositions() } }
+    }
     /// Las ventanas de libro que abriste en esta sesión (en la Mac): no se revisan como las que la
     /// Mac restaura al arrancar (auditoría 8, A1).
     var openedWindows: Set<OpenBook> = []
@@ -44,12 +47,21 @@ final class AppModel: ObservableObject {
         self.annotations = annotations ?? .shared
         self.notes = notes ?? .shared
         observations = [
-            // La estantería se recalcula una vez por cambio de la biblioteca, no en cada vista.
-            self.library.objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() },
-            self.library.positionSaved.sink { [weak self] id in self?.refreshPosition(of: id) },
+            // La estantería se rehace solo con lo que la cambia (los libros, los duplicados que
+            // descartaste), no con cada aviso de la biblioteca: «buscando datos», el avance de un lote
+            // o una búsqueda pendiente rehacían mil libros (revisión de rendimiento, 7 dic 2026).
+            self.library.$books.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            self.library.$notDuplicates.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            // Lo demás de la biblioteca (avisos, «buscando…») solo se vuelve a dibujar.
+            self.library.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            self.library.positionSaved.sink { [weak self] id in self?.positionChanged(id) },
             // Un libro terminó de bajar o se quitó: cambian su nube y los filtros de descargados.
             NotificationCenter.default.publisher(for: DownloadCenter.changed)
-                .sink { [weak self] _ in self?.scheduleShelfRebuild() },
+                .sink { [weak self] _ in
+                    // Lo del disco se vuelve a leer: el libro es el mismo, pero ya no está igual.
+                    self?.factsKey = []
+                    self?.scheduleShelfRebuild()
+                },
             self.annotations.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
             self.notes.objectWillChange.sink { [weak self] _ in
                 self?.objectWillChange.send()
@@ -73,7 +85,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Todos los libros, en el orden del catálogo.
-    @Published private(set) var shelf: [ShelfBook] = [] { didSet { sortedShelves = [:] } }
+    @Published private(set) var shelf: [ShelfBook] = [] {
+        didSet { sortedShelves = [:]; authorShortcutsCache = nil; shelfVersion &+= 1 }
+    }
+    /// Cambia con cada estante nuevo: comparar esto es gratis; comparar mil libros, no.
+    private(set) var shelfVersion = 0
     private var shelfByID: [String: ShelfBook] = [:]
     /// Los más recientes primero (lo último que añadiste).
     private var recent: [ShelfBook] = []
@@ -101,21 +117,68 @@ final class AppModel: ObservableObject {
     }
     private var sortedShelves: [String: [ShelfBook]] = [:]
 
-    /// Al pasar de página solo cambia un libro: se rehace ese, no los mil.
-    private func refreshPosition(of id: UUID) {
-        guard let index = shelf.firstIndex(where: { $0.id == id.uuidString }),
-              let book = library.books.first(where: { $0.id == id }) else { return }
-        var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[id] ?? .unknown)
-        shelfBook.possibleDuplicate = shelf[index].possibleDuplicate
-        shelf[index] = shelfBook
-        shelfByID[shelfBook.id] = shelfBook
-        recent = LibrarySort.recent.sorted(shelf)
+    /// En portadas, cada serie se ve como una sola pila con su número de libros, en el lugar de su
+    /// libro más reciente según el orden elegido. Guardado como `shelf(sortedBy:filter:)`: la misma
+    /// lista (sin copiarla) deja que la cuadrícula no se vuelva a dibujar si nada cambió.
+    func coverItems(sortedBy sort: LibrarySort, filter: LibraryFilter) -> [ShelfBook] {
+        let key = "portadas|\(sort)|\(filter)"
+        if let kept = sortedShelves[key] { return kept }
+        let books = shelf(sortedBy: sort, filter: filter)
+        let groups = Dictionary(grouping: books.filter { $0.series != nil }) { SeriesRef($0)! }
+        var seen = Set<SeriesRef>()
+        let items: [ShelfBook] = books.compactMap { book in
+            guard let ref = SeriesRef(book), let members = groups[ref], members.count > 1 else { return book }
+            guard seen.insert(ref).inserted else { return nil }
+            var stack = members.min { ($0.seriesIndex ?? 0) < ($1.seriesIndex ?? 0) } ?? book
+            stack.seriesCount = members.count
+            return stack
+        }
+        sortedShelves[key] = items
+        return items
+    }
+
+    /// Libros cuya posición cambió y aún no se ven en el estante.
+    private var pendingPositions: Set<UUID> = []
+    private var positionTask: Task<Void, Never>?
+
+    /// Pasar de página guarda la posición: mientras el libro está abierto no se toca el estante (lo
+    /// que lo dibuja, la Mesa y la tabla de la Mac se rehacían con cada página); se pone al día al
+    /// cerrar el libro o, en la Mac, cuando dejas de pasar páginas un momento.
+    private func positionChanged(_ id: UUID) {
+        pendingPositions.insert(id)
+        guard openBook == nil else { return }
+        positionTask?.cancel()
+        positionTask = Task { [weak self] in
+            try? await Task.sleep(for: Theme.Motion.positionSettle)
+            guard !Task.isCancelled else { return }
+            self?.flushPositions()
+        }
+    }
+
+    /// Rehace solo los libros que se leyeron, buscándolos por id (sin recorrer ni reordenar el estante).
+    private func flushPositions() {
+        positionTask?.cancel()
+        let ids = pendingPositions
+        pendingPositions = []
+        guard !ids.isEmpty else { return }
+        var updated = shelf
+        for id in ids {
+            guard let index = shelfIndex[id.uuidString], index < updated.count,
+                  let book = library.book(id: id) else { continue }
+            var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[id] ?? .unknown)
+            shelfBook.possibleDuplicate = updated[index].possibleDuplicate
+            updated[index] = shelfBook
+            shelfByID[shelfBook.id] = shelfBook
+        }
+        shelf = updated
+        recomputeDesk()
     }
 
     private func rebuildShelf() {
         Perf.begin("Armar estante")
         defer { Perf.end("Armar estante") }
-        let duplicates = Set(library.duplicateGroups().joined().map(\.id))
+        pendingPositions = []
+        let duplicates = duplicateIDs
         shelf = library.books.map { book in
             var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[book.id] ?? .unknown)
             shelfBook.possibleDuplicate = duplicates.contains(book.id)
@@ -123,9 +186,36 @@ final class AppModel: ObservableObject {
         }
         // Un id repetido no debe cerrar la app al abrirla: se queda el primero.
         shelfByID = Dictionary(shelf.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        shelfIndex = Dictionary(shelf.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         recent = LibrarySort.recent.sorted(shelf)
+        recomputeDesk()
         scheduleSpotlight()
         refreshFileFacts()
+        refreshDuplicates()
+    }
+
+    /// Dónde está cada libro en `shelf`: poner al día uno no recorre los mil.
+    private var shelfIndex: [String: Int] = [:]
+
+    /// Los libros que parecen estar dos veces (`DuplicateFinder`), calculados fuera de la pantalla:
+    /// al abrir la app se calculaban antes del primer dibujo.
+    private var duplicateIDs: Set<UUID> = []
+    private var duplicatesTask: Task<Void, Never>?
+    private var duplicatesInput: (books: [Book], dismissed: Set<DuplicateFinder.Pair>)?
+
+    private func refreshDuplicates() {
+        let books = library.books, dismissed = library.notDuplicates
+        if let input = duplicatesInput, input.books == books, input.dismissed == dismissed { return }
+        duplicatesInput = (books, dismissed)
+        duplicatesTask?.cancel()
+        duplicatesTask = Task { [weak self] in
+            let ids = await Task.detached(priority: .utility) {
+                Set(DuplicateFinder.groups(books, dismissed: dismissed).joined().map(\.id))
+            }.value
+            guard let self, !Task.isCancelled, ids != duplicateIDs else { return }
+            duplicateIDs = ids
+            rebuildShelf()
+        }
     }
 
     /// Lo que se sabe del disco de cada libro (`FileFacts`), leído fuera del hilo de la pantalla.
@@ -183,25 +273,44 @@ final class AppModel: ObservableObject {
     }
 
     /// El libro de la Mesa: el último que abriste o, si aún no lees ninguno, el último que añadiste.
-    var currentBook: ShelfBook? {
-        shelf.filter { $0.lastReadAt != nil }.max { $0.lastReadAt! < $1.lastReadAt! } ?? recent.first
-    }
+    /// Se calcula al armar el estante, no cada vez que una pantalla lo pide (la Mesa lo pedía tres veces por dibujo).
+    private(set) var currentBook: ShelfBook?
 
     /// Lo siguiente en la pila: los más recientes, sin el actual, en el orden que les diste
     /// arrastrando (`DeskOrder`: lo nuevo va primero).
     /// La Mesa es tu escritorio de los últimos días: lo que fijaste y, después, lo último que abriste
     /// (no lo último que añadiste: un libro que importas no se cuela si no lo abres).
-    var desk: [ShelfBook] {
-        let current = currentBook?.id
-        let opened = shelf.filter { $0.lastReadAt != nil && $0.id != current }.sorted { $0.lastReadAt! > $1.lastReadAt! }
-        let pinned = deskPinned.compactMap { shelfByID[$0] }.filter { $0.id != current }
-        let picked = DeskOrder.pick(opened: opened, pinned: pinned, id: \.id, limit: Theme.Lists.desk)
-        return DeskOrder.arrange(picked, id: \.id, order: deskOrder)
+    private(set) var desk: [ShelfBook] = []
+    /// Buscar › «Abiertos hace poco»: lo último que abriste, con su avance.
+    private(set) var recentlyOpened: [ShelfBook] = []
+
+    /// Buscar › «Para empezar»: los autores con más de un libro, de más a menos.
+    var authorShortcuts: [(name: String, count: Int)] {
+        if let authorShortcutsCache { return authorShortcutsCache }
+        var counts: [String: Int] = [:]
+        for book in shelf where !book.author.isEmpty { counts[book.author, default: 0] += 1 }
+        let many: [(name: String, count: Int)] = counts.filter { $0.value > 1 }.map { (name: $0.key, count: $0.value) }
+        let ranked = many.sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
+        let shortcuts = Array(ranked.prefix(Theme.Reader.authorShortcuts))
+        authorShortcutsCache = shortcuts
+        return shortcuts
+    }
+    private var authorShortcutsCache: [(name: String, count: Int)]?
+
+    private func recomputeDesk() {
+        let opened = shelf.filter { $0.lastReadAt != nil }.sorted { $0.lastReadAt! > $1.lastReadAt! }
+        let current = opened.first ?? recent.first
+        currentBook = current
+        recentlyOpened = Array(opened.prefix(Theme.Reader.recentBooks))
+        let rest = opened.filter { $0.id != current?.id }
+        let pinned = deskPinned.compactMap { shelfByID[$0] }.filter { $0.id != current?.id }
+        let picked = DeskOrder.pick(opened: rest, pinned: pinned, id: \.id, limit: Theme.Lists.desk)
+        desk = DeskOrder.arrange(picked, id: \.id, order: deskOrder)
     }
 
     /// Lo que fijaste en la Mesa (mantén apretada una portada): se queda aunque abras otros.
     @Published private(set) var deskPinned = UserDefaults.standard.stringArray(forKey: DeskKeys.pinned) ?? [] {
-        didSet { UserDefaults.standard.set(deskPinned, forKey: DeskKeys.pinned) }
+        didSet { UserDefaults.standard.set(deskPinned, forKey: DeskKeys.pinned); recomputeDesk() }
     }
 
     func isPinnedOnDesk(_ id: String) -> Bool { deskPinned.contains(id) }
@@ -213,7 +322,7 @@ final class AppModel: ObservableObject {
 
     /// Cómo acomodaste «En la mesa», en este dispositivo.
     @Published private(set) var deskOrder = UserDefaults.standard.stringArray(forKey: DeskKeys.order) ?? [] {
-        didSet { UserDefaults.standard.set(deskOrder, forKey: DeskKeys.order) }
+        didSet { UserDefaults.standard.set(deskOrder, forKey: DeskKeys.order); recomputeDesk() }
     }
 
     /// Soltaste libros de la Mesa antes de otro (o al final, con `nil`).

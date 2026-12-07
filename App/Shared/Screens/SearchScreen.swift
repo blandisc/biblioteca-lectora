@@ -33,49 +33,50 @@ struct SearchScreen: View {
     }
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
-    private var parsed: LibraryQuery { LibraryQuery(term) }
 
-    private var books: [ShelfBook] {
-        let parsed = parsed
-        guard !parsed.isEmpty else { return [] }
-        let found = Set(model.library.books.filter(parsed.matches).map(\.id.uuidString))
-        return model.shelf.filter { found.contains($0.id) }
+    typealias Found = (books: [ShelfBook], highlights: [Annotation], notes: [Note])
+
+    /// Lo que hace falta para buscar, tomado de la pantalla de una vez: la búsqueda corre fuera de
+    /// ella y no traba el teclado con mil libros (revisión de rendimiento, 7 dic 2026).
+    struct Corpus: Sendable {
+        var books: [Book]
+        var keys: [UUID: String]
+        var shelf: [ShelfBook]
+        var highlights: [Annotation]
+        var notes: [Note]
     }
 
-    private var highlights: [Annotation] {
-        let parsed = parsed
-        guard term.count >= 2, !parsed.isEmpty else { return [] }
+    private var corpus: Corpus {
+        Corpus(books: model.library.books, keys: model.library.searchKeys(), shelf: model.shelf,
+               highlights: model.annotations.allAnnotations(), notes: model.notes.notes)
+    }
+
+    /// Libros, subrayados y notas que encuentra `term`. Con el texto de cada libro ya plegado.
+    nonisolated static func search(_ term: String, in corpus: Corpus) -> Found {
+        let parsed = LibraryQuery(term)
+        guard !parsed.isEmpty else { return ([], [], []) }
+        let matching = corpus.books.filter { parsed.matches($0, key: corpus.keys[$0.id] ?? LibraryQuery.searchKey($0)) }
+        let found = Set(matching.map(\.id.uuidString))
+        let books = corpus.shelf.filter { found.contains($0.id) }
+        guard term.count >= 2 else { return (books, [], []) }
         // Con filtros, primero los libros que los cumplen (una vez, no por cada subrayado).
-        let allowed = parsed.filters.isEmpty ? nil : Set(model.library.books.filter(parsed.matchesFilters).map(\.id))
-        return model.annotations.allAnnotations().filter { highlight in
+        let allowed = parsed.filters.isEmpty ? nil : Set(corpus.books.filter(parsed.matchesFilters).map(\.id))
+        let highlights = corpus.highlights.filter { highlight in
             if let allowed, !allowed.contains(highlight.bookID) { return false }
             return parsed.words.isEmpty || parsed.matches(text: [highlight.quote, highlight.note])
         }
+        // Las notas no son de un libro: con `autor:` y compañía no salen.
+        let notes = parsed.filters.isEmpty
+            ? corpus.notes.filter { parsed.matches(text: [NoteMarkdown.searchText($0.text), $0.fileName]) } : []
+        return (books, highlights, notes)
     }
 
-    /// Las notas no son de un libro: con `autor:` y compañía no salen.
-    private var notes: [Note] {
-        let parsed = parsed
-        guard term.count >= 2, parsed.filters.isEmpty else { return [] }
-        return model.notes.notes.filter { parsed.matches(text: [NoteMarkdown.searchText($0.text), $0.fileName]) }
-    }
-
-    /// Los últimos libros que abriste, con su avance.
-    private var recentlyOpened: [ShelfBook] {
-        model.shelf.filter { $0.lastReadAt != nil }
-            .sorted { ($0.lastReadAt ?? .distantPast) > ($1.lastReadAt ?? .distantPast) }
-            .prefix(Theme.Reader.recentBooks).map { $0 }
-    }
+    /// Los últimos libros que abriste, con su avance (calculados al armar el estante).
+    private var recentlyOpened: [ShelfBook] { model.recentlyOpened }
 
     /// BS-B (Fernando, 6 dic 2026): ninguna búsqueda abre en blanco. Los autores con más libros
-    /// de su biblioteca, como atajos que ya traen su filtro.
-    private var authorShortcuts: [(name: String, count: Int)] {
-        var counts: [String: Int] = [:]
-        for book in model.shelf where !book.author.isEmpty { counts[book.author, default: 0] += 1 }
-        let many: [(name: String, count: Int)] = counts.filter { $0.value > 1 }.map { (name: $0.key, count: $0.value) }
-        let ranked = many.sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
-        return Array(ranked.prefix(Theme.Reader.authorShortcuts))
-    }
+    /// de su biblioteca, como atajos que ya traen su filtro (calculados una vez por estante).
+    private var authorShortcuts: [(name: String, count: Int)] { model.authorShortcuts }
 
     var body: some View {
         // Con el Duo abierto, los resultados a la izquierda y lo que tocas a la derecha, con la lista |
@@ -149,7 +150,10 @@ struct SearchScreen: View {
                 guard !term.isEmpty else { return }
                 try? await Task.sleep(for: .seconds(Theme.Reader.searchSettle))
                 guard !Task.isCancelled else { return }
-                found = (books: books, highlights: highlights, notes: notes)
+                let term = term, corpus = corpus
+                let result = await Task.detached(priority: .userInitiated) { Self.search(term, in: corpus) }.value
+                guard !Task.isCancelled else { return }
+                found = result
             }
             // Lo que buscaste queda entre tus recientes al dejar de escribir.
             .task(id: term) {
@@ -165,7 +169,7 @@ struct SearchScreen: View {
 
     private func remember() {
         guard term.count >= 2 else { return }
-        let found = found ?? (books: books, highlights: highlights, notes: notes)
+        let found = found ?? Self.search(term, in: corpus)
         recents = RecentSearches.add(term, count: found.books.count + found.highlights.count + found.notes.count, for: nil)
     }
 

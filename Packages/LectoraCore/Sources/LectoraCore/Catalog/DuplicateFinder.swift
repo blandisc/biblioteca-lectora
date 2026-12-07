@@ -27,8 +27,16 @@ public enum DuplicateFinder {
     }
 
     /// Los grupos de posibles duplicados (dos o más libros), sin las parejas descartadas.
+    /// Cada título se pliega una vez y una pareja descartada se busca solo entre los vecinos del
+    /// grupo, no recorriendo todas las descartadas en cada unión (revisión de rendimiento, 7 dic 2026).
     public static func groups(_ books: [Book], dismissed: Set<Pair> = []) -> [[Book]] {
-        var parent = Dictionary(uniqueKeysWithValues: books.map { ($0.id, $0.id) })
+        var parent = Dictionary(books.map { ($0.id, $0.id) }, uniquingKeysWith: { first, _ in first })
+        var members = Dictionary(books.map { ($0.id, [$0.id]) }, uniquingKeysWith: { first, _ in first })
+        var apart: [UUID: [UUID]] = [:]
+        for pair in dismissed {
+            apart[pair.first, default: []].append(pair.second)
+            apart[pair.second, default: []].append(pair.first)
+        }
         func root(_ id: UUID) -> UUID {
             var id = id
             while let up = parent[id], up != id { id = up }
@@ -37,13 +45,17 @@ public enum DuplicateFinder {
         // Un grupo nunca junta una pareja descartada, aunque un tercero se parezca a los dos.
         func join(_ a: Book, _ b: Book) {
             let (left, right) = (root(a.id), root(b.id))
-            guard left != right, !dismissed.contains(where: { pair in
-                let ends = (root(pair.first), root(pair.second))
-                return ends == (left, right) || ends == (right, left)
-            }) else { return }
-            parent[left] = right
+            guard left != right else { return }
+            let (small, big) = (members[left]?.count ?? 0) <= (members[right]?.count ?? 0) ? (left, right) : (right, left)
+            for id in members[small] ?? [] {
+                if apart[id]?.contains(where: { root($0) == big }) == true { return }
+            }
+            parent[small] = big
+            members[big, default: []] += members[small] ?? []
+            members[small] = nil
         }
-        let byTitle = Dictionary(grouping: books.filter { !titleKey($0.title).isEmpty }) { titleKey($0.title) }
+        let titled = books.map { (book: $0, key: titleKey($0.title)) }.filter { !$0.key.isEmpty }
+        let byTitle = Dictionary(grouping: titled, by: \.key).mapValues { $0.map(\.book) }
         for bucket in byTitle.values where bucket.count > 1 {
             for (i, a) in bucket.enumerated() {
                 for b in bucket[(i + 1)...] where sameAuthors(a, b) && sameVolume(a, b) { join(a, b) }

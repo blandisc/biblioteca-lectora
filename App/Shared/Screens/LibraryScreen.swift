@@ -35,20 +35,6 @@ struct LibraryScreen: View {
         model.shelf(sortedBy: sort, filter: filter)
     }
 
-    /// En portadas, cada serie se ve como una sola pila con su número de libros,
-    /// en el lugar de su libro más reciente según el orden elegido.
-    private func coverItems(_ books: [ShelfBook]) -> [ShelfBook] {
-        let groups = Dictionary(grouping: books.filter { $0.series != nil }) { SeriesRef($0)! }
-        var seen = Set<SeriesRef>()
-        return books.compactMap { book in
-            guard let ref = SeriesRef(book), let members = groups[ref], members.count > 1 else { return book }
-            guard seen.insert(ref).inserted else { return nil }
-            var stack = members.min { ($0.seriesIndex ?? 0) < ($1.seriesIndex ?? 0) } ?? book
-            stack.seriesCount = members.count
-            return stack
-        }
-    }
-
     /// El índice solo tiene sentido con la lista ordenada por título y más libros de los que
     /// caben en una pantalla (con dos, eran 27 letras de adorno), y no con la letra más grande.
     private func showsLetterIndex(_ books: [ShelfBook]) -> Bool {
@@ -164,7 +150,7 @@ struct LibraryScreen: View {
                                 switch layout {
                                 case .covers:
                                     InsideFold { inner, _ in
-                                        grid(coverItems(books)).padding(.top, inner.isShort ? Theme.Space.s : Theme.Space.l)
+                                        LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter)).equatable().padding(.top, inner.isShort ? Theme.Space.s : Theme.Space.l)
                                     }
                                 case .list: list(books).padding(.top, Theme.Space.s)
                                 }
@@ -256,22 +242,6 @@ struct LibraryScreen: View {
         return inCloud == 0 || filter == .cloud ? books : "\(books) · \(inCloud) en la nube"
     }
 
-    private func grid(_ items: [ShelfBook]) -> some View {
-        CoverGrid {
-            ForEach(items) { book in
-                Group {
-                    if book.seriesCount != nil, let ref = SeriesRef(book) {
-                        FoldLink(value: ref) { CoverCell(book: book) }
-                    } else {
-                        FoldLink(value: book) { CoverCell(book: book) }
-                    }
-                }
-                .buttonStyle(PressableStyle())
-                .deviceCopyMenu(book)
-            }
-        }
-    }
-
     private func list(_ books: [ShelfBook]) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(books) { book in
@@ -285,6 +255,29 @@ struct LibraryScreen: View {
                 .buttonStyle(.plain)
                 .deviceCopyMenu(book)
                 .id(book.id)
+            }
+        }
+    }
+}
+
+/// Las portadas de la Biblioteca. Aparte y comparable: un aviso de la app («buscando datos», importar)
+/// vuelve a dibujar la pantalla, pero no mil portadas si siguen siendo las mismas (revisión de
+/// rendimiento, 7 dic 2026). Por eso no observa al modelo.
+struct LibraryCovers: View, Equatable {
+    let items: [ShelfBook]
+
+    var body: some View {
+        CoverGrid {
+            ForEach(items) { book in
+                Group {
+                    if book.seriesCount != nil, let ref = SeriesRef(book) {
+                        FoldLink(value: ref) { CoverCell(book: book) }
+                    } else {
+                        FoldLink(value: book) { CoverCell(book: book) }
+                    }
+                }
+                .buttonStyle(PressableStyle())
+                .deviceCopyMenu(book)
             }
         }
     }

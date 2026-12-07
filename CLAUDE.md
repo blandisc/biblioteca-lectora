@@ -28,6 +28,10 @@
   callado (mover nunca va con `try?`; lo dañado se aparta como `.corrupt`, no se borra); toda
   espera al lector web o a un trabajo tiene tope que de verdad se rinde (`Deadline`) y al cerrar
   la pantalla deja de esperar; lo de las capturas solo existe en Debug.
+- Rápido con mil libros (7 dic 2026; `RapidoTests`): lo que cambia seguido (pasar de página,
+  «buscando datos», un aviso) no rehace la biblioteca ni vuelve a dibujar mil portadas; buscar usa el
+  texto ya plegado de cada libro y corre fuera de la pantalla; nada se anima para siempre ni se enseña
+  tras una espera fija, y toda caché tiene tope y suelta lo más lejano, no todo de golpe.
 - Pruebas con fechas: no supongas UTC. Arma las fechas en el calendario local (`Calendar.current`);
   CI corre `swift test` también con `TZ=America/Mexico_City` para atraparlo.
 - Números que llegan del lector web (avance, progreso): siempre por `readingFraction`

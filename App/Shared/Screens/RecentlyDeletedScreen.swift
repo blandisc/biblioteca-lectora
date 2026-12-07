@@ -22,7 +22,7 @@ struct RecentlyDeletedScreen: View {
                     LazyVStack(spacing: 0) {
                         ForEach(entries) { entry in
                             Button { chosen = entry } label: {
-                                BookRow(book: ShelfBook(book: entry.book, library: model.library),
+                                BookRow(book: ShelfBook(book: entry.book, library: model.library, facts: .unknown),
                                         detail: RecentlyDeletedCopy.daysLeft(RecentlyDeleted.daysLeft(trashedAt: entry.trashedAt)))
                             }
                             .buttonStyle(.plain)

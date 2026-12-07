@@ -18,6 +18,8 @@ struct MacBookTable: View {
     @State private var deleting: [UUID]?
     @State private var sortOrder = [KeyPathComparator(\MacBookRow.titleKey)]
     @State private var query = ""
+    /// Lo escrito, cuando dejas de teclear un instante: la tabla se filtra con esto, no con cada tecla.
+    @State private var searchTerm = ""
     /// «Guardar como estante» con la búsqueda escrita (CB-1).
     @State private var savingShelf: String?
     @AppStorage("mac.ficha") private var showsInspector = true
@@ -45,7 +47,7 @@ struct MacBookTable: View {
         table(rows)
             .overlay {
                 if rows.isEmpty {
-                    if query.isEmpty {
+                    if searchTerm.isEmpty {
                         if library.books.isEmpty {
                             MacEmptyState(library: LibraryEmptyKind(waitingForCloud: library.waitingForCloud, cloudGaveUp: library.cloudGaveUp),
                                           add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
@@ -54,7 +56,7 @@ struct MacBookTable: View {
                                           actionTitle: EmptyCopy.showAll, action: showAll)
                         }
                     } else {
-                        ContentUnavailableView.search(text: query)
+                        ContentUnavailableView.search(text: searchTerm)
                     }
                 }
             }
@@ -66,6 +68,12 @@ struct MacBookTable: View {
                 .compactMap { $0 }.joined(separator: " · "))
             // La pista en palabras; los filtros (`autor:`, `serie:`…) se ponen desde su menú.
             .searchable(text: $query, placement: .toolbar, prompt: "Buscar en la biblioteca")
+            .task(id: query) {
+                // Borrar se ve al instante; lo demás, cuando dejas de teclear.
+                if !query.isEmpty { try? await Task.sleep(for: .seconds(Theme.Reader.searchSettle)) }
+                guard !Task.isCancelled else { return }
+                searchTerm = query
+            }
             .inspector(isPresented: $showsInspector) {
                 MacBookInspector(library: library, ids: selection.intersection(rows.map(\.id)))
                     .inspectorColumnWidth(min: Theme.Mac.inspectorMin, ideal: Theme.Mac.inspector)
@@ -139,13 +147,14 @@ struct MacBookTable: View {
     /// escondidas: una columna escondida seguía ocupando su ancho al repartir el de la tabla.
     /// Las filas de la sección, filtradas y ordenadas; de la caché si nada cambió.
     private func currentRows() -> [MacBookRow] {
-        let key = RowCache.Key(books: library.books, shelf: model.shelf, reviews: library.reviews,
-                               section: section, query: query, sortOrder: sortOrder)
-        return cache.rows(for: key) {
+        let base = RowCache.BaseKey(books: library.booksVersion, shelf: model.shelfVersion, reviews: library.reviews,
+                                    section: section, sortOrder: sortOrder)
+        return cache.rows(base: base, query: searchTerm) {
+            Self.rows(library: library, shelf: model.shelf).filter(section.contains).sorted(using: sortOrder)
+        } filter: { rows, query in
             let parsed = LibraryQuery(query)
-            return Self.rows(library: library, shelf: model.shelf)
-                .filter { section.contains($0) && parsed.matches($0.book) }
-                .sorted(using: sortOrder)
+            let keys = library.searchKeys()
+            return rows.filter { parsed.matches($0.book, key: keys[$0.id] ?? LibraryQuery.searchKey($0.book)) }
         }
     }
 
@@ -388,25 +397,33 @@ struct MacBookTable: View {
         var builtRoomy: Bool?
     }
 
-    /// Las filas ya filtradas y ordenadas, con lo que las armó. Comparar los arreglos de libros es
-    /// casi gratis si no cambiaron (comparten memoria); filtrar y ordenar miles de filas, no.
+    /// Las filas de la sección ya ordenadas, y aparte las que deja la búsqueda: escribir solo
+    /// vuelve a filtrar (con el texto ya plegado de cada libro), no a armar ni ordenar mil filas. Lo
+    /// que las armó se compara por versión, no libro por libro (revisión de rendimiento, 7 dic 2026).
     final class RowCache {
-        struct Key: Equatable {
-            let books: [Book]
-            let shelf: [ShelfBook]
+        struct BaseKey: Equatable {
+            let books: Int
+            let shelf: Int
             let reviews: [UUID: [MetadataCandidate]]
             let section: MacSection
-            let query: String
             let sortOrder: [KeyPathComparator<MacBookRow>]
         }
 
-        private var key: Key?
+        private var base: BaseKey?
+        private var all: [MacBookRow] = []
+        private var query: String?
         private var rows: [MacBookRow] = []
 
-        func rows(for key: Key, make: () -> [MacBookRow]) -> [MacBookRow] {
-            if key != self.key {
-                rows = make()
-                self.key = key
+        func rows(base key: BaseKey, query: String, make: () -> [MacBookRow],
+                  filter: ([MacBookRow], String) -> [MacBookRow]) -> [MacBookRow] {
+            if key != base {
+                all = make()
+                base = key
+                self.query = nil
+            }
+            if query != self.query {
+                rows = LibraryQuery(query).isEmpty ? all : filter(all, query)
+                self.query = query
             }
             return rows
         }

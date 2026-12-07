@@ -1,0 +1,88 @@
+import XCTest
+@testable import LectoraCore
+
+/// Revisión de rendimiento (7 dic 2026), con una biblioteca de ~1000 libros. Tres reglas:
+/// 1. Lo que cambia seguido (pasar de página, «buscando datos», un aviso) no rehace la biblioteca.
+/// 2. Buscar no vuelve a plegar mil libros con cada tecla, y corre fuera de la pantalla.
+/// 3. Nada se anima para siempre ni se enseña tras una espera fija; toda caché tiene tope y suelta lo
+///    más lejano, no todo de golpe.
+final class RapidoTests: XCTestCase {
+    private func source(_ path: String) -> String {
+        DesignRulesTests.sources("App").first { $0.path == path }?.lines.joined(separator: "\n") ?? ""
+    }
+
+    // MARK: Regla 1
+
+    func testShelfRebuildsOnlyWhenBooksChange() {
+        let model = source("App/Shared/AppModel.swift")
+        XCTAssertFalse(model.contains("objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() }"),
+                       "Un aviso cualquiera de la biblioteca no rehace el estante")
+        XCTAssertTrue(model.contains("self.library.$books.dropFirst().sink"), "Lo rehacen los libros")
+        // Pasar de página con el libro abierto no toca el estante; al cerrarlo se pone al día.
+        XCTAssertTrue(model.contains("guard openBook == nil else { return }"))
+        XCTAssertTrue(model.contains("shelfIndex[id.uuidString]"), "Un libro se busca por id, no recorriendo el estante")
+        // La Mesa se calcula al armar el estante, no en cada dibujo.
+        XCTAssertTrue(model.contains("private(set) var currentBook: ShelfBook?"))
+        XCTAssertTrue(model.contains("private(set) var desk: [ShelfBook]"))
+        // Los duplicados se buscan fuera de la pantalla.
+        XCTAssertTrue(model.contains("DuplicateFinder.groups(books, dismissed: dismissed)"))
+        XCTAssertFalse(model.contains("library.duplicateGroups()"))
+        // Las portadas no se vuelven a dibujar con un aviso: aparte, comparables y sin observar al modelo.
+        XCTAssertTrue(source("App/Shared/Screens/LibraryScreen.swift").contains("struct LibraryCovers: View, Equatable"))
+        XCTAssertTrue(source("App/Shared/Screens/LibraryScreen.swift").contains(".equatable()"))
+        XCTAssertFalse(source("App/Shared/Library/DeviceCopyMenu.swift").contains("@EnvironmentObject"),
+                       "Lo que va en cada portada no observa al modelo")
+        // Ninguna pantalla lee el disco para armar un libro del estante.
+        XCTAssertFalse(source("App/Shared/Model/ShelfBook.swift").contains("facts: FileFacts? = nil"))
+    }
+
+    func testDismissedDuplicatesStayApartQuickly() {
+        // Con muchas parejas descartadas cada una sigue aparte (ya no se recorren todas en cada unión).
+        var books: [Book] = []
+        for index in 0..<600 {
+            books.append(Book(title: "Rayuela \(index / 2)", authors: ["Julio Cortázar"]))
+        }
+        let dismissed = Set(stride(from: 0, to: books.count, by: 2).map { DuplicateFinder.Pair(books[$0].id, books[$0 + 1].id) })
+        XCTAssertTrue(DuplicateFinder.groups(books, dismissed: dismissed).isEmpty)
+        XCTAssertEqual(DuplicateFinder.groups(books).count, 300)
+    }
+
+    // MARK: Regla 2
+
+    func testSearchUsesFoldedKeysOffTheScreen() {
+        let book = Book(title: "Rayuela", authors: ["Julio Cortázar"], tags: ["Novela"])
+        let key = LibraryQuery.searchKey(book)
+        for text in ["cortazar", "autor:julio cortázar", "rayuela novela", "serie:x", "otro"] {
+            let query = LibraryQuery(text)
+            XCTAssertEqual(query.matches(book, key: key), query.matches(book), text)
+        }
+        let search = source("App/Shared/Screens/SearchScreen.swift")
+        XCTAssertTrue(search.contains("model.library.searchKeys()") && search.contains("Task.detached(priority: .userInitiated) { Self.search(term, in: corpus) }"))
+        let table = source("App/Shared/Mac/MacBookTable.swift")
+        XCTAssertTrue(table.contains("library.searchKeys()"), "La tabla de la Mac también usa lo ya plegado")
+        XCTAssertTrue(table.contains("cache.rows(base: base, query: searchTerm)"), "Y filtra cuando dejas de teclear")
+        XCTAssertFalse(LibraryQuery.fold("Á").isEmpty)
+        let core = try? String(contentsOf: DesignRulesTests.root
+            .appendingPathComponent("Packages/LectoraCore/Sources/LectoraCore/Catalog/LibraryQuery.swift"), encoding: .utf8)
+        XCTAssertFalse(core?.contains("locale: Locale(identifier:") ?? true, "Un solo Locale para plegar")
+    }
+
+    // MARK: Regla 3
+
+    func testNothingAnimatesForeverOrWaitsToShow() {
+        for file in DesignRulesTests.sources("App") {
+            XCTAssertFalse(file.lines.contains { $0.contains("repeatForever") }, "\(file.path): nada se anima para siempre")
+            let text = file.lines.joined(separator: "\n")
+            let caches = text.components(separatedBy: "= NSCache<").count - 1
+            let limits = text.components(separatedBy: "totalCostLimit").count - 1
+            XCTAssertGreaterThanOrEqual(limits, caches, "\(file.path): toda caché con tope")
+        }
+        XCTAssertFalse(source("App/Shared/Reader/ReaderController.swift").contains("openSettle"),
+                       "El libro se enseña con su primera página, sin espera fija")
+        XCTAssertFalse(source("App/Shared/Reader/PDFDocumentScreen.swift").contains("thumbnails = [:]"),
+                       "Las miniaturas sueltan las más lejanas, no todas")
+        XCTAssertTrue(source("App/Shared/Reader/PDFDocumentScreen.swift").contains("keepNearest("))
+        XCTAssertTrue(source("App/Shared/Design/CoverView.swift").contains("CoverImaging.pixels(forHeight:"),
+                      "Las portadas se descifran al tamaño en que se dibujan")
+    }
+}

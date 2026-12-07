@@ -1111,7 +1111,7 @@ final class DesignRulesTests: XCTestCase {
                     guard let start = file.lines.firstIndex(where: { $0.contains("var \(name): some View") }) else { return false }
                     return file.lines[start...].prefix(40).contains { $0.contains("CoverGrid") }
                 }
-                if !helperHasGrid && !block.contains(where: { $0.contains("CoverGrid") || $0.contains("grid(") }) {
+                if !helperHasGrid && !block.contains(where: { $0.contains("CoverGrid") || $0.contains("grid(") || $0.contains("LibraryCovers(") }) {
                     duo.append("\(file.path):\(index + 1): a todo lo ancho sin portadas; usa .screenContent()")
                 }
             }

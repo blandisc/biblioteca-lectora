@@ -58,24 +58,34 @@ public struct LibraryQuery: Equatable, Sendable {
     }
 
     public func matches(_ book: Book) -> Bool {
-        let haystack = Self.haystack(book)
-        guard words.allSatisfy({ haystack.contains($0) }) else { return false }
-        return matchesFilters(book)
+        matches(book, key: Self.searchKey(book))
     }
 
-    static func haystack(_ book: Book) -> String {
+    /// Lo mismo con el texto del libro ya plegado (`searchKey`), guardado al armar el estante: así
+    /// cada tecla no vuelve a plegar mil libros (revisión de rendimiento, 7 dic 2026).
+    public func matches(_ book: Book, key: String) -> Bool {
+        guard words.allSatisfy({ key.contains($0) }) else { return false }
+        return matchesFilters(book, key: key)
+    }
+
+    /// Título, autores, serie y etiquetas, sin acentos ni mayúsculas: lo que buscan las palabras sueltas.
+    public static func searchKey(_ book: Book) -> String {
         fold(([book.title, book.series ?? ""] + book.authors + book.tags).joined(separator: " "))
     }
 
     /// Solo los filtros con nombre (`autor:`, `serie:`…): en Buscar, los subrayados se quedan
     /// con los de los libros que cumplen los filtros.
     public func matchesFilters(_ book: Book) -> Bool {
+        matchesFilters(book, key: nil)
+    }
+
+    func matchesFilters(_ book: Book, key: String?) -> Bool {
         filters.allSatisfy { filter in
             let values = Self.values(of: filter.field, in: book).map(Self.fold)
             guard values.contains(where: { Self.contains($0, filter.value, as: filter.field) }) else { return false }
             guard !filter.more.isEmpty else { return true }
             // Las palabras de más, en el mismo dato («Julio Cortázar» o «Cortázar, Julio») o en el libro.
-            let field = values.joined(separator: " "), book = Self.haystack(book)
+            let field = values.joined(separator: " "), book = key ?? Self.searchKey(book)
             return filter.more.allSatisfy { field.contains($0) || book.contains($0) }
         }
     }
@@ -146,7 +156,10 @@ public struct LibraryQuery: Equatable, Sendable {
         return tokens
     }
 
-    static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es"))
+    /// Uno solo: crear un `Locale` por libro y por tecla costaba más que la búsqueda.
+    static let foldLocale = Locale(identifier: "es")
+
+    public static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: foldLocale)
     }
 }

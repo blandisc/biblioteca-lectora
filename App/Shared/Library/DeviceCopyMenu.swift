@@ -5,7 +5,9 @@ import SwiftUI
 /// Quitarlo libera espacio: el libro sigue en tu biblioteca y en tus otros aparatos.
 struct DeviceCopyMenu: ViewModifier {
     let book: ShelfBook
-    @EnvironmentObject private var model: AppModel
+    /// La biblioteca, sin observar al modelo: cada portada que lo observaba se volvía a dibujar con
+    /// cualquier aviso de la app (revisión de rendimiento, 7 dic 2026).
+    private var library: LibraryStore { .shared }
 
     private var here: String { DeviceKind.current.thisOne }
 
@@ -23,9 +25,9 @@ struct DeviceCopyMenu: ViewModifier {
                     Button {
                         do {
                             try CloudFiles.removeFromDevice(file)
-                            model.library.objectWillChange.send()
+                            NotificationCenter.default.post(name: DownloadCenter.changed, object: nil)
                         } catch {
-                            model.library.explain("No pude quitarlo de \(here)", error.localizedDescription)
+                            library.explain("No pude quitarlo de \(here)", error.localizedDescription)
                         }
                     } label: {
                         Label("Quitar de \(here)", systemImage: "icloud.and.arrow.up")

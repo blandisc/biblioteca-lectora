@@ -63,7 +63,7 @@ final class LibraryStore: ObservableObject {
     @Published var books: [Book] = [] {
         // Lo que se calcula sobre toda la biblioteca se recalcula solo cuando cambian los libros (RB, A8).
         didSet {
-            duplicatesCache = nil; incompleteCache = nil
+            duplicatesCache = nil; incompleteCache = nil; searchKeysCache = nil; booksVersion &+= 1
             booksByID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             if oldValue.isEmpty, !books.isEmpty { Perf.end("Ver tu biblioteca") }
         }
@@ -71,6 +71,18 @@ final class LibraryStore: ObservableObject {
     /// Buscar un libro por su id no recorre toda la biblioteca (se usa en ~50 lugares).
     private var booksByID: [UUID: Book] = [:]
     var duplicatesCache: [[Book]]?
+    var searchKeysCache: [UUID: String]?
+    /// Cambia con cada lista de libros nueva: las vistas lo comparan en vez de comparar mil libros.
+    private(set) var booksVersion = 0
+
+    /// El texto de cada libro ya plegado para buscar (`LibraryQuery.searchKey`): se pliega una vez
+    /// cuando cambian los libros, no con cada tecla (revisión de rendimiento, 7 dic 2026).
+    func searchKeys() -> [UUID: String] {
+        if let searchKeysCache { return searchKeysCache }
+        let keys = Dictionary(books.map { ($0.id, LibraryQuery.searchKey($0)) }, uniquingKeysWith: { first, _ in first })
+        searchKeysCache = keys
+        return keys
+    }
     var incompleteCache: [UUID]?
     /// «Por revisar»: libros con datos dudosos y sus candidatos de internet.
     @Published var reviews: [UUID: [MetadataCandidate]] = [:]
@@ -615,10 +627,23 @@ final class LibraryStore: ObservableObject {
     /// Al abrir: en iCloud, lo último que se leyó en este aparato, al instante; el registro de iCloud se
     /// lee después, fuera de la pantalla (`refreshFromCloud`). Leerlo aquí congelaba el arranque si
     /// iCloud lo estaba bajando: la app de la Mac no abría su ventana (revisión 4 dic 2026).
+    /// En este aparato (no iCloud) también sale primero la copia guardada y el registro se lee aparte:
+    /// leerlo aquí, antes del primer dibujo, retrasaba abrir la app con años de lectura (revisión de
+    /// rendimiento, 7 dic 2026). Sin copia (la primera vez) se lee aquí, como antes.
     private func startFromThisDevice() {
-        if isLocal { reload(); return }
         let cached = log.readCachedCopies()
+        guard isLocal else {
+            apply(cached.changes, notDownloaded: [])
+            return
+        }
+        guard !cached.changes.isEmpty else { reload(); return }
         apply(cached.changes, notDownloaded: [])
+        let folder = root, log = log
+        let token = writesDuringRead.begin()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let result = try? log.readAll()
+            await self?.reload(with: result, token: token, ifStillAt: folder)
+        }
     }
 
     func reload() {

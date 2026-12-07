@@ -77,12 +77,11 @@ extension ShelfBook {
     /// Libro de la biblioteca real.
     @MainActor
     /// `facts`: lo que ya se sabe de sus archivos, leído fuera del hilo de la pantalla
-    /// (`AppModel.fileFacts`). Sin ellos los lee aquí, uno por uno, y con mil libros eso trababa la app.
-    init(book: Book, library: LibraryStore, seriesCount: Int? = nil, facts: FileFacts? = nil) {
+    /// (`AppModel.fileFacts`), o `.unknown`. Siempre hay que darlos: leerlos aquí, uno por uno, trababa la app.
+    init(book: Book, library: LibraryStore, seriesCount: Int? = nil, facts: FileFacts) {
         let position = library.position(for: book.id)
         let progress = book.readingStatus == .finished ? 1 : (position?.fraction ?? 0)
         let file = library.readingURL(for: book)
-        let facts = facts ?? FileFacts.read(file: file, cover: library.coverFile(for: book))
         let days = book.addedAt.flatMap { (Date().timeIntervalSince($0) / 86_400).safeInt } ?? 999
         self.init(
             id: book.id.uuidString,
