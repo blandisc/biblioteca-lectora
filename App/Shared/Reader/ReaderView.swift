@@ -1020,7 +1020,7 @@ private struct BottomPanel: View {
     /// «1. Ulcinj, Albania…» → «Capítulo 1» encima y «Ulcinj, Albania…» como título.
     /// Si el capítulo no trae número, encima va el libro.
     private var heading: (eyebrow: String, title: String) {
-        guard let chapter = location?.chapter else { return ("", title) }
+        guard let chapter = location?.chapter, !ChapterHeading.repeatsTitle(chapter: chapter, title: title) else { return ("", title) }
         if let match = chapter.firstMatch(of: /^\s*(\d+|[IVXLCDM]+)[.:)]?\s+(.+)$/) {
             return ("Capítulo \(match.1)", String(match.2))
         }
@@ -1524,7 +1524,7 @@ private struct ReaderMarginPage: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 CapsText(text: title, tone: ink.opacity(Theme.Emphasis.folio))
-                if let chapter = location?.chapter {
+                if let chapter = location?.chapter, !ChapterHeading.repeatsTitle(chapter: chapter, title: title) {
                     Text(chapter)
                         .font(.bookTitle)
                         .foregroundStyle(ink)

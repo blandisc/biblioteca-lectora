@@ -48,7 +48,7 @@ struct DiaryScreen: View {
             if store.sessions.isEmpty {
                 EmptyState(title: "Tu diario empieza al leer",
                            message: "Cada vez que abres un libro, Gabinete anota la sesión: cuánto leíste, a qué ritmo y cuánto tiempo sostuviste la atención. No hay metas que cumplir ni rachas que perder. Todo se queda en tu Gabinete.",
-                           actionTitle: model.currentBook.map { "Seguir leyendo \($0.title)" },
+                           actionTitle: model.currentBook.map { $0.state.openAction },
                            action: continueAction)
             } else {
                 Group {

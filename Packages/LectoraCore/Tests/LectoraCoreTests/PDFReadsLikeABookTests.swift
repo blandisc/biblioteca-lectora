@@ -163,6 +163,19 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.xl)"), "Lo último de la tarjeta no queda pegado a su esquina")
     }
 
+    /// Un botón dice la acción en dos o tres palabras; el título de un libro lo volvía un párrafo
+    /// de dos renglones («Seguir leyendo The League of…», Diario, 6 dic 2026).
+    func testButtonsNeverCarryABookTitle() {
+        var problems: [String] = []
+        for file in DesignRulesTests.sources("App/Shared") {
+            for (index, line) in file.lines.enumerated()
+            where (line.contains("actionTitle:") || line.contains("PrimaryButton(title:")) && line.contains(".title)") {
+                problems.append("\(file.path):\(index + 1)")
+            }
+        }
+        XCTAssertTrue(problems.isEmpty, "Botón con el título de un libro:\n" + problems.joined(separator: "\n"))
+    }
+
     func testABigPDFIsOpenedOnce() {
         let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertFalse(screen.contains("ComicPages(file:"), "El PDF ya abierto se reusa: ComicPages(document:)")
