@@ -15,10 +15,19 @@ struct ContentsRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.s) {
+            // Una parte del libro va como encabezado («Primera parte» encima, en gris), no como capítulo.
+            if ChapterHeading.isPart(label), let part = ChapterHeading.split(label) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(part.kicker).font(.footnoteMedium).foregroundStyle(Theme.secondaryInk)
+                    Text(part.title).font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                }
+                .multilineTextAlignment(.leading)
+            } else {
             Text(label)
                 .font(depth == 0 ? .rowTitle : .subheadline)
                 .foregroundStyle(depth == 0 ? Theme.ink : Theme.secondaryInk)
                 .multilineTextAlignment(.leading)
+            }
             Spacer(minLength: Theme.Space.s)
             if isCurrent {
                 Circle().fill(Theme.accent).frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)

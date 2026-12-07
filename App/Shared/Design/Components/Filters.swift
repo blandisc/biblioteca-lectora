@@ -122,6 +122,9 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
     let items: [Item]
     @Binding var selection: Item
     let title: (Item) -> String
+    /// Pestañas de una hoja (Índice, Buscar y Marcas en el libro): letra de cuerpo y más alto para el dedo
+    /// (`Size.toolTab`); se tocaban chicas (6 dic 2026).
+    var large = false
     @Namespace private var mark
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -151,11 +154,11 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         } label: {
             HStack(spacing: Theme.Space.s) {
                 Text(title(selection))
-                    .font(.subheadlineMedium)
+                    .font(large ? .bodyMedium : .subheadlineMedium)
                     .foregroundStyle(Theme.ink)
                     // El trazo mide lo que la palabra: con la letra grande, uno corto quedaba bajo la
                     // primera letra como un subrayado sin querer (ronda 4, A35).
-                    .frame(minHeight: Theme.Size.tapTarget)
+                    .frame(minHeight: large ? Theme.Size.toolTab : Theme.Size.tapTarget)
                     .overlay(alignment: .bottom) { selectedMark }
                 Image(systemName: "chevron.down")
                     .font(.footnoteStrong)
@@ -182,9 +185,9 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
                 let selected = item == selection
                 Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
                     Text(title(item))
-                        .font(.subheadlineMedium)
+                        .font(large ? .bodyMedium : .subheadlineMedium)
                         .foregroundStyle(selected ? Theme.ink : Theme.secondaryInk)
-                        .frame(minHeight: Theme.Size.tapTarget)
+                        .frame(minHeight: large ? Theme.Size.toolTab : Theme.Size.tapTarget)
                         .overlay(alignment: .bottom) {
                             if selected { selectedMark.matchedGeometryEffect(id: "trazo", in: mark) }
                         }

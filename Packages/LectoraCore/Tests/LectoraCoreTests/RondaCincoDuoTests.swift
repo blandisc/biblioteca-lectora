@@ -322,9 +322,10 @@ final class RondaCincoDuoTests: XCTestCase {
     /// de la raya de inicio ya está, y con 24 pt más sobraban ~80 pt vacíos (1 dic 2026). Y en una página arriba,
     /// su ✕ baja bajo la hora.
     func testAppearancePanelEndsWithAir() {
-        let sheet = source("ReaderAppearance.swift")
-        XCTAssertTrue(sheet.contains(".contentMargins(.bottom, Theme.Space.s, for: .scrollContent)"))
-        XCTAssertTrue(sheet.contains(".contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)"))
+        // Una sola tarjeta para libro, PDF y cómic (`readSheet`, 6 dic 2026).
+        let sheet = source("ReadSheet.swift")
+        XCTAssertTrue(sheet.contains("value: panelHeight + Theme.Space.xxl"))
+        XCTAssertTrue(sheet.contains(".contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)"))
     }
 
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
@@ -429,7 +430,7 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Las dos páginas empiezan a la misma altura (B16)")
         XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping))"),
                       "Las tres herramientas del libro se abren igual junto al libro (A6)")
-        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains(".padding(.bottom, Theme.Space.l)"),
+        XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains(".padding(.bottom, overHomeBar ? Theme.Space.xs : Theme.Space.l)"),
                       "Lo fijo al pie no queda pegado a las pestañas (A18)")
         XCTAssertTrue(DesignRulesTests.piece("FieldRow").contains(".background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control"),
                       "Un campo se ve campo, no valor (A49)")
@@ -536,7 +537,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// de la misma página (ronda 7, A18, A19).
     func testBookSearchReadsLikeSearch() {
         let tools = source("ReaderToolsSheet.swift")
-        XCTAssertTrue(tools.contains("if part == .search && fieldBelow { BottomBar { searchField } }"), "A18")
+        XCTAssertTrue(tools.contains("if part == .search && fieldBelow { BottomBar(overHomeBar: !searchFocused) { searchField } }"), "A18")
         XCTAssertTrue(tools.contains("private var fieldBelow: Bool { window.fold == nil && !window.isShort }"), "A18")
         XCTAssertTrue(tools.contains("SearchHere.markBefore("), "A19: su prueba en PanelPlacementTests")
     }

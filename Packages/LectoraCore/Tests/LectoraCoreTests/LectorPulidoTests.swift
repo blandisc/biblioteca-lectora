@@ -1,0 +1,75 @@
+import LectoraCore
+import XCTest
+
+/// Pulido del lector (6 dic 2026): la pista de continuo no brinca, una parte del libro no se presenta como
+/// capítulo, la tarjeta «Aa» se porta igual en libro, PDF y cómic, Buscar no deja franja vacía, las
+/// pestañas de las herramientas se tocan bien y «Cómic» en un PDF abre cuadro por cuadro.
+final class LectorPulidoTests: XCTestCase {
+    private func text(_ path: String) -> String {
+        DesignRulesTests.sources("App").first { $0.path == path }?.lines.joined(separator: "\n") ?? ""
+    }
+
+    /// «Maneras de amar»: «PRIMERA PARTE Equipo de herramientas…» es una parte; sus capítulos se ven como capítulos.
+    func testPartsAreNotChapters() {
+        let part = "PRIMERA PARTE Equipo de herramientas para las relaciones amorosas"
+        XCTAssertTrue(ChapterHeading.isPart(part))
+        XCTAssertTrue(ChapterHeading.isPart("Parte II. El regreso"))
+        XCTAssertFalse(ChapterHeading.isPart("3 Primer paso: ¿a qué estilo pertenezco yo?"))
+        XCTAssertFalse(ChapterHeading.isPart("La parte que falta"))
+        XCTAssertEqual(ChapterHeading.split(part)?.kicker, "Primera parte")
+        XCTAssertEqual(ChapterHeading.split(part)?.title, "Equipo de herramientas para las relaciones amorosas")
+        XCTAssertEqual(ChapterHeading.split("3 Primer paso")?.kicker, "Capítulo 3")
+        XCTAssertNil(ChapterHeading.split("Epílogo"))
+        let depths = ChapterHeading.contentsDepths(
+            labels: ["Introducción", "1 Uno", part, "3 Tres", "4 Cuatro", "Epílogo"],
+            depths: [0, 1, 0, 1, 1, 0])
+        XCTAssertEqual(depths, [0, 1, 0, 0, 0, 0], "Los capítulos de una parte suben a capítulo")
+        let row = text("App/Shared/Design/Components.swift")
+        XCTAssertTrue(row.contains("ChapterHeading.isPart(label)"), "En el índice una parte es encabezado")
+        let reader = text("App/Shared/Reader/ReaderView.swift")
+        XCTAssertTrue(reader.contains("ChapterHeading.split(chapter)"), "El lector dice «Primera parte», no la vuelve capítulo")
+        let pull = text("App/Shared/Reader/ChapterPull.swift")
+        XCTAssertTrue(pull.contains("ChapterHeading.isPart"), "El aviso de continuo dice «Siguiente parte»")
+    }
+
+    /// Con el Duo cerrado el aviso de continuo brincaba: mide siempre lo mismo y aparta su letrero más largo.
+    func testPullHintKeepsItsPlace() {
+        let pull = text("App/Shared/Reader/ChapterPull.swift")
+        XCTAssertTrue(pull.contains(".frame(maxWidth: Theme.Size.readingPanel)"), "Ancho fijo")
+        XCTAssertTrue(pull.contains(".hidden()"), "El lugar del letrero más largo")
+        XCTAssertTrue(pull.contains("lastDown"), "Al soltar se va desde su orilla")
+    }
+
+    /// Una sola tarjeta «Aa» para libro, PDF y cómic, en hoja y en panel; en panel, fija si cabe.
+    func testLookCardIsOneForEveryReader() {
+        let book = text("App/Shared/Reader/ReaderAppearance.swift")
+        XCTAssertTrue(book.contains("private var sized: some View { content.readSheet() }"), "El libro usa la misma tarjeta")
+        XCTAssertFalse(book.contains("ScrollView {\n                content.onGeometryChange"), "Sin panel propio del libro")
+        let card = text("App/Shared/Reader/ReadSheet.swift")
+        XCTAssertTrue(card.contains("ViewThatFits(in: .vertical)"), "En panel, pantalla fija si cabe")
+        XCTAssertTrue(text("App/Shared/Design/Theme.swift").contains("peekSheetShareSmall: CGFloat = 0.9"),
+                      "Con el Duo cerrado la tarjeta cabe sin desplazarse")
+    }
+
+    /// Buscar en el libro: sin teclado, el campo baja a la raya de inicio.
+    func testSearchFieldRestsOnHomeBar() {
+        let tools = text("App/Shared/Screens/ReaderToolsSheet.swift")
+        XCTAssertTrue(tools.contains("BottomBar(overHomeBar: !searchFocused)"))
+        XCTAssertTrue(text("App/Shared/Design/Components.swift").contains("overHomeBar ? Theme.Space.xs : Theme.Space.l"))
+    }
+
+    /// Índice, Buscar y Marcas: pestañas grandes.
+    func testToolTabsAreLarge() {
+        let tools = text("App/Shared/Screens/ReaderToolsSheet.swift")
+        XCTAssertTrue(tools.contains("large: true"))
+        let bar = text("App/Shared/Design/Components.swift")
+        XCTAssertTrue(bar.contains("Theme.Size.toolTab") && bar.contains(".bodyMedium"))
+    }
+
+    /// «Cómic» en un PDF abre cuadro por cuadro.
+    func testPDFComicStartsInPanels() {
+        let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        let open = pdf.components(separatedBy: "private func openAsComic()").dropFirst().first ?? ""
+        XCTAssertTrue(open.contains("ComicView.startInPanels("))
+    }
+}

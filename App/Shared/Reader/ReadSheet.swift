@@ -27,17 +27,22 @@ private struct ReadSheet: ViewModifier {
     func body(content: Content) -> some View {
         if inPanel != nil {
             // En una página o en la mitad de abajo del Duo (abierto de pie): la tarjeta mide lo que trae
-            // (`PanelIdealHeight`), se desplaza si no cabe, baja lo que ocupa la hora y no se estira de
-            // orilla a orilla. Antes medía justo la mitad, no se desplazaba y sus mosaicos se estiraban.
-            ScrollView {
-                content
-                    .frame(maxWidth: Theme.Size.readingPanel)
-                    .frame(maxWidth: .infinity)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            // (`PanelIdealHeight`), baja lo que ocupa la hora y no se estira de orilla a orilla. Si cabe, es
+            // una pantalla fija, pegada arriba y sin desplazarse; solo si no cabe se desplaza (6 dic 2026:
+            // el libro, el PDF y el cómic se portaban distinto).
+            let sized = content
+                .frame(maxWidth: Theme.Size.readingPanel)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            ViewThatFits(in: .vertical) {
+                sized
+                    .padding(.top, panelBelowClock ? ReadSheetClock.inset : 0)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                ScrollView { sized }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)
             }
-            .scrollBounceBehavior(.basedOnSize)
             .preference(key: PanelIdealHeight.self, value: panelHeight + Theme.Space.xxl)
-            .contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)
             .background(Theme.paper.ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {
             ScrollView { content }

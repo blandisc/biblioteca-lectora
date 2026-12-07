@@ -1017,13 +1017,13 @@ private struct BottomPanel: View {
         return "Volver al \(origin.fraction.percentText)"
     }
 
-    /// «1. Ulcinj, Albania…» → «Capítulo 1» encima y «Ulcinj, Albania…» como título.
+    /// «1. Ulcinj, Albania…» → «Capítulo 1» encima y «Ulcinj, Albania…» como título; «PRIMERA PARTE Equipo…»
+    /// → «Primera parte» encima (`ChapterHeading.split`).
     /// Si el capítulo no trae número, encima va el libro.
     private var heading: (eyebrow: String, title: String) {
         guard let chapter = location?.chapter, !ChapterHeading.repeatsTitle(chapter: chapter, title: title) else { return ("", title) }
-        if let match = chapter.firstMatch(of: /^\s*(\d+|[IVXLCDM]+)[.:)]?\s+(.+)$/) {
-            return ("Capítulo \(match.1)", String(match.2))
-        }
+        // «Capítulo 3» o «Primera parte»: una parte nunca se presenta como capítulo.
+        if let split = ChapterHeading.split(chapter) { return (split.kicker, split.title) }
         return (title, chapter)
     }
 

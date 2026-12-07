@@ -38,7 +38,7 @@ struct ReaderToolsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    FilterBar(items: Part.allCases, selection: $part) { $0.rawValue }
+                    FilterBar(items: Part.allCases, selection: $part, title: { $0.rawValue }, large: true)
                     Group {
                         switch part {
                         case .contents: contents
@@ -53,7 +53,8 @@ struct ReaderToolsSheet: View {
             // Al deslizar la lista se esconde el teclado: caben más resultados.
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if part == .search && fieldBelow { BottomBar { searchField } }
+                // Sin teclado el campo baja a la raya de inicio: no deja franja vacía debajo.
+                if part == .search && fieldBelow { BottomBar(overHomeBar: !searchFocused) { searchField } }
             }
             .pushedScreen(name: controller.title ?? "Libro")
             .inlineTitle(controller.title ?? "Libro")

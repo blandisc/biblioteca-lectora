@@ -44,6 +44,9 @@ struct BottomBar<Content: View>: View {
     /// En una página junto a otra (la bienvenida acostada), la raya empieza en su columna: de la orilla
     /// de la página se leía como si empezara antes que el texto (ronda 5, A9). Sola, de orilla a orilla.
     var inPage = false
+    /// Sobre la raya de inicio, sin teclado: ella ya deja su aire abajo. Con `l` encima, al esconder el
+    /// teclado de Buscar en el libro quedaba una franja vacía bajo el campo (6 dic 2026).
+    var overHomeBar = false
     @ViewBuilder let content: Content
     /// Sobre el papel de quien la pone: en Ajustes, el hondo (ronda 12, A6).
     @Environment(\.formPaper) private var paper
@@ -55,7 +58,7 @@ struct BottomBar<Content: View>: View {
             .gutter()
             // Más aire abajo que arriba: con el mismo, el botón quedaba a 8 pt de las pestañas (ronda 6, A18).
             .padding(.top, Theme.Space.s)
-            .padding(.bottom, Theme.Space.l)
+            .padding(.bottom, overHomeBar ? Theme.Space.xs : Theme.Space.l)
             .frame(maxWidth: .infinity)
             .background(paper.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) {
