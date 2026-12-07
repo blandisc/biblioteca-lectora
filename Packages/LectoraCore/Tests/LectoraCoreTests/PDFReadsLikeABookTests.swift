@@ -182,6 +182,13 @@ final class PDFReadsLikeABookTests: XCTestCase {
         return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 
+    /// BS-B: Buscar nunca abre en blanco si la biblioteca tiene autores con varios libros.
+    func testSearchOpensWithShortcuts() {
+        let screen = raw("App/Shared/Screens/SearchScreen.swift")
+        XCTAssertTrue(screen.contains("authorShortcuts"), "Buscar ofrece atajos de autores")
+        XCTAssertTrue(screen.contains("query = \"autor:"), "El atajo ya trae su filtro")
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

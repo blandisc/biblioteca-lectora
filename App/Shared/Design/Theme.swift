@@ -681,6 +681,8 @@ enum Theme {
         /// Pestaña Buscar: libros abiertos hace poco, subrayados antes de «Ver los N»,
         /// y la pausa tras la que lo que escribiste queda entre las recientes.
         static let recentBooks = 3
+        /// Atajos de autores en Buscar antes de escribir (BS-B).
+        static let authorShortcuts = 3
         static let foundHighlights = 3
         static let searchRemember: TimeInterval = 1.2
         /// Se busca cuando dejas de teclear un instante, no con cada letra.

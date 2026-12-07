@@ -96,12 +96,15 @@ struct HereMark: View {
 struct RecentSearchRow: View {
     let text: String
     let count: Int
+    /// Los atajos de Buscar (BS-B) usan la misma fila con su ícono y cuentan libros.
+    var icon = "arrow.counterclockwise"
+    var unit = ("resultado", "resultados")
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Space.l) {
-                Image(systemName: "arrow.counterclockwise")
+                Image(systemName: icon)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryInk)
                 Text(text)
@@ -110,7 +113,7 @@ struct RecentSearchRow: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Dice qué cuenta: un «3» suelto no decía de qué (ronda 3 del Duo, A54).
-                Text(count.counted("resultado", "resultados"))
+                Text(count.counted(unit.0, unit.1))
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondaryInk)

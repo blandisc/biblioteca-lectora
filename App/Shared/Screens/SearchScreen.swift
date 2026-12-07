@@ -67,6 +67,16 @@ struct SearchScreen: View {
             .prefix(Theme.Reader.recentBooks).map { $0 }
     }
 
+    /// BS-B (Fernando, 6 dic 2026): ninguna búsqueda abre en blanco. Los autores con más libros
+    /// de su biblioteca, como atajos que ya traen su filtro.
+    private var authorShortcuts: [(name: String, count: Int)] {
+        Dictionary(grouping: model.shelf.map(\.author).filter { !$0.isEmpty }, by: { $0 })
+            .map { ($0.key, $0.value.count) }
+            .filter { $0.1 > 1 }
+            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
+            .prefix(Theme.Reader.authorShortcuts).map { (name: $0.0, count: $0.1) }
+    }
+
     var body: some View {
         // Con el Duo abierto, los resultados a la izquierda y lo que tocas a la derecha, con la lista |
         // detalle de iOS (D-10C).
@@ -163,7 +173,19 @@ struct SearchScreen: View {
 
     @ViewBuilder
     private var start: some View {
-        if recents.isEmpty && recentlyOpened.isEmpty {
+        if recents.isEmpty && !authorShortcuts.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Para empezar")
+                    .padding(.bottom, Theme.Space.xs)
+                ForEach(authorShortcuts, id: \.name) { author in
+                    RecentSearchRow(text: author.name, count: author.count, icon: "person", unit: ("libro", "libros")) {
+                        query = "autor:\(author.name)"
+                    }
+                }
+            }
+            .padding(.top, Theme.Space.xl)
+        }
+        if recents.isEmpty && recentlyOpened.isEmpty && authorShortcuts.isEmpty {
             // vacío-sin-paso: el campo de búsqueda, justo arriba, es el primer paso.
             EmptyState(title: "Busca en tu Gabinete",
                        message: "Encuentra un libro por su título, su autor o su serie, o una idea entre tus subrayados y tus notas. Para ver solo los de un autor o una serie, escribe «autor» o «serie», dos puntos y su nombre.")
