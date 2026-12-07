@@ -70,11 +70,11 @@ struct SearchScreen: View {
     /// BS-B (Fernando, 6 dic 2026): ninguna búsqueda abre en blanco. Los autores con más libros
     /// de su biblioteca, como atajos que ya traen su filtro.
     private var authorShortcuts: [(name: String, count: Int)] {
-        Dictionary(grouping: model.shelf.map(\.author).filter { !$0.isEmpty }, by: { $0 })
-            .map { ($0.key, $0.value.count) }
-            .filter { $0.1 > 1 }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
-            .prefix(Theme.Reader.authorShortcuts).map { (name: $0.0, count: $0.1) }
+        var counts: [String: Int] = [:]
+        for book in model.shelf where !book.author.isEmpty { counts[book.author, default: 0] += 1 }
+        let many: [(name: String, count: Int)] = counts.filter { $0.value > 1 }.map { (name: $0.key, count: $0.value) }
+        let ranked = many.sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
+        return Array(ranked.prefix(Theme.Reader.authorShortcuts))
     }
 
     var body: some View {

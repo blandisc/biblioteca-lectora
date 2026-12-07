@@ -14,6 +14,10 @@ struct BookReader: View {
     @State private var keepLook = false
 
     var body: some View {
+        readers.calmMotion()
+    }
+
+    @ViewBuilder private var readers: some View {
         if bookFile.pathExtension.lowercased() == "pdf", !(asComic ?? PDFReader.opensAsComic(bookFile, bookID: bookID)) {
             PDFDocumentScreen(bookFile: bookFile, bookID: bookID, lookOpen: keepLook) { fromLook in swap(comic: true, fromLook) }
         } else if ComicPages.opens(bookFile) {
@@ -32,6 +36,21 @@ struct BookReader: View {
         quiet.disablesAnimations = true
         withTransaction(quiet) { keepLook = fromLook; asComic = comic }
     }
+}
+
+/// RM-B (Fernando, 6 dic 2026): con Reducir movimiento, el lector no se queda quieto de golpe: todo
+/// cambio animado pasa a ser un fundido corto, y lo que se deslizaba se funde (`Theme.Motion.slide`).
+private struct CalmMotion: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.transaction { t in
+            if reduceMotion, t.animation != nil, !t.disablesAnimations { t.animation = Theme.Motion.fadeInPlace }
+        }
+    }
+}
+
+extension View {
+    func calmMotion() -> some View { modifier(CalmMotion()) }
 }
 
 /// Qué lector toma un PDF: lo que elegiste en «Aa» o en la ficha; sin elección, documento. El lector

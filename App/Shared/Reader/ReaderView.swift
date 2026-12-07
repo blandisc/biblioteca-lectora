@@ -256,7 +256,7 @@ struct ReaderView: View {
                 BookmarkRibbon()
                     .padding(.trailing, Theme.Space.gutter)
                     .ignoresSafeArea(edges: .top)
-                    .transition(.move(edge: .top))
+                    .transition(Theme.Motion.slide(.move(edge: .top)))
                     .accessibilityHidden(true)
             }
         }
@@ -309,7 +309,7 @@ struct ReaderView: View {
                     .padding(.horizontal, Theme.Reader.chromeInset)
                     .padding(.bottom, Theme.Reader.chromeInset)
                     .onToolsPage(toolsPage)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
             }
         }
         .animation(Theme.Motion.sheet, value: controller.searchIndex == nil)
@@ -323,10 +323,10 @@ struct ReaderView: View {
                     SessionCard(tracker: session, bookTitle: catalogTitle) { showsSession = false }
                         .onToolsPage(toolsPage)
                         // Entra donde estaba la tarjeta, creciendo apenas desde abajo; se va bajando.
-                        .transition(.asymmetric(
+                        .transition(Theme.Motion.slide(.asymmetric(
                             insertion: .opacity.combined(with: .scale(scale: Theme.Emphasis.pressedScale, anchor: .bottom))
                                 .animation(Theme.Motion.sheet.delay(Theme.Motion.exitDuration)),
-                            removal: .move(edge: .bottom).combined(with: .opacity)))
+                            removal: .move(edge: .bottom).combined(with: .opacity))))
                 }
             }
         }
@@ -413,7 +413,7 @@ extension ReaderView {
                         closeBook: { showsEnd = false; dismiss() },
                         stay: { showsEnd = false })
                         .onToolsPage(toolsPage)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
             }
         }
@@ -439,7 +439,7 @@ extension ReaderView {
                         act(on: annotation, action)
                     }
                     .onToolsPage(toolsPage)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
             }
         }
@@ -455,7 +455,7 @@ extension ReaderView {
                     }
                 }
                 .onToolsPage(toolsPage)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
             }
         }
         .overlay(alignment: .bottom) {
@@ -470,7 +470,7 @@ extension ReaderView {
                         .id(term)
                         // En un pliego, en la página de las herramientas: acostado cruzaba el pliegue.
                         .onToolsPage(toolsPage)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
             }
         }
@@ -687,8 +687,8 @@ extension ReaderView {
                         // Sube al aparecer; al irse se desvanece rápido en su lugar: así, al
                         // volverse «Esta sesión», nunca se leen las dos tarjetas encimadas.
                         .onToolsPage(toolsPage)
-                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                                                removal: .opacity.animation(Theme.Motion.exit)))
+                        .transition(Theme.Motion.slide(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                                removal: .opacity.animation(Theme.Motion.exit))))
                 }
             }
         }

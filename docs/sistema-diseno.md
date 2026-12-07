@@ -38,7 +38,7 @@ Gabinete cumple el sistema base común a todas las apps de Fernando
 | SB-4 | Todo lo que se toca responde en 44 × 44 | `revisar.py`, `testFitsLargeTextAndFingers` (regla 9) |
 | D2-B | La negrita solo en el título más grande y en cifras; lo demás en seminegrita | `testBoldOnlyForTitlesAndFigures` |
 | C4 · P2 | Ningún vacío de las pestañas te deja sin salida: trae su siguiente paso («Borrar la búsqueda», «Seguir leyendo»), o dice arriba con `vacío-sin-paso:` por qué no lo necesita (6 dic 2026) | `testScreensUseCatalogPieces` |
-| B12 | Con Reducir movimiento, nada se desliza ni rebota en las pestañas: el trazo de los filtros, portadas/lista y fijar en la Mesa cambian quietos (`Theme.Motion.unlessReduced`); el hundirse al tocar se queda (6 dic 2026) | `testTabsRespectReduceMotion` |
+| B12 | Con Reducir movimiento, nada se desliza ni rebota en las pestañas: el trazo de los filtros, portadas/lista y fijar en la Mesa cambian quietos (`Theme.Motion.unlessReduced`); el hundirse al tocar se queda (6 dic 2026). En el lector, en cambio, todo se funde en su lugar (`calmMotion`, `Theme.Motion.slide`; RM-B) | `testTabsRespectReduceMotion`, `testReaderFadesWithReduceMotion` |
 
 ## Regla
 

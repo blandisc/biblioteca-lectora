@@ -59,7 +59,7 @@ private struct ReadSheet: ViewModifier {
             .scrollDisabled(!tall)
             .scrollBounceBehavior(.basedOnSize)
             // Lo que se desplaza bajo la orilla se desvanece, como en las hojas de iOS, en vez de cortarse.
-            .scrollEdgeEffectStyle(.soft, for: .vertical)
+            .softScrollEdge()
             .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
             .presentationDetents(detents, selection: $detent)
             .presentationDragIndicator(.visible)
@@ -108,5 +108,12 @@ enum ReadSheetClock {
         #else
         0
         #endif
+    }
+}
+
+extension View {
+    /// La orilla suave de las hojas de iOS 26; en una Mac anterior a macOS 26, la orilla de siempre.
+    @ViewBuilder func softScrollEdge() -> some View {
+        if #available(macOS 26.0, iOS 26.0, *) { scrollEdgeEffectStyle(.soft, for: .vertical) } else { self }
     }
 }

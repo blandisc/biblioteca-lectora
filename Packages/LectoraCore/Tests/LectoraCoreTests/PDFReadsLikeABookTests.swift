@@ -189,6 +189,14 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(screen.contains("query = \"autor:"), "El atajo ya trae su filtro")
     }
 
+    /// RM-B: con Reducir movimiento el lector se funde, no se desliza ni se queda brusco.
+    func testReaderFadesWithReduceMotion() {
+        XCTAssertTrue(raw("App/Shared/Reader/BookReader.swift").contains("readers.calmMotion()"), "Todo el lector pasa por el fundido")
+        let reader = raw("App/Shared/Reader/ReaderView.swift")
+        XCTAssertFalse(reader.contains(".transition(.move("), "Lo que se desliza pasa por Theme.Motion.slide")
+        XCTAssertFalse(reader.contains(".transition(.asymmetric(insertion: .move"), "Lo que se desliza pasa por Theme.Motion.slide")
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

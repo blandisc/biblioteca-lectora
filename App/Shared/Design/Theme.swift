@@ -967,6 +967,16 @@ enum Theme {
         static let ringFill = Animation.smooth(duration: 0.3)
         /// El anillo de bajada avanza solo: rápido al principio, cada vez más lento.
         static let downloadCreep = Animation.timingCurve(0.1, 0.7, 0.3, 1, duration: 12)
+        /// RM-B: el fundido que toma el lugar de todo movimiento del lector con Reducir movimiento.
+        static let fadeInPlace = Animation.easeInOut(duration: 0.2)
+        /// Lo que entra deslizándose; con Reducir movimiento, se funde en su lugar (RM-B).
+        static func slide(_ transition: AnyTransition) -> AnyTransition {
+            #if os(iOS)
+            UIAccessibility.isReduceMotionEnabled ? .opacity : transition
+            #else
+            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .opacity : transition
+            #endif
+        }
         /// La animación, o ninguna con Reducir movimiento.
         static func unlessReduced(_ animation: Animation, _ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).
