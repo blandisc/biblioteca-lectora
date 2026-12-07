@@ -397,6 +397,8 @@ enum Theme {
         static let coverHeroShort: CGFloat = 88
         static let coverDetail: CGFloat = 168
         static let coverRow: CGFloat = 40
+        /// Donde empieza el texto de una fila con portada: portada más su espacio (`BookRow`).
+        static let coverRowText: CGFloat = coverRow + Space.rowGap
         static let coverMini: CGFloat = 26
         static let coverEditor: CGFloat = 84
         /// Alto mínimo de un campo de texto largo (sinopsis).
@@ -875,6 +877,8 @@ enum Theme {
         static let desk = 4
         /// Nombres en un aviso o un informe («Sin archivo: a, b, c…»).
         static let preview = 5
+        /// Cambios que se ven, antes → después, en cada libro de «Lo que completé solo».
+        static let filledChanges = 3
         /// Las sesiones más recientes en la ficha de un libro.
         static let detailSessions = 5
         /// Las sesiones más largas del periodo en el Diario.

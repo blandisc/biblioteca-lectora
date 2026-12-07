@@ -209,6 +209,13 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(raw("App/Shared/Model/LibraryOptions.swift").contains("case lastRead"), "Se puede ordenar por leídos hace poco")
     }
 
+    /// Lo que se completó solo enseña antes → después en la lista, no solo el nombre del dato.
+    func testFilledShowsBeforeAndAfter() {
+        let review = raw("App/Shared/Screens/ReviewScreen.swift")
+        XCTAssertTrue(review.contains("FilledChangeLines(changes: record.changes)"))
+        XCTAssertTrue(review.contains("AttributedString(\" → \")"))
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

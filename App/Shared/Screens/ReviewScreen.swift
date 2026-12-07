@@ -261,8 +261,14 @@ struct ReviewScreen: View {
                 ForEach(filled) { book in
                     if let id = book.bookID, let record = model.library.filled[id] {
                         NavigationLink(value: FilledRef(bookID: id)) {
-                            BookRow(book: book, detail: record.changes.map(\.field.label).joined(separator: ", ")) {
-                                Image(systemName: "chevron.right").foregroundStyle(Theme.tertiaryInk)
+                            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                                BookRow(book: book, detail: record.changes.map(\.field.label).joined(separator: ", ")) {
+                                    Image(systemName: "chevron.right").foregroundStyle(Theme.tertiaryInk)
+                                }
+                                // Antes → después, de un vistazo, sin abrir el libro (7 dic 2026).
+                                FilledChangeLines(changes: record.changes)
+                                    .padding(.leading, Theme.Size.coverRowText)
+                                    .padding(.bottom, Theme.Space.s)
                             }
                         }
                         .buttonStyle(.plain)
@@ -718,6 +724,44 @@ struct FilledScreen: View {
             try model.library.undoFilled(field, for: bookID)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// Lo que tenía y lo que le puse, un renglón por dato: «Autor: — → Mariana Enríquez». La portada y la
+/// sinopsis solo dicen que son nuevas o cambiaron; el detalle completo está al abrir el libro.
+struct FilledChangeLines: View {
+    let changes: [FilledChange]
+
+    var body: some View {
+        let shown = changes.prefix(Theme.Lists.filledChanges)
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            ForEach(Array(shown), id: \.field) { change in
+                Text(line(change))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .lineLimit(Theme.Size.labelLines)
+            }
+            if changes.count > shown.count {
+                Text("y \((changes.count - shown.count).counted("dato más", "datos más"))")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.tertiaryInk)
+            }
+        }
+    }
+
+    private func line(_ change: FilledChange) -> AttributedString {
+        var label = AttributedString(change.field.label + ": ")
+        label.foregroundColor = Theme.ink
+        switch change.field {
+        case .cover, .summary:
+            return label + AttributedString(change.old == nil ? "nueva" : "cambiada")
+        default:
+            var old = AttributedString(change.field.display(change.old) ?? "—")
+            old.strikethroughStyle = change.old == nil ? nil : .single
+            var new = AttributedString(change.field.display(change.new) ?? "—")
+            new.foregroundColor = Theme.ink
+            return label + old + AttributedString(" → ") + new
         }
     }
 }
