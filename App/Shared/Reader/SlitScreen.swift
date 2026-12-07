@@ -24,6 +24,8 @@ struct SlitScreen: View {
     /// derecha. Antes la palabra que se lee caía justo en el pliegue (ronda 0). La lee de la ventana,
     /// como todo lo demás: la misma cuenta de página que el libro (`page(_:even:)`, `halves(of:)`).
     @Environment(\.windowLayout) private var window
+    /// Con Reducir movimiento el pedazo cambia sin fundido y la cifra de la velocidad sin rodar.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Dónde va su ✕, a la misma altura que la del libro (`ReaderView.chromeTop`): sin isla ni hora
     /// arriba (el Duo cerrado) tocaba la orilla (ronda 3, A21).
     var chromeTop: CGFloat = 0
@@ -111,6 +113,10 @@ struct SlitScreen: View {
                     step(value.translation.width > 0 ? -1 : 1)
                 }
         )
+        .accessibilityAction(.magicTap) {
+            guard !finished else { return }
+            playing.toggle()
+        }
         .sensoryFeedback(.selection, trigger: taps)
         #if os(iOS)
         // Mientras corre sola nadie toca la pantalla: que no se apague a media frase.
@@ -166,7 +172,7 @@ struct SlitScreen: View {
                 .frame(maxWidth: .infinity, minHeight: Theme.Reader.slitHeight)
                 .padding(.vertical, Theme.Reader.slitPadding)
                 .contentTransition(.opacity)
-                .animation(Theme.Motion.press, value: index)
+                .animation(Theme.Motion.unlessReduced(Theme.Motion.press, reduceMotion), value: index)
                 Hairline()
             }
             Text(context(before: false))
@@ -176,7 +182,17 @@ struct SlitScreen: View {
                 .lineLimit(Theme.Reader.slitContextLines, reservesSpace: true)
         }
         .padding(.horizontal, Theme.Reader.textMargin)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(finished ? "Fin del capítulo" : (current?.text ?? (loading ? "Abriendo…" : "")))
+        .accessibilityHint("Desliza arriba o abajo con un dedo para moverte; toca dos veces con dos dedos para empezar o pausar")
+        // Con VoiceOver el toque y el deslizón de la pantalla no llegan: lo mismo, por sus gestos.
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: step(1)
+            case .decrement: step(-1)
+            @unknown default: break
+            }
+        }
     }
 
     private var controls: some View {
@@ -220,7 +236,7 @@ struct SlitScreen: View {
             .lineLimit(1)
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
-            .animation(Theme.Motion.select, value: pace)
+            .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: pace)
             Button { pace = min(Slit.wordsPerMinuteRange.upperBound, pace + Slit.wordsPerMinuteStep) } label: {
                 Image(systemName: "plus").roundInGlass()
             }
