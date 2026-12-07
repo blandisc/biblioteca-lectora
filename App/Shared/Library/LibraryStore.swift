@@ -763,6 +763,11 @@ final class LibraryStore: ObservableObject {
         book.filePath.map { root.appending(path: $0, directoryHint: .notDirectory) }
     }
 
+    /// El archivo que se abre al leer: el principal o, si Gabinete no lo abre, otro formato que sí.
+    func readingURL(for book: Book) -> URL? {
+        book.readingPath.map { root.appending(path: $0, directoryHint: .notDirectory) }
+    }
+
     /// Su portada está en iCloud y todavía no baja a este aparato (PB1: aún no se acomoda en el estante).
     /// Tiene portada aquí o en camino desde iCloud: nunca se baja una de internet encima de la que viene.
     func hasCover(_ book: Book) -> Bool { coverURL(for: book) != nil || coverIsComing(for: book) }

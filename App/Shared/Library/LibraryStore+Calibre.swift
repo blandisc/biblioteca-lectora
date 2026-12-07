@@ -14,6 +14,8 @@ struct CalibreMigrationReport {
     var imported = 0
     var alreadyHere = 0
     var annotations = 0
+    /// Formatos que se sumaron a libros que ya estaban (un PDF para tu EPUB).
+    var formatsAdded = 0
     /// Libros sin ningún archivo en Calibre.
     var withoutFiles: [String] = []
     /// Libros que no se pudieron copiar, con el porqué.
@@ -131,6 +133,36 @@ extension LibraryStore {
             }
             progress = (index + 1, plan.toImport.count)
         }
+        for addition in plan.newFormats {
+            do {
+                report.formatsAdded += try await addFormats(addition, from: source)
+            } catch {
+                report.failed.append((addition.entry.book.title, error.localizedDescription))
+            }
+        }
         return report
+    }
+
+    /// Copia a la carpeta de un libro que ya estaba los formatos que Calibre trae y él no tiene, y los
+    /// anota en sus otros formatos. Uno que ya está en la carpeta no se copia encima. Devuelve cuántos sumó.
+    private func addFormats(_ addition: CalibreFormatAddition, from source: URL) async throws -> Int {
+        guard var book = current(addition.bookID), let folder = book.folderPath else { return 0 }
+        let to = root.appendingPathComponent(folder, isDirectory: true)
+        var added = 0
+        for file in addition.files where !book.hasFormat(file) {
+            let name = CalibreLayout.fileName(title: book.title, authors: book.authors,
+                                              fileExtension: (file as NSString).pathExtension)
+            let from = source.appendingPathComponent(file), target = to.appendingPathComponent(name)
+            let hash = try await Task.detached(priority: .userInitiated) { () -> String? in
+                guard !FileManager.default.fileExists(atPath: target.path) else { return nil }
+                try FileManager.default.copyItem(at: from, to: target)
+                return try LibraryStore.sha256(of: target)
+            }.value
+            book.extraFiles = (book.extraFiles + [name]).sorted()
+            if let hash, !book.hasFile(hash: hash) { book.extraHashes.append(hash) }
+            added += 1
+        }
+        if added > 0 { try record(book) }
+        return added
     }
 }

@@ -8,6 +8,23 @@ import UniformTypeIdentifiers
 // Editar a mano, ordenar las carpetas y las reglas de los datos. Parte de `LibraryStore`: las propiedades viven en LibraryStore.swift.
 
 extension LibraryStore {
+    // MARK: Formato con el que lees
+
+    /// Vuelve `fileName` (uno de sus otros formatos) el que se abre: se anota en el registro como
+    /// cualquier cambio del libro y así viaja a tus otros aparatos. Dónde ibas se queda por altura
+    /// (la fracción), sin el lugar exacto del otro formato: un EPUB abre a la misma altura y un PDF o
+    /// un cómic desde su principio, nunca en un lugar que no existe.
+    func chooseFormat(_ fileName: String, of bookID: UUID) throws {
+        try ensureCanEdit()
+        guard let book = current(bookID) else { throw LibraryError.bookNotFound }
+        guard let chosen = book.choosingFormat(fileName) else { return }
+        try record(chosen)
+        if var position = position(for: bookID), position.cfi != nil {
+            position.cfi = nil
+            savePosition(position, for: bookID)
+        }
+    }
+
     // MARK: Editar
 
     /// Guarda la edición manual. Si cambian el título o el primer autor, la

@@ -170,6 +170,14 @@ public enum CalibreLibrary {
     #endif
 }
 
+/// Un libro que ya estaba en tu Gabinete y al que Calibre le trae otros formatos.
+public struct CalibreFormatAddition: Sendable, Equatable {
+    public var bookID: UUID
+    public var entry: CalibreEntry
+    /// Rutas en la biblioteca de Calibre de los archivos que faltan.
+    public var files: [String]
+}
+
 /// Qué traer de Calibre y qué no, antes de copiar nada.
 public struct CalibreMigrationPlan: Sendable {
     /// Libros a traer.
@@ -178,22 +186,35 @@ public struct CalibreMigrationPlan: Sendable {
     public var alreadyHere: [CalibreEntry]
     /// Sin ningún archivo que se pueda leer.
     public var withoutFiles: [CalibreEntry]
+    /// De los que ya estaban, los que traen en Calibre un formato que tu libro no tiene (un PDF
+    /// para tu EPUB): ese archivo se copia a la carpeta de tu libro, como otro formato.
+    public var newFormats: [CalibreFormatAddition]
 
     public var covers: Int { toImport.filter(\.hasCover).count }
     public var series: Int { Set(toImport.compactMap(\.book.series)).count }
     public var annotations: Int { toImport.reduce(0) { $0 + $1.annotations.count } }
 
     public init(entries: [CalibreEntry], existing: [Book]) {
-        let uuids = Set(existing.compactMap { $0.identifiers["calibre"] })
-        let keys = Set(existing.map { Self.key($0) })
+        var byUUID: [String: Book] = [:]
+        var byKey: [String: Book] = [:]
+        for book in existing {
+            if let uuid = book.identifiers["calibre"], byUUID[uuid] == nil { byUUID[uuid] = book }
+            if byKey[Self.key(book)] == nil { byKey[Self.key(book)] = book }
+        }
         var toImport: [CalibreEntry] = []
         var alreadyHere: [CalibreEntry] = []
         var withoutFiles: [CalibreEntry] = []
+        var newFormats: [CalibreFormatAddition] = []
         for entry in entries {
-            if let uuid = entry.book.identifiers["calibre"], uuids.contains(uuid) {
+            if let book = entry.book.identifiers["calibre"].flatMap({ byUUID[$0] }) ?? byKey[Self.key(entry.book)] {
                 alreadyHere.append(entry)
-            } else if keys.contains(Self.key(entry.book)) {
-                alreadyHere.append(entry)
+                // Uno por formato que falta; dos archivos del mismo formato en Calibre traen uno.
+                var seen = Set<String>()
+                let missing = entry.formats.values.sorted().filter { file in
+                    let format = (file as NSString).pathExtension.lowercased()
+                    return book.filePath != nil && !book.hasFormat(file) && seen.insert(format).inserted
+                }
+                if !missing.isEmpty { newFormats.append(CalibreFormatAddition(bookID: book.id, entry: entry, files: missing)) }
             } else if entry.preferredFile == nil {
                 withoutFiles.append(entry)
             } else {
@@ -203,6 +224,7 @@ public struct CalibreMigrationPlan: Sendable {
         self.toImport = toImport
         self.alreadyHere = alreadyHere
         self.withoutFiles = withoutFiles
+        self.newFormats = newFormats
     }
 
     static func key(_ book: Book) -> String {

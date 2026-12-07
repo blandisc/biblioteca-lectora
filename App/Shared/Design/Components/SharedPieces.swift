@@ -319,3 +319,42 @@ extension View {
 }
 
 #endif
+
+/// Los formatos de un libro en su ficha, en el iPhone y en la Mac: cada uno con su tamaño, la marca
+/// en el que se abre y, al tocar otro, ese pasa a ser el de leer («Leer en PDF»). El que Gabinete no
+/// abre se ve, apagado, y dice por qué.
+struct FormatList: View {
+    let options: [BookFormatOption]
+    /// La carpeta del libro, para leer el tamaño de cada archivo.
+    let folder: URL?
+    let choose: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(options) { option in
+                Button { choose(option.fileName) } label: {
+                    TitleDetailRow(title: option.name, detail: detail(option)) {
+                        ChoiceMark(selected: option.opensWhenReading)
+                    }
+                    .frame(minHeight: Theme.Size.row)
+                }
+                .buttonStyle(.plain)
+                .disabled(!option.canOpen || option.opensWhenReading)
+                .accessibilityAddTraits(option.opensWhenReading ? .isSelected : [])
+            }
+        }
+    }
+
+    private func detail(_ option: BookFormatOption) -> String {
+        let what = option.opensWhenReading ? "Con este lees"
+            : option.canOpen ? "Leer en \(option.name)" : BookFormat.cannotOpen
+        return ([size(of: option.fileName), what].compactMap { $0 }).joined(separator: " · ")
+    }
+
+    /// «1,2 MB»; nada si el archivo sigue en iCloud sin bajar.
+    private func size(of fileName: String) -> String? {
+        guard let url = folder?.appending(path: fileName, directoryHint: .notDirectory),
+              let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+}

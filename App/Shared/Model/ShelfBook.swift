@@ -81,7 +81,7 @@ extension ShelfBook {
     init(book: Book, library: LibraryStore, seriesCount: Int? = nil, facts: FileFacts? = nil) {
         let position = library.position(for: book.id)
         let progress = book.readingStatus == .finished ? 1 : (position?.fraction ?? 0)
-        let file = library.fileURL(for: book)
+        let file = library.readingURL(for: book)
         let facts = facts ?? FileFacts.read(file: file, cover: library.coverFile(for: book))
         let days = book.addedAt.flatMap { (Date().timeIntervalSince($0) / 86_400).safeInt } ?? 999
         self.init(

@@ -173,12 +173,15 @@ private struct ReviewStep: View {
             VStack(spacing: 0) {
                 FactRow(label: "Series", value: "\(plan.series)")
                 FactRow(label: "Ya estaban en tu Gabinete", value: "\(plan.alreadyHere.count)")
+                if !plan.newFormats.isEmpty {
+                    FactRow(label: "Les sumo otro formato", value: "\(plan.newFormats.count)")
+                }
                 FactRow(label: "Sin archivo en Calibre", value: "\(plan.withoutFiles.count)")
             }
             Text("Los subrayados de Calibre llegan a tu Cuaderno con su libro, y los pinto en el texto la primera vez que abres cada libro.")
                 .font(.footnote)
                 .foregroundStyle(Theme.secondaryInk)
-            if plan.toImport.isEmpty {
+            if plan.toImport.isEmpty && plan.newFormats.isEmpty {
                 EmptyState(title: "Nada nuevo que traer", message: "Todo lo que tiene esta biblioteca ya está en tu Gabinete.")
             } else {
                 if let busyReason {
@@ -186,7 +189,9 @@ private struct ReviewStep: View {
                 } else if cloudIncomplete {
                     ReasonLine(EmptyCopy.calibreWhileCloudIncomplete)
                 }
-                PrimaryButton(title: "Traer \(plan.toImport.count.counted("libro", "libros"))", fillsWidth: true, action: migrate)
+                // Sin libros nuevos, solo los formatos que les faltan a los que ya tienes.
+                PrimaryButton(title: plan.toImport.isEmpty ? "Sumar los formatos que faltan"
+                                  : "Traer \(plan.toImport.count.counted("libro", "libros"))", fillsWidth: true, action: migrate)
                     .disabled(busyReason != nil)
             }
         }
@@ -207,6 +212,9 @@ private struct SummaryStep: View {
             VStack(spacing: 0) {
                 FactRow(label: "Subrayados", value: "\(report.annotations)")
                 FactRow(label: "Ya estaban", value: "\(report.alreadyHere)")
+                if report.formatsAdded > 0 {
+                    FactRow(label: "Formatos sumados", value: "\(report.formatsAdded)")
+                }
                 FactRow(label: "Sin archivo en Calibre", value: "\(report.withoutFiles.count)")
                 FactRow(label: "No pude copiar", value: "\(report.failed.count)")
             }
