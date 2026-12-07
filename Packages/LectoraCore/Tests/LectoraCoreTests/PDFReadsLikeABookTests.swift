@@ -290,6 +290,8 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertFalse(reader.contains("library.fileURL(for: $0)"), "El lector no debe abrir el archivo principal si no es el que se lee")
         XCTAssertTrue(raw("App/Shared/Mac/MacReaderWindow.swift").contains("readingURL(for: $0)"))
         XCTAssertTrue(reader.contains("Theme.Reader.openWait") && reader.contains("no termina de abrir"))
+        // Un inicio de Calibre fuera del orden del libro («Nuestra parte de noche») no deja la página en blanco.
+        XCTAssertTrue(raw("App/Resources/Reader/reader.js").contains("if (!view.lastLocation) await view.next()"))
     }
 
     /// Bajar de iCloud dice cuánto lleva, en los tres lectores.

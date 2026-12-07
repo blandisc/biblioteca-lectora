@@ -1046,6 +1046,10 @@ window.lectora = {
             const atFraction = !lastLocation && fraction > 0 && fraction < 1
             await view.init({ lastLocation: lastLocation || null, showTextStart: !lastLocation && !atFraction })
             if (atFraction) await view.goToFraction(fraction)
+            // Si el inicio que trae el libro apunta a una página fuera de su lectura (Calibre a veces
+            // marca una portada que no está en el orden del libro), foliate no enseña nada y se
+            // quedaba en «Abriendo el libro…»: se abre en la primera página.
+            if (!view.lastLocation) await view.next()
         } catch (error) {
             post('error', { message: String(error?.message ?? error) })
         }
