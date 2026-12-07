@@ -498,6 +498,8 @@ enum Theme {
         static let sweepShare: CGFloat = 0.3
         static let sweepTravel: CGFloat = 0.7
         static let ringMinimum: Double = 0.03
+        /// Hasta dónde avanza solo el anillo de bajada mientras iCloud no avisa.
+        static let downloadCreepTo: Double = 0.9
         /// El anillo de bajada sobre una portada.
         static let coverRing: CGFloat = 16
         /// El anillo de «Siguiente capítulo» que se llena al jalar en continuo.
@@ -613,7 +615,8 @@ enum Theme {
         /// PD1: lo que se ve del verde bajo un subrayado en un PDF.
         static let pdfHighlight: CGFloat = 0.3
         /// VP1 · «Noche» en un PDF: invierte la hoja y regresa los colores a su tono.
-        static let pdfNightHue = Angle.degrees(180)
+        /// Noche en un PDF: la hoja con la luz baja (tinta y fotos con sus colores, sin negativo).
+        static let pdfNightDim = Color(light: 0x7A7670, dark: 0x7A7670)
         /// VP1 · Los fondos de un PDF: la hoja en blanco y la noche (la hoja invertida).
         /// Cuánto se puede acercar un PDF, contando desde la hoja completa.
         static let pdfMaxZoom: CGFloat = 5
@@ -814,6 +817,8 @@ enum Theme {
         /// página completa (S1); y a cuántas veces la pantalla se dibuja la página para que el cuadro
         /// grande no se vea borroso.
         static let comicNight = Color.black
+        /// La tarjeta «Aa» del cómic: papel de noche sobre el escenario negro.
+        static let comicSheet = Color(light: 0x1C1C1E, dark: 0x1C1C1E)
         static let comicFit = 0.94
         static let comicSwipe: CGFloat = 32
         static let comicPinchOut = 0.85
@@ -954,6 +959,8 @@ enum Theme {
         static let select = Animation.spring(response: 0.35, dampingFraction: 0.7)
         /// El anillo se llena sin saltos entre un aviso de iCloud y el siguiente.
         static let ringFill = Animation.smooth(duration: 0.3)
+        /// El anillo de bajada avanza solo: rápido al principio, cada vez más lento.
+        static let downloadCreep = Animation.timingCurve(0.1, 0.7, 0.3, 1, duration: 12)
         /// La animación, o ninguna con Reducir movimiento.
         static func unlessReduced(_ animation: Animation, _ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).

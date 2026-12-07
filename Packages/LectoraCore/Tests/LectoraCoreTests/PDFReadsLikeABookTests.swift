@@ -58,6 +58,21 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertFalse(ring.contains("repeatForever") || ring.contains("DownloadStatusText"), "El anillo se llena; no gira")
     }
 
+    /// 6 dic 2026 (revisión de Fable): la tarjeta «Aa» del PDF y del cómic es tarjeta en hoja y en panel,
+    /// con el papel del fondo elegido; desplazar adentro no la sube a pantalla completa; «Aa» siempre abre;
+    /// Noche no vuelve negativas las fotos; los nombres son los del libro.
+    func testReadSheetIsOneFamily() {
+        let card = text("App/Shared/Reader/ReadSheet.swift")
+        XCTAssertTrue(card.contains(".presentationContentInteraction(.scrolls)"))
+        XCTAssertTrue(card.contains("preference(key: PanelIdealHeight.self"), "En el Duo abierto mide lo que trae")
+        XCTAssertTrue(card.contains("presentationBackground(color)"), "El papel es el del fondo elegido")
+        let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift"), comic = text("App/Shared/Reader/ComicScreen.swift")
+        XCTAssertTrue(pdf.contains("Button(action: openLook)") && comic.contains("Button(action: openLook)"), "«Aa» siempre abre")
+        XCTAssertFalse(pdf.contains("colorInvert()"), "Noche sin negativos")
+        XCTAssertFalse(pdf.contains("\"Seguido\"") || comic.contains("\"Seguido\"") || pdf.contains("\"Hoja por hoja\""))
+        XCTAssertTrue(comic.contains("if !coachSeen, reader.image != nil, reader.view != .scroll"))
+    }
+
     /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
     func testReadSheetsShareTheirAir() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")

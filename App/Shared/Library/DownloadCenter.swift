@@ -250,14 +250,19 @@ struct DownloadRing: View {
     let done: Double
     let lineWidth: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// iCloud casi no avisa cuánto lleva: el anillo se quedaba pasmado y de golpe decía «bajado»
+    /// (Fernando, 6 dic 2026). Mientras, avanza solo, cada vez más lento, sin llegar al final; lo que
+    /// avise iCloud manda si va más adelante.
+    @State private var creep = 0.0
 
     var body: some View {
         ZStack {
             Circle().stroke(Theme.track, lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(done, Theme.Size.ringMinimum))
+            Circle().trim(from: 0, to: max(done, creep, Theme.Size.ringMinimum))
                 .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(Theme.Size.ringStart)
                 .animation(Theme.Motion.unlessReduced(Theme.Motion.ringFill, reduceMotion), value: done)
         }
+        .onAppear { if !reduceMotion { withAnimation(Theme.Motion.downloadCreep) { creep = Theme.Size.downloadCreepTo } } }
     }
 }

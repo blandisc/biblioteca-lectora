@@ -467,17 +467,22 @@ struct ComicReaderView: View {
                     .accessibilityHidden(true)
             }
         }
-        .overlay { if !coachSeen { coach } }
+        // La guía de la primera vez, solo con la página a la vista y fuera de Continuo (donde los lados
+        // no avanzan): salía sobre «Bajando de iCloud» y sobre los errores.
+        .overlay { if !coachSeen, reader.image != nil, reader.view != .scroll { coach } }
         .scrubBubbleHost()
         .animation(Theme.Motion.standard, value: reader.chrome)
         .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .sidePanel(isPresented: $showsLook, lowerHalf: true,
-                   paper: PanelPaper(color: Theme.paper, scheme: .dark), livePreview: true) {
+                   paper: PanelPaper(color: Theme.Reader.comicSheet, scheme: .dark), livePreview: true) {
             ReadLookSheet(tab: .comic, showsTabs: readAsPage != nil,
                           choose: { if $0 == .page { readAsPage?() } },
                           comicView: $reader.view,
                           direction: Binding(get: { reader.direction }, set: { reader.setDirection($0) }),
-                          motion: $reader.motion)
+                          motion: $reader.motion,
+                          paperColor: Theme.Reader.comicSheet)
+                // El escenario del cómic es negro: su tarjeta también es de noche, como hoja y como panel.
+                .environment(\.colorScheme, .dark)
         }
         .question(reader.document ? "No pude bajar el PDF de iCloud" : "No pude bajar el cómic de iCloud", isPresented: $reader.cloudFailed) {
             Button("Volver a intentarlo") { Task { await reader.retryDownload() } }
@@ -495,22 +500,26 @@ struct ComicReaderView: View {
         if reader.loading, let size = reader.downloading {
             FirstDownloadArt(text: "Bajando \(reader.document ? "el PDF" : "el cómic") de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
         } else if reader.loading, reader.image == nil {
-            ProgressView(reader.document ? "Abro el PDF…" : "Abro el cómic…")
-                .tint(Theme.paper)
-                .foregroundStyle(Theme.paper)
+            LoadingLine(text: reader.document ? "Abro el PDF…" : "Abro el cómic…", tone: Theme.paper)
         } else if reader.loading {
             // Con la página de antes a la vista, solo un aviso chico de que la siguiente viene.
             ProgressView().tint(Theme.paper).accessibilityLabel("Abro la página")
         } else if reader.pageFailed {
             VStack(spacing: Theme.Space.l) {
                 Text("No pude dibujar la página \(reader.page + 1).").font(.body).foregroundStyle(Theme.paper)
-                Button("Volver a intentarlo") { reader.show(page: reader.page, panel: 0) }
-                    .buttonStyle(.bordered).tint(Theme.paper)
+                TextAction(title: "Volver a intentarlo") { reader.show(page: reader.page, panel: 0) }
+                    .environment(\.colorScheme, .dark)
             }
         }
     }
 
     @State private var showsAllPages = false
+    /// «Aa» siempre abre: si quedó marcada como abierta sin verse, se vuelve a armar.
+    private func openLook() {
+        guard showsLook else { showsLook = true; return }
+        showsLook = false
+        Task { @MainActor in showsLook = true }
+    }
     @State private var showsLook = false
     /// Con Reducir movimiento, o si elegiste «Se funde», el cuadro nuevo aparece sobre el anterior sin viajar.
     private var fades: Bool { reduceMotion || reader.motion == .fade }
@@ -599,7 +608,7 @@ struct ComicReaderView: View {
     /// Las herramientas del cómic, redondas y en vidrio como en un libro: «Aa» abre la hoja con todo
     /// (cómo se lee, el orden, el paso entre cuadros y la ayuda).
     private var tools: some View {
-        Button { showsLook = true } label: {
+        Button(action: openLook) {
             Text("Aa").roundInGlass()
         }
         .accessibilityLabel(reader.document ? "Cómo se lee el PDF" : "Cómo se lee el cómic")
@@ -760,7 +769,8 @@ private struct ComicThumb: View {
 /// EX1 · Todas las páginas en cuadrícula, para saltar a cualquiera.
 private struct ComicPageGrid: View {
     let reader: ComicReader
-    @Environment(\.dismiss) private var dismiss
+    /// Como panel (Duo abierto) o como hoja: cierra lo que se abrió, nunca el cómic entero.
+    private let dismiss = SheetDismiss()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -799,7 +809,7 @@ enum ComicView: String, CaseIterable, Identifiable {
         switch self {
         case .panels: "Cuadro por cuadro"
         case .page: "Página completa"
-        case .scroll: "Seguido"
+        case .scroll: "Continuo"
         }
     }
     var symbol: String {

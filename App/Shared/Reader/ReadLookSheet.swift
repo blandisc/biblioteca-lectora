@@ -149,7 +149,7 @@ struct ReadTabs: View {
     var body: some View {
         HStack(spacing: Theme.Space.s) {
             card(.page, "Página", "Hoja entera")
-            card(.comic, "Cómic", searching.map { "Buscando… \(Int(($0 * Double(PDFKind.panelSamples)).rounded())) de \(PDFKind.panelSamples)" } ?? "Cuadro a cuadro")
+            card(.comic, "Cómic", searching.map { _ in "Buscando cuadros…" } ?? "Cuadro a cuadro")
         }
     }
 
@@ -260,23 +260,20 @@ struct ReadLookSheet: View {
     var comicView: Binding<ComicView>?
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
+    /// El papel de la tarjeta: el fondo que elegiste para leer.
+    var paperColor: Color?
 
     var body: some View {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                // Una tarjeta: se cierra con su asa de arriba, como la hoja del libro (Fernando, 5 dic 2026).
-                SectionHeader("Cómo se lee")
+                // Empieza directo en su primera sección, como la del libro empieza en «Letra»: el título
+                // «Cómo se lee» encima era un escalón de más (6 dic 2026).
                 if showsTabs {
                     // El aviso habla de las pestañas: va pegado a ellas, no a la distancia de una sección.
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        SectionHeader("Leer como")
                         ReadTabs(tab: tab, searching: searching, choose: choose)
-                        if noPanels {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(alignment: .firstTextBaseline) { noPanelsText; Spacer(minLength: Theme.Space.s); retryButton }
-                                VStack(alignment: .leading, spacing: Theme.Space.xs) { noPanelsText; retryButton }
-                            }
-                            .transition(.opacity)
-                        }
+                        if noPanels { noPanelsNote.transition(.opacity) }
                     }
                 }
                 if tab == .page { pageSections } else { comicSections }
@@ -289,23 +286,31 @@ struct ReadLookSheet: View {
             .padding(.bottom, Theme.Space.s)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
-            .readSheet()
-        .pushedScreen("Cómo se lee", bar: false)
+            .tint(Theme.ink)
+            .readSheet(paper: paperColor)
         .sensoryFeedback(.selection, trigger: tab)
     }
 
-    private var noPanelsText: some View {
-        Text("No encontré cuadros en este PDF.").font(.footnote).foregroundStyle(Theme.secondaryInk)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var retryButton: some View {
-        Button("Intentar de todos modos", action: retryComic).font(.footnoteMedium).frame(minHeight: Theme.Size.tapTarget)
+    /// Sin cuadros: un aviso en su recuadro, con qué pasó y qué puedes hacer, en vez de texto suelto.
+    private var noPanelsNote: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Label("No encontré cuadros en este PDF", systemImage: "rectangle.dashed")
+                .font(.subheadlineMedium)
+            Text("Parece un documento: se lee mejor como Página.")
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+            TextAction(title: "Leerlo como cómic de todos modos", action: retryComic)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.s)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
     }
 
     @ViewBuilder private var pageSections: some View {
         if let layout {
-            LookSection(title: "Vista") {
+            LookSection(title: "Página") {
                 LookTile(title: PDFLayout.pages.name, art: .pages, selected: layout.wrappedValue == .pages) { layout.wrappedValue = .pages }
                 LookTile(title: PDFLayout.spread.name, art: .spread, selected: layout.wrappedValue == .spread) { layout.wrappedValue = .spread }
                 LookTile(title: PDFLayout.scroll.name, art: .scroll, selected: layout.wrappedValue == .scroll) { layout.wrappedValue = .scroll }

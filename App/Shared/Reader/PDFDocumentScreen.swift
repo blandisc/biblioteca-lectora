@@ -239,9 +239,9 @@ enum PDFLayout: String, CaseIterable, Identifiable {
     var id: Self { self }
     var name: String {
         switch self {
-        case .pages: "Hoja por hoja"
-        case .spread: "Dos hojas"
-        case .scroll: "Seguido"
+        case .pages: "Una página"
+        case .spread: "Dos páginas"
+        case .scroll: "Continuo"
         }
     }
     var symbol: String {
@@ -379,8 +379,9 @@ struct PDFDocumentScreen: View {
                 paper.swatch.ignoresSafeArea()
                 if let document = model.document {
                     PDFKitView(document: document, model: model, layout: shown(wide: wide))
-                        .colorMultiply(paper == .paper ? Theme.paper : Theme.Reader.pdfWhite)
-                        .modifier(NightPages(on: paper == .night))
+                        // Noche baja la luz de la hoja, sin voltear colores: al invertir, las fotos y los
+                        // dibujos salían como negativos (Fernando, 6 dic 2026). Lo de alrededor queda negro.
+                        .colorMultiply(paper == .paper ? Theme.paper : paper == .night ? Theme.Reader.pdfNightDim : Theme.Reader.pdfWhite)
                         .ignoresSafeArea()
                         .simultaneousGesture(TapGesture().onEnded {
                             guard model.selection == nil else { return }
@@ -414,7 +415,8 @@ struct PDFDocumentScreen: View {
         .onChange(of: layout) { PDFLook.save(layout, paper, for: model.bookID) }
         .onChange(of: paper) { PDFLook.save(layout, paper, for: model.bookID) }
         .onDisappear { checkTask?.cancel() }
-        .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil } }
+        // Al cerrar, se olvida el «sin cuadros»: volvía a salir al reabrir.
+        .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil; noPanels = false } }
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
                    paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light), livePreview: true) { lookSheet }
@@ -430,7 +432,7 @@ struct PDFDocumentScreen: View {
     private var topControls: some View {
         HStack {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.down").roundInGlass()
+                Image(systemName: "chevron.down").glassCircle()
             }
             .accessibilityLabel("Cerrar «\(model.title)»")
             Spacer()
@@ -517,7 +519,7 @@ struct PDFDocumentScreen: View {
                     Image(systemName: "magnifyingglass").roundInGlass()
                 }
                 .accessibilityLabel(SearchWording.inBook)
-                Button { showingLook = true } label: {
+                Button(action: openLook) {
                     Text("Aa").roundInGlass()
                 }
                 .accessibilityLabel("Cómo se ve el PDF")
@@ -609,6 +611,13 @@ struct PDFDocumentScreen: View {
         }
     }
 
+    /// «Aa» siempre abre: si quedó marcada como abierta sin verse (al cambiar de lector), se vuelve a armar.
+    private func openLook() {
+        guard showingLook else { showingLook = true; return }
+        showingLook = false
+        Task { @MainActor in showingLook = true }
+    }
+
     /// Lo que se ve: en pantalla ancha, dos hojas salvo que hayas pedido una.
     private func shown(wide: Bool) -> PDFLayout {
         wide && layout == .pages && !oneInWide ? .spread : layout
@@ -626,7 +635,7 @@ struct PDFDocumentScreen: View {
                       // «Aa» marca lo que ves: en pantalla ancha, «Dos hojas» aunque no lo hayas elegido; y elegir
                       // «Hoja por hoja» ahí sí deja una (antes no cambiaba nada).
                       layout: Binding(get: { shown(wide: isWide) }, set: { layout = $0; oneInWide = $0 == .pages }),
-                      paper: $paper)
+                      paper: $paper, paperColor: paper.swatch)
             // La hoja sale de la pantalla y no hereda su Noche: se oscurecía solo el PDF.
             .environment(\.colorScheme, paper == .night ? .dark : .light)
     }
@@ -678,14 +687,6 @@ struct PDFDocumentScreen: View {
         model.view = nil
         model.document = nil
         readAsComic(showingLook)
-    }
-}
-
-/// «Noche»: la hoja al revés (negro sobre blanco → blanco sobre negro) sin cambiar el tono de los colores.
-private struct NightPages: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        if on { content.colorInvert().hueRotation(Theme.Reader.pdfNightHue) } else { content }
     }
 }
 
