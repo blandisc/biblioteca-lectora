@@ -259,7 +259,7 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-/// Acción principal de una pantalla. Una sola por pantalla.
+/// Acción principal de una pantalla. Una sola por pantalla. Cápsula, como la barra y los botones de vidrio (BT2, 6 dic 2026).
 struct PrimaryButton: View {
     let title: String
     var systemImage: String? = nil
@@ -281,9 +281,9 @@ struct PrimaryButton: View {
             .foregroundStyle(isEnabled ? Theme.onAction : Theme.secondaryInk)
             .padding(.horizontal, Theme.Space.buttonX)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: Theme.Size.control)
-            .background(isEnabled ? Theme.action : Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .background(isEnabled ? Theme.action : Theme.field, in: Capsule())
             .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                Capsule()
                     .strokeBorder(Theme.ink.opacity(Theme.Emphasis.actionEdge), lineWidth: Theme.Size.hairline)
             }
         }

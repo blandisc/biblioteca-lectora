@@ -26,10 +26,10 @@ struct SecondaryButton: View {
             // Su aire a los lados, como el principal: un texto largo llenaba el botón de orilla a orilla.
             .padding(.horizontal, Theme.Space.buttonX)
             .frame(maxWidth: .infinity, minHeight: Theme.Size.control)
-            .background(isEnabled ? Theme.field : Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .background(isEnabled ? Theme.field : Theme.paper, in: Capsule())
             .overlay {
                 if !isEnabled {
-                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    Capsule()
                         .strokeBorder(Theme.track, lineWidth: Theme.Size.hairline)
                 }
             }

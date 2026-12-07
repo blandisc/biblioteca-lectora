@@ -176,6 +176,23 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(problems.isEmpty, "Botón con el título de un libro:\n" + problems.joined(separator: "\n"))
     }
 
+    /// BT2 (Fernando, 6 dic 2026): los botones son cápsulas, como la barra de pestañas y el vidrio.
+    private func raw(_ path: String) -> String {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../" + path)
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    func testButtonsAreCapsules() {
+        for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
+            let source = raw(file)
+            XCTAssertTrue(source.contains("in: Capsule()"), "\(file): botón en cápsula")
+        }
+        let primary = raw("App/Shared/Design/Components/Buttons.swift")
+        guard let start = primary.range(of: "struct PrimaryButton") else { return XCTFail("Falta PrimaryButton") }
+        let body = primary[start.lowerBound...]
+        XCTAssertFalse(String(body.prefix(1500)).contains("Radius.control"), "El principal no vuelve a esquinas")
+    }
+
     func testABigPDFIsOpenedOnce() {
         let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertFalse(screen.contains("ComicPages(file:"), "El PDF ya abierto se reusa: ComicPages(document:)")
