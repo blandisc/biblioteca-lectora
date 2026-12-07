@@ -23,7 +23,11 @@ final class PDFReadsLikeABookTests: XCTestCase {
         for piece in ["BookmarkGlyph(", "PageScrubber(", "Theme.Size.readingPanel", "Theme.Reader.panelInset", "Pág. "] {
             XCTAssertTrue(screen.contains(piece), "Al PDF le falta lo del libro: \(piece)")
         }
-        XCTAssertTrue(screen.contains("addBookmark(") && screen.contains("removeBookmark("), "En un PDF se ponen y quitan marcadores")
+        // Pone y quita con la pieza compartida con el cómic (`togglePageBookmark`), que añade y quita.
+        let store = text("App/Shared/Library/LibraryStore.swift")  // con sus extensiones
+        let toggle = store.components(separatedBy: "func togglePageBookmark(").dropFirst().first ?? ""
+        XCTAssertTrue(screen.contains("togglePageBookmark(") && screen.contains("removeBookmark(")
+                      && toggle.contains("addBookmark(") && toggle.contains("removeBookmark("), "En un PDF se ponen y quitan marcadores")
         XCTAssertTrue(screen.contains(".twoUp") && screen.contains(".singlePageContinuous"), "Hoja por hoja, dos hojas y seguido")
         XCTAssertTrue(screen.contains("PDFKind.panelSamplePages("), "El cómic se comprueba una vez, en unas cuantas hojas")
     }

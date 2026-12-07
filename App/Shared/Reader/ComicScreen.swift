@@ -59,9 +59,9 @@ final class ComicReader {
             // Los marcadores son los mismos que en «Página» y viajan a tus otros aparatos. Los que guardaba
             // antes solo este lector se pasan una vez a la biblioteca.
             let library = LibraryStore.shared
-            let have = Set(library.bookmarks(for: bookID).compactMap { Self.markedPage($0.cfi) })
+            let have = PageBookmarks.pages(in: library.bookmarks(for: bookID))
             for page in saved.subtracting(have) {
-                library.addBookmark(Bookmark(bookID: bookID, cfi: "pdf:\(page)", fraction: 0, excerpt: nil))
+                library.addBookmark(Bookmark(bookID: bookID, cfi: PageBookmarks.cfi(forPage: page), fraction: 0, excerpt: nil))
             }
             UserDefaults.standard.removeObject(forKey: "comicMarks." + key)
             marks = have.union(saved)
@@ -338,19 +338,8 @@ final class ComicReader {
             UserDefaults.standard.set(Array(marks).sorted(), forKey: "comicMarks." + key)
             return
         }
-        let library = LibraryStore.shared
-        if let mark = library.bookmarks(for: bookID).first(where: { Self.markedPage($0.cfi) == page }) {
-            library.removeBookmark(id: mark.id)
-        } else {
-            library.addBookmark(Bookmark(bookID: bookID, cfi: "pdf:\(page)",
-                                         fraction: Double(page + 1) / Double(max(1, pageCount)), excerpt: nil))
-        }
-    }
-
-    /// «pdf:11» → página 11: el mismo marcador en el cómic y en «Página».
-    static func markedPage(_ cfi: String) -> Int? {
-        guard cfi.hasPrefix("pdf:") else { return nil }
-        return Int(cfi.dropFirst(4))
+        // «pdf:11»: el mismo marcador en el cómic y en «Página» (`PageBookmarks`).
+        LibraryStore.shared.togglePageBookmark(bookID: bookID, page: page, pageCount: pageCount)
     }
 
     /// La miniatura de una página (se dibuja una vez, fuera de la pantalla).

@@ -450,16 +450,12 @@ struct PDFDocumentScreen: View {
     }
 
     private var currentBookmark: Bookmark? {
-        library.bookmarks(for: model.bookID).first { $0.cfi == "pdf:\(model.page)" }
+        library.pageBookmark(bookID: model.bookID, page: model.page)
     }
 
     private func toggleBookmark() {
-        if let mark = currentBookmark {
-            library.removeBookmark(id: mark.id)
-        } else {
-            let excerpt = model.document?.page(at: model.page)?.string.map { String($0.prefix(Theme.Reader.pdfBookmarkExcerpt)) }
-            library.addBookmark(Bookmark(bookID: model.bookID, cfi: "pdf:\(model.page)",
-                                         fraction: Double(model.page + 1) / Double(max(1, model.pageCount)), excerpt: excerpt))
+        library.togglePageBookmark(bookID: model.bookID, page: model.page, pageCount: model.pageCount) {
+            model.document?.page(at: model.page)?.string.map { String($0.prefix(Theme.Reader.pdfBookmarkExcerpt)) }
         }
     }
 

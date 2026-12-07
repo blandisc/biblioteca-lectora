@@ -205,8 +205,8 @@ final class LibraryStore: ObservableObject {
         if let current = lock.current { throw LibraryError.busy(current) }
     }
     private var log: ChangeLog
-    private let clock: HybridLogicalClock
-    private var state = LibraryState()
+    let clock: HybridLogicalClock
+    private(set) var state = LibraryState()
     private lazy var extractor = MetadataExtractor()
     /// Importaciones en fila: una termina antes de que empiece la siguiente.
     private var lastImport: Task<[Result<ImportOutcome, Error>], Never>?
@@ -2354,7 +2354,7 @@ extension LibraryStore {
         record(Self.jobBoard.fail(job, device: AnnotationStore.deviceID, error: error.localizedDescription, clock: clock))
     }
 
-    private func record(_ changes: [Change]) {
+    func record(_ changes: [Change]) {
         guard !changes.isEmpty else { return }
         appendOrKeep(changes)
         state.apply(changes)
@@ -2487,23 +2487,5 @@ extension LibraryStore {
             progress = (index + 1, plan.toImport.count)
         }
         return report
-    }
-}
-
-// MARK: - Marcadores
-
-extension LibraryStore {
-    func bookmarks(for bookID: UUID) -> [Bookmark] {
-        state.bookmarks(for: bookID)
-    }
-
-    func addBookmark(_ bookmark: Bookmark) {
-        record(bookmark.changes(clock: clock))
-        objectWillChange.send()
-    }
-
-    func removeBookmark(id: UUID) {
-        record([Bookmark.deletion(id: id, clock: clock)])
-        objectWillChange.send()
     }
 }
