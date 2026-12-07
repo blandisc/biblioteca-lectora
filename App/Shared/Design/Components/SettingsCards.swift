@@ -157,7 +157,7 @@ struct BookDataArt: View {
                     Image(systemName: "arrow.right")
                         .font(.caption)
                         .foregroundStyle(Theme.accent)
-                    CapsText(text: source, lines: 2)
+                    CapsText(text: source, lines: Theme.Size.labelLines)
                         .multilineTextAlignment(.center)
                 }
                 .frame(width: Theme.Size.artArrow)

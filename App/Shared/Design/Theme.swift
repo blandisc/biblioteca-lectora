@@ -507,6 +507,8 @@ enum Theme {
         /// Alto de las barras de la semana y del año en el diario.
         static let weekChart: CGFloat = 112
         static let yearChart: CGFloat = 80
+        /// Cuántas horas marca el eje de una sesión: más se encimaban en el iPhone.
+        static let chartTimeMarks = 3
         /// Ancho de una barra de la semana.
         static let weekBar: CGFloat = 18
         /// Día del calendario del mes.
@@ -967,6 +969,8 @@ enum Theme {
         static let stagger: Double = 0.04
         /// Una hoja que cambia de alto: despacio y sin rebote.
         static let sheet = Animation.smooth(duration: 0.35)
+        /// Cuántas veces se mueve una pista que enseña un gesto (el aparato de la bienvenida) antes de quedarse quieta.
+        static let hintRepeats = 3
         /// Lo que se deja a una hoja para terminar de cambiar de alto.
         static let sheetSettle: Double = 0.6
         /// Lo que se va: rápido y antes de que lo demás se acomode, para que nada
@@ -1173,6 +1177,12 @@ extension View {
         }
     }
 
+    /// Lo que va encima de una portada (la nube, el anillo de bajada): material que se lee sobre
+    /// cualquier imagen, separado de la orilla. No es un control, así que no lleva Liquid Glass.
+    func coverBadge<S: Shape>(in shape: S) -> some View {
+        background(.regularMaterial, in: shape).padding(Theme.Space.xs)
+    }
+
     /// Superficie de vidrio con esquinas redondeadas para barras flotantes.
     @ViewBuilder
     func glassPanel(cornerRadius: CGFloat) -> some View {
@@ -1188,5 +1198,4 @@ extension View {
     }
 }
 
-extension Theme {
-}
+

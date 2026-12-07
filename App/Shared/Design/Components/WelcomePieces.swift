@@ -410,7 +410,7 @@ struct FirstDownloadArt: View {
         .accessibilityLabel(text)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(Theme.Motion.sheet.repeatCount(3, autoreverses: true)) { down = true }
+            withAnimation(Theme.Motion.sheet.repeatCount(Theme.Motion.hintRepeats, autoreverses: true)) { down = true }
         }
     }
 }
