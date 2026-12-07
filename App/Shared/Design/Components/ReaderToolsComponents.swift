@@ -1,0 +1,147 @@
+import Charts
+import LectoraCore
+import SwiftUI
+
+// Componentes del sistema de diseño (antes un solo Components.swift). Cada pantalla se arma
+// solo con estos componentes y los tokens de `Theme`; ver «Recetas» en docs/sistema-diseno.md.
+
+// MARK: - Herramientas del lector
+
+/// Una entrada del índice del libro: sangría por nivel y, si es donde vas, un punto verde.
+struct ContentsRow: View {
+    let label: String
+    var depth = 0
+    var isCurrent = false
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text(label)
+                .font(depth == 0 ? .rowTitle : .subheadline)
+                .foregroundStyle(depth == 0 ? Theme.ink : Theme.secondaryInk)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: Theme.Space.s)
+            if isCurrent {
+                Circle().fill(Theme.accent).frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
+                    .accessibilityLabel("Aquí vas")
+            }
+        }
+        .padding(.leading, Theme.Space.indent(depth))
+        .padding(.vertical, Theme.Space.rowY)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+}
+
+/// Un resultado de buscar en el libro: el capítulo y el texto alrededor, con lo buscado resaltado.
+struct SearchResultRow: View {
+    let before: String
+    let match: String
+    let after: String
+    /// «pág. 22» a la derecha (o el porcentaje si el libro no trae páginas).
+    let place: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) {
+            // Lo encontrado en verde y en negritas, como en la Biblioteca (`Found`).
+            WordTailText(Found.marked(Self.lead(before) + match + Self.tail(after), match), lines: Theme.Size.resultLines)
+                .font(.prose)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(place)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Theme.secondaryInk)
+        }
+        .padding(.vertical, Theme.Space.rowY)
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    /// Lo que se quita de los bordes de un pasaje cortado: espacios y puntos suspensivos.
+    private static let cut = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".…"))
+
+    /// Un pasaje es un solo renglón corrido: los saltos de línea del libro se vuelven espacios.
+    private static func flat(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+
+    /// El texto de foliate ya puede traer «...» o «…»: se quitan y se pone uno solo,
+    /// y ninguno si el pasaje empieza o termina ahí.
+    static func lead(_ text: String) -> String {
+        let core = flat(text).trimmingCharacters(in: Self.cut)
+        return core.isEmpty ? "" : "…" + core + (text.last?.isWhitespace == true ? " " : "")
+    }
+
+    static func tail(_ text: String) -> String {
+        let core = flat(text).trimmingCharacters(in: Self.cut)
+        return core.isEmpty ? "" : (text.first?.isWhitespace == true ? " " : "") + core + "…"
+    }
+}
+
+/// Campo de búsqueda sobre `field`, con lupa y botón para borrar.
+struct SearchField: View {
+    let prompt: String
+    /// Con la letra más grande, la pista corta («Buscar»): la larga no cabía y el campo la achicaba
+    /// mientras la lupa crecía.
+    var shortPrompt: String? = nil
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+    let onSubmit: () -> Void
+    var onClear: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Lo que mide la pista larga y lo que hay para ella: si no cabe, la corta. Antes solo con la letra
+    /// más grande, y en el Duo cerrado se leía «Buscar en libros, subrayados y no…» (ronda 1).
+    @State private var promptWidth: CGFloat = 0
+    @State private var room: CGFloat = .infinity
+
+    private var shownPrompt: String {
+        guard let shortPrompt else { return prompt }
+        return typeSize.isAccessibilitySize || promptWidth > room ? shortPrompt : prompt
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiaryInk)
+            TextField(prompt, text: $text, prompt: Text(shownPrompt).foregroundStyle(Theme.tertiaryInk))
+                .labelsHidden()
+                // Con AX5 lo escrito no cabía y se leía «Cortá…» (ronda 3 del Duo, A31).
+                .dynamicTypeSize(...Theme.Letter.fieldLargest)
+                .background(alignment: .leading) {
+                    Text(prompt)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded(.up) } action: { promptWidth = $0 }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded(.down) } action: { room = $0 }
+                .focused(focused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .onSubmit(onSubmit)
+            if !text.isEmpty {
+                Button { text = ""; onClear() } label: { Image(systemName: "xmark.circle.fill").sizeTarget() }
+                    .buttonStyle(.plain)
+                    // Se toca en 44; el dibujo queda en su lugar, junto a la orilla del campo.
+                    .padding(.trailing, -Theme.Size.tapBleed)
+                    .foregroundStyle(Theme.tertiaryInk)
+                    .accessibilityLabel("Borrar la búsqueda")
+            }
+        }
+        .padding(.horizontal, Theme.Space.l)
+        .frame(minHeight: Theme.Size.control)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+    }
+}
+
+/// Un campo suelto (el de un aviso que pide un nombre): en el gris de los campos de la app, como el
+/// buscador, con la pista en el gris que se lee. El `.roundedBorder` del sistema era otro campo (C30).
+struct PaperFieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.Space.l)
+            .frame(minHeight: Theme.Size.control)
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+    }
+}

@@ -24,14 +24,40 @@ final class DesignRulesTests: XCTestCase {
     static func sources(_ folder: String) -> [Source] {
         let base = root.appendingPathComponent(folder)
         guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { return [] }
-        return walker.compactMap { $0 as? URL }
+        let files = walker.compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" }
             .sorted { $0.path < $1.path }
-            .compactMap { url in
+            .compactMap { url -> Source? in
                 guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
                 let relative = String(url.path.dropFirst(root.path.count + 1))
                 return Source(path: relative, lines: text.components(separatedBy: "\n"))
             }
+        return joiningSplitFiles(files)
+    }
+
+    /// Archivos grandes que se partieron en varios (arquitectura, dic 2026): las pruebas los siguen
+    /// leyendo como uno solo, con su nombre de siempre, para que cada regla mire exactamente el mismo
+    /// texto que antes. Los trozos se juntan en el lugar del primero y no se cuentan dos veces.
+    static let splitFiles: [(logical: String, belongs: (String) -> Bool)] = [
+        ("App/Shared/Design/Components.swift", { $0.hasPrefix("App/Shared/Design/Components/") }),
+        ("App/Shared/Library/LibraryStore.swift", {
+            $0 == "App/Shared/Library/LibraryStore.swift" || $0.hasPrefix("App/Shared/Library/LibraryStore+")
+        }),
+    ]
+
+    private static func joiningSplitFiles(_ files: [Source]) -> [Source] {
+        var result: [Source] = []
+        var placed: [String: Int] = [:]
+        for file in files {
+            guard let group = splitFiles.first(where: { $0.belongs(file.path) }) else { result.append(file); continue }
+            if let at = placed[group.logical] {
+                result[at] = Source(path: group.logical, lines: result[at].lines + file.lines)
+            } else {
+                placed[group.logical] = result.count
+                result.append(Source(path: group.logical, lines: file.lines))
+            }
+        }
+        return result
     }
 
     /// Una tabla de `scripts/`: renglones «valor⇥porqué», sin comentarios (#). La leen

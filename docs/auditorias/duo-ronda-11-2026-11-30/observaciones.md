@@ -17,10 +17,10 @@ C10 Baja · App/Shared/Design/Layout.swift:604 · `@Environment(\\.bridgeBelow) 
 C11 Baja · App/Shared/Screens/MesaScreen.swift:248 · La cifra de tu semana sigue en `.bookTitle` también en una ventana baja, mientras que `StatTrio` (Components.swift:3836), la ficha y la sesión ya usan `.bookTitleShort` ahí (ronda 10, A21): la regla no se aplicó en la Mesa.
 C12 Baja · docs/sistema-diseno.md:312 y 330 · `StatTrio` aparece dos veces en el catálogo de componentes con descripciones distintas («centradas», «baja a un segundo renglón»). Ninguna dice que con la letra más grande va una cifra bajo otra, a la izquierda, ni que en una ventana baja usa la letra chica.
 C13 Baja · docs/sistema-diseno.md:248 · La fila de `ScreenAction` no dice que a medio abrir baja a la franja, que mientras escribes se queda arriba (`typing`) ni que bajo un panel no se ofrece (`panelCovers`): ya no describe el código (Components.swift:2185-2194).
-C14 Baja · docs/sistema-diseno.md:216 y App/Shared/Design/Components.swift:55-57 · `.formScreen()` sigue diciendo «el mismo papel que el resto de la app», pero desde la ronda 10, A7, dentro de Ajustes va sobre el papel hondo (`FormPaper`).
+C14 Baja · docs/sistema-diseno.md:216 y App/Shared/Design/Components/:55-57 · `.formScreen()` sigue diciendo «el mismo papel que el resto de la app», pero desde la ronda 10, A7, dentro de Ajustes va sobre el papel hondo (`FormPaper`).
 C15 Baja · App/Shared/Screens/ReviewScreen.swift:135 · «Elegir todos» y «Quitar la elección» van sin dibujo junto a «Salir sin elegir», que sí lo lleva: en la misma fila de acciones, una se lee como acción y la otra como rótulo, justo lo que A25 quería evitar.
 C16 Baja · Packages/LectoraCore/Tests/LectoraCoreTests/RondaCincoDuoTests.swift (`testRoundTenClosedDuo`) · Las comprobaciones de A6 buscan que no aparezca un texto con su sangría exacta (`"CapsText(text: title)\
-C17 Baja · App/Shared/Design/Components.swift:2273-2274 · Lo que confirma, apagado, pasa a `Theme.secondaryInk` sobre la cápsula `glassProminent` aclarada, con el comentario de que «sí se lee». Ninguna prueba mide ese contraste: la regla de contraste de CLAUDE.md solo se revisa sobre el papel.
+C17 Baja · App/Shared/Design/Components/:2273-2274 · Lo que confirma, apagado, pasa a `Theme.secondaryInk` sobre la cápsula `glassProminent` aclarada, con el comentario de que «sí se lee». Ninguna prueba mide ese contraste: la regla de contraste de CLAUDE.md solo se revisa sobre el papel.
 
 ## Qué se hizo con C
 

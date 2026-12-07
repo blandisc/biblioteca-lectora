@@ -1,0 +1,196 @@
+import Charts
+import LectoraCore
+import SwiftUI
+
+// Componentes del sistema de diseño (antes un solo Components.swift). Cada pantalla se arma
+// solo con estos componentes y los tokens de `Theme`; ver «Recetas» en docs/sistema-diseno.md.
+
+// MARK: - Sesiones de lectura
+
+/// Cómo se escriben los números de una sesión.
+enum ReadingFormat {
+    /// «840», «4,4 mil», «1,1 M».
+    static func words(_ count: Int) -> String {
+        count.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(.gabineteNumbers))
+    }
+
+    /// «19:37» (minutos y segundos), para la sesión en curso.
+    static func clock(_ seconds: TimeInterval) -> String {
+        let total = Swift.max(0, seconds.safeInt ?? 0)
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// El año en números romanos (MMXXVI), para el rótulo del diario.
+    static func roman(_ number: Int) -> String {
+        let table: [(Int, String)] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+                                      (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+        var rest = number
+        var text = ""
+        for (value, letters) in table {
+            while rest >= value { text += letters; rest -= value }
+        }
+        return text
+    }
+
+    /// «20 min», «1 h 21 min».
+    static func duration(_ seconds: TimeInterval) -> String {
+        let minutes = Swift.max(0, (seconds / 60).safeInt ?? 0)
+        if minutes < 60 { return "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+    }
+}
+
+/// Tres números grandes en serif con su leyenda («4,4 mil · palabras»).
+struct StatTrio: View {
+    struct Item: Identifiable {
+        let value: String
+        let label: String
+        var id: String { label }
+    }
+
+    let items: [Item]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.windowLayout) private var window
+
+    var body: some View {
+        // Con la letra más grande, una cifra bajo otra: en un tercio de pantalla «6,5 mil» se
+        // cortaba en «6,5…» y «PALABRAS» se partía a media palabra (auditoría 2).
+        let stacked = typeSize.isAccessibilitySize
+        // Lado a lado, cada cifra con su aire: sin él «PALABRAS/MIN» tocaba la orilla y las cifras se
+        // juntaban (ronda 3, A49).
+        AdaptiveStack(rowAlignment: .top, spacing: stacked ? Theme.Space.l : Theme.Space.s) {
+            ForEach(items) { item in
+                VStack(alignment: stacked ? .leading : .center, spacing: Theme.Space.xs) {
+                    // En una ventana baja, la cifra de la ventana baja: en la columna del Duo cerrado
+                    // acostado «6,5 mil», «13 min» y «231» casi se tocaban (ronda 10, A21).
+                    Text(item.value)
+                        .font(window.isShort ? .bookTitleShort : .bookTitle)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+                    // En un tercio de pantalla, la leyenda larga baja a otro renglón: antes
+                    // «LIBROS TERMI…» se cortaba (UX-4c).
+                    CapsText(text: item.label, lines: Theme.Size.labelLines)
+                        .multilineTextAlignment(stacked ? .leading : .center)
+                }
+                .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+/// La sesión como una barra partida en sus etapas.
+struct StageBar: View {
+    let segments: [StageSegment]
+    var height = Theme.Size.stageBar
+
+    var body: some View {
+        GeometryReader { geometry in
+            let total = max(segments.reduce(0) { $0 + $1.duration }, 1)
+            HStack(spacing: Theme.Size.stageGap) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    Rectangle()
+                        .fill(Theme.stage(segment.stage))
+                        .frame(width: max(geometry.size.width * segment.duration / total - Theme.Size.stageGap, Theme.Size.stageGap))
+                }
+            }
+        }
+        .frame(height: height)
+        .clipShape(Capsule())
+        .accessibilityHidden(true)
+    }
+}
+
+/// Leyenda de las etapas con su tiempo («Inmersa 8 min»).
+struct StageLegend: View {
+    let seconds: (ReadingStage) -> TimeInterval
+
+    var body: some View {
+        FlowRow {
+            ForEach(ReadingStage.allCases.reversed(), id: \.self) { stage in
+                let time = seconds(stage)
+                if time >= 30 {
+                    HStack(spacing: Theme.Space.xs) {
+                        RoundedRectangle(cornerRadius: Theme.Radius.swatch)
+                            .fill(Theme.stage(stage))
+                            .frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
+                            // «Interrumpida» es del color de las pistas: sin su filo no se veía (ronda 3, A53).
+                            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.swatch).stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
+                        Text("\(stage.title) \(ReadingFormat.duration(time))")
+                    }
+                }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.secondaryInk)
+    }
+}
+
+/// Fila que pasa a la siguiente línea cuando no cabe.
+struct FlowRow<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.l) { content }
+            VStack(alignment: .leading, spacing: Theme.Space.xs) { content }
+        }
+    }
+}
+
+/// Las etapas en el tiempo: una fila por etapa, de interrumpida (arriba) a inmersa.
+struct StageChart: View {
+    let segments: [StageSegment]
+    /// Una fila por etapa y una más para las horas.
+    private let chartRows = ReadingStage.allCases.count + 1
+
+    var body: some View {
+        Chart(Array(segments.enumerated()), id: \.offset) { _, segment in
+            RectangleMark(
+                xStart: .value("Inicio", segment.start),
+                xEnd: .value("Fin", segment.end),
+                y: .value("Etapa", segment.stage.title),
+                height: .fixed(Theme.Size.stageMark)
+            )
+            .foregroundStyle(Theme.stage(segment.stage))
+            .cornerRadius(Theme.Radius.cover)
+        }
+        .chartYScale(domain: ReadingStage.allCases.map(\.title))
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                AxisValueLabel(format: .dateTime.hour().minute().locale(.gabinete))
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading) { _ in AxisValueLabel() }
+        }
+        .chartPlotStyle { $0.background(Theme.paper) }
+        .frame(height: Theme.Size.stageChart(rows: chartRows))
+        .accessibilityLabel("Etapas de la sesión en el tiempo")
+    }
+}
+
+/// El contador de palabras del lector: discreto, en verde hoja, abajo a la izquierda.
+struct WordCounter: View {
+    let words: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.s) {
+                Circle().fill(Theme.accent).frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
+                Text(ReadingFormat.words(words))
+                    .monospacedDigit()
+            }
+            .font(.captionStrong)
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, Theme.Space.rowY)
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("\(words.counted("palabra", "palabras")) en esta sesión. Ver la sesión")
+    }
+}

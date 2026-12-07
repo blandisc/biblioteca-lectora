@@ -42,7 +42,7 @@ Gabinete cumple el sistema base común a todas las apps de Fernando
 
 1. **Nada de la app usa números, colores, fuentes, esperas ni animaciones sueltos**: ni las
    pantallas, ni las piezas, ni el lector, ni la Mac. Usan `Theme.*`, las fuentes de `Font` de
-   abajo y los componentes de `Design/Components.swift`. Desde SD-1 (26 nov 2026) la prueba y
+   abajo y los componentes de `Design/Components/`. Desde SD-1 (26 nov 2026) la prueba y
    `scripts/lint-design.sh` leen la misma lista: todo `App/Shared` menos lo que diga
    `scripts/design-sources.txt` con su porqué (solo `Theme.swift`, donde nacen los tokens), y los
    mismos patrones de `scripts/design-patterns.txt`. `reader.js` también: sus letras y sus
@@ -210,7 +210,7 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada (`stagger`), y queda quieto en `enterSettle`;
 `equalizer(alto)` para las barras de audio sonando (cada una a su ritmo).
 
-## Componentes (`Design/Components.swift`)
+## Componentes (`Design/Components/`)
 
 | Componente | Qué es | Dónde |
 |---|---|---|

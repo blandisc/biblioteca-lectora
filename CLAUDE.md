@@ -3,7 +3,7 @@
 - Interfaz en español; código y comentarios en español, como el resto del repo.
 - **Sistema de diseño obligatorio** (docs/sistema-diseno.md): las pantallas no usan
   números, colores ni fuentes sueltos; usan `Theme`, las fuentes de `Font` y los
-  componentes de `App/Shared/Design/Components.swift`. **Nada se crea suelto**: si falta
+  componentes de `App/Shared/Design/Components/`. **Nada se crea suelto**: si falta
   algo, se agrega al sistema y a su catálogo en el documento. `DesignRulesTests` (en
   `swift test`) lo verifica en CI; excepciones con `// ds-exception: <motivo>` y su fila
   en «Excepciones».
