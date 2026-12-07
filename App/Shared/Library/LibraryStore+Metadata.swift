@@ -293,7 +293,7 @@ extension LibraryStore {
     // MARK: Por revisar en lote (UX-5)
 
     /// Lo que hace falta para deshacer un lote de «Por revisar».
-    struct ReviewUndo {
+    struct ReviewUndo: Codable {
         /// Las opciones que tenía cada libro en «Por revisar».
         let reviews: [UUID: [MetadataCandidate]]
         /// Lo que ya se había completado solo antes, para dejarlo como estaba.
@@ -307,9 +307,50 @@ extension LibraryStore {
 
     /// El último lote de «Por revisar» con su frase, para deshacerlo aunque hayas salido de la
     /// pantalla (P3: vivía en la pantalla y al volver ya no había «Deshacer»).
-    struct ReviewBatchRecord {
+    struct ReviewBatchRecord: Codable {
         let text: String
         let undo: ReviewUndo
+        /// Cuándo se hizo: pasado `reviewBatchExpiry` ya no se ofrece deshacerlo.
+        var date = Date()
+    }
+
+    /// Hasta cuándo se ofrece deshacer un lote, aunque cierres la app: los mismos días que
+    /// «Borrados recientemente».
+    static func reviewBatchExpiry(_ batch: ReviewBatchRecord) -> Date {
+        Calendar.current.date(byAdding: .day, value: RecentlyDeleted.keepDays, to: batch.date) ?? batch.date
+    }
+
+    /// Lo de este aparato para esta biblioteca (`Application Support/estado/<gabinete>/`): nunca
+    /// dentro de la carpeta de iCloud, porque deshacer un lote es de quien lo hizo.
+    var deviceState: PendingWrites {
+        PendingWrites.forCabinet(root.deletingLastPathComponent(), base: FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("estado", isDirectory: true))
+    }
+
+    static let reviewBatchName = "ultimo-lote.json"
+
+    /// Guarda el último lote (o lo quita si ya no hay): escritura atómica, un solo archivo pequeño.
+    func saveReviewBatch() {
+        if !deviceState.set(lastReviewBatch, Self.reviewBatchName) {
+            Bitacora.archivos.error("No pude guardar el último lote de «Por revisar»")
+        }
+    }
+
+    /// Lee el último lote al abrir; si caducó o no se entiende, ya no se ofrece.
+    func loadReviewBatch(now: Date = Date()) {
+        loadingReviewBatch = true
+        defer { loadingReviewBatch = false }
+        guard let batch = deviceState.value(Self.reviewBatchName, as: ReviewBatchRecord.self) else {
+            lastReviewBatch = nil
+            return
+        }
+        guard now < Self.reviewBatchExpiry(batch) else {
+            lastReviewBatch = nil
+            loadingReviewBatch = false
+            saveReviewBatch()
+            return
+        }
+        lastReviewBatch = batch
     }
 
     /// Un lote que no se pudo deshacer completo: qué libros quedaron como estaban.

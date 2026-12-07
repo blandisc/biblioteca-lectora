@@ -161,4 +161,18 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertNoThrow(try library.undo(undo))
         XCTAssertNil(library.lastReviewBatch)
     }
+
+    func testLastReviewBatchSurvivesRelaunchAndExpires() throws {
+        let root = try cabinet()
+        let library = store(root)
+        library.lastReviewBatch = .init(text: "Dejé 0 libros con sus datos de siempre.", undo: library.dismissReviews([]))
+        // Cierras la app y la vuelves a abrir: «Deshacer» sigue ahí.
+        let relaunched = store(root)
+        XCTAssertEqual(relaunched.lastReviewBatch?.text, "Dejé 0 libros con sus datos de siempre.")
+        // Pasados 30 días ya no se ofrece, y el archivo se va.
+        let later = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: RecentlyDeleted.keepDays + 1, to: Date()))
+        relaunched.loadReviewBatch(now: later)
+        XCTAssertNil(relaunched.lastReviewBatch)
+        XCTAssertNil(store(root).lastReviewBatch)
+    }
 }

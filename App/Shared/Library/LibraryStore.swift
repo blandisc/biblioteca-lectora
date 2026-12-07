@@ -137,8 +137,13 @@ final class LibraryStore: ObservableObject {
     @Published var progress: (done: Int, total: Int)?
     /// Pediste «Dejar de añadir» en la importación en curso (P3).
     var importCancelled = false
-    /// El último lote de «Por revisar» (`ReviewBatchRecord`): se deshace también al volver a la pantalla.
-    @Published var lastReviewBatch: ReviewBatchRecord?
+    /// El último lote de «Por revisar» (`ReviewBatchRecord`): se deshace también al volver a la
+    /// pantalla y después de cerrar la app (se guarda en `.lectora/ultimo-lote.json`; caduca a los 30 días).
+    @Published var lastReviewBatch: ReviewBatchRecord? {
+        didSet { if !loadingReviewBatch { saveReviewBatch() } }
+    }
+    /// Leyendo el lote del disco: no se vuelve a escribir.
+    var loadingReviewBatch = false
     /// Buscar en internet los datos de lo que acabas de añadir; las pruebas (`GabineteAppTests`) lo apagan.
     var identifiesAfterImport = true
 
@@ -517,6 +522,9 @@ final class LibraryStore: ObservableObject {
         pendingLookup = []
         filled = [:]
         declined = [:]
+        loadingReviewBatch = true
+        lastReviewBatch = nil
+        loadingReviewBatch = false
         rules = MetadataRules()
         shelves = []
         notDuplicates = []
@@ -1025,6 +1033,7 @@ final class LibraryStore: ObservableObject {
         if let saved = loaded(notDuplicatesURL, as: Set<DuplicateFinder.Pair>.self) {
             notDuplicates = saved
         }
+        loadReviewBatch()
     }
 
     // MARK: Interno
