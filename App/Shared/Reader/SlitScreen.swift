@@ -113,10 +113,13 @@ struct SlitScreen: View {
                     step(value.translation.width > 0 ? -1 : 1)
                 }
         )
+        #if os(iOS)
+        // El toque mágico de VoiceOver solo existe en el iPhone.
         .accessibilityAction(.magicTap) {
             guard !finished else { return }
             playing.toggle()
         }
+        #endif
         .sensoryFeedback(.selection, trigger: taps)
         #if os(iOS)
         // Mientras corre sola nadie toca la pantalla: que no se apague a media frase.
