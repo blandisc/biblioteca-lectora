@@ -42,7 +42,7 @@ struct SessionCard: View {
                             .monospacedDigit()
                             .contentTransition(.numericText())
                         Spacer(minLength: Theme.Space.l)
-                        VStack(alignment: .trailing, spacing: Theme.Space.xxs) {
+                        VStack(alignment: .trailing, spacing: Theme.Space.xs) {
                             Text(words(session))
                             if let perMinute = session.wordsPerMinute, session.words > 0 {
                                 Text("\(perMinute) por minuto")

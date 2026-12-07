@@ -315,6 +315,7 @@ struct ShareCard: View {
             Text("GABINETE")
                 .font(.sectionLabel)
                 .spaced(Theme.Tracking.sectionLabel, "GABINETE")
+                .dynamicTypeSize(...Theme.Letter.brandLargest)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(title).font(.rowTitleMedium)
                 Text(author).font(.footnote).opacity(Theme.Emphasis.secondary)

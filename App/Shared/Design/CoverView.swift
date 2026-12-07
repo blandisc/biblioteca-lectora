@@ -113,7 +113,8 @@ struct CoverView: View {
             }
         }
         .aspectRatio(Theme.Size.coverAspect, contentMode: .fit)
-        .shadow(color: Theme.shade.opacity(crisp ? Theme.CoverArt.crispShadow : Theme.CoverArt.shadow),
+        .shadow(color: crisp ? Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark)
+                                  : Theme.shade(Theme.CoverArt.shadow, dark: Theme.CoverArt.shadowDark),
                 radius: crisp ? Theme.CoverArt.crispShadowRadius : Theme.CoverArt.shadowRadius,
                 x: 0, y: crisp ? Theme.CoverArt.crispShadowY : Theme.CoverArt.shadowY)
         .accessibilityElement(children: .ignore)
@@ -143,9 +144,9 @@ struct CoverView: View {
         return abs(aspect - Theme.Size.coverAspect) / Theme.Size.coverAspect <= Theme.CoverArt.fitTolerance
     }
 
-    private var coverShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: Theme.CoverArt.spineRadius, bottomLeadingRadius: Theme.CoverArt.spineRadius,
-                               bottomTrailingRadius: Theme.CoverArt.edgeRadius, topTrailingRadius: Theme.CoverArt.edgeRadius)
+    /// Una sola esquina de portada en toda la app (`Theme.Radius.cover`), lomo incluido.
+    private var coverShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Theme.Radius.cover)
     }
 
     @ViewBuilder

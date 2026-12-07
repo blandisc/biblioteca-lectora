@@ -132,6 +132,7 @@ struct NoteScreen: View {
                 .screenContent(prose: true)
             }
             .onTapGesture(count: 2) { startEditing() }
+            .accessibilityAction(named: "Editar la nota") { startEditing() }
         }
     }
 

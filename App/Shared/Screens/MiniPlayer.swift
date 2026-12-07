@@ -30,7 +30,7 @@ struct MiniPlayer: View {
         HStack(spacing: Theme.Space.l) {
             CoverView(title: book.title, author: book.author, style: book.cover, image: book.coverImage)
                 .frame(width: Theme.Size.coverMini)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 WholeWordsText(book.title)
                     .font(.rowTitleMedium)
                     .lineLimit(1)

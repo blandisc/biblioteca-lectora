@@ -38,6 +38,7 @@ for _flujo in (sys.stdout, sys.stderr):
 AQUI = Path(__file__).resolve().parent
 NUM = r"(-?(?:\d+(?:\.\d+)?|\.\d+))"
 IGNORA = "sistema-base: ignora"
+REGLAS = ["SB-1", "SB-2", "SB-3", "SB-4", "SB-5"]
 
 
 def cargar(ruta: Path) -> dict:
@@ -84,6 +85,10 @@ SWIFT_ESPACIO = [
     re.compile(r"\bspacing:\s*" + NUM + r"\b"),
 ]
 SWIFT_LETRA = re.compile(r"(?:\.system|Font\.system|\.custom\([^)]*?,)\s*\(?\s*size:\s*" + NUM)
+# Un estilo de texto de Apple cuenta por lo que mide (reglas.json, SB-3 «estilos_apple»): `.caption2` son 11 pt,
+# también dentro de un token (`static let badge = Font.caption2`).
+SWIFT_ESTILO = re.compile(r"\.(caption2|caption|footnote|subheadline|callout|body)\b(?!\s*[:(=])")
+SWIFT_RADIO = re.compile(r"(?:cornerRadius|Radius):\s*" + NUM + r"\b")
 SWIFT_MARCO = re.compile(r"\.frame\(\s*width:\s*" + NUM + r"\s*,\s*height:\s*" + NUM + r"\s*[,)]")
 SWIFT_TOQUE_OK = re.compile(r"contentShape|minWidth:\s*(4[4-9]|[5-9]\d)|minHeight:\s*(4[4-9]|[5-9]\d)|DS\.Touch|touchTarget|hitTarget")
 CSS_ESPACIO = re.compile(r"(?:^|;)\s*(padding|margin|gap|row-gap|column-gap)(-[a-z-]+)?\s*:\s*([^;]+);?", re.M)
@@ -140,6 +145,15 @@ def revisar_archivo(ruta: Path, rel: str, tipo: str, reglas: dict, cuales: set[s
                 for m in SWIFT_LETRA.finditer(linea):
                     if float(m.group(1)) < letra_min:
                         faltas.append(("SB-3", n, f"letra {m.group(1)}"))
+            if "SB-3" in cuales:
+                estilos = reglas["SB-3"].get("estilos_apple", {})
+                for m in SWIFT_ESTILO.finditer(linea):
+                    if estilos.get(m.group(1), letra_min) < letra_min:
+                        faltas.append(("SB-3", n, f"estilo .{m.group(1)} ({estilos[m.group(1)]})"))
+            if "SB-5" in cuales and "SB-5" in reglas:
+                for m in SWIFT_RADIO.finditer(linea):
+                    if abs(float(m.group(1))) not in set(reglas["SB-5"]["escala"]):
+                        faltas.append(("SB-5", n, f"esquina {m.group(1)}"))
             if "SB-4" in cuales:
                 for m in SWIFT_MARCO.finditer(linea):
                     w, h = float(m.group(1)), float(m.group(2))
@@ -239,7 +253,7 @@ def main() -> int:
     cuenta: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     detalle: dict[tuple[str, str], list[str]] = defaultdict(list)
     for fuente in conf["fuentes"]:
-        cuales = set(fuente.get("reglas", ["SB-1", "SB-2", "SB-3", "SB-4"]))
+        cuales = set(fuente.get("reglas", REGLAS))
         for f, rel in archivos(raiz, fuente, conf.get("excluir", [])):
             lineas = f.read_text(encoding="utf-8", errors="replace").splitlines()
             for regla, n, det in revisar_archivo(f, rel, fuente["tipo"], reglas, cuales, conf.get("css_rem_px")):
@@ -256,7 +270,7 @@ def main() -> int:
         if not ruta.exists():
             continue
         minimo = {"SB-3": reglas["SB-3"]["minimo"], "SB-4": reglas["SB-4"]["minimo"]}.get(regla)
-        escala = set(reglas["SB-2"]["escala"])
+        escala = set(reglas.get(regla, reglas["SB-2"]).get("escala", reglas["SB-2"]["escala"]))
         for n, linea in enumerate(ruta.read_text(encoding="utf-8").splitlines(), 1):
             if IGNORA in linea or ("en_linea" in t and t["en_linea"] not in linea):
                 continue
@@ -270,7 +284,7 @@ def main() -> int:
     heredado: dict[str, dict[str, int]] = conf.get("heredado", {})
     if a.primera or a.anotar:
         nuevo: dict[str, dict[str, int]] = {}
-        for regla in ("SB-1", "SB-2", "SB-3", "SB-4"):
+        for regla in [r for r in REGLAS if r in reglas]:
             antes = heredado.get(regla, {})
             hoy = cuenta.get(regla, {})
             fila = {}
@@ -288,7 +302,7 @@ def main() -> int:
         print("Anotado en sistema-base.json:", ", ".join(f"{r} {t}" for r, t in total.items()))
 
     malas, bajaron = [], []
-    for regla in ("SB-1", "SB-2", "SB-3", "SB-4"):
+    for regla in [r for r in REGLAS if r in reglas]:
         hoy, antes = cuenta.get(regla, {}), heredado.get(regla, {})
         for rel in sorted(set(hoy) | set(antes)):
             h, b = hoy.get(rel, 0), antes.get(rel, 0)
@@ -298,7 +312,7 @@ def main() -> int:
                 bajaron.append((regla, rel, h, b))
 
     print(f"Sistema base (reglas v{reglas['version']}):")
-    for regla in ("SB-1", "SB-2", "SB-3", "SB-4"):
+    for regla in [r for r in REGLAS if r in reglas]:
         hoy = sum(cuenta.get(regla, {}).values())
         antes = sum(heredado.get(regla, {}).values())
         print(f"  {regla} {reglas[regla]['nombre']}: {hoy} (heredado {antes})")

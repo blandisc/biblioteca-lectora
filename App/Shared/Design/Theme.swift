@@ -51,6 +51,11 @@ enum Theme {
     /// Sombras y penumbras de objeto (portada sobre el papel, lomo, hoja que se dobla): negro
     /// en los dos modos, siempre con poca fuerza (`CoverArt.shadow`, `Reader.curlShadow`…).
     static let shade = Color.black
+    /// La sombra de un objeto con su fuerza en cada modo: en oscuro tiene que ser más fuerte para verse sobre
+    /// el papel casi negro (P3, 7 dic 2026; `CoverArt.shadowDark`).
+    static func shade(_ light: Double, dark: Double) -> Color {
+        Color(lightOpacity: light, darkOpacity: dark)
+    }
 
     /// El verde de Gabinete, escrito una sola vez (26 nov 2026). De aquí salen `accent`,
     /// `highlight`, `action`, el color del sistema (enlaces, «Listo», alertas), las etapas
@@ -221,27 +226,27 @@ enum Theme {
         /// Separación mínima: entre las letras del índice A–Z.
         static let hair: CGFloat = 1 // sistema-base: ignora separación de un punto entre las letras del índice A–Z
         /// Aire arriba y abajo de una fila de lista (libro, dato, sesión, resultado).
-        static let rowY: CGFloat = 8
+        static let rowY: CGFloat = s
         /// Aire arriba y abajo de una fila con portada: la portada y su sombra nunca tocan la raya de abajo
         /// («Don Quijote» en Buscar casi la pisaba, 1 dic 2026).
-        static let coverRowY: CGFloat = 16
+        static let coverRowY: CGFloat = l
         /// Entre la portada (o la raya de una cita) y su texto.
-        static let rowGap: CGFloat = 16
+        static let rowGap: CGFloat = l
         /// Interior horizontal de un botón principal.
-        static let buttonX: CGFloat = 24
+        static let buttonX: CGFloat = xl
         /// Lo que una lista con índice A–Z deja libre a su derecha, además del margen: la columna
         /// del índice (44) menos el margen (24), y aire. Sin esto las letras pisaban el orden y la
         /// orilla de las filas (auditoría 1, 27 nov 2026).
-        static let letterIndex: CGFloat = 24
+        static let letterIndex: CGFloat = xl
         /// Lo que algo pegado a la franja de la hora (el Duo cerrado) le deja de aire: el índice A–Z
         /// iba pegado a ella.
-        static let stripAir: CGFloat = 8
+        static let stripAir: CGFloat = s
         /// Lo que las filas dejan libre a su derecha para el índice A–Z junto a la franja de la hora:
         /// su columna (`letterIndex`) y el aire de la franja (`stripAir`).
-        static let letterIndexByStrip: CGFloat = 32
+        static let letterIndexByStrip: CGFloat = xxl
         /// Lo mismo en la lista de un pliego, con el índice junto al lomo: su columna y la mitad del lomo
         /// (`fold / 2`). Medidas con nombre, no sumas (ronda 4, C16).
-        static let letterIndexBySpine: CGFloat = 48
+        static let letterIndexBySpine: CGFloat = xxxl
         /// Dos partes pegadas, sin aire entre ellas: las dos páginas de un pliego sin pliegue que las
         /// separe (ronda 4, C17: se usaba `Size.collapsed`, que es un tamaño, como espaciado).
         static let joined: CGFloat = 0
@@ -251,17 +256,17 @@ enum Theme {
         static let formEdge: CGFloat = 0
         /// El lomo de un libro abierto (el iPhone Duo abierto): lo que se deja libre a los dos lados
         /// del pliegue, en total. Nada se dibuja ahí: ni texto, ni portadas, ni hojas.
-        static let fold: CGFloat = 48
+        static let fold: CGFloat = xxxl
         /// Entre las dos partes de un pliego (`Spread`) cuando van una bajo otra y se leen juntas: la
         /// pregunta y su respuesta en la bienvenida, la gráfica y sus libros en el Diario, el libro y sus
         /// datos en la ficha. Es el aire que tenían antes de ser pliego (ronda 3, C14: con 24 cambió el
         /// iPhone de pie).
-        static let spreadGap: CGFloat = 16
+        static let spreadGap: CGFloat = l
         /// En la Mesa, entre el libro que lees y tu semana: dos cosas distintas, con más aire.
-        static let deskGap: CGFloat = 32
+        static let deskGap: CGFloat = xxl
         /// Margen lateral de toda pantalla. Igual a la izquierda y a la derecha, y el mismo
         /// del texto del libro (`Reader.textMargin`).
-        static let gutter: CGFloat = 24
+        static let gutter: CGFloat = xl
         /// Del área segura superior al título de la pantalla. En la Mac no hay título en el
         /// contenido (va en la barra de la ventana, regla 8) y la barra ya deja su aire (16): el
         /// contenido empieza ahí. Con 24 la Mesa, el Cuaderno y el Diario quedaban con un hueco de
@@ -269,12 +274,12 @@ enum Theme {
         #if os(macOS)
         static let screenTop: CGFloat = 0
         #else
-        static let screenTop: CGFloat = 24
+        static let screenTop: CGFloat = xl
         #endif
         /// En la Mac, lo que deja la barra de la ventana y no deja una hoja (la nota abierta desde la ficha).
-        static let screenTopInSheet: CGFloat = 16
+        static let screenTopInSheet: CGFloat = l
         /// Aire al final del contenido, antes del dock.
-        static let screenBottom: CGFloat = 32
+        static let screenBottom: CGFloat = xxl
         /// Sangría de una entrada del índice del libro: un paso por nivel, hasta `Size.indentLevels`.
         static func indent(_ depth: Int) -> CGFloat {
             l * CGFloat(min(depth, Size.indentLevels))
@@ -284,20 +289,20 @@ enum Theme {
     // MARK: Radio
 
     enum Radius {
-        /// Esquinas de una portada.
-        static let cover: CGFloat = 3
-        /// Botones y campos.
-        static let control: CGFloat = 10
-        /// Tarjetas pequeñas (opciones de la hoja «Aa»).
-        static let tile: CGFloat = 14
-        /// La marca de la opción elegida dentro de un selector (el mosaico menos su borde).
-        static let segment: CGFloat = 10
-        /// Paneles de vidrio del lector.
-        static let panel: CGFloat = 28
+        /// La escala de esquinas (P3, 7 dic 2026): 4, 8, 12, 16 y 28, sobre la retícula de 4 como
+        /// los espacios. Ninguna esquina se escribe fuera de ella (`testRadiiKeepTheScale`, SB-5).
+        /// Esquinas de una portada (las cuatro, lomo incluido) y de lo más chico.
+        static let cover: CGFloat = 4
+        /// Botones y campos, y la marca de la opción elegida dentro de un selector.
+        static let control: CGFloat = 8
         /// Lo que va dentro de un panel a su orilla (16): el radio del panel menos esa orilla, para que las esquinas se vean concéntricas.
         static let inset: CGFloat = 12
-        /// Muestra de color de una leyenda.
-        static let swatch: CGFloat = 2
+        /// Tarjetas pequeñas (opciones de la hoja «Aa»).
+        static let tile: CGFloat = 16
+        /// Paneles de vidrio del lector.
+        static let panel: CGFloat = 28
+        /// Muestra de color de una leyenda: la esquina más chica, la de una portada.
+        static let swatch: CGFloat = cover
     }
 
     // MARK: Tamaño
@@ -315,13 +320,13 @@ enum Theme {
         /// Área mínima de toque (HIG y SB-4).
         static let tapTarget: CGFloat = 44
         /// Lo alto de una pestaña de hoja (Índice, Buscar, Marcas): más que `tapTarget`, para el pulgar.
-        static let toolTab: CGFloat = 52
+        static let toolTab: CGFloat = 48
         /// Lo menos que mide la barra de avance del lector en su renglón: más corta no se puede arrastrar
         /// (con la letra más grande quedaba en 40 pt, ronda 7, A9).
         static let scrubberMin: CGFloat = 120
         /// La franja bajo el pliegue donde lo que abres arriba pone sus botones con el Duo a medio abrir
         /// (R2-D7-B): la barra de abajo de iOS con sus botones de vidrio y su aire.
-        static let bridgeBar: CGFloat = 60
+        static let bridgeBar: CGFloat = 56
         /// Renglones de una etiqueta que con la letra más grande ya no cabe en uno (un mosaico,
         /// una fila de libro, el libro sobre la tarjeta del lector).
         static let labelLines = 2
@@ -589,19 +594,22 @@ enum Theme {
         static let ribbonClear: CGFloat = 0.1
         static let ribbonShade = 0.2
         /// Esquinas: lomo casi recto, canto un poco redondeado.
-        static let spineRadius: CGFloat = 2
-        static let edgeRadius: CGFloat = 4
         static let edgeLine = 0.12
         static let line: CGFloat = 1.2
         static let thinLine: CGFloat = 1
         /// Sombra de la portada como objeto sobre el papel.
         static let shadow = 0.28
+        /// La misma en modo oscuro: sobre el papel casi negro una sombra de 0,28 no se ve, y la portada
+        /// quedaba pegada al fondo (P3, 7 dic 2026). Más fuerte para que se despegue igual.
+        static let shadowDark = 0.6
         static let shadowRadius: CGFloat = 7
         static let shadowY: CGFloat = 6
         /// Portada nítida (Mesa, ME-1): un filo de media línea que la recorta del papel y una
         /// sombra larga y tenue que apenas la despega, sin efecto de objeto.
         static let crispEdge = 0.14
         static let crispShadow = 0.16
+        /// La sombra nítida en modo oscuro (ver `shadowDark`).
+        static let crispShadowDark = 0.45
         static let crispShadowRadius: CGFloat = 16
         static let crispShadowY: CGFloat = 14
         static let windmill = CGSize(width: 0.55, height: 0.6)
@@ -1051,14 +1059,13 @@ extension Theme {
         /// para caber y la fecha quedaba más grande que «GABINETE»; entre las dos se comían un tercio de
         /// la pantalla (ronda 5, A5).
         static let headerLargest: DynamicTypeSize = .accessibility1
+        /// Tope de la marca en Cinzel («GABINETE» fuera del encabezado, la tarjeta para compartir): las
+        /// romanas a más de AX2 ya no caben en un renglón y se achicaban hasta verse menos que la fecha (P3).
+        static let brandLargest: DynamicTypeSize = .accessibility2
     }
 }
 
 extension Font {
-    /// Título de pantalla («Biblioteca», «Cuaderno»), al tamaño ya escalado (`ScreenTitle`).
-    static func screenTitle(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .medium, design: .serif)
-    }
     /// Título de un libro protagonista (Mesa, ficha). Los de abajo siguen el
     /// tamaño de texto de iOS (28, 17 y 16 pt con el tamaño de siempre).
     static let bookTitle = Font.system(.title, design: .serif, weight: .medium)
@@ -1081,6 +1088,10 @@ extension Font {
     static let sectionFigures = Font.caption.weight(.medium).monospacedDigit()
     /// La «G» de Gabinete al centro del dibujo de Conexiones: la marca, no un rótulo.
     static let hubLetter = Font.custom("Cinzel", size: Theme.Size.artHubLetter, relativeTo: .title3)
+    /// La franja de estado al pie de una ventana de la Mac («Buscando datos · 3 de 20»).
+    static let statusLine = Font.subheadline
+    /// La pista bajo un campo que no se entiende («Escribe un número, como 2 o 2.5»).
+    static let fieldHint = Font.footnote
     /// Íconos de acción (encabezados, botones redondos, opciones).
     static let icon = Font.title3
     /// La «A» grande del tamaño de letra en «Aa».
@@ -1088,8 +1099,8 @@ extension Font {
     /// Los aparatos y la nube de los dibujos que explican (`CloudTripArt`).
     static let artGlyph = Font.largeTitle.weight(.light)
     /// Íconos chicos sobre otra cosa (la nube de iCloud, la palomita, la flecha de un orden).
-    /// Mide 11: nunca para texto (SB-3).
-    static let badge = Font.caption2.weight(.semibold)
+    /// Mide 12, como todo lo escrito (SB-3; antes era `caption2`, 11).
+    static let badge = Font.caption.weight(.semibold)
     /// La letra de la interfaz con peso: seminegrita (`…Strong`) para lo que manda en su renglón (un
     /// botón, un título chico, la acción para quedarse) y medio (`…Medium`) para lo que se distingue
     /// sin mandar (el pie del libro, una cifra al lado). Ninguna pantalla le pone peso a mano.
@@ -1165,6 +1176,22 @@ extension Color {
         self.init(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return NSColor(Color(hex: isDark ? dark : light))
+        })
+        #endif
+    }
+}
+
+extension Color {
+    /// Negro con una fuerza distinta en cada modo (`Theme.shade(_:dark:)`).
+    fileprivate init(lightOpacity: Double, darkOpacity: Double) {
+        #if os(iOS)
+        self.init(uiColor: UIColor { traits in
+            UIColor.black.withAlphaComponent(traits.userInterfaceStyle == .dark ? darkOpacity : lightOpacity)
+        })
+        #else
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor.black.withAlphaComponent(isDark ? darkOpacity : lightOpacity)
         })
         #endif
     }

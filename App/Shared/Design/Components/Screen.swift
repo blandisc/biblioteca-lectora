@@ -293,6 +293,14 @@ private struct LargeSheetTitle: ViewModifier {
 }
 #endif
 
+/// Título de pantalla («Biblioteca», «Cuaderno»), al tamaño ya escalado. Solo existe aquí: una pantalla
+/// no puede pedir un título de tamaño suelto, lo pide con `.screenTitleFont()` (P3, 7 dic 2026).
+fileprivate extension Font {
+    static func screenTitle(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .medium, design: .serif) // ds-exception: título de pantalla
+    }
+}
+
 private struct ScreenTitleFont: ViewModifier {
     @ScaledMetric(relativeTo: .largeTitle) private var regular = Theme.Letter.screenTitle
     @ScaledMetric(relativeTo: .title2) private var short = Theme.Letter.screenTitleShort

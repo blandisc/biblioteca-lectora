@@ -128,7 +128,7 @@ struct MacBookInspector: View {
                 TextField("Serie", text: $draft.series).oneLine()
                 TextField("Número en la serie", text: $draft.seriesIndex).oneLine()
                 if SeriesIndexInput(draft.seriesIndex).isInvalid {
-                    Text(SeriesIndexInput.hint).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                    Text(SeriesIndexInput.hint).font(.fieldHint).foregroundStyle(Theme.secondaryInk)
                 }
             }
             Section(BookSection.edition.rawValue) {
@@ -145,7 +145,7 @@ struct MacBookInspector: View {
             Section(BookSection.summary.rawValue) {
                 // Con la letra y el fondo del resto de la ficha, no un recuadro blanco aparte.
                 TextEditor(text: $draft.summary)
-                    .font(.body)
+                    .font(.prose)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: Theme.Mac.summary)
             }

@@ -10,17 +10,27 @@ cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import glob, re, sys
 
-def table(path):
-    return [line.rstrip("\n").split("\t", 1) for line in open(path, encoding="utf-8")
+def table(path, fields=2):
+    rows = [line.rstrip("\n").split("\t", fields - 1) for line in open(path, encoding="utf-8")
             if line.strip() and not line.startswith("#")]
+    return [row + [""] * (fields - len(row)) for row in rows]
+
+def applies(scope, name):
+    # «solo:<carpeta>» o «salvo:<carpeta>» (scripts/design-patterns.txt); sin alcance, todo.
+    kind, _, folder = scope.partition(":")
+    if kind == "solo":
+        return name.startswith(folder)
+    if kind == "salvo":
+        return not name.startswith(folder)
+    return True
 
 excluded = [path for path, _ in table("scripts/design-sources.txt")]
 files = [f for f in sorted(glob.glob("App/Shared/**/*.swift", recursive=True))
          if not any(f.startswith(path) for path in excluded)]
 found = 0
-for message, pattern in table("scripts/design-patterns.txt"):
+for message, pattern, scope in table("scripts/design-patterns.txt", 3):
     regex, hits = re.compile(pattern), []
-    for name in files:
+    for name in (f for f in files if applies(scope, f)):
         debug = 0  # lo de `#if DEBUG` (capturas y demos) no se ve en la app
         for number, line in enumerate(open(name, encoding="utf-8").read().split("\n"), 1):
             code = line.strip()

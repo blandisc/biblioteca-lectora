@@ -495,7 +495,7 @@ struct PDFDocumentScreen: View {
             HStack(spacing: Theme.Space.s) {
                 Button { showingIndex = true } label: {
                     // Como la tarjeta de abajo del libro: rótulo en tinta de vidrio y su mismo aire.
-                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         SectionLabel(text: eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glassText))
                             .lineLimit(1)
                         Text(chapter?.title ?? model.title)

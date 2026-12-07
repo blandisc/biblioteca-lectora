@@ -233,7 +233,7 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
                         .background {
                             if option == selection {
-                                RoundedRectangle(cornerRadius: Theme.Radius.segment, style: .continuous)
+                                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                                     .fill(Theme.paper)
                                     .matchedGeometryEffect(id: "marca", in: mark)
                             }

@@ -261,7 +261,7 @@ struct ReviewScreen: View {
                 ForEach(filled) { book in
                     if let id = book.bookID, let record = model.library.filled[id] {
                         NavigationLink(value: FilledRef(bookID: id)) {
-                            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
                                 BookRow(book: book, detail: record.changes.map(\.field.label).joined(separator: ", ")) {
                                     Image(systemName: "chevron.right").foregroundStyle(Theme.tertiaryInk)
                                 }
@@ -735,7 +735,7 @@ struct FilledChangeLines: View {
 
     var body: some View {
         let shown = changes.prefix(Theme.Lists.filledChanges)
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             ForEach(Array(shown), id: \.field) { change in
                 Text(line(change))
                     .font(.footnote)

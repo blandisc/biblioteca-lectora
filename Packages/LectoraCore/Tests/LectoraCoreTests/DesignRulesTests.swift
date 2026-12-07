@@ -145,9 +145,20 @@ final class DesignRulesTests: XCTestCase {
     /// Números, colores, fuentes, animaciones y esperas: los patrones de
     /// `scripts/design-patterns.txt`, sobre todo lo que arma la app (iPhone y Mac).
     func testScreensUseOnlyTokens() {
-        for (rule, pattern) in Self.table("design-patterns.txt") {
-            check(hits(pattern, in: Self.ui), rule)
+        for (rule, rest) in Self.table("design-patterns.txt") {
+            // Un tercer campo acota dónde vale el patrón: «solo:<carpeta>» o «salvo:<carpeta>» (P3, 7 dic 2026).
+            let parts = rest.components(separatedBy: "\t")
+            let (kind, folder) = parts.count > 1 ? Self.scope(parts[1]) : ("", "")
+            let files = Self.ui.filter { file in
+                kind == "solo" ? file.path.hasPrefix(folder) : kind == "salvo" ? !file.path.hasPrefix(folder) : true
+            }
+            check(hits(parts[0], in: files), rule)
         }
+    }
+
+    static func scope(_ text: String) -> (String, String) {
+        let pieces = text.split(separator: ":", maxSplits: 1).map(String.init)
+        return (pieces.first ?? "", pieces.count > 1 ? pieces[1] : "")
     }
 
     /// 19 nov 2026: había 35 medidas armadas a mano sumando tokens («s + xxs», «xl + xs»)
@@ -167,7 +178,9 @@ final class DesignRulesTests: XCTestCase {
         let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.text ?? ""
         func value(_ name: String) -> Double? {
             guard let line = theme.components(separatedBy: "\n").first(where: { $0.contains("static let \(name): CGFloat = ") }) else { return nil }
-            return Double(line.components(separatedBy: "= ").last?.trimmingCharacters(in: .whitespaces) ?? "")
+            let written = line.components(separatedBy: "= ").last?.trimmingCharacters(in: .whitespaces) ?? ""
+            // Una medida con nombre es un alias de su paso (`fold = xxxl`, P3): se lee el paso.
+            return Double(written) ?? (written == name ? nil : value(written))
         }
         if let fold = value("fold"), let gutter = value("gutter") {
             XCTAssertEqual(fold, 2 * gutter, "Space.fold no es el margen de pantalla de las dos páginas")
@@ -607,11 +620,9 @@ final class DesignRulesTests: XCTestCase {
         var problems: [String] = []
         for file in Self.sources("App") {
             for (index, line) in file.lines.enumerated()
-            where (line.contains(".caption2") || line.contains(".font(.badge)")) && !line.contains("ds-exception:") && !line.contains("static let badge") {
-                let around = file.lines[max(0, index - 1)...index].joined()
-                if !around.contains("Image(") && !around.contains(".icon") {
-                    problems.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))")
-                }
+            where line.contains(".caption2") && !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                // P3 (7 dic 2026): ni en íconos; `Font.badge` ya mide 12.
+                problems.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))")
             }
         }
         // 26 nov 2026 (SD-1): en el libro, el separador de página medía 0,72rem (≈ 11,5 px). Lo que
@@ -625,7 +636,64 @@ final class DesignRulesTests: XCTestCase {
                 if pixels < 12 { problems.append("reader.js:\(index + 1): \(line.trimmingCharacters(in: .whitespaces))") }
             }
         }
-        check(problems, "Letra de 11 pt (.caption2, Font.badge) en un texto: el mínimo es 12 (.caption); es solo para íconos")
+        check(problems, "Letra de 11 pt (.caption2): el mínimo es 12 (.caption), también en íconos")
+    }
+
+    /// P3 (7 dic 2026): todo lo que se toca con `onTapGesture` también se puede hacer con VoiceOver o
+    /// Control por voz: lleva su `accessibilityAction`, es un botón (`.isButton`) o se esconde porque
+    /// otra pieza ya lo ofrece (el velo bajo una tarjeta con su «Cerrar»). Un `.onTapGesture {}` vacío
+    /// solo detiene el toque y no hace nada. Doble toque para escribir una nota no se oía en VoiceOver.
+    func testEveryTapHasAnAccessibleWay() {
+        var problems: [String] = []
+        let accessible = ["accessibilityAction", "accessibilityAddTraits(.isButton)", "accessibilityHidden"]
+        for file in Self.sources("App/Shared") {
+            for (index, line) in file.lines.enumerated() where line.contains(".onTapGesture") && !line.contains(".onTapGesture {}") {
+                if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
+                let around = file.lines[index..<min(file.lines.count, index + 18)].joined(separator: "\n")
+                if !accessible.contains(where: around.contains) {
+                    problems.append("\(file.path):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))")
+                }
+            }
+        }
+        check(problems, "Un toque sin su acción de accesibilidad (accessibilityAction, .isButton o accessibilityHidden)")
+    }
+
+    /// P3 (7 dic 2026): las esquinas caen en la escala de 4 (4, 8, 12, 16, 28) y no hay dos nombres
+    /// para la misma esquina (antes 3, 10, 14 y 2; `segment` era `control` y la portada tenía tres).
+    func testRadiiKeepTheScale() {
+        let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.lines ?? []
+        let value = try! NSRegularExpression(pattern: #"static let (\w+): CGFloat = ([0-9.]+)\s*$"#)
+        let scale: Set<Double> = [4, 8, 12, 16, 28]
+        var problems: [String] = [], seen: [Double: String] = [:], inRadius = false
+        for (index, line) in theme.enumerated() {
+            if line.contains("enum Radius {") { inRadius = true; continue }
+            if inRadius, line.hasPrefix("    }") { break }
+            guard inRadius, let match = value.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                  let name = Range(match.range(at: 1), in: line), let number = Range(match.range(at: 2), in: line),
+                  let amount = Double(line[number]) else { continue }
+            if !scale.contains(amount) { problems.append("Theme.swift:\(index + 1): \(line[name]) = \(amount) fuera de la escala") }
+            if let other = seen[amount] { problems.append("Theme.swift:\(index + 1): \(line[name]) mide lo mismo que \(other): usa uno o hazlo alias") }
+            seen[amount] = String(line[name])
+        }
+        problems += hits(#"spineRadius|edgeRadius|Radius\.segment"#, in: Self.sources("App/Shared"))
+        check(problems, "Esquina fuera de la escala 4 · 8 · 12 · 16 · 28 o repetida con otro nombre")
+    }
+
+    /// P3 (7 dic 2026): las medidas con nombre de `Theme.Space` (gutter, rowY, fold…) son alias de la
+    /// escala (`= xl`), no un número nuevo: así no se separan de ella. Solo los pasos llevan número (y el 0).
+    func testSpaceAliasesNameTheScale() {
+        let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.lines ?? []
+        let steps: Set<String> = ["xxs", "xs", "s", "l", "xl", "xxl", "xxxl", "hair"]
+        let value = try! NSRegularExpression(pattern: #"static let (\w+): CGFloat = ([1-9][0-9.]*)"#)
+        var problems: [String] = [], inSpace = false
+        for (index, line) in theme.enumerated() {
+            if line.contains("enum Space {") { inSpace = true; continue }
+            if inSpace, line.hasPrefix("    }") { break }
+            guard inSpace, let match = value.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                  let name = Range(match.range(at: 1), in: line), !steps.contains(String(line[name])) else { continue }
+            problems.append("Theme.swift:\(index + 1): \(line.trimmingCharacters(in: .whitespaces))")
+        }
+        check(problems, "Medida de Theme.Space escrita como número: nómbrala con su paso (`= l`, `= xl`)")
     }
 
     /// 30 oct 2026: Cinzel solo para la marca y los rótulos (BrandMark, SectionLabel).

@@ -374,7 +374,7 @@ private struct PeriodTotal: View {
     let emptyTitle: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             if period.sessions.isEmpty {
                 // Un periodo sin lectura lo dice en palabras: «0 min» y «0 palabras · 0 sesiones» solos
                 // parecían un error (ronda 3, B8).

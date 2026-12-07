@@ -100,9 +100,10 @@ Los fondos del lector (Papel, Blanco, Noche cálida, Negro) viven en `ReaderPale
 ### Espacio (`Theme.Space`, la escala común de la casa)
 
 `xs 4 · s 8 · l 16 · xl 24 · xxl 32 · xxxl 48`, más `xxs 2`: medio paso solo dentro de piezas
-chicas. Sin 12 ni 6 desde el 26 nov 2026 (SD-2): cada uso pasó a 16 o a 8. Desde SD-1 (26 nov 2026)
+chicas y solo dentro de `Design/` (una pantalla usa `xs` o más; lo mismo `hair`, `design-patterns.txt`, P3). Sin 12 ni 6 desde el 26 nov 2026 (SD-2): cada uso pasó a 16 o a 8. Desde SD-1 (26 nov 2026)
 también los espacios con nombre (`gutter`, `rowY`… y los márgenes del lector) están en la escala, y
-`sistema-base.json` los revisa por su nombre.
+`sistema-base.json` los revisa por su nombre. Desde P3 (7 dic 2026) cada medida con nombre se escribe
+como su paso (`gutter = xl`, `rowY = s`, `fold = xxxl`), nunca como un número nuevo (`testSpaceAliasesNameTheScale`).
 
 | Token | Valor | Uso |
 |---|---|---|
@@ -125,11 +126,13 @@ se nombra aquí y en `Theme` (lo vigila `testNoArithmeticBetweenTokens`).
 
 ### Radio (`Theme.Radius`)
 
-`swatch 2 · cover 3 · control 10 · tile 14 · panel 28 · inset 12` (inset: lo que va dentro de un panel, concéntrico)
+`cover 4 · control 8 · inset 12 · tile 16 · panel 28`, más `swatch = cover`. La escala de esquinas va en la retícula de 4,
+como los espacios (P3, 7 dic 2026: eran 2, 3, 10, 14 y `segment` repetía `control`). Una portada tiene una sola esquina,
+lomo incluido. Lo vigilan `testRadiiKeepTheScale` y el revisor de la casa (SB-5). inset: lo que va dentro de un panel, concéntrico.
 
 ### Tamaño (`Theme.Size`)
 
-`tapTarget 44 (`.sizeTarget()` lo da a lo que se ve chico) · scrubberMin 120 (lo menos que mide la barra de avance del lector en su renglón; si no cabe, la página dice «1/300», ronda 7, A9) · labelLines 2 (renglones de una etiqueta con la letra más grande) · titleLinesShort 3 (el título de un libro en una ventana baja) · editorInset 5 (lo que el editor de texto del sistema deja antes de la primera letra: cada `TextEditor` se lo devuelve y lo escrito empieza en la orilla de lo de arriba, ronda 6, A28) · editorFade 12 (lo que se desvanece arriba de un editor, con `.fadesUnderTop()`: lo que sube al escribir se pierde en el papel y no queda a medio renglón, ronda 8, A1) · barTitleShare 0,5 (lo más que ocupa de la ventana el nombre junto al «atrás» en una ventana baja; de ahí, «…», con `IdealWidthUpTo`) · figureLetters 3 (una cifra que con la letra más grande se queda junto a su nombre: «Por revisar 4 ›», nunca «4 ›» sola en su renglón) · tapBleed 12 (lo que el toque de un ícono sobresale de su dibujo) · row 52 (fila de libreta) · tabMark 16 × 2 (la raya de la pestaña elegida en `FoldRail`; en un filtro, su grueso) · pageSwatch 78, swatchLine 3, swatchLines (las hojitas de Apariencia) · statusDot 6, statusDotLine 1 · rowMark 28 (el lugar del punto o del dibujo antes del nombre de una fila: lado a lado, «Por revisar» y un estante empiezan su nombre igual, ronda 12, A9) · equalizerHeight 12 · control 46 · coverHero 132 · coverDetail 168 · coverEditor 84 · coverRow 40 ·
+`tapTarget 44 (`.sizeTarget()` lo da a lo que se ve chico) · scrubberMin 120 (lo menos que mide la barra de avance del lector en su renglón; si no cabe, la página dice «1/300», ronda 7, A9) · labelLines 2 (renglones de una etiqueta con la letra más grande) · titleLinesShort 3 (el título de un libro en una ventana baja) · editorInset 5 (lo que el editor de texto del sistema deja antes de la primera letra: cada `TextEditor` se lo devuelve y lo escrito empieza en la orilla de lo de arriba, ronda 6, A28) · editorFade 12 (lo que se desvanece arriba de un editor, con `.fadesUnderTop()`: lo que sube al escribir se pierde en el papel y no queda a medio renglón, ronda 8, A1) · barTitleShare 0,5 (lo más que ocupa de la ventana el nombre junto al «atrás» en una ventana baja; de ahí, «…», con `IdealWidthUpTo`) · figureLetters 3 (una cifra que con la letra más grande se queda junto a su nombre: «Por revisar 4 ›», nunca «4 ›» sola en su renglón) · tapBleed 12 (lo que el toque de un ícono sobresale de su dibujo) · row 52 (fila de libreta) · toolTab 48 (pestaña de hoja) · bridgeBar 56 (la franja bajo el pliegue) · tabMark 16 × 2 (la raya de la pestaña elegida en `FoldRail`; en un filtro, su grueso) · pageSwatch 78, swatchLine 3, swatchLines (las hojitas de Apariencia) · statusDot 6, statusDotLine 1 · rowMark 28 (el lugar del punto o del dibujo antes del nombre de una fila: lado a lado, «Por revisar» y un estante empiezan su nombre igual, ronda 12, A9) · equalizerHeight 12 · control 46 · coverHero 132 · coverDetail 168 · coverEditor 84 · coverRow 40 ·
 coverMini 26 · gridColumns 3 (con la letra más grande, `gridColumnsLarge` 2 y el título en `coverCaptionLinesLarge` 4 renglones; son las de menos: en una pantalla ancha caben las que quepan sin que una portada pase de `coverCellWidest` 150, o `coverCellWidestLarge` 240) · fontColumns 2 (las letras de «Aa») · hairline 0.5 · progress 2 · quoteRule 2 · selection 2 · accentButton 44 ·
 stageBar 8 · stageBarThin 4 · footerPreview 64 · footerPicker 320 (el globo del pie) · deskMark 16 × 4 (el trazo verde del encabezado de la Mesa) · ghostLine 3 · scrubberKnob 14 · scrubberHeight 32 · scrubberReach 6 · excerptReach 60 (letras de contexto al encontrar algo en una nota) · dragSlop 6 · stageRow 26 · stageMark 16 · stageGap 1 · legendSwatch 8 · playRing 38 · equalizerBar 2 ·
 textEditor 120 · ribbon 12×64 · appearanceSheet 584 (solo mientras se mide; luego la hoja mide su contenido) · appearanceWide 600 (desde este ancho, «Aa» en un panel sigue en una columna pero extendida: las cuatro letras en un renglón, A-1) · clockFade 24 (el fundido bajo la hora, `ClockFade`) · turnPreview 18×24 · macReader 720×820 (solo la ventana del libro, nunca una hoja) · readingMeasure 640 (lo más ancho que corre un renglón del libro en la Mac, unas 66 letras, centrado; MX-B) · readingPanel (esa columna con el aire de adentro de una tarjeta de vidrio: lo más ancha que es la tarjeta del lector) · screenMeasure (esa columna con el margen de pantalla a cada lado: lo más ancha que es una pantalla de texto en el iPhone, centrada; solo la alcanza el Duo abierto o un iPhone acostado) · weekChart 112 · yearChart 80 · chartTimeMarks 3 (las horas que marca el eje de una sesión) · weekBar 18 · dayCell 34 · shareCard 300×375 ·
@@ -164,7 +167,8 @@ Lo que el iPhone Duo pide tiene nombre, como todo (auditoría del Duo, 29 nov 20
 La portada que se dibuja para un libro sin imagen se escala con su ancho: cada medida
 es una fracción de ese ancho (`inset` 0,09 · `title` 0,14 · `author` 0,07 · `spine` 0,05 ·
 `ribbon` 0,065 …), así se ve igual en una fila de 40 pt y en la ficha de 168 pt. Si la palabra más larga del título no cabe, su letra baja por `titleScales` (1 · 0,9 · 0,8 · 0,7) antes que partirse. Sus
-esquinas (`spineRadius` 2, `edgeRadius` 4) imitan un libro: lomo casi recto, canto redondeado.
+esquinas son `Radius.cover` (4), las cuatro iguales. Su sombra es más fuerte en modo oscuro (`shadowDark`, `crispShadowDark`,
+con `Theme.shade(_:dark:)`): sobre el papel casi negro la de siempre no se veía.
 En la Mesa las portadas son nítidas (`crispCovers`, ME-1): un filo de media línea (`crispEdge`) y una sombra larga y tenue (`crispShadow`, `crispShadowRadius`, `crispShadowY`) en vez de la sombra de objeto.
 
 ### Identidad
@@ -193,13 +197,14 @@ El modo oscuro se queda neutro; solo cambia el verde.
 | `.quote` | New York 17 itálica | «Donde lo dejaste» |
 | `.prose` | New York 16 | Sinopsis |
 | `.code` | SF Mono 16 | Bloques de código de una nota (`NoteBody`), con sus renglones |
-| `.brandMark` | Cinzel 16, espaciado `Tracking.brandMark` | «GABINETE» en la Mesa |
+| `.brandMark` | Cinzel 16, espaciado `Tracking.brandMark`, hasta `Letter.brandLargest` (AX2) | «GABINETE» en la Mesa y en la tarjeta para compartir |
 | `Tracking.caps` | 1,6 de espaciado en versalitas de texto | La fecha de la Mesa, «DONDE LO DEJASTE» |
 | `Tracking.none` | Sin espaciado: las cifras y el «Nº» dentro de un rótulo en versalitas (`SectionLabel`), que con el espaciado del rótulo se leían sueltas (ronda 6) | «Nº 3» en el rótulo de una serie |
 | `.sectionLabel` | Cinzel 12 medium, mayúsculas, `Tracking.sectionLabel` | Rótulos de sección |
+| `.statusLine`, `.fieldHint` | SF 15 y SF 13 | La franja de estado al pie de una ventana de la Mac y la pista bajo un campo: la Mac no escribe `.font(.subheadline)` a mano (P3) |
 | `.sectionFigures` | SF 12 medium, cifras del mismo ancho | Las cifras dentro de un rótulo romano (`SectionLabel`): «Nº 12» |
 | Sistema | SF (`.body`, `.subheadline`, `.footnote`, `.caption`) | Toda la interfaz |
-| `.icon`, `.largeGlyph`, `.badge`, `.hubLetter` | SF para íconos: de botón, grande, insignia chica (11, solo en íconos) y la letra del centro de Apariencia | Íconos |
+| `.icon`, `.largeGlyph`, `.badge`, `.hubLetter` | SF para íconos: de botón, grande, insignia chica (12 desde P3; antes `caption2`, 11) y la letra del centro de Apariencia | Íconos |
 | `.rowTitleMedium`, `.rowTitleStrong`, `.iconMedium` | New York 17 con peso; ícono con trazo medio | Un valor o la primera fila que manda; saltar 30 s en el reproductor |
 | `strongWeight()`, `strongWeight(_:)`, `mediumWeight()` | El peso dentro de un texto armado de piezas o de un botón que hereda su letra; lo que confirma una hoja («Guardar cambios», «Usar esta portada») va en seminegrita y salir no (ronda 6, A42) | «1 248» en la muestra del pie, «Guardar la nota», «Guardar cambios». Nunca `.fontWeight(…)` ni `.rowTitle.weight(…)` a mano (ronda 3 del Duo, C23: el patrón no los veía) |
 
@@ -283,7 +288,7 @@ se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada 
 | `BookmarkGlyph` | El ícono del marcador en 44: relleno y en verde si la página está marcada | Lector, arriba a la derecha |
 | `RatingPicker` | Cinco estrellas en verde (lo tuyo); tocar la misma la quita; cada una se toca en 44 | Editar datos |
 | `RoundIconButton` | Botón redondo secundario | Audiolibro |
-| `FilterBar` | Opciones en texto; como pestañas de una hoja (`large`: Índice, Buscar y Marcas del libro) van en letra de cuerpo y miden `Size.toolTab` (52) de alto; la elegida en tinta con un trazo verde debajo, del ancho de su palabra y del grueso de `Size.tabMark`, que se desliza (corto quedaba bajo la primera letra con la letra grande, ronda 4); sin píldoras (SD-3). Van en un renglón; si no caben, el elegido con su menú: nunca se cortan en la orilla (UX-2b) ni se parten en dos renglones, donde el que bajaba solo («Posibles duplicados» con el Duo cerrado) parecía un subtítulo (ronda 4, A37); con la letra más grande y más de `Lists.filtersInline` opciones, también el menú, para que se vean los libros (D6-B) | Filtros de Biblioteca, partes del Cuaderno, Diario |
+| `FilterBar` | Opciones en texto; como pestañas de una hoja (`large`: Índice, Buscar y Marcas del libro) van en letra de cuerpo y miden `Size.toolTab` (48) de alto; la elegida en tinta con un trazo verde debajo, del ancho de su palabra y del grueso de `Size.tabMark`, que se desliza (corto quedaba bajo la primera letra con la letra grande, ronda 4); sin píldoras (SD-3). Van en un renglón; si no caben, el elegido con su menú: nunca se cortan en la orilla (UX-2b) ni se parten en dos renglones, donde el que bajaba solo («Posibles duplicados» con el Duo cerrado) parecía un subtítulo (ronda 4, A37); con la letra más grande y más de `Lists.filtersInline` opciones, también el menú, para que se vean los libros (D6-B) | Filtros de Biblioteca, partes del Cuaderno, Diario |
 | `ShelfCover` / `CoverView` | Portada real o tipográfica, con lomo; una imagen que no es 2∶3 (más de `CoverArt.fitTolerance`) va en `FittedCover` | Toda portada |
 | `CoverStyle` · `Ribbon` · `Windmill` | El dibujo de una portada tipográfica (su color y su figura) y sus formas | Portada tipográfica |
 | `BookOpening` | El nombre compartido de la portada que se abre en el libro (la animación de abrir) | Abrir un libro desde su portada |
@@ -296,7 +301,7 @@ se acomode; lo que entra espera `enterDelay` a que se abra su lugar, en cascada 
 | `WordTailText` | Un texto con tope de renglones que, si no cabe, termina en «…» después de una palabra entera («Don Quijote de la…», nunca «…de la Manc…»): prueba el texto entero y luego con una palabra menos cada vez; `WholeWordsText` lo usa con el tope de quien lo pone y en su piso. Las copias que esconde para medir nunca deciden el renglón: la fila alineada por renglón toma el del texto que se ve (`explicitAlignment`; los resultados de buscar en el libro salían en blanco, ronda 4, A26, `testHiddenCopiesNeverSetTheBaseline`) | Filas de libro y de sesión, portada dibujada, ficha y Mesa en una ventana baja |
 | `QuoteBlock` | Cita con raya de lápiz, etiqueta y nota; `hanging`: sin raya, rótulo en versalitas con línea fina y la comilla de apertura colgada en verde (ME-2) | «Donde lo dejaste» (hanging), subrayados |
 | `TurnPreview` | Hoja chiquita (`Size.turnPreview`) que pasa con su estilo en bucle y la misma curva que la real (`TurnMotion`); las dos hojas se turnan, sin salto más despacio que la real (`Reader.previewPace`); la Hoja es una esquina que se dobla (`Reader.previewPause`, `previewLead`, `previewTurn`, `previewShadow`, `previewLines`) | Estilos de la hoja en «Aa» |
-| `SegmentedChoice` | Opciones lado a lado; la elegida en papel sobre el carril (`Radius.segment`), la marca se desliza | Páginas o Continuo en «Aa» |
+| `SegmentedChoice` | Opciones lado a lado; la elegida en papel sobre el carril (`Radius.control`), la marca se desliza | Páginas o Continuo en «Aa» |
 | `SessionLine` | La sesión en una línea verde que abre su tarjeta | Panel del lector |
 | `ScrubberBar` | Barra de avance del lector: riel fino, lo leído en tinta, perilla chica que crece al arrastrar; se toca en 44 pt de alto | Panel del lector |
 | `GuideShade` | Lectura guiada, el renglón (LG-B): el papel del libro al `Reader.guideShade` (72 %) sobre todo menos el renglón que lees (solo su texto: las orillas de `Reader.textMargin` siguen en penumbra para que no asome la sombra de la página); la guía viaja con `Motion.select` | Lector |
@@ -692,7 +697,8 @@ su fecha. Lo que se entrega se reporta como dice [entrega.md](entrega.md).
 |---|---|---|
 | control nativo de Form | Reglas | Dentro de un `Form` del sistema, el segmentado nativo es lo esperado; `FilterBar` es para el contenido de una pantalla |
 | portada dibujada | `CoverView` | La letra de la portada tipográfica es una fracción de su ancho (`Theme.CoverArt`), no un tamaño de la interfaz |
-| índice A–Z | `LetterIndex` | Las 27 letras van en columna a la orilla, como el índice de Contactos: a 12 pt no caben en un iPhone chico; van en `.badge` (11, seminegrita) |
+| índice A–Z | `LetterIndex` | Las 27 letras van en columna a la orilla, como el índice de Contactos: van en `.badge` (12, seminegrita, desde P3) con el paso `hair` entre letras |
+| título de pantalla | `Screen.swift` | El único tamaño de letra escalado a mano (`@ScaledMetric`): la función que lo arma es `fileprivate`, así ninguna pantalla pide un título de tamaño suelto (P3) |
 | fuente del lector | Lector › «Aa» | La muestra de cada fuente es la fuente que vas a leer, al tamaño que elegiste |
 | portadas generadas | `CoverStyle.generated` | Las doce cubiertas de los libros sin portada son colores de libro, no acentos: una de ellas es verde a propósito |
 | paleta del lector | `ReaderPalette` | Los fondos del lector son sus propios tokens: el texto viaja como color CSS a la página |

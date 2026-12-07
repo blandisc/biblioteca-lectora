@@ -21,6 +21,7 @@ struct BrandMark: View {
             .minimumScaleFactor(Theme.Emphasis.labelMinScale)
             .frame(maxWidth: .infinity, alignment: alignment)
             .accessibilityAddTraits(.isHeader)
+            .dynamicTypeSize(...Theme.Letter.brandLargest)
     }
 }
 

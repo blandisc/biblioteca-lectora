@@ -138,7 +138,7 @@ private struct MacBatchBar: View {
                 Button("Detener búsqueda", action: stop)
             }
         }
-        .font(.subheadline)
+        .font(.statusLine)
         .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.s)
         .background(Theme.paper)

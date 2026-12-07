@@ -1,6 +1,7 @@
 # Valores sueltos que ninguna pantalla, pieza ni ventana de la Mac escribe a mano (docs/sistema-diseno.md, «Regla»).
 # Los leen scripts/lint-design.sh y DesignRulesTests (testScreensUseOnlyTokens), así no se separan.
 # Formato: mensaje, un tabulador y el patrón (expresión regular). Lo de `#if DEBUG` (capturas) no cuenta.
+# Un tercer campo opcional acota dónde vale: «solo:<carpeta>» (solo ahí) o «salvo:<carpeta>» (en todo menos ahí).
 Número suelto: usa un token de Theme	(\.padding\(|spacing: |\.frame\(|cornerRadius: |lineWidth: |\.opacity\(|\.offset\(|\.scaleEffect\(|\.shadow\(|\.tracking\(|\.aspectRatio\(|minimumScaleFactor\(|radius: |repeatCount\(|desiredCount: |\.lineSpacing\(|\.kerning\(|\.contentMargins\(|\.safeAreaPadding\(|\.brightness\(|\.blur\(|\.rotationEffect\(|step: )([^)]*[^A-Za-z_.0-9])?(0?\.[0-9]+|[1-9][0-9]*(\.[0-9]+)?)
 Cuántos se enseñan: nómbralo en Theme (o en LectoraCore si es una regla de los datos)	\.prefix\(([2-9]|[1-9][0-9]+)\)
 Color a mano: usa un color de Theme	Color\(hex|Color\(red:|\bColor\.(white|black|gray|secondary|primary)\b|[(\s,\[]\.(black|white)(\.opacity|\)|,)|\b(UI|NS)Color\.(black|white|label|secondaryLabel)\b|\.systemBackground\b|\.foregroundStyle\(\.(secondary|primary|tertiary)\)|\.foregroundColor\(
@@ -15,3 +16,6 @@ Rango de medidas a mano («0.8...1.6»): nómbralo en Theme	[0-9]\.[0-9]+\.\.[.<
 Medida que se recorta a cero a mano: usa Theme.Size.collapsed	\.frame\([^)]*max\(0,
 Número suelto en una medida o un punto: nómbralo en Theme (0 y 1, las orillas, sí van así)	(CGRect\(|CGSize\(|CGPoint\(|CGVector\(|time: |scale: )([^)]*[^A-Za-z_.0-9])?([2-9][0-9]*|1[0-9]+|0?\.[0-9]+)(?![0-9.])
 Vidrio o material a mano: usa glassCircle, glassPanel o coverBadge de Theme	\b(ultraThin|thin|regular|thick|ultraThick)Material\b|\.glassEffect\(
+Medio paso o raya de un punto fuera de las piezas: Space.xxs y Space.hair solo viven en Design/ (entre bloques usa xs o más)	Theme\.Space\.(xxs|hair)\b	salvo:App/Shared/Design/
+Letra del sistema a mano en la Mac: usa una de Font (statusLine, fieldHint, prose, rowTitle…)	\.font\(\.(body|subheadline|footnote|caption|caption2)\)	solo:App/Shared/Mac/
+Letra de 11 pt (.caption2): lo más chico es .caption (12, SB-3), también en íconos	\.caption2\b

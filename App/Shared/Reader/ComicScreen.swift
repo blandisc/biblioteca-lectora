@@ -406,6 +406,8 @@ struct ComicReaderView: View {
                 if reader.view == .scroll {
                     ComicScrollPages(reader: reader, width: size.width)
                         .onTapGesture { withAnimation(Theme.Motion.standard) { reader.chrome.toggle() } }
+                        // Lo mismo que en páginas: con VoiceOver también se enseñan y esconden los controles.
+                        .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
                 } else if reader.wholePage, reader.spread, let image = reader.image {
                     HStack(spacing: 0) {
                         ForEach(Array(spreadImages(image).enumerated()), id: \.offset) { _, page in
@@ -534,7 +536,7 @@ struct ComicReaderView: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             AdaptiveStack(spacing: Theme.Space.s) {
                 Button { showsAllPages = true } label: {
-                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         SectionLabel(text: eyebrow,
                                      tone: Theme.ink.opacity(Theme.Emphasis.glassText))
                         Text(reader.title)
