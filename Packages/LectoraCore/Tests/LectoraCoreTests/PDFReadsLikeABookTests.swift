@@ -306,5 +306,6 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(raw("App/Shared/Library/LibraryStore+Duplicates.swift").contains("func delete(_ bookID: UUID)"))
         XCTAssertTrue(raw("App/Shared/Screens/BookDetailScreen.swift").contains(".deleteBooksQuestion("))
         XCTAssertTrue(raw("App/Shared/Mac/MacBookTable.swift").contains(".deleteBooksQuestion("))
+        XCTAssertTrue(raw("App/Shared/Mac/MacBookTable.swift").contains(".onDeleteCommand"), "En la Mac la tecla Borrar pregunta y borra")
     }
 }
