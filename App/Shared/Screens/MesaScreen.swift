@@ -80,9 +80,23 @@ struct MesaScreen: View {
                         .padding(.bottom, Theme.Space.l)
                     // Mantén apretada una portada y arrástrala para acomodar la Mesa a tu gusto.
                     CoverGrid {
-                        ForEach(model.desk.prefix(Theme.Size.gridColumns)) { item in
-                            NavigationLink(value: item) { CoverCell(book: item, caption: item.caption) }
-                                .buttonStyle(PressableStyle())
+                        ForEach(model.desk) { item in
+                            let pinned = model.isPinnedOnDesk(item.id)
+                            NavigationLink(value: item) {
+                                CoverCell(book: item, caption: item.caption)
+                                    .overlay(alignment: .topTrailing) {
+                                        if pinned { DeskPin() }
+                                    }
+                            }
+                            .buttonStyle(PressableStyle())
+                            // Mantén apretada una portada para fijarla: se queda aunque abras otros.
+                            .contextMenu {
+                                Button(pinned ? "Soltar de la Mesa" : "Fijar en la Mesa",
+                                       systemImage: pinned ? "pin.slash" : "pin") {
+                                    withAnimation(Theme.Motion.standard) { model.togglePinOnDesk(item.id) }
+                                }
+                            }
+                            .accessibilityAddTraits(pinned ? .isSelected : [])
                         }
                         .reorderableItems()
                     }
@@ -269,3 +283,15 @@ struct MesaScreen: View {
     }
 }
 
+/// La marca de un libro fijado en la Mesa: un alfiler chico en la esquina de la portada.
+private struct DeskPin: View {
+    var body: some View {
+        Image(systemName: "pin.fill")
+            .font(.badge)
+            .foregroundStyle(Theme.ink)
+            .frame(width: Theme.Size.pullRing, height: Theme.Size.pullRing)
+            .glassCircle()
+            .padding(Theme.Space.xs)
+            .accessibilityLabel("Fijado")
+    }
+}

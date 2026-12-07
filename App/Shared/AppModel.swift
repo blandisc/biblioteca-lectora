@@ -189,9 +189,26 @@ final class AppModel: ObservableObject {
 
     /// Lo siguiente en la pila: los más recientes, sin el actual, en el orden que les diste
     /// arrastrando (`DeskOrder`: lo nuevo va primero).
+    /// La Mesa es tu escritorio de los últimos días: lo que fijaste y, después, lo último que abriste
+    /// (no lo último que añadiste: un libro que importas no se cuela si no lo abres).
     var desk: [ShelfBook] {
         let current = currentBook?.id
-        return DeskOrder.arrange(Array(recent.filter { $0.id != current }.prefix(Theme.Lists.desk)), id: \.id, order: deskOrder)
+        let opened = shelf.filter { $0.lastReadAt != nil && $0.id != current }.sorted { $0.lastReadAt! > $1.lastReadAt! }
+        let pinned = deskPinned.compactMap { shelfByID[$0] }.filter { $0.id != current }
+        let picked = DeskOrder.pick(opened: opened, pinned: pinned, id: \.id, limit: Theme.Lists.desk)
+        return DeskOrder.arrange(picked, id: \.id, order: deskOrder)
+    }
+
+    /// Lo que fijaste en la Mesa (mantén apretada una portada): se queda aunque abras otros.
+    @Published private(set) var deskPinned = UserDefaults.standard.stringArray(forKey: DeskKeys.pinned) ?? [] {
+        didSet { UserDefaults.standard.set(deskPinned, forKey: DeskKeys.pinned) }
+    }
+
+    func isPinnedOnDesk(_ id: String) -> Bool { deskPinned.contains(id) }
+
+    /// Fija o suelta un libro de la Mesa.
+    func togglePinOnDesk(_ id: String) {
+        if let index = deskPinned.firstIndex(of: id) { deskPinned.remove(at: index) } else { deskPinned.append(id) }
     }
 
     /// Cómo acomodaste «En la mesa», en este dispositivo.
@@ -398,4 +415,6 @@ final class AppModel: ObservableObject {
 enum DeskKeys {
     /// El orden de «En la mesa» que dejaste arrastrando.
     static let order = "mesa.orden"
+    /// Los libros que fijaste en la Mesa.
+    static let pinned = "mesa.fijados"
 }

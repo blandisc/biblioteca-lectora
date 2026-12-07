@@ -23,4 +23,13 @@ public enum DeskOrder {
         rest.insert(contentsOf: moved, at: index)
         return rest
     }
+
+    /// Lo que va «En la mesa»: primero lo que fijaste (aunque haga mucho que no lo abres) y luego
+    /// lo último que abriste, sin repetir, hasta `limit`. `opened` ya viene del más reciente al más viejo.
+    public static func pick<Item>(opened: [Item], pinned: [Item], id: (Item) -> String, limit: Int) -> [Item] {
+        var seen = Set<String>()
+        var out: [Item] = []
+        for item in pinned + opened where out.count < limit && seen.insert(id(item)).inserted { out.append(item) }
+        return out
+    }
 }

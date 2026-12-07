@@ -865,8 +865,8 @@ enum Theme {
 
     /// Cuántas cosas cabe enseñar de una lista antes de «Ver todo» o de cortar con «…».
     enum Lists {
-        /// La pila de la Mesa: lo más reciente, sin el libro que lees.
-        static let desk = 6
+        /// La pila de la Mesa: lo fijado y lo último que abriste, sin el libro que lees.
+        static let desk = 4
         /// Nombres en un aviso o un informe («Sin archivo: a, b, c…»).
         static let preview = 5
         /// Las sesiones más recientes en la ficha de un libro.
