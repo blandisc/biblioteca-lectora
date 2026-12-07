@@ -26,6 +26,11 @@ final class ContinuousCrossesTests: XCTestCase {
         XCTAssertFalse(reader.contains("readDown"), "No pasa solo a media inercia")
         XCTAssertTrue(reader.contains("renderer?.prevSectionEnd?.()"), "Jalando arriba va al final del capítulo anterior")
         XCTAssertTrue(reader.contains("const top = over < 0 || renderer.start <= 2"), "El rebote de arriba cuenta como orilla")
+        // Regla (6 dic 2026): el capítulo cambia hacia donde va el dedo, también en uno corto:
+        // la pantalla vacía bajo el texto escucha el jalón y no cuenta como jalar sola.
+        XCTAssertTrue(reader.contains("watchPull(document)"), "Bajo un capítulo corto también se jala")
+        let paginator = try String(contentsOf: root.appendingPathComponent("App/Resources/Reader/foliate/paginator.js"), encoding: .utf8)
+        XCTAssertTrue(paginator.contains("raw - Math.max(0, this.viewSize - this.size)"), "Lo que sobra de pantalla no es jalar")
         let controller = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderController.swift"), encoding: .utf8)
         XCTAssertTrue(controller.contains("pullFeedback.impactOccurred()"))
         let view = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderView.swift"), encoding: .utf8)

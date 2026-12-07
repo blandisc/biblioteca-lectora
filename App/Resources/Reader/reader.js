@@ -739,6 +739,7 @@ const evenLines = doc => {
     }
 }
 
+let pullOutside = false
 const onLoad = ({ detail: { doc, index } }) => {
     // El idioma correcto activa la separación silábica en español o inglés.
     if (!doc.documentElement.lang && view.book?.metadata?.language) {
@@ -746,6 +747,8 @@ const onLoad = ({ detail: { doc, index } }) => {
         doc.documentElement.lang = Array.isArray(lang) ? lang[0] : lang
     }
     watchPull(doc)
+    // Bajo un capítulo corto queda pantalla vacía fuera del capítulo: también ahí se jala.
+    if (!pullOutside) { pullOutside = true; watchPull(document) }
     evenLines(doc)
     // Ya acomodado el capítulo (foliate lo pinta justo después de avisar) y antes de ir a
     // donde ibas: las marcas no mueven el texto que estás leyendo.

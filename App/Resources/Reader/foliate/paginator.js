@@ -806,7 +806,9 @@ export class Paginator extends HTMLElement {
         if (!this.scrolled || !this.#view) return 0
         const raw = this.#container[this.scrollProp]
         if (raw < 0) return raw
-        const past = raw + this.size - this.viewSize
+        // Un capítulo más corto que la pantalla no tiene «final» que rebasar: lo que sobra de
+        // pantalla no cuenta como jalar (antes cualquier toque lo pasaba al siguiente).
+        const past = raw - Math.max(0, this.viewSize - this.size)
         return past > 0 ? past : 0
     }
     get page() {
