@@ -42,17 +42,21 @@ final class ComicReader {
     private var preparing: Task<Void, Never>?
 
     private let bookID: UUID?
+    /// Dónde se guarda dónde ibas y tus marcadores; las pruebas pasan una en una carpeta temporal.
+    private let library: LibraryStore
 
-    init(file: URL, bookID: UUID?) {
+    init(file: URL, bookID: UUID?, library: LibraryStore? = nil, plans: ComicPlanStore? = nil) {
         self.file = file
         self.bookID = bookID
-        title = bookID.flatMap { id in LibraryStore.shared.books.first { $0.id == id }?.title }
+        let library = library ?? .shared
+        self.library = library
+        title = bookID.flatMap { id in library.books.first { $0.id == id }?.title }
             ?? file.deletingPathExtension().lastPathComponent
         key = bookID?.uuidString ?? file.deletingPathExtension().lastPathComponent
-        store = .app
+        store = plans ?? .app
         plan = store.load(key)
         // EX7: donde ibas en otro aparato (llega con tu biblioteca de iCloud) manda sobre lo de aquí.
-        if let bookID, let cfi = LibraryStore.shared.position(for: bookID)?.cfi, let synced = Self.place(from: cfi) {
+        if let bookID, let cfi = library.position(for: bookID)?.cfi, let synced = Self.place(from: cfi) {
             plan.page = synced.page
             plan.panel = synced.panel
         }
@@ -60,7 +64,6 @@ final class ComicReader {
         if let bookID {
             // Los marcadores son los mismos que en «Página» y viajan a tus otros aparatos. Los que guardaba
             // antes solo este lector se pasan una vez a la biblioteca.
-            let library = LibraryStore.shared
             let have = PageBookmarks.pages(in: library.bookmarks(for: bookID))
             for page in saved.subtracting(have) {
                 library.addBookmark(Bookmark(bookID: bookID, cfi: PageBookmarks.cfi(forPage: page), fraction: 0, excerpt: nil))
@@ -303,7 +306,7 @@ final class ComicReader {
         // EX7: la página y el cuadro viajan a tus otros aparatos (al cambiar de página, no en cada cuadro).
         if newPage || !savedOnce, let bookID, pageCount > 0 {
             savedOnce = true
-            LibraryStore.shared.savePosition(.init(cfi: "comic:\(page):\(panel)", fraction: Double(page + 1) / Double(pageCount)),
+            library.savePosition(.init(cfi: "comic:\(page):\(panel)", fraction: Double(page + 1) / Double(pageCount)),
                                              for: bookID)
         }
     }
@@ -341,7 +344,7 @@ final class ComicReader {
             return
         }
         // «pdf:11»: el mismo marcador en el cómic y en «Página» (`PageBookmarks`).
-        LibraryStore.shared.togglePageBookmark(bookID: bookID, page: page, pageCount: pageCount)
+        library.togglePageBookmark(bookID: bookID, page: page, pageCount: pageCount)
     }
 
     /// La miniatura de una página (se dibuja una vez, fuera de la pantalla).
@@ -390,12 +393,13 @@ struct ComicReaderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(bookFile: URL, bookID: UUID? = nil, readAsPage: (() -> Void)? = nil, lookOpen: Bool = false) {
+    @MainActor init(bookFile: URL, bookID: UUID? = nil, readAsPage: (() -> Void)? = nil, lookOpen: Bool = false,
+         library: LibraryStore? = nil, plans: ComicPlanStore? = nil) {
         _showsLook = State(initialValue: lookOpen)
         self.bookFile = bookFile
         self.bookID = bookID
         self.readAsPage = readAsPage
-        _reader = State(initialValue: ComicReader(file: bookFile, bookID: bookID))
+        _reader = State(initialValue: ComicReader(file: bookFile, bookID: bookID, library: library, plans: plans))
     }
 
     var body: some View {

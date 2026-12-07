@@ -175,4 +175,28 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertNil(relaunched.lastReviewBatch)
         XCTAssertNil(store(root).lastReviewBatch)
     }
+
+    // MARK: Lectores con sus registros inyectados (sin `LibraryStore.shared` ni la carpeta de la app)
+
+    func testComicReaderUsesTheInjectedStores() throws {
+        let root = try cabinet()
+        let library = store(root)
+        let plans = ComicPlanStore(folder: root.deletingLastPathComponent().appendingPathComponent("Comics", isDirectory: true))
+        let id = UUID()
+        var plan = ComicPlan()
+        plan.direction = .rightToLeft
+        try plans.save(plan, for: id.uuidString)
+        let reader = ComicReader(file: root.appendingPathComponent("manga.cbz"), bookID: id, library: library, plans: plans)
+        XCTAssertEqual(reader.direction, .rightToLeft, "El plan sale de la carpeta que le pasé")
+    }
+
+    func testPDFPositionGoesToTheInjectedLibrary() throws {
+        let root = try cabinet()
+        let library = store(root)
+        let id = UUID()
+        let model = PDFDocumentModel(file: try pdf("Hojas"), bookID: id, library: library)
+        model.pageCount = 10
+        model.pageChanged(to: 3)
+        XCTAssertEqual(library.position(for: id)?.cfi, "pdf:3")
+    }
 }

@@ -34,10 +34,15 @@ final class PDFDocumentModel {
     /// El PDF resultó cómic: lo abre el lector de cuadros.
     var wantsComic = false
 
-    init(file: URL, bookID: UUID?) {
+    /// Dónde se guarda dónde ibas; las pruebas pasan una en una carpeta temporal.
+    let library: LibraryStore
+
+    @MainActor init(file: URL, bookID: UUID?, library: LibraryStore? = nil) {
         self.file = file
+        let library = library ?? .shared
+        self.library = library
         self.bookID = bookID ?? AnnotationStore.bookID(for: file)
-        title = bookID.flatMap { id in LibraryStore.shared.books.first { $0.id == id }?.title }
+        title = bookID.flatMap { id in library.books.first { $0.id == id }?.title }
             ?? file.deletingPathExtension().lastPathComponent
     }
 
@@ -75,7 +80,7 @@ final class PDFDocumentModel {
         }
         document = opened
         pageCount = opened.pageCount
-        if let cfi = LibraryStore.shared.position(for: bookID)?.cfi, let saved = Self.page(from: cfi) {
+        if let cfi = library.position(for: bookID)?.cfi, let saved = Self.page(from: cfi) {
             page = min(max(0, saved), opened.pageCount - 1)
         }
         loading = false
@@ -92,7 +97,7 @@ final class PDFDocumentModel {
         guard index != page || !savedOnce, pageCount > 0 else { return }
         page = index
         savedOnce = true
-        LibraryStore.shared.savePosition(.init(cfi: "pdf:\(index)", fraction: Double(index + 1) / Double(pageCount)), for: bookID)
+        library.savePosition(.init(cfi: "pdf:\(index)", fraction: Double(index + 1) / Double(pageCount)), for: bookID)
     }
     private var savedOnce = false
 
@@ -340,7 +345,9 @@ struct PDFDocumentScreen: View {
     let readAsComic: (_ fromLook: Bool) -> Void
     @State private var model: PDFDocumentModel
     @EnvironmentObject private var appModel: AppModel
-    @ObservedObject private var library = LibraryStore.shared
+    @ObservedObject private var library: LibraryStore
+    /// Lo que ya se sabe de cada cómic (sus cuadros); las pruebas pasan uno en una carpeta temporal.
+    private let plans: ComicPlanStore
     @Environment(\.dismiss) private var dismiss
     @State private var searching = false
     @FocusState private var searchFocused: Bool
@@ -360,10 +367,14 @@ struct PDFDocumentScreen: View {
     @State private var checkTask: Task<Void, Never>?
     @State private var noPanels = false
 
-    init(bookFile: URL, bookID: UUID?, lookOpen: Bool = false, readAsComic: @escaping (_ fromLook: Bool) -> Void) {
+    @MainActor init(bookFile: URL, bookID: UUID?, lookOpen: Bool = false, library: LibraryStore? = nil, plans: ComicPlanStore? = nil,
+         readAsComic: @escaping (_ fromLook: Bool) -> Void) {
         self.readAsComic = readAsComic
+        let library = library ?? .shared
+        _library = ObservedObject(wrappedValue: library)
+        self.plans = plans ?? .app
         _showingLook = State(initialValue: lookOpen)
-        let model = PDFDocumentModel(file: bookFile, bookID: bookID)
+        let model = PDFDocumentModel(file: bookFile, bookID: bookID, library: library)
         _model = State(initialValue: model)
         _layout = State(initialValue: PDFLook.layout(for: model.bookID))
         _paper = State(initialValue: PDFLook.paper(for: model.bookID))
@@ -632,7 +643,7 @@ struct PDFDocumentScreen: View {
     private func checkPanels() {
         guard model.document != nil else { return }
         let key = model.bookID.uuidString
-        var plan = ComicPlanStore.app.load(key)
+        var plan = plans.load(key)
         // Ya se miró una vez: no se vuelve a buscar (antes cada visita a «Cómic» repetía la búsqueda).
         if let known = plan.hasPanels {
             if known { openAsComic() } else { noPanels = true }
@@ -664,8 +675,8 @@ struct PDFDocumentScreen: View {
             let has = PDFKind.hasPanels(panelsPerSample: counts)
             // Solo se recuerda si se pudieron mirar todas las muestras.
             if counts.count == samples.count {
-                plan = ComicPlanStore.app.load(key).merging(found: plan.pages, hasPanels: has)
-                try? ComicPlanStore.app.save(plan, for: key)
+                plan = plans.load(key).merging(found: plan.pages, hasPanels: has)
+                try? plans.save(plan, for: key)
             }
             if has { openAsComic() } else { noPanels = true }
         }

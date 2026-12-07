@@ -138,6 +138,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private var fontScript: String?
     private var flowScript: String?
     private var bookID: UUID?
+    /// Dónde viven los subrayados de este libro (`ReaderView` pasa el suyo; las pruebas, uno temporal).
+    var annotations: AnnotationStore = .shared
     /// Lo último que se pidió abrir, para «Intentar de nuevo» y para recuperarse si WebKit cae.
     private var lastOpen: (file: URL, bookID: UUID?, cfi: String?, fraction: Double?)?
     /// Vigila que la primera página llegue (P1): si no, lo digo y ofrezco «Intentar de nuevo».
@@ -477,7 +479,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                       let text = selection["text"] as? String
                 else { return }
                 // El mismo pasaje subrayado dos veces es un solo subrayado.
-                if let existing = AnnotationStore.shared.annotations(forBook: bookID).first(where: { $0.cfi == cfi }) {
+                if let existing = self.annotations.annotations(forBook: bookID).first(where: { $0.cfi == cfi }) {
                     if toNote { self.noteLinkTarget = existing }
                     return
                 }
@@ -487,7 +489,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                     color: "pencil"
                 )
                 do {
-                    try AnnotationStore.shared.save(annotation)
+                    try self.annotations.save(annotation)
                     self.evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
                     if withNote { self.noteTarget = annotation }
                     if toNote { self.noteLinkTarget = annotation }
@@ -537,19 +539,19 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         annotation.note = trimmed
-        try? AnnotationStore.shared.save(annotation)
+        try? annotations.save(annotation)
     }
 
     /// El subrayado que tocaste, para la tarjeta con sus acciones.
     var tappedAnnotation: Annotation? {
         guard let bookID, let cfi = tappedHighlight else { return nil }
-        return AnnotationStore.shared.annotations(forBook: bookID).first { $0.cfi == cfi }
+        return annotations.annotations(forBook: bookID).first { $0.cfi == cfi }
     }
 
     /// «Llevar a una nota» desde un subrayado que ya existe.
     func sendToNote(cfi: String) {
         guard let bookID else { return }
-        noteLinkTarget = AnnotationStore.shared.annotations(forBook: bookID).first { $0.cfi == cfi }
+        noteLinkTarget = annotations.annotations(forBook: bookID).first { $0.cfi == cfi }
     }
 
     /// Quita un subrayado. Si no se pudo borrar, se queda en la página y te lo digo (P1); si se
@@ -557,9 +559,9 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     func removeHighlight(cfi: String) {
         var removed: [Annotation] = []
         if let bookID {
-            for annotation in AnnotationStore.shared.annotations(forBook: bookID) where annotation.cfi == cfi {
+            for annotation in annotations.annotations(forBook: bookID) where annotation.cfi == cfi {
                 do {
-                    try AnnotationStore.shared.delete(id: annotation.id)
+                    try annotations.delete(id: annotation.id)
                     removed.append(annotation)
                 } catch {
                     Bitacora.lector.error("No pude quitar un subrayado: \(error.localizedDescription, privacy: .public)")
@@ -582,7 +584,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// «Deshacer»: vuelve el subrayado, con su nota, al registro y a la página.
     func undoRemove(_ removed: RemovedHighlight) {
         do {
-            for annotation in removed.annotations { try AnnotationStore.shared.restore(annotation) }
+            for annotation in removed.annotations { try annotations.restore(annotation) }
             evaluate("window.lectora.addHighlight(\(Self.js(removed.cfi)))")
         } catch {
             saveError = "No pude traer de vuelta el subrayado. Vuelve a intentarlo en un momento."
@@ -591,7 +593,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
 
     private func restoreHighlights() {
         guard let bookID else { return }
-        let values = AnnotationStore.shared.annotations(forBook: bookID).compactMap(\.cfi)
+        let values = annotations.annotations(forBook: bookID).compactMap(\.cfi)
         guard !values.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: values),
               let array = String(data: data, encoding: .utf8)
@@ -604,7 +606,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private func anchorPending() {
         guard let bookID else { return }
         var tried = Set(UserDefaults.standard.stringArray(forKey: Self.anchorTriedKey) ?? [])
-        let pending = AnnotationStore.shared.annotations(forBook: bookID)
+        let pending = annotations.annotations(forBook: bookID)
             .filter { $0.cfi == nil && !tried.contains($0.id.uuidString) }
         guard !pending.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: pending.map { ["id": $0.id.uuidString, "queries": QuoteAnchor.queries(for: $0.quote)] as [String: Any] }),
@@ -733,9 +735,9 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             searchProgress = nil
         case "anchored":
             guard let id = (body["id"] as? String).flatMap(UUID.init(uuidString:)), let cfi = body["cfi"] as? String,
-                  var annotation = AnnotationStore.shared.annotation(id: id), annotation.cfi == nil else { break }
+                  var annotation = annotations.annotation(id: id), annotation.cfi == nil else { break }
             annotation.cfi = cfi
-            try? AnnotationStore.shared.save(annotation)
+            try? annotations.save(annotation)
             evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
         case "guide":
             if let top = body["top"] as? Double, let height = body["height"] as? Double {

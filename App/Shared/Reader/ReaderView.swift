@@ -35,8 +35,9 @@ struct ReaderView: View {
     /// asentado el libro, así la página aprende el alto de la hora como al leer (`pageTop`; ronda 8, B4:
     /// arrancando sin ellos, la captura limpia salía 80 pt más arriba que la de los controles).
     @State private var showsChrome = true
-    @ObservedObject private var library = LibraryStore.shared
-    @ObservedObject private var annotations = AnnotationStore.shared
+    /// Dónde se guarda dónde ibas y tus subrayados: los de siempre; las pruebas pasan otros en carpetas temporales.
+    @ObservedObject var library = LibraryStore.shared
+    @ObservedObject var annotations = AnnotationStore.shared
     @State private var showsAppearance = false
     /// La hendidura (HE) a la vista, sobre el libro.
     @State private var slitting = false
@@ -74,14 +75,14 @@ struct ReaderView: View {
 
     /// Título del catálogo (el de `[[ ]]` en las notas); si no, el del archivo.
     private var catalogTitle: String {
-        bookID.flatMap { LibraryStore.shared.book(id: $0)?.title } ?? title
+        bookID.flatMap { library.book(id: $0)?.title } ?? title
     }
 
     /// El título limpio de tu biblioteca; el del EPUB o el nombre del archivo solo
     /// si el libro no está en el catálogo. Antes, mientras cargaba, salía el nombre
     /// del archivo («Don Quijote de la Mancha - Miguel de Cervantes»).
     private var title: String {
-        bookID.flatMap { LibraryStore.shared.book(id: $0)?.title }
+        bookID.flatMap { library.book(id: $0)?.title }
             ?? controller.title ?? bookFile.deletingPathExtension().lastPathComponent
     }
 
@@ -550,14 +551,16 @@ extension ReaderView {
                     withAnimation(Theme.Motion.standard) { chrome.wrappedValue.toggle() }
                 }
             }
+            controller.annotations = annotations
             if let bookID {
+                let library = library
                 controller.onPositionSettled = { location in
-                    LibraryStore.shared.savePosition(
+                    library.savePosition(
                         .init(cfi: location.cfi, fraction: location.fraction, excerpt: location.excerpt),
                         for: bookID)
                 }
             }
-            let saved = bookID.flatMap { LibraryStore.shared.position(for: $0) }
+            let saved = bookID.flatMap { library.position(for: $0) }
             let resume = startCFI ?? saved?.cfi
             // Solo el avance (de un libro que se juntó con este): se abre a esa altura.
             let resumeFraction = resume == nil ? saved?.fraction : nil
