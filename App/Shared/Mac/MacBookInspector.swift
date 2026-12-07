@@ -112,6 +112,14 @@ struct MacBookInspector: View {
                 .tint(Theme.ink)
             }
             annotations(of: book)
+            if !book.formatOptions.isEmpty {
+                Section("Formatos") {
+                    FormatList(options: book.formatOptions,
+                               folder: library.fileURL(for: book)?.deletingLastPathComponent()) { file in
+                        do { try library.chooseFormat(file, of: book.id) } catch { errorMessage = error.localizedDescription }
+                    }
+                }
+            }
             Section(BookSection.book.rawValue) {
                 TextField("Título", text: $draft.title).oneLine()
                 TextField("Autores", text: $draft.authors, prompt: .fieldPrompt("Sepáralos con &")).oneLine()

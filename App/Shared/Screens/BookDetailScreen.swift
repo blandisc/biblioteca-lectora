@@ -10,6 +10,7 @@ struct BookDetailScreen: View {
     /// rehace; «Editar datos» seguía abierto solo si vivía afuera (ronda 3 del Duo, C1).
     @Kept private var editing: Bool
     @State private var searching = false
+    @State private var formatError: String?
     @Kept private var choosingCover: Bool
     @Environment(\.windowLayout) private var window
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -107,6 +108,7 @@ struct BookDetailScreen: View {
                 BookFacts(book: record)
             }
             duplicateSection
+            formatsSection
 
             readingSection
                 .padding(.top, Theme.Space.l)
@@ -188,6 +190,22 @@ struct BookDetailScreen: View {
 
 /// Portadas de internet para un libro, en cuadrícula: eliges una y listo.
 extension BookDetailScreen {
+    /// «Formatos»: si el libro tiene más de uno (EPUB y PDF), con cuál lees.
+    @ViewBuilder
+    private var formatsSection: some View {
+        if let record, !record.formatOptions.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionHeader("Formatos")
+                FormatList(options: record.formatOptions,
+                           folder: model.library.fileURL(for: record)?.deletingLastPathComponent()) { file in
+                    do { try model.library.chooseFormat(file, of: record.id) } catch { formatError = error.localizedDescription }
+                }
+            }
+            .padding(.top, Theme.Space.l)
+            .errorAlert("No pude cambiar el formato", message: $formatError, back: "Volver a la ficha")
+        }
+    }
+
     /// «Lectura»: cuánto le has dedicado, cuánto falta, tu ritmo y sus sesiones.
     @ViewBuilder
     private var readingSection: some View {
@@ -391,7 +409,8 @@ private struct BookFacts: View {
         }
         if let isbn = book.identifiers["isbn"] { rows.append(("ISBN", isbn)) }
         if !book.tags.isEmpty { rows.append(("Etiquetas", book.tags.joined(separator: ", "))) }
-        if let path = book.filePath { rows.append(("Archivo", (path as NSString).pathExtension.uppercased())) }
+        // Con varios formatos, «Formatos» dice cuáles y con cuál lees.
+        if let path = book.filePath, book.extraFiles.isEmpty { rows.append(("Archivo", (path as NSString).pathExtension.uppercased())) }
         return rows
     }
 
