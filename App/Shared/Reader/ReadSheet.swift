@@ -52,6 +52,8 @@ private struct ReadSheet: ViewModifier {
             }
             .scrollDisabled(!tall)
             .scrollBounceBehavior(.basedOnSize)
+            // Lo que se desplaza bajo la orilla se desvanece, como en las hojas de iOS, en vez de cortarse.
+            .scrollEdgeEffectStyle(.soft, for: .vertical)
             .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
             .presentationDetents(detents, selection: $detent)
             .presentationDragIndicator(.visible)

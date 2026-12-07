@@ -153,6 +153,15 @@ final class PDFReadsLikeABookTests: XCTestCase {
         }
     }
 
+    func testCardsReadWellAtRest() {
+        let look = text("App/Shared/Reader/ReadLookSheet.swift")
+        XCTAssertTrue(look.contains("let lit = active ? Int(p * 3) : 0"), "En reposo «Manga» e «Izquierda a derecha» deben verse distintos")
+        let sheet = text("App/Shared/Reader/ReadSheet.swift")
+        XCTAssertTrue(sheet.contains("scrollEdgeEffectStyle(.soft"), "Lo que pasa bajo la orilla de la tarjeta se desvanece, no se corta")
+        let aa = text("App/Shared/Reader/ReaderAppearance.swift")
+        XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.xl)"), "Lo último de la tarjeta no queda pegado a su esquina")
+    }
+
     func testABigPDFIsOpenedOnce() {
         let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertFalse(screen.contains("ComicPages(file:"), "El PDF ya abierto se reusa: ComicPages(document:)")

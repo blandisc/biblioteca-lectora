@@ -85,7 +85,8 @@ struct LookPreview: View {
         case .leftToRight, .rightToLeft:
             // Tres cuadros que se encienden en el orden en que se leen.
             let gap = r, w = (s.width - 2 * gap) / 3
-            let lit = Int(p * 3)
+            // En reposo se enciende el primero que se lee, así «Manga» y «Izquierda a derecha» no se ven iguales.
+            let lit = active ? Int(p * 3) : 0
             for i in 0..<3 {
                 let slot = art == .leftToRight ? i : 2 - i
                 box(CGRect(x: Double(slot) * (w + gap), y: top, width: w, height: page.height), i == lit ? ink : faint)

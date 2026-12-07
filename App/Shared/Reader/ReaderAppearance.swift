@@ -132,10 +132,10 @@ enum ReaderFont: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .newYork: "La serif de Apple"
-        case .charter: "Clásica y compacta"
-        case .iowan: "Cálida, de libro"
-        case .sans: "Sin serifas, nítida"
+        case .newYork: "De Apple"
+        case .charter: "Clásica"
+        case .iowan: "De libro"
+        case .sans: "Nítida"
         }
     }
 
@@ -471,6 +471,8 @@ struct ReaderAppearanceSheet: View {
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.Space.xl)
         .padding(.top, Theme.Space.xl)
+        // Lo último no queda pegado a la esquina redonda de la tarjeta.
+        .padding(.bottom, Theme.Space.xl)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
     }
 
