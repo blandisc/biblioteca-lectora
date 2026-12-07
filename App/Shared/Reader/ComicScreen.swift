@@ -518,13 +518,7 @@ struct ComicReaderView: View {
     /// Arriba, como en un libro: cerrar (la flecha hacia abajo) y el marcador, en vidrio y sin barra.
     private var topBar: some View {
         HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.down")
-                    .font(.bodyStrong)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                    .glassCircle()
-            }
-            .accessibilityLabel(reader.document ? "Cerrar el PDF" : "Cerrar el cómic")
+            CloseButton(label: reader.document ? "Cerrar el PDF" : "Cerrar el cómic", style: .glass, mark: .down) { dismiss() }
             Spacer()
             Button { withAnimation(Theme.Motion.standard) { reader.toggleMark() } } label: {
                 BookmarkGlyph(on: reader.marks.contains(reader.page)).glassCircle()

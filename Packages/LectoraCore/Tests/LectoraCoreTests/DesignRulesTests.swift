@@ -1645,8 +1645,10 @@ final class DesignRulesTests: XCTestCase {
         check(hits(#"(Button|PrimaryButton\(title:|SecondaryButton\(title:|QuietButton\(title:|TextAction\(title:)\(?\s*"(\#(vague))""#, in: Self.ui)
               + hits(#"accessibilityLabel\("Cerrar"\)"#, in: Self.ui),
               "Botón que no dice qué hace: verbo y objeto («Guardar cambios», «Cerrar la consulta»)")
-        check(hits(#"Image\(systemName: "xmark"\)"#, in: Self.screens),
-              "✕ armada a mano: usa CloseButton, que se toca en 44 y dice qué cierra")
+        // 6 dic 2026: la flecha que cierra el libro, el cómic y el PDF estaba armada tres veces, y la ✕
+        // del buscador del PDF a mano; también fuera de las pantallas (el lector) va CloseButton.
+        check(hits(#"Image\(systemName: "(xmark|chevron\.down)"\)"#, in: Self.ui.filter { !$0.path.hasPrefix("App/Shared/Design/") }),
+              "✕ o flecha para cerrar armada a mano: usa CloseButton (mark: .close, .back o .down), que se toca en 44 y dice qué cierra")
         // Auditoría de medios (27 nov 2026): borrar una nota y desconectar Readwise no traían su
         // botón para quedarse, y iOS ponía su «Cancelar». Toda pregunta lleva el suyo, con
         // `role: .cancel` y diciendo qué conservas («Conservar la nota», «Seguir conectado»).

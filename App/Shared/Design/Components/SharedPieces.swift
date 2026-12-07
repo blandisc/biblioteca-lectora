@@ -29,10 +29,12 @@ struct LoadingLine: View {
 /// La ✕ para cerrar algo (o la flecha para volver), en 44 pt y diciendo qué hace («Cerrar la
 /// consulta», «Volver a «Rayuela»»): en una tarjeta, gris y sin fondo; sobre la página, en su círculo
 /// de vidrio; en una barra, sin círculo, porque la barra de iOS 26 ya le pone su vidrio (con el suyo
-/// quedaba vidrio sobre vidrio). Una sola pieza: el «atrás» de un pliego (`FoldBack`) es esta.
+/// quedaba vidrio sobre vidrio); dentro de una tarjeta de vidrio, en su círculo de tinta (`inGlass`).
+/// Una sola pieza: el «atrás» de un pliego (`FoldBack`) y la flecha que cierra un libro, un cómic o
+/// un PDF (`down`) son esta.
 struct CloseButton: View {
-    enum Style { case plain, glass, bar }
-    enum Mark { case close, back }
+    enum Style { case plain, glass, inGlass, bar }
+    enum Mark { case close, back, down }
     let label: String
     var style: Style = .plain
     var mark: Mark = .close
@@ -49,6 +51,7 @@ struct CloseButton: View {
             Button(action: action) {
                 switch style {
                 case .glass: glyph.font(.bodyStrong).foregroundStyle(Theme.ink).glassCircle()
+                case .inGlass: Image(systemName: symbol).roundInGlass()
                 default: glyph.font(.footnoteStrong).foregroundStyle(Theme.secondaryInk)
                 }
             }
@@ -57,7 +60,13 @@ struct CloseButton: View {
         }
     }
 
-    private var symbol: String { mark == .close ? "xmark" : "chevron.backward" }
+    private var symbol: String {
+        switch mark {
+        case .close: "xmark"
+        case .back: "chevron.backward"
+        case .down: "chevron.down"
+        }
+    }
 
     private var glyph: some View {
         Image(systemName: symbol)

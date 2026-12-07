@@ -428,13 +428,7 @@ struct PDFDocumentScreen: View {
 
     private var topControls: some View {
         HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.down")
-                    .font(.bodyStrong)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                    .glassCircle()
-            }
-            .accessibilityLabel("Cerrar «\(model.title)»")
+            CloseButton(label: "Cerrar «\(model.title.isolated)»", style: .glass, mark: .down) { dismiss() }
             Spacer()
             if model.pageCount > 0 {
                 Button(action: toggleBookmark) {
@@ -539,10 +533,7 @@ struct PDFDocumentScreen: View {
                 // El mismo campo que el buscador del libro: el del sistema se veía de otra app (6 dic 2026).
                 SearchField(prompt: SearchWording.inBook, text: $model.searchText, focused: $searchFocused,
                             onSubmit: { model.search() })
-                Button { searching = false; model.endSearch() } label: {
-                    Image(systemName: "xmark").roundInGlass()
-                }
-                .accessibilityLabel("Dejar de buscar")
+                CloseButton(label: "Dejar de buscar", style: .inGlass) { searching = false; model.endSearch() }
             }
             if model.matches.isEmpty, model.finding {
                 LoadingLine(text: "Buscando…")
