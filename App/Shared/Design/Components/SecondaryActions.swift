@@ -527,6 +527,7 @@ struct ToggleRow: View {
 
 /// Ayuda bajo una sección: una línea. Lo largo va detrás de «Más» (AJ-2).
 struct HelpText: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     var more: String? = nil
     @State private var expanded = false
@@ -535,7 +536,7 @@ struct HelpText: View {
         Group {
             if let more {
                 // «Más» va pegado al final de la línea; toda la ayuda se toca para abrirla.
-                Button { withAnimation(Theme.Motion.standard) { expanded.toggle() } } label: {
+                Button { withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { expanded.toggle() } } label: {
                     Text("\(Text(expanded ? "\(text) \(more)" : text))\(Text(expanded ? "" : " Más").foregroundStyle(Theme.ink))")
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .topLeading)
@@ -557,6 +558,7 @@ struct HelpText: View {
 /// Elegir entre hojas de muestra que se ven como el resultado (Apariencia, AJ-1):
 /// papel claro, papel oscuro o las dos mitades. La elegida lleva un filo verde.
 struct PageSwatchPicker<Option: Hashable & Identifiable>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let options: [Option]
     @Binding var selection: Option
     let title: (Option) -> String
@@ -567,7 +569,7 @@ struct PageSwatchPicker<Option: Hashable & Identifiable>: View {
         AdaptiveStack(rowAlignment: .top, spacing: Theme.Space.l) {
             ForEach(options) { option in
                 let selected = option == selection
-                Button { withAnimation(Theme.Motion.select) { selection = option } } label: {
+                Button { withAnimation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion)) { selection = option } } label: {
                     VStack(spacing: Theme.Space.s) {
                         page(tone(option))
                             .frame(height: Theme.Size.pageSwatch)

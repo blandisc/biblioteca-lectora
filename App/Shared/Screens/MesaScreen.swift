@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Mesa: el libro que estás leyendo y los siguientes en la pila.
 struct MesaScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var model: AppModel
     @Environment(\.bookOpeningNamespace) private var opening
     @ObservedObject private var sessions = SessionStore.shared
@@ -93,7 +94,7 @@ struct MesaScreen: View {
                             .contextMenu {
                                 Button(pinned ? "Soltar de la Mesa" : "Fijar en la Mesa",
                                        systemImage: pinned ? "pin.slash" : "pin") {
-                                    withAnimation(Theme.Motion.standard) { model.togglePinOnDesk(item.id) }
+                                    withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { model.togglePinOnDesk(item.id) }
                                 }
                             }
                             .accessibilityAddTraits(pinned ? .isSelected : [])
@@ -174,7 +175,7 @@ struct MesaScreen: View {
             if let file = book.file { DownloadButton(file: file) }
             if Features.audiobook {
                 RoundIconButton(systemImage: "headphones", label: "Escuchar como audiolibro") {
-                    withAnimation(Theme.Motion.standard) { model.listening = model.listening == nil ? book : nil }
+                    withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { model.listening = model.listening == nil ? book : nil }
                 }
             }
         }

@@ -360,6 +360,37 @@ final class DesignRulesTests: XCTestCase {
             }
         }
         check(exits, "Un filtro vacío ofrece volver a todos (EmptyCopy.showAll)")
+        // 6 dic 2026: en las pestañas, «Sin resultados» y «Sin subrayados todavía» dejaban a la persona
+        // sin salida. Todo vacío de una pestaña trae su paso (`actionTitle:`), salvo el que diga por qué
+        // no lo necesita con `vacío-sin-paso:` en el renglón de arriba.
+        var stuck: [String] = []
+        for file in Self.screens where Self.tabScreens.contains(where: file.path.hasSuffix) {
+            for (index, line) in file.lines.enumerated() where line.contains("EmptyState(title:") {
+                let call = file.lines[index..<min(index + 3, file.lines.count)].joined()
+                let above = index > 0 ? file.lines[index - 1] : ""
+                if !call.contains("actionTitle:") && !above.contains("vacío-sin-paso:") { stuck.append("\(file.path):\(index + 1)") }
+            }
+        }
+        check(stuck, "Un vacío de una pestaña da el siguiente paso (actionTitle:)")
+    }
+
+    static let tabScreens = ["MesaScreen.swift", "LibraryScreen.swift", "NotebookScreen.swift", "SearchScreen.swift"]
+
+    /// B12 (sistema base): con Reducir movimiento, nada se desliza ni rebota. En las cuatro pestañas y en
+    /// las piezas que usan, toda animación pasa por `Theme.Motion.unlessReduced` (6 dic 2026: el trazo
+    /// verde de los filtros y el cambio portadas/lista se movían aunque lo hubieras pedido quieto). El
+    /// hundirse de un botón (`Motion.press`) es la respuesta al toque y se queda.
+    func testTabsRespectReduceMotion() {
+        let pieces = ["Filters", "Buttons", "SecondaryActions", "SettingsCards", "ReaderAudio"].map { name -> Source in
+            let path = "App/Shared/Design/Components/\(name).swift"
+            let text = (try? String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)) ?? ""
+            XCTAssertFalse(text.isEmpty, "No encontré \(path)")
+            return Source(path: path, lines: text.components(separatedBy: "\n"))
+        }
+        let files = Self.screens.filter { file in Self.tabScreens.contains(where: file.path.hasSuffix) } + pieces
+        XCTAssertEqual(files.count, Self.tabScreens.count + pieces.count)
+        let moving = hits(#"(withAnimation|\.animation)\(Theme\.Motion\.(?!press|unlessReduced)"#, in: files)
+        check(moving, "Animación que no se apaga con Reducir movimiento: usa Theme.Motion.unlessReduced(…, reduceMotion)")
     }
 
     /// Las piezas reciben datos y avisan con acciones; lo que necesita el estado de la app es una pantalla.

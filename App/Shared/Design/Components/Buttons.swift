@@ -216,6 +216,7 @@ struct TurnPreview: View {
 /// Dos o más opciones lado a lado, una elegida (fondo de papel sobre el carril).
 /// La marca se desliza de una a otra.
 struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let options: [Option]
     @Binding var selection: Option
     @ViewBuilder var label: (Option) -> Label
@@ -245,7 +246,7 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
         }
         .padding(Theme.Space.xxs)
         .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-        .animation(Theme.Motion.standard, value: selection)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: selection)
     }
 }
 

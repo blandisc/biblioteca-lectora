@@ -98,7 +98,8 @@ struct SearchScreen: View {
                     } else if let found {
                         if found.books.isEmpty && found.highlights.isEmpty && found.notes.isEmpty {
                             EmptyState(title: "Sin resultados para «\(term.isolated)»",
-                                       message: "Busqué cada palabra en títulos, autores, series y etiquetas, en tus subrayados y en tus notas. Para buscar dentro de un libro, ábrelo y toca la lupa.")
+                                       message: "Busqué cada palabra en títulos, autores, series y etiquetas, en tus subrayados y en tus notas. Para buscar dentro de un libro, ábrelo y toca la lupa.",
+                                       actionTitle: "Borrar la búsqueda") { query = ""; focused = true }
                         } else {
                             results(found)
                         }
@@ -163,6 +164,7 @@ struct SearchScreen: View {
     @ViewBuilder
     private var start: some View {
         if recents.isEmpty && recentlyOpened.isEmpty {
+            // vacío-sin-paso: el campo de búsqueda, justo arriba, es el primer paso.
             EmptyState(title: "Busca en tu Gabinete",
                        message: "Encuentra un libro por su título, su autor o su serie, o una idea entre tus subrayados y tus notas. Para ver solo los de un autor o una serie, escribe «autor» o «serie», dos puntos y su nombre.")
         }

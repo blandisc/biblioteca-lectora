@@ -77,6 +77,7 @@ struct SettingsArt<Content: View>: View {
 /// Lectura: una hoja con renglones; abajo el contador de palabras y, al lado, la
 /// tarjetita del resumen. Apagas uno y se va del dibujo (AJ-6).
 struct ReadingArt: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let counter: Bool
     let summary: Bool
 
@@ -131,8 +132,8 @@ struct ReadingArt: View {
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .animation(Theme.Motion.select, value: counter)
-        .animation(Theme.Motion.select, value: summary)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: counter)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: summary)
     }
 }
 
@@ -190,6 +191,7 @@ struct BookDataArt: View {
 /// Conexiones: tu Gabinete al centro y un hilo a cada servicio; conectado, el hilo
 /// se vuelve verde y su punto se llena.
 struct ConnectionsArt: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     struct Service: Identifiable {
         let letter: String
         let name: String
@@ -211,7 +213,7 @@ struct ConnectionsArt: View {
             }
             .padding(.bottom, Theme.Space.l)
         }
-        .animation(Theme.Motion.select, value: services.map(\.connected))
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: services.map(\.connected))
     }
 
     private var hub: some View {
@@ -260,6 +262,7 @@ extension DeviceKind {
 /// adentro, Biblioteca (forma de Calibre) y Notas (Markdown), cada una con su cifra.
 /// Cambia sola cuando la mueves a iCloud Drive o a otra carpeta.
 struct CabinetArt: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Dónde vive la carpeta.
     enum Place: Equatable {
         /// En el dispositivo: el iPhone, el iPad o la Mac.
@@ -311,7 +314,7 @@ struct CabinetArt: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tu Gabinete \(place.title.lowercased()): \(books.counted("libro", "libros")) y \(notes.counted("nota", "notas"))")
-        .animation(Theme.Motion.select, value: place)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: place)
     }
 
     private func node(symbol: String, title: String, tint: Color = Theme.secondaryInk, note: String? = nil,
