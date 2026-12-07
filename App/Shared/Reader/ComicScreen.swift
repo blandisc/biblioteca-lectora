@@ -362,10 +362,7 @@ final class ComicReader {
         if let drawn {
             thumbs[index] = drawn
             // Un cómic de 400 páginas no guarda 400 miniaturas: suelta las más lejanas.
-            if thumbs.count > Theme.Reader.comicThumbsKept {
-                let far = thumbs.keys.sorted { abs($0 - index) > abs($1 - index) }
-                for key in far.prefix(thumbs.count - Theme.Reader.comicThumbsKept) { thumbs[key] = nil }
-            }
+            thumbs.keepNearest(Theme.Reader.comicThumbsKept, to: index)
         }
     }
 
@@ -866,5 +863,15 @@ private struct ComicScrollPage: View {
         .task { image = await reader.scrollImage(index, width: width * Theme.Reader.comicScrollSharpness) }
         .onDisappear { image = nil }
         .accessibilityLabel("Página \(index + 1)")
+    }
+}
+
+extension Dictionary where Key == Int {
+    /// Miniaturas por página con tope: suelta las más lejanas de `page`, nunca todas de golpe (soltarlas
+    /// todas obligaba a dibujar otra vez las que estabas viendo). La usan el cómic y el PDF.
+    mutating func keepNearest(_ limit: Int, to page: Int) {
+        guard count > limit else { return }
+        let far = keys.sorted { abs($0 - page) > abs($1 - page) }
+        for key in far.prefix(count - limit) { self[key] = nil }
     }
 }

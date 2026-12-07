@@ -322,8 +322,8 @@ extension PDFDocumentModel {
         guard let sampler else { return nil }
         let width = Theme.Reader.scrubThumb.width * Theme.Reader.comicSharpness
         let drawn = await Task.detached(priority: .userInitiated) { sampler.image(index, width: width) }.value
-        if thumbnails.count > Theme.Reader.comicThumbsKept { thumbnails = [:] }
         thumbnails[index] = drawn
+        thumbnails.keepNearest(Theme.Reader.comicThumbsKept, to: index)
         return drawn
     }
     func go(to index: Int) {

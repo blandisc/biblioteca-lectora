@@ -318,6 +318,7 @@ struct CloudShelfWaiting: View {
     @State private var sweeping = false
     /// Cuántos de los tres libros ya aparecieron: entran uno por uno y vuelven a empezar (4 dic 2026).
     @State private var shown = 0
+    @Environment(\.scenePhase) private var scenePhase
     private static let glyphs = ["book.closed", "books.vertical", "book.closed.fill"]
 
     var body: some View {
@@ -346,13 +347,19 @@ struct CloudShelfWaiting: View {
                 .foregroundStyle(Theme.secondaryInk)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task {
+        // Se mueve solo con la app a la vista y un rato (`Theme.Motion.sweepCycles`): repetir para
+        // siempre seguía gastando batería en segundo plano y con la espera larga (revisión de rendimiento).
+        .task(id: scenePhase == .active) {
+            sweeping = false
             if reduceMotion { shown = Self.glyphs.count; return }
+            guard scenePhase == .active else { return }
             withAnimation(Theme.Motion.sweep) { sweeping = true }
-            while !Task.isCancelled {
+            for _ in 0..<Theme.Motion.sweepCycles {
                 try? await Task.sleep(for: Theme.Motion.artStep)
+                guard !Task.isCancelled else { return }
                 withAnimation(Theme.Motion.fade) { shown = shown >= Self.glyphs.count ? 0 : shown + 1 }
             }
+            shown = Self.glyphs.count
         }
     }
 }

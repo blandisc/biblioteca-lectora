@@ -199,7 +199,7 @@ final class NadaSePierdeTests: XCTestCase {
         XCTAssertTrue(seeding.contains("#if DEBUG") && seeding.contains("guard LaunchOptions.seed"))
         XCTAssertLessThan(seeding.range(of: "#if DEBUG")!.lowerBound, seeding.range(of: "guard LaunchOptions.seed")!.lowerBound,
                           "La semilla solo en Debug")
-        XCTAssertTrue(source("App/Shared/Reader", "ReaderController.swift").contains("#if DEBUG\n                    if LaunchOptions.frozen"))
+        XCTAssertTrue(source("App/Shared/Reader", "ReaderController.swift").contains("#if DEBUG\n                if LaunchOptions.frozen"))
     }
 
     func testComicPagesHaveACeiling() throws {

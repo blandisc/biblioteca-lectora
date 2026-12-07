@@ -38,33 +38,54 @@ enum CoverImaging {
     #endif
 
     /// Con tope: sin él, recorrer mil portadas podía guardar más de 1 GB (revisión 4 dic 2026).
-    private static let cache: NSCache<NSURL, CGImage> = {
-        let cache = NSCache<NSURL, CGImage>()
+    /// Una portada descifrada y el tamaño que se pidió (la imagen puede ser más chica si el archivo lo es).
+    private final class Entry {
+        let image: CGImage
+        let pixels: Int
+        init(image: CGImage, pixels: Int) { self.image = image; self.pixels = pixels }
+    }
+
+    private static let cache: NSCache<NSURL, Entry> = {
+        let cache = NSCache<NSURL, Entry>()
         cache.totalCostLimit = cacheBytes
         return cache
     }()
     private static let cacheBytes = 120 * 1024 * 1024
+    /// El tamaño de siempre (la ficha, la Mesa): el lado mayor, en píxeles.
+    static let defaultPixels = 600
 
-    private static func keep(_ image: CGImage, for url: URL) {
-        cache.setObject(image, forKey: url as NSURL, cost: image.bytesPerRow * image.height)
+    private static func keep(_ image: CGImage, pixels: Int, for url: URL) {
+        cache.setObject(Entry(image: image, pixels: pixels), forKey: url as NSURL, cost: image.bytesPerRow * image.height)
     }
 
-    /// Imagen lista para mostrar; se reduce a 600 px para no cargar portadas enormes.
-    static func image(at url: URL) -> CGImage? {
-        if let cached = cache.object(forKey: url as NSURL) { return cached }
+    /// Imagen lista para mostrar, reducida a `pixels` (el lado mayor): la cuadrícula pide el tamaño
+    /// en que la dibuja, no 600 px por portada (revisión de rendimiento, 7 dic 2026).
+    static func image(at url: URL, pixels: Int = defaultPixels) -> CGImage? {
+        if let cached = cached(url, pixels: pixels) { return cached }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 600,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
             kCGImageSourceCreateThumbnailWithTransform: true,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        keep(image, for: url)
+        keep(image, pixels: pixels, for: url)
         return image
     }
 
-    /// La imagen si ya se descifró antes; nunca toca el disco (se puede llamar al dibujar).
-    static func cached(_ url: URL) -> CGImage? { cache.object(forKey: url as NSURL) }
+    /// La imagen si ya se descifró antes al menos de ese tamaño; nunca toca el disco (se puede llamar al dibujar).
+    static func cached(_ url: URL, pixels: Int = 0) -> CGImage? {
+        guard let entry = cache.object(forKey: url as NSURL), entry.pixels >= pixels else { return nil }
+        return entry.image
+    }
+
+    /// El tamaño que pedir para dibujar algo de `points` de alto con esa escala: en escalones, para
+    /// que un cambio mínimo de tamaño no vuelva a descifrar.
+    static func pixels(forHeight points: CGFloat, scale: CGFloat) -> Int {
+        let step = 120
+        let wanted = Int((points * scale).rounded(.up))
+        return min(max(step, (wanted + step - 1) / step * step), 1800)
+    }
 
     static func forget(_ url: URL) {
         cache.removeObject(forKey: url as NSURL)
@@ -72,12 +93,18 @@ enum CoverImaging {
 
     /// Portadas de internet que ya bajó la cuadrícula para elegir (auditoría 9, B2): se dibujan y se
     /// guardan con estos bytes, sin bajarlas dos veces.
-    private static let downloaded = NSCache<NSURL, NSData>()
+    /// Con tope, como `cache`: sin él guardaba todas las portadas bajadas mientras la app viviera.
+    private static let downloaded: NSCache<NSURL, NSData> = {
+        let cache = NSCache<NSURL, NSData>()
+        cache.totalCostLimit = downloadedBytes
+        return cache
+    }()
+    private static let downloadedBytes = 40 * 1024 * 1024
 
     static func remember(_ data: Data, for url: URL) {
-        downloaded.setObject(data as NSData, forKey: url as NSURL)
+        downloaded.setObject(data as NSData, forKey: url as NSURL, cost: data.count)
         if cache.object(forKey: url as NSURL) == nil, let image = thumbnail(of: data) {
-            keep(image, for: url)
+            keep(image, pixels: defaultPixels, for: url)
         }
     }
 
@@ -87,14 +114,14 @@ enum CoverImaging {
 
     /// La imagen de una portada de internet que ya bajó (nil si no: se baja al dibujarla).
     static func rememberedImage(_ url: URL) -> CGImage? {
-        remembered(url) == nil ? nil : cache.object(forKey: url as NSURL)
+        remembered(url) == nil ? nil : cached(url)
     }
 
     private static func thumbnail(of data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 600,
+            kCGImageSourceThumbnailMaxPixelSize: defaultPixels,
             kCGImageSourceCreateThumbnailWithTransform: true,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)

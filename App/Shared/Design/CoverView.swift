@@ -30,10 +30,18 @@ struct CoverView: View {
     @Environment(\.crispCovers) private var crisp
     /// La portada descifrada fuera de la pantalla: al bajar por la biblioteca, cada portada nueva
     /// se descifraba al dibujarse y el scroll se trababa (4 dic 2026).
+    /// Solo mientras se ve: al salir de la pantalla se suelta (la caché la guarda si cabe), para que
+    /// mil celdas no retengan mil imágenes por fuera del tope de la caché.
     @State private var loaded: CGImage?
     /// El archivo no dio imagen: se dibuja la portada tipográfica.
     @State private var unreadable: URL?
-    private var picture: CGImage? { image.flatMap { CoverImaging.cached($0) } ?? loaded }
+    @State private var loadedFor: URL?
+    /// Alto en que se dibuja: la imagen se descifra a ese tamaño (por la escala), no a 600 px.
+    @State private var height: CGFloat = 0
+    @Environment(\.displayScale) private var scale
+    private var pixels: Int { CoverImaging.pixels(forHeight: height, scale: scale) }
+    private var picture: CGImage? { image.flatMap { CoverImaging.cached($0, pixels: pixels) } ?? loaded }
+    private struct Wanted: Equatable { let image: URL?; let pixels: Int }
 
     var body: some View {
         GeometryReader { proxy in
@@ -110,17 +118,21 @@ struct CoverView: View {
                 x: 0, y: crisp ? Theme.CoverArt.crispShadowY : Theme.CoverArt.shadowY)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), de \(author)")
-        .task(id: image) {
-            loaded = nil
-            guard let image, CoverImaging.cached(image) == nil else { return }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .onDisappear { loaded = nil }
+        .task(id: Wanted(image: image, pixels: pixels)) {
+            // Otra portada: se suelta la de antes. Solo otro tamaño: se queda mientras llega la nueva.
+            if loadedFor != image { loaded = nil }
+            guard height > 0, let image, CoverImaging.cached(image, pixels: pixels) == nil else { return }
             // Debajo de lo que se ve: al recorrer rápido, las portadas visibles van primero.
             // Aún no baja de iCloud (7 dic 2026: en el iPhone casi todas llegaban después y se quedaban
             // tipográficas): se pide y se espera antes de leerla, en vez de darla por ilegible.
             if !CloudFiles.isDownloaded(image) { _ = await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait) }
             guard !Task.isCancelled else { return }
-            let picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image) }.value
+            let pixels = pixels
+            let picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image, pixels: pixels) }.value
             guard !Task.isCancelled else { return }
-            if let picture { loaded = picture } else { unreadable = image }
+            if let picture { loaded = picture; loadedFor = image } else { unreadable = image }
         }
     }
 

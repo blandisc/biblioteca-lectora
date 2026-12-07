@@ -733,8 +733,6 @@ enum Theme {
         /// En una página baja (a medio abrir, acostado) la letra del libro crece con la de iOS hasta esto:
         /// con la más grande (unas 3 veces) arriba del pliegue cabía solo «Capítulo primero» (ronda 6, B3).
         static let shortTextScale = 1.6
-        /// Al abrir, el libro se da por acomodado cuando lleva esto sin cambiar de página.
-        static let openSettle: TimeInterval = 0.25
         /// La tarjeta de un subrayado muestra hasta estas líneas de la cita.
         static let highlightLines = 4
         /// El resumen de Wikipedia en la tarjeta «Consultar».
@@ -965,10 +963,14 @@ enum Theme {
         static let undoWindow: Duration = .seconds(10)
         /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
         static let spotlightSettle: Duration = .seconds(2)
+        /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto.
+        static let positionSettle: Duration = .seconds(2)
         static let standard = Animation.snappy(duration: 0.25)
         static let press = Animation.easeOut(duration: 0.15)
         /// CL1: el tramo de la línea fina va y viene mientras baja la biblioteca.
-        static let sweep = Animation.easeInOut(duration: 1.1).repeatForever(autoreverses: true)
+        static let sweep = Animation.easeInOut(duration: 1.1).repeatCount(sweepCycles * 2 + 1, autoreverses: true)
+        /// Cuántas vueltas da la espera antes de quedarse quieta (nada se anima para siempre).
+        static let sweepCycles = 12
         /// Los tres libros de la espera entran fundiéndose, uno por uno.
         static let fade = Animation.easeInOut(duration: 0.4)
         /// Cómics (M1): la vista viaja de un cuadro al siguiente en un tercio de segundo; con Reducir

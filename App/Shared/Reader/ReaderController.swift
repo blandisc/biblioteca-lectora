@@ -74,7 +74,6 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// avisa varias páginas seguidas («Página 23», luego «Página 27»). Hasta que deja
     /// de moverse no se ve ni la página ni un número.
     @Published private(set) var isSettled = false
-    private var openSettle: Task<Void, Never>?
     /// Lo que dice el folio (capítulo y pie): mientras la hoja da vuelta se queda
     /// la página de antes; cambia cuando la nueva ya está a la vista, no antes.
     @Published private(set) var folioLocation: Location?
@@ -692,18 +691,16 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                 bookWordsLeft: body["bookLeft"] as? Int
             )
             if !isTurning { folioLocation = location }
+            // El libro se enseña con la primera página que dibuja: antes esperaba un cuarto de
+            // segundo fijo más por si se movía (revisión de rendimiento, 7 dic 2026). reader.js ya
+            // aplicó tu letra antes de dibujarla, así que no salta.
             if !isSettled {
-                openSettle?.cancel()
-                openSettle = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(Theme.Reader.openSettle))
-                    guard !Task.isCancelled else { return }
-                    self?.isSettled = true
-                    self?.openWatchdog?.cancel()
-                    // El estudio del Duo espera a que el libro esté en su página antes de retratarlo.
-                    #if DEBUG
-                    if LaunchOptions.frozen { FileManager.default.createFile(atPath: LaunchOptions.readyMarker.path, contents: nil) }
-                    #endif
-                }
+                isSettled = true
+                openWatchdog?.cancel()
+                // El estudio del Duo espera a que el libro esté en su página antes de retratarlo.
+                #if DEBUG
+                if LaunchOptions.frozen { FileManager.default.createFile(atPath: LaunchOptions.readyMarker.path, contents: nil) }
+                #endif
             }
             session?.pageShown(words: body["words"] as? Int ?? 0,
                                fraction: fraction,

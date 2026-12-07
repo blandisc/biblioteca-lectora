@@ -9,6 +9,6 @@ final class CoversLoadOffScreenTests: XCTestCase {
             .lines.joined(separator: "\n") ?? ""
         let calls = view.components(separatedBy: "CoverImaging.image(at:").count - 1
         XCTAssertEqual(calls, 1, "Solo una llamada que descifra")
-        XCTAssertTrue(view.contains("Task.detached(priority: .utility) { CoverImaging.image(at: image) }"), "Y va fuera de la pantalla")
+        XCTAssertTrue(view.contains("Task.detached(priority: .utility) { CoverImaging.image(at: image, pixels: pixels) }"), "Y va fuera de la pantalla")
     }
 }
