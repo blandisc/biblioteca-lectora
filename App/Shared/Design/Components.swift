@@ -4267,6 +4267,8 @@ struct GuideBand: Equatable {
 struct GuideShade: View {
     let band: GuideBand
     let paper: Color
+    /// Con Reducir movimiento el renglón salta al siguiente sin resorte.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
@@ -4291,7 +4293,7 @@ struct GuideShade: View {
             }
             .opacity(Theme.Reader.guideShade)
         }
-        .animation(Theme.Motion.select, value: band)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: band)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
