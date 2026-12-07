@@ -174,7 +174,7 @@ final class AppModel: ObservableObject {
         recomputeDesk()
     }
 
-    private func rebuildShelf() {
+    func rebuildShelf() {
         Perf.begin("Armar estante")
         defer { Perf.end("Armar estante") }
         pendingPositions = []
@@ -391,19 +391,22 @@ final class AppModel: ObservableObject {
     /// Un libro que otra app abrió en Gabinete. AirDrop y Mail lo dejan en «Documents/Inbox»
     /// (que se ve en Archivos): ya copiado a la biblioteca, esa copia sobra.
     func importOpened(_ url: URL) async {
-        await importBooks([url])
-        if url.deletingLastPathComponent().lastPathComponent == "Inbox" {
-            try? FileManager.default.removeItem(at: url)
-        }
+        report(await library.importOpened(url))
     }
 
     func importBooks(_ urls: [URL]) async {
-        let results = await library.importFiles(urls)
+        report(await library.importFiles(urls))
+    }
+
+    /// El resumen de una importación: duplicados, lo que no entró y lo que dejaste de añadir.
+    private func report(_ results: [Result<LibraryStore.ImportOutcome, Error>]) {
         var duplicates: [String] = []
         var failures: [Error] = []
+        var cancelled = 0
         for result in results {
             switch result {
             case .success(.duplicate(let book)): duplicates.append(book.title)
+            case .failure(is CancellationError): cancelled += 1
             case .failure(let error): failures.append(error)
             default: break
             }
@@ -420,6 +423,9 @@ final class AppModel: ObservableObject {
         } else if !failures.isEmpty {
             // Agrupados por su porqué (auditoría 7): no todo lo que no entró es un libro que no abrí.
             lines += ImportFailure.lines(failures.map(Self.importFailure), preview: Theme.Lists.preview)
+        }
+        if cancelled > 0 {
+            lines.append("Dejé de añadir: \(cancelled.counted("libro", "libros")) no entraron.")
         }
         if !lines.isEmpty { importReport = lines.joined(separator: " ") }
     }
@@ -438,20 +444,12 @@ final class AppModel: ObservableObject {
         #if DEBUG
         // `-screenshot.import Carpeta`: los libros de `Documents/Carpeta`, aunque ya haya otros.
         if let name = LaunchOptions.importFolder {
-            let folder = URL.documentsDirectory.appendingPathComponent(name, isDirectory: true)
-            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            await library.importFiles(files)
-            try? FileManager.default.removeItem(at: folder)
+            await library.importFolder(URL.documentsDirectory.appendingPathComponent(name, isDirectory: true), removing: true)
             rebuildShelf()
         }
         // La semilla de las capturas nunca corre en lo que llega a la App Store (P1).
         guard LaunchOptions.seed, library.books.isEmpty else { return }
-        let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Semilla", isDirectory: true)
-        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        await library.importFiles(files)
-        try? FileManager.default.removeItem(at: folder)
+        await library.importFolder(URL.documentsDirectory.appendingPathComponent("Semilla", isDirectory: true), removing: true)
         seedSampleHighlights()
         seedSampleNotes()
         seedSampleSessions()

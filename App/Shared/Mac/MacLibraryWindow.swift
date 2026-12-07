@@ -102,6 +102,9 @@ struct MacLibraryWindow: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let batch = model.library.batch {
                 MacBatchBar(progress: batch, stop: model.library.stopBatch, close: model.library.clearBatch)
+            } else if let line = model.library.progressLine {
+                // Añadir muchos libros (P3): cuántos van y «Dejar de añadir», como en el iPhone.
+                MacImportBar(line: line, fraction: model.library.progressFraction ?? 0, stop: model.library.cancelImport)
             }
         }
         // De papel (MX-B): la barra de la ventana sobre el mismo papel que el contenido.
@@ -109,6 +112,28 @@ struct MacLibraryWindow: View {
         // El tamaño ideal es con el que abre la primera vez (si no, abría en el mínimo).
         .frame(minWidth: Theme.Mac.window.width, idealWidth: Theme.Mac.defaultWindow.width,
                minHeight: Theme.Mac.window.height, idealHeight: Theme.Mac.defaultWindow.height)
+    }
+}
+
+/// Abajo de la ventana mientras se añaden libros: «Añadiendo 3 de 32…» y «Dejar de añadir».
+private struct MacImportBar: View {
+    let line: String
+    let fraction: Double
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.l) {
+            Text(line).monospacedDigit()
+            ProgressView(value: fraction)
+                .frame(maxWidth: Theme.Mac.batchProgress)
+            Spacer()
+            Button("Dejar de añadir", action: stop)
+        }
+        .font(.statusLine)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.s)
+        .background(Theme.paper)
+        .overlay(alignment: .top) { Hairline() }
     }
 }
 
@@ -211,9 +236,7 @@ private struct MacSidebar: View {
         .task {
             if LaunchOptions.demo == "macDuplicates" {
                 // Importa `Documents/Duplicados` (copias de libros que ya están) y abre «Posibles duplicados».
-                let folder = URL.documentsDirectory.appendingPathComponent("Duplicados", isDirectory: true)
-                let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-                _ = await library.importFiles(files)
+                await library.importFolder(URL.documentsDirectory.appendingPathComponent("Duplicados", isDirectory: true), removing: false)
                 // `-screenshot.query juntar` además junta el primer grupo en el que se queda (prueba de punta a punta).
                 if UserDefaults.standard.string(forKey: "screenshot.query") == "juntar", let group = library.duplicateGroups().first,
                    let keep = DuplicateFinder.preferred(group, highlights: Dictionary(uniqueKeysWithValues: group.map {

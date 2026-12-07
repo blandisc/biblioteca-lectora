@@ -6,23 +6,22 @@ import os
 /// aparatos y queda 30 días en «Borrados recientemente», B2). Una sola pieza para la ficha del
 /// iPhone y la tabla de la Mac. Si uno falla, los demás se borran igual y te digo cuál no (P1).
 extension View {
-    func deleteBooksQuestion(_ ids: Binding<[UUID]?>, done: @escaping () -> Void = {}) -> some View {
-        modifier(DeleteBooksQuestion(ids: ids, done: done))
+    func deleteBooksQuestion(_ ids: Binding<[UUID]?>, in library: LibraryStore, done: @escaping () -> Void = {}) -> some View {
+        modifier(DeleteBooksQuestion(ids: ids, library: library, done: done))
     }
 }
 
 private struct DeleteBooksQuestion: ViewModifier {
     @Binding var ids: [UUID]?
+    @ObservedObject var library: LibraryStore
     let done: () -> Void
-    @ObservedObject private var library = LibraryStore.shared
     @State private var failure: String?
 
     func body(content: Content) -> some View {
         content
             .question(title, item: $ids) { ids in
                 Button(ids.count == 1 ? "Borrar el libro" : "Borrar \(ids.count.counted("libro", "libros"))", role: .destructive) {
-                    let outcome = library.delete(ids)
-                    if outcome.done > 0 { library.justDeleted = ids.filter { library.book(id: $0) == nil } }
+                    let outcome = library.deleteOfferingUndo(ids)
                     failure = outcome.failureText(verb: "Borré")
                     if outcome.done > 0 { done() }
                 }
@@ -62,6 +61,13 @@ extension View {
 }
 
 extension LibraryStore {
+    /// Borra y deja a la vista «Deshacer» con los que sí se fueron (B2).
+    func deleteOfferingUndo(_ ids: [UUID]) -> BatchOutcome {
+        let outcome = delete(ids)
+        if outcome.done > 0 { justDeleted = ids.filter { book(id: $0) == nil } }
+        return outcome
+    }
+
     /// Recupera estos libros; si alguno no vuelve, te lo digo (sigue en «Borrados recientemente»).
     func restoreOrSay(_ ids: [UUID]) {
         var failed: [String] = []

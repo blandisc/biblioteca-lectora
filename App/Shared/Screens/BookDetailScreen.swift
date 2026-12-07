@@ -167,7 +167,7 @@ struct BookDetailScreen: View {
                 }
             }
         }
-        .deleteBooksQuestion($deleting)
+        .deleteBooksQuestion($deleting, in: model.library)
         .navigationDestination(isPresented: $searching) {
             // Un lugar más en la pila: sin él, en la página de un pliego «Elige los datos» se creía la
             // primera y no traía «atrás» (ronda 9, B4).

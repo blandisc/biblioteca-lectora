@@ -90,7 +90,7 @@ final class NadaSePierdeTests: XCTestCase {
         let record = delete.range(of: "recordNow(")?.lowerBound
         XCTAssertNotNil(move)
         XCTAssertLessThan(move!, record!, "Primero se aparta la carpeta; si falla, el catálogo no se toca")
-        XCTAssertTrue(source("App/Shared/Library", "DeleteBooksQuestion.swift").contains("library.delete(ids)"),
+        XCTAssertTrue(source("App/Shared/Library", "DeleteBooksQuestion.swift").contains("library.deleteOfferingUndo(ids)"),
                       "Borrar varios sigue aunque uno falle")
         XCTAssertTrue(source("App/Shared", "RootView.swift").contains(".undoDeletedBooks("), "«Deshacer» tras borrar")
         XCTAssertTrue(source("App/Shared/Screens", "SettingsScreen.swift").contains("RecentlyDeletedScreen()"))
@@ -154,8 +154,26 @@ final class NadaSePierdeTests: XCTestCase {
         XCTAssertFalse(source("App/Shared/Library", "MetadataExtractor.swift").contains("withThrowingTaskGroup"),
                        "El tope con grupo de tareas espera a lo atorado")
         let view = source("App/Shared/Reader", "ReaderView.swift")
-        XCTAssertTrue(view.contains("answerHeavy(false)"), "Cerrar el lector contesta la pregunta de datos móviles")
+        XCTAssertTrue(view.contains("download.cancel()")
+                      && source("App/Shared/Reader", "ReaderView+Download.swift").contains("answerHeavy(false)"),
+                      "Cerrar el lector contesta la pregunta de datos móviles")
         XCTAssertTrue(view.contains("OpeningWords.downloadNow"), "Esperando el Wi-Fi se puede bajar ya")
+    }
+
+    /// P3 (7 dic 2026): lo que guarda datos en la app (importar, borrar y recuperar, subrayados, lo que
+    /// llega de otro aparato, abrir un libro que no llega) se prueba de verdad en `GabineteAppTests`,
+    /// sobre carpetas temporales, y GitHub las corre. Antes solo se leía el código como texto.
+    func testAppBehaviorIsTestedForReal() {
+        let project = source("", "project.yml"), ci = source(".github/workflows", "ci.yml")
+        XCTAssertTrue(project.contains("GabineteAppTests:") && project.contains("- path: AppTests"), "Falta el target de pruebas de la app")
+        XCTAssertTrue(ci.contains("scripts/app-tests.sh"), "GitHub no corre las pruebas de la app")
+        let tests = source("AppTests", "GabineteAppTests.swift")
+        for name in ["importFiles", "cancelImport", "deleteOfferingUndo", "restoreOrSay", "deleteForGood",
+                     "AnnotationStore(directory:", "store.restore(", "mac.reload()", "ReaderOpening.stuck"] {
+            XCTAssertTrue(tests.contains(name), "GabineteAppTests ya no prueba \(name)")
+        }
+        XCTAssertTrue(source("App/Shared", "LectoraApp.swift").contains("XCTestConfigurationFilePath"),
+                      "Con las pruebas la app arranca vacía: nunca toca tu Gabinete")
     }
 
     // MARK: P1 · Archivos que no se pierden

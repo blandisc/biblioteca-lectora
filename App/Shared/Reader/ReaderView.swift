@@ -19,18 +19,10 @@ struct ReaderView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsSession = false
     /// La tarjeta de «Llegaste al final», con la calificación que vas poniendo.
-    /// Lo que pesa el libro mientras baja de iCloud (nil si ya está aquí).
-    @State private var downloading: Int64?
-    /// El archivo que baja, para leer en `DownloadCenter` cuánto lleva.
-    @State private var openingFile: URL?
-    /// AL1: libro pesado con datos móviles; la respuesta sigue la bajada.
-    @State private var heavyAsk: Int64?
-    @State private var heavyAnswer: CheckedContinuation<Bool, Never>?
-    /// La espera al Wi-Fi: «Bajarlo ahora» la corta.
-    @State private var wifiWait: Task<Void, Never>?
+    /// Bajar el libro de iCloud, la pregunta de datos móviles y la espera al Wi-Fi (`BookDownload`).
+    @State private var download = BookDownload()
     /// Abrir el libro (bajarlo, esperar, acomodarlo): se cancela al cerrar el lector.
     @State private var opening: Task<Void, Never>?
-    @State private var waitingWiFi = false
     @State private var showsEnd = false
     /// El panel de abajo subido (con el pie y la sesión) o solo la tira.
     /// Hoja de herramientas abierta (índice, buscar o subrayados).
@@ -110,8 +102,7 @@ struct ReaderView: View {
                 controller.session?.finish()
                 // Cerrado con la pregunta de datos móviles a la vista: nadie la va a contestar (P1).
                 opening?.cancel()
-                wifiWait?.cancel()
-                answerHeavy(false)
+                download.cancel()
             })))
     }
 
@@ -236,31 +227,31 @@ struct ReaderView: View {
                 .animation(Theme.Motion.standard, value: controller.guideBand == nil)
                 .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.
-            if !controller.isSettled && controller.errorMessage == nil, !waitingWiFi, let size = downloading {
-                FirstDownloadArt(text: downloadText(size), tone: palette.textColor)
+            if !controller.isSettled && controller.errorMessage == nil, !download.waitingWiFi, let size = download.size {
+                FirstDownloadArt(text: download.text(size), tone: palette.textColor)
                     .transition(.opacity)
             } else if !controller.isSettled && controller.errorMessage == nil {
                 VStack(spacing: Theme.Space.s) {
-                    LoadingLine(text: waitingWiFi ? OpeningWords.waitingWiFi
-                                    : downloading.map(downloadText) ?? OpeningWords.opening,
+                    LoadingLine(text: download.waitingWiFi ? OpeningWords.waitingWiFi
+                                    : download.size.map(download.text) ?? OpeningWords.opening,
                                 tone: palette.textColor)
                     // Esperar al Wi-Fi no es para siempre: cambias de idea y lo bajo ya (P1).
-                    if waitingWiFi {
-                        TextAction(title: OpeningWords.downloadNow, tone: palette.textColor) { wifiWait?.cancel() }
+                    if download.waitingWiFi {
+                        TextAction(title: OpeningWords.downloadNow, tone: palette.textColor) { download.downloadNow() }
                     }
                 }
                 .transition(.opacity)
             }
         }
         .animation(Theme.Motion.standard, value: controller.isSettled)
-        .question("Este libro pesa \(heavyAsk.map(CloudFiles.sizeText) ?? "")", item: $heavyAsk) { _ in
-            Button("Bajarlo ahora") { answerHeavy(true) }
-            Button("Esperar al Wi-Fi", role: .cancel) { answerHeavy(false) }
+        .question("Este libro pesa \(download.heavyAsk.map(CloudFiles.sizeText) ?? "")", item: $download.heavyAsk) { _ in
+            Button("Bajarlo ahora") { download.answerHeavy(true) }
+            Button("Esperar al Wi-Fi", role: .cancel) { download.answerHeavy(false) }
         } message: { _ in
             Text("Estás con datos móviles. Puedo esperar al Wi-Fi y abrirlo en cuanto lo tengas.")
         }
         // Cerrar la pregunta sin elegir es esperar al Wi-Fi.
-        .onChange(of: heavyAsk) { _, asking in if asking == nil { answerHeavy(false) } }
+        .onChange(of: download.heavyAsk) { _, asking in if asking == nil { download.answerHeavy(false) } }
         .onChange(of: controller.isSettled) { _, settled in
             if settled, LaunchOptions.hidesReaderChrome { showsChrome = false }
         }
@@ -396,12 +387,6 @@ struct ReaderView: View {
             slitting = true
         }
     }
-
-    private func answerHeavy(_ now: Bool) {
-        heavyAsk = nil
-        heavyAnswer?.resume(returning: now)
-        heavyAnswer = nil
-    }
 }
 
 extension ReaderView {
@@ -534,12 +519,6 @@ extension ReaderView {
         .noticeAlert("Llevé el pasaje a tu nota", message: $controller.notice, back: "Seguir leyendo")
     }
 
-    /// «Bajando el libro de iCloud · 12 MB · 42 %»: el porcentaje en cuanto iCloud lo dice.
-    private func downloadText(_ size: Int64) -> String {
-        let percent = openingFile.map(DownloadCenter.percentSuffix) ?? ""
-        return "Bajando el libro de iCloud · \(CloudFiles.sizeText(size))\(percent)…"
-    }
-
     /// Dónde está ahora el archivo de este libro en la biblioteca (nil si no es de la biblioteca).
     private var currentFile: URL? {
         bookID.flatMap { library.book(id: $0) }.flatMap { library.readingURL(for: $0) }
@@ -588,27 +567,8 @@ extension ReaderView {
                 // se abre el de ahora, no la ruta de antes de esperar (auditoría 9, B1).
                 var file = currentFile ?? bookFile
                 // AL1: mientras baja, dice cuánto pesa (un cómic de 300 MB tarda; que no parezca trabado).
-                if !CloudFiles.isDownloaded(file) {
-                    downloading = CloudFiles.size(of: file)
-                    openingFile = file
-                }
-                defer { downloading = nil; waitingWiFi = false }
-                if let size = downloading, size > CloudFiles.heavy, await CellularGate.isExpensive() {
-                    let now = await withCheckedContinuation { answer in
-                        heavyAnswer = answer
-                        heavyAsk = size
-                    }
-                    guard !Task.isCancelled else { return }
-                    if !now {
-                        waitingWiFi = true
-                        let wait = Task { await CellularGate.waitForWiFi() }
-                        wifiWait = wait
-                        await wait.value
-                        wifiWait = nil
-                        waitingWiFi = false
-                    }
-                }
-                guard !Task.isCancelled else { return }
+                defer { download.finish() }
+                guard await download.prepare(file) else { return }
                 for _ in 0..<Theme.Reader.followAttempts {
                     guard await CloudFiles.ensureDownloaded(file) else {
                         controller.errorMessage = "No pude bajar el libro de iCloud. Revisa tu conexión y vuelve a abrirlo desde la biblioteca."

@@ -305,6 +305,13 @@ extension LibraryStore {
         var recorded: [UUID: FilledRecord] = [:]
     }
 
+    /// El último lote de «Por revisar» con su frase, para deshacerlo aunque hayas salido de la
+    /// pantalla (P3: vivía en la pantalla y al volver ya no había «Deshacer»).
+    struct ReviewBatchRecord {
+        let text: String
+        let undo: ReviewUndo
+    }
+
     /// Un lote que no se pudo deshacer completo: qué libros quedaron como estaban.
     struct UndoFailed: LocalizedError {
         let titles: [String]
@@ -389,6 +396,7 @@ extension LibraryStore {
             setReview(id, candidates: candidates)
         }
         if !failed.isEmpty { throw UndoFailed(titles: failed) }
+        lastReviewBatch = nil
     }
 
     // MARK: Buscar datos en lote (CB-4)

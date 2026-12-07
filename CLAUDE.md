@@ -32,6 +32,10 @@
   «buscando datos», un aviso) no rehace la biblioteca ni vuelve a dibujar mil portadas; buscar usa el
   texto ya plegado de cada libro y corre fuera de la pantalla; nada se anima para siempre ni se enseña
   tras una espera fija, y toda caché tiene tope y suelta lo más lejano, no todo de golpe.
+- Lo que la app guarda se prueba de verdad (P3, 7 dic 2026; `GabineteAppTests`, `scripts/app-tests.sh`):
+  importar, borrar y recuperar, subrayados y lo que llega de otro aparato corren en la Mac sobre carpetas
+  temporales; la app arranca vacía con ellas. Leer y escribir archivos va en `LibraryStore` o LectoraCore,
+  nunca en una pantalla ni en `AppModel`.
 - Pruebas con fechas: no supongas UTC. Arma las fechas en el calendario local (`Calendar.current`);
   CI corre `swift test` también con `TZ=America/Mexico_City` para atraparlo.
 - Números que llegan del lector web (avance, progreso): siempre por `readingFraction`

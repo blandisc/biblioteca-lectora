@@ -1,0 +1,164 @@
+import LectoraCore
+import PDFKit
+import XCTest
+@testable import Gabinete
+
+/// Pruebas de la app (P3, 7 dic 2026): lo que vive en App/Shared, de verdad y sobre carpetas
+/// temporales. Corren en la Mac alojadas en la app, que con ellas arranca vacía (`GabineteMain`):
+/// nunca abren tu Gabinete. `scripts/app-tests.sh`.
+@MainActor
+final class GabineteAppTests: XCTestCase {
+    /// Un Gabinete nuevo en una carpeta temporal: `Gabinete/Biblioteca`.
+    private func cabinet() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gabinete-pruebas-\(UUID().uuidString)", isDirectory: true)
+        let library = folder.appendingPathComponent("Biblioteca", isDirectory: true)
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return library
+    }
+
+    private func store(_ root: URL) -> LibraryStore {
+        let library = LibraryStore(root: root)
+        library.identifiesAfterImport = false
+        return library
+    }
+
+    /// Un PDF de una hoja con su título y autor: cada título da un archivo distinto.
+    private func pdf(_ title: String, author: String = "Ana Prueba") throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pdf-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("\(title).pdf")
+        let page = PDFPage()
+        let document = PDFDocument()
+        document.insert(page, at: 0)
+        document.documentAttributes = [PDFDocumentAttribute.titleAttribute: title,
+                                       PDFDocumentAttribute.authorAttribute: author]
+        XCTAssertTrue(document.write(to: url), "No pude escribir el PDF de prueba")
+        return url
+    }
+
+    // MARK: Importar
+
+    func testImportAddsOnceAndNamesTheDuplicate() async throws {
+        let library = store(try cabinet())
+        let file = try pdf("Rayuela")
+        let first = await library.importFiles([file])
+        guard case .success(.added(let book)) = first.first else { return XCTFail("No entró: \(first)") }
+        XCTAssertEqual(library.books.map(\.id), [book.id])
+        // Con la forma de Calibre: el archivo vive en Autor/Título (id)/.
+        XCTAssertNotNil(library.fileURL(for: book).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil })
+        let again = await library.importFiles([file])
+        guard case .success(.duplicate(let same)) = again.first else { return XCTFail("El mismo archivo entró dos veces") }
+        XCTAssertEqual(same.id, book.id)
+        XCTAssertEqual(library.books.count, 1)
+    }
+
+    func testStoppingAnImportKeepsWhatEnteredAndSaysTheRest() async throws {
+        let library = store(try cabinet())
+        let files = [try pdf("Uno"), try pdf("Dos"), try pdf("Tres")]
+        let running = Task { await library.importFiles(files) }
+        while library.progress == nil { await Task.yield() }
+        library.cancelImport()
+        let results = await running.value
+        guard case .success(.added) = results[0] else { return XCTFail("El primero ya iba entrando: \(results)") }
+        for result in results.dropFirst() {
+            guard case .failure(is CancellationError) = result else { return XCTFail("Siguió después de «Dejar de añadir»: \(results)") }
+        }
+        XCTAssertEqual(library.books.count, 1)
+        XCTAssertNil(library.progress, "La línea «Añadiendo…» se va al parar")
+    }
+
+    // MARK: Abrir un libro
+
+    func testOpeningThatNeverArrivesSaysSoAndCanRetry() async throws {
+        let controller = ReaderController()
+        controller.openWait = .milliseconds(50)
+        controller.open(bookFile: try pdf("Sin lector"))
+        XCTAssertNil(controller.errorMessage)
+        // Sin lector web nunca llega la primera página: el vigilante se rinde y lo dice.
+        for _ in 0..<200 where controller.errorMessage == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(controller.errorMessage, ReaderOpening.stuck)
+        XCTAssertTrue(controller.canRetry, "«Intentar de nuevo» se ofrece")
+        controller.retryOpen()
+        XCTAssertNil(controller.errorMessage, "Intentar de nuevo quita el aviso y vuelve a esperar")
+    }
+
+    // MARK: Borrar, recuperar y vaciar
+
+    func testDeletedBookComesBackAndOnlyEmptyingIsFinal() async throws {
+        let library = store(try cabinet())
+        let results = await library.importFiles([try pdf("Pedro Páramo"), try pdf("El llano en llamas")])
+        let ids = results.compactMap { result -> UUID? in
+            if case .success(.added(let book)) = result { return book.id }
+            return nil
+        }
+        XCTAssertEqual(ids.count, 2)
+        let outcome = library.deleteOfferingUndo([ids[0]])
+        XCTAssertEqual(outcome.done, 1)
+        XCTAssertEqual(library.justDeleted, [ids[0]], "«Deshacer» queda a la vista")
+        XCTAssertNil(library.book(id: ids[0]))
+        XCTAssertEqual(library.recentlyDeleted.map(\.id), [ids[0]])
+
+        library.restoreOrSay([ids[0]])
+        XCTAssertNotNil(library.book(id: ids[0]), "Recuperarlo lo trae de vuelta")
+        XCTAssertTrue(library.recentlyDeleted.isEmpty)
+        XCTAssertNotNil(library.book(id: ids[0]).flatMap { library.fileURL(for: $0) }
+            .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }, "Su archivo volvió a su carpeta")
+
+        _ = library.delete([ids[1]])
+        try library.deleteForGood(ids[1])
+        XCTAssertTrue(library.recentlyDeleted.isEmpty)
+        XCTAssertThrowsError(try library.restore(ids[1]), "Vaciado ya no se recupera")
+    }
+
+    // MARK: Subrayados
+
+    func testHighlightRemovedComesBackWithItsNote() throws {
+        let folder = try cabinet().appendingPathComponent(".lectora/subrayados", isDirectory: true)
+        let store = AnnotationStore(directory: folder)
+        let book = UUID()
+        let mark = Annotation(bookID: book, cfi: "epubcfi(/6/4!/4/2,/1:0,/1:10)", quote: "En un lugar", note: "La Mancha")
+        try store.save(mark)
+        XCTAssertEqual(store.annotations(forBook: book).map(\.id), [mark.id])
+        try store.delete(id: mark.id)
+        XCTAssertTrue(store.annotations(forBook: book).isEmpty)
+        try store.restore(mark)
+        XCTAssertEqual(store.annotations(forBook: book).first?.note, "La Mancha", "Deshacer trae el mismo subrayado, con su nota")
+        // Lo guardado en el disco es lo que ve otro aparato (o la app al volver a abrir).
+        XCTAssertEqual(AnnotationStore(directory: folder).annotations(forBook: book).map(\.id), [mark.id])
+    }
+
+    // MARK: Lo que llega de otro aparato
+
+    func testWhatOneDeviceWritesTheOtherReads() async throws {
+        let root = try cabinet()
+        let iphone = store(root)
+        let added = await iphone.importFiles([try pdf("Aura")])
+        guard case .success(.added(let book)) = added.first else { return XCTFail("No entró") }
+        iphone.savePosition(.init(cfi: "epubcfi(/6/8)", fraction: 0.4), for: book.id)
+        iphone.writePendingChanges()
+        // La Mac abre el mismo Gabinete (en iCloud, la misma carpeta) y ve el libro y dónde ibas.
+        let mac = store(root)
+        // Lo que llegó por iCloud se vuelve a leer (lo mismo que hace la app al bajar un registro).
+        mac.reload()
+        XCTAssertEqual(mac.book(id: book.id)?.title, "Aura")
+        XCTAssertEqual(mac.position(for: book.id)?.fraction, 0.4, "Y dónde ibas")
+        let model = AppModel(library: mac, annotations: AnnotationStore(directory: AnnotationStore.directory(inLibrary: root)),
+                             notes: NotesStore(folder: root.deletingLastPathComponent().appendingPathComponent("Notas")))
+        model.rebuildShelf()
+        XCTAssertEqual(model.shelfBook(id: book.id.uuidString)?.title, "Aura", "El estante de la app lo enseña")
+    }
+
+    // MARK: Por revisar
+
+    func testLastReviewBatchSurvivesLeavingTheScreen() {
+        let library = store(FileManager.default.temporaryDirectory.appendingPathComponent("vacio-\(UUID().uuidString)/Biblioteca"))
+        let undo = library.dismissReviews([])
+        library.lastReviewBatch = .init(text: "Dejé 0 libros con sus datos de siempre.", undo: undo)
+        // Salir de la pantalla no lo toca: vive en la biblioteca. Deshacerlo lo quita.
+        XCTAssertNoThrow(try library.undo(undo))
+        XCTAssertNil(library.lastReviewBatch)
+    }
+}

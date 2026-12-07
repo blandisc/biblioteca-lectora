@@ -135,6 +135,12 @@ final class LibraryStore: ObservableObject {
     var damagedNoticed: Set<String> = []
     /// Avance de una importación en curso.
     @Published var progress: (done: Int, total: Int)?
+    /// Pediste «Dejar de añadir» en la importación en curso (P3).
+    var importCancelled = false
+    /// El último lote de «Por revisar» (`ReviewBatchRecord`): se deshace también al volver a la pantalla.
+    @Published var lastReviewBatch: ReviewBatchRecord?
+    /// Buscar en internet los datos de lo que acabas de añadir; las pruebas (`GabineteAppTests`) lo apagan.
+    var identifiesAfterImport = true
 
     /// «Añadiendo 3 de 32…» mientras se importa; la misma frase en la Biblioteca y la bienvenida.
     var progressLine: String? {
@@ -246,8 +252,7 @@ final class LibraryStore: ObservableObject {
         Perf.begin("Ver tu biblioteca")
         self.root = root
         pendingWrites = PendingWrites.forCabinet(root.deletingLastPathComponent())
-        try? FileManager.default.createDirectory(at: root.deletingLastPathComponent()
-            .appendingPathComponent(CabinetLocation.notesFolder), withIntermediateDirectories: true)
+        Self.makeFolder(root.deletingLastPathComponent().appendingPathComponent(CabinetLocation.notesFolder))
         let device = AnnotationStore.deviceID
         log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: device, cacheDirectory: CabinetLocation.logCopy(for: root))
         clock = HybridLogicalClock(node: device)
@@ -453,7 +458,10 @@ final class LibraryStore: ObservableObject {
         open(cabinet: destination)
         if wasLocal {
             for folder in topFolders {
-                try? FileManager.default.removeItem(at: source.appendingPathComponent(folder))
+                do { try FileManager.default.removeItem(at: source.appendingPathComponent(folder)) } catch {
+                    // Ya está en su lugar nuevo: lo viejo se queda y se dice, no se pierde nada.
+                    Bitacora.archivos.error("No pude quitar \(folder, privacy: .public) de donde estaba: \(error.localizedDescription, privacy: .public)")
+                }
             }
         }
     }
@@ -496,7 +504,7 @@ final class LibraryStore: ObservableObject {
 
     private func open(cabinet: URL) {
         root = CabinetLocation.library(in: cabinet)
-        try? FileManager.default.createDirectory(at: CabinetLocation.notes(in: cabinet), withIntermediateDirectories: true)
+        Self.makeFolder(CabinetLocation.notes(in: cabinet))
         log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: AnnotationStore.deviceID,
                         cacheDirectory: CabinetLocation.logCopy(for: root))
         // Otra biblioteca: lo de la anterior no se queda aunque la nueva esté vacía.
@@ -782,7 +790,9 @@ final class LibraryStore: ObservableObject {
             book.filePath = real
             changes += book.changes(from: before, clock: clock)
         }
-        guard !changes.isEmpty, (try? appendToLog(changes)) != nil else { return }
+        guard !changes.isEmpty else { return }
+        // Si el registro no se deja escribir, la corrección espera guardada como cualquier cambio (P3).
+        appendOrKeep(changes)
         state.apply(changes)
         books = state.books()
     }
@@ -792,7 +802,9 @@ final class LibraryStore: ObservableObject {
         guard var book = current(book.id), let path = book.filePath,
               let real = FolderMove.repairedSpelling(of: path, in: root) else { return }
         book.filePath = real
-        try? record(book)
+        do { try record(book) } catch {
+            Bitacora.archivos.error("No pude anotar la carpeta corregida de un libro: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func rebuildMergedInto() {
@@ -1107,7 +1119,17 @@ final class LibraryStore: ObservableObject {
 
     func removeIfEmpty(_ folder: URL) {
         let contents = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? ["?"]
-        if contents.filter({ $0 != ".DS_Store" }).isEmpty { try? FileManager.default.removeItem(at: folder) }
+        guard contents.filter({ $0 != ".DS_Store" }).isEmpty else { return }
+        do { try FileManager.default.removeItem(at: folder) } catch {
+            Bitacora.archivos.error("No pude quitar una carpeta vacía: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Crea una carpeta del Gabinete; si no se puede, lo dice en la bitácora en vez de callarlo (P3).
+    static func makeFolder(_ destination: URL) {
+        do { try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true) } catch {
+            Bitacora.archivos.error("No pude crear \(destination.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     nonisolated static func sha256(of file: URL) throws -> String {

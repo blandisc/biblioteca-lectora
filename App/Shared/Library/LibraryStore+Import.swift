@@ -35,12 +35,53 @@ extension LibraryStore {
         return await task.value
     }
 
+    /// «Dejar de añadir» (P3): lo que ya entró se queda; lo que faltaba no se añade y se cuenta
+    /// como cancelado. Se ve mientras hay una importación (`progressLine`).
+    func cancelImport() {
+        guard progress != nil else { return }
+        importCancelled = true
+    }
+
+    /// Un libro que otra app abrió en Gabinete. AirDrop y Mail lo dejan en «Documents/Inbox» (que se
+    /// ve en Archivos): ya copiado a la biblioteca, esa copia sobra. Lo de los archivos vive aquí y
+    /// no en `AppModel` (P3).
+    func importOpened(_ url: URL) async -> [Result<ImportOutcome, Error>] {
+        let results = await importFiles([url])
+        if url.deletingLastPathComponent().lastPathComponent == "Inbox" {
+            do { try FileManager.default.removeItem(at: url) } catch {
+                Bitacora.archivos.error("No pude quitar la copia de Inbox: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        return results
+    }
+
+    /// Todo lo de una carpeta, por nombre (capturas y pruebas: `Documents/Semilla`); con `removing`,
+    /// la carpeta se quita después.
+    @discardableResult
+    func importFolder(_ folder: URL, removing: Bool) async -> [Result<ImportOutcome, Error>] {
+        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let results = await importFiles(files)
+        if removing {
+            do { try FileManager.default.removeItem(at: folder) } catch {
+                Bitacora.archivos.error("No pude quitar \(folder.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        return results
+    }
+
     private func runImport(_ urls: [URL]) async -> [Result<ImportOutcome, Error>] {
         progress = (0, urls.count)
-        defer { progress = nil }
+        importCancelled = false
+        defer { progress = nil; importCancelled = false }
         var results: [Result<ImportOutcome, Error>] = []
         var added: [Book] = []
         for (index, url) in urls.enumerated() {
+            // «Dejar de añadir»: lo que faltaba no entra, y se dice.
+            if importCancelled {
+                results.append(.failure(CancellationError()))
+                continue
+            }
             do {
                 let outcome = try await importFile(url)
                 if case .added(let book) = outcome { added.append(book) }
@@ -50,7 +91,8 @@ extension LibraryStore {
             }
             progress = (index + 1, urls.count)
         }
-        // Después de importar, se buscan en internet sin detener la fila.
+        // Después de importar, se buscan en internet sin detener la fila (las pruebas no salen a internet).
+        guard identifiesAfterImport else { return results }
         Task { [added] in
             for book in added { await self.identify(book.id) }
         }

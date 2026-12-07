@@ -261,7 +261,7 @@ struct MacBookTable: View {
         }
         // La tecla Borrar (y Edición › Eliminar) pregunta antes de borrar los libros elegidos, como en el Finder.
         .onDeleteCommand { if !selection.isEmpty { deleting = Array(selection) } }
-        .deleteBooksQuestion($deleting) { selection = [] }
+        .deleteBooksQuestion($deleting, in: library) { selection = [] }
     }
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>

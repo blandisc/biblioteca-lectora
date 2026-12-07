@@ -142,6 +142,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private var lastOpen: (file: URL, bookID: UUID?, cfi: String?, fraction: Double?)?
     /// Vigila que la primera página llegue (P1): si no, lo digo y ofrezco «Intentar de nuevo».
     private var openWatchdog: Task<Void, Never>?
+    /// Lo que espera la primera página antes de rendirse (`Theme.Reader.openWait`); las pruebas lo acortan.
+    var openWait = Theme.Reader.openWait
     /// Cuántas veces cayó el proceso de la página con este libro: a la segunda, ya no insisto solo.
     private var crashes = 0
     /// Hay algo que volver a abrir.
@@ -197,7 +199,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private func watchOpening() {
         openWatchdog?.cancel()
         openWatchdog = Task { [weak self] in
-            try? await Task.sleep(for: Theme.Reader.openWait)
+            try? await Task.sleep(for: self?.openWait ?? Theme.Reader.openWait)
             guard !Task.isCancelled, let self, !self.isSettled, self.errorMessage == nil else { return }
             Bitacora.lector.error("El libro no abrió a tiempo")
             self.errorMessage = ReaderOpening.stuck

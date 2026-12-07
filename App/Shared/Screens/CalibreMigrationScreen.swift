@@ -13,12 +13,7 @@ struct CalibreMigrationScreen: View {
     /// Pruebas: `-calibre.folder <ruta>` abre el selector ahí.
     static var calibreFolder: URL? {
         if let forced = UserDefaults.standard.string(forKey: "calibre.folder") { return URL(fileURLWithPath: forced) }
-        let settings = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Preferences/calibre/global.py.json")
-        guard let data = try? Data(contentsOf: settings),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let path = json["library_path"] as? String else { return nil }
-        return URL(fileURLWithPath: path)
+        return CalibreSettings.libraryFolder(settings: CalibreSettings.settingsFile(home: FileManager.default.homeDirectoryForCurrentUser))
     }
     #endif
     /// El botón del final dice a dónde vuelves: la hoja se cierra sobre donde la abriste

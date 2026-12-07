@@ -113,7 +113,7 @@ struct SlitScreen: View {
                     step(value.translation.width > 0 ? -1 : 1)
                 }
         )
-        .accessibilityAction(named: playing ? "Pausar" : "Seguir leyendo") {
+        .accessibilityAction(named: playing ? "Pausar" : "Reanudar") {
             guard !finished else { return }
             playing.toggle()
         }

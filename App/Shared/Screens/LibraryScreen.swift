@@ -113,6 +113,10 @@ struct LibraryScreen: View {
                             }
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { letterIndexTop = $0 }
                         }
+                        // Añadir muchos libros se puede parar (P3): lo que ya entró se queda.
+                        if model.library.progress != nil {
+                            TextAction(title: "Dejar de añadir", systemImage: "stop.circle") { model.library.cancelImport() }
+                        }
 
                         // Bajo el conteo, todo deja libre la columna del índice A–Z, que empieza ahí: el conteo y
                         // su orden van a la orilla de las acciones de arriba (ronda 6, A14).

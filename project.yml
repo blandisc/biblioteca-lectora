@@ -79,3 +79,34 @@ targets:
         # con los mismos valores de Theme.Green (lo cuida testOneGreenForEverything).
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     scheme: {}
+
+  # Pruebas de la app (P3, 7 dic 2026): lo que vive en App/Shared (importar, borrar y recuperar,
+  # subrayados, la biblioteca que llega de otro aparato) probado de verdad sobre carpetas temporales.
+  # Corren en la Mac, alojadas en la app de la Mac, sin simulador; la app arranca vacía con ellas
+  # (`GabineteMain`) y nunca toca tu Gabinete. `scripts/app-tests.sh` las corre.
+  GabineteAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: Lectora_macOS
+      - package: LectoraCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: mx.iracheta.gabinete.apptests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Gabinete.app/Contents/MacOS/Gabinete"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  GabineteAppTests:
+    build:
+      targets:
+        Lectora_macOS: all
+        GabineteAppTests: [test]
+    test:
+      config: Debug
+      targets:
+        - GabineteAppTests

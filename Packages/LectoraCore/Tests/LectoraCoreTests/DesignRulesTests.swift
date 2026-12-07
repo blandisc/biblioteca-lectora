@@ -40,6 +40,12 @@ final class DesignRulesTests: XCTestCase {
     /// texto que antes. Los trozos se juntan en el lugar del primero y no se cuentan dos veces.
     static let splitFiles: [(logical: String, belongs: (String) -> Bool)] = [
         ("App/Shared/Design/Components.swift", { $0.hasPrefix("App/Shared/Design/Components/") }),
+        ("App/Shared/Design/Layout.swift", {
+            $0 == "App/Shared/Design/Layout.swift" || $0.hasPrefix("App/Shared/Design/Layout+")
+        }),
+        ("App/Shared/Reader/ReaderView.swift", {
+            $0 == "App/Shared/Reader/ReaderView.swift" || $0.hasPrefix("App/Shared/Reader/ReaderView+")
+        }),
         ("App/Shared/Library/LibraryStore.swift", {
             $0 == "App/Shared/Library/LibraryStore.swift" || $0.hasPrefix("App/Shared/Library/LibraryStore+")
         }),

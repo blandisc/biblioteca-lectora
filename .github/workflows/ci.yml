@@ -51,3 +51,5 @@ jobs:
           -destination 'generic/platform=macOS'
           -configuration Debug build CODE_SIGNING_ALLOWED=NO
           SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Pruebas de la app (Mac, carpetas temporales)
+        run: scripts/app-tests.sh

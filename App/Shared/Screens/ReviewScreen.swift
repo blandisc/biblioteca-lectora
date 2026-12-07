@@ -26,8 +26,9 @@ struct ReviewScreen: View {
     @State private var chosen = Set<UUID>()
     @State private var confirming: ReviewBatch?
     @State private var working = false
-    /// Lo último que hice en lote, para deshacerlo.
-    @State private var lastBatch: (text: String, undo: LibraryStore.ReviewUndo)?
+    /// El lote se hizo en esta visita: su «Deshacer» va arriba, donde lo viste pasar. Al volver, va con
+    /// «Lo que completé solo» (P3; el lote vive en la biblioteca, `lastReviewBatch`).
+    @State private var batchJustDone = false
     @State private var errorMessage: String?
 
     private var pending: [ShelfBook] {
@@ -57,7 +58,7 @@ struct ReviewScreen: View {
                         HelpText(text: parts.first, more: parts.rest)
                     }
                 }
-                if let lastBatch {
+                if let lastBatch, !batchWithFilled {
                     UndoNotice(text: lastBatch.text) { undo(lastBatch.undo) }
                         .padding(.top, Theme.Space.l)
                         .transition(.opacity)
@@ -83,6 +84,7 @@ struct ReviewScreen: View {
                 if !filled.isEmpty { filledSection }
             }
             .animation(Theme.Motion.standard, value: lastBatch?.text)
+            .onDisappear { batchJustDone = false }
             .screenContent()
         }
         // «Mantener los datos de N libros» fijo abajo mientras eliges: al final de una lista
@@ -220,26 +222,36 @@ struct ReviewScreen: View {
             Task {
                 let undo = await model.library.completeSafeReviews(ids)
                 working = false
-                lastBatch = (undo.completed.isEmpty
+                batchJustDone = true
+                model.library.lastReviewBatch = .init(text: undo.completed.isEmpty
                     ? "Ya tenían todo: dejé \(undo.reviews.count.counted("libro", "libros")) como estaban."
-                    : "Completé \(undo.completed.count.counted("libro", "libros")) con sus datos muy probables; los ves en «Lo que completé solo».", undo)
+                    : "Completé \(undo.completed.count.counted("libro", "libros")) con sus datos muy probables; los ves en «Lo que completé solo».", undo: undo)
             }
         case .keep(let ids):
             let undo = model.library.dismissReviews(ids)
             choosing = false
             chosen = []
-            lastBatch = ("Dejé \(undo.reviews.count.counted("libro", "libros")) con sus datos de siempre.", undo)
+            batchJustDone = true
+            model.library.lastReviewBatch = .init(text: "Dejé \(undo.reviews.count.counted("libro", "libros")) con sus datos de siempre.", undo: undo)
         }
     }
 
     private func undo(_ batch: LibraryStore.ReviewUndo) {
         do {
             try model.library.undo(batch)
-            lastBatch = nil
+            model.library.lastReviewBatch = nil
         } catch {
             errorMessage = error.localizedDescription
         }
     }
+    /// El último lote, guardado en la biblioteca.
+    private var lastBatch: LibraryStore.ReviewBatchRecord? { model.library.lastReviewBatch }
+
+    /// Al volver a la pantalla, el «Deshacer» de un lote que completó libros va con ellos.
+    private var batchWithFilled: Bool {
+        !batchJustDone && !(lastBatch?.undo.completed.isEmpty ?? true) && !filled.isEmpty
+    }
+
     private var filled: [ShelfBook] {
         model.library.filled
             .sorted { $0.value.date > $1.value.date }
@@ -257,6 +269,10 @@ struct ReviewScreen: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryInk)
                 .padding(.top, Theme.Space.xs)
+            if batchWithFilled, let lastBatch {
+                UndoNotice(text: lastBatch.text) { undo(lastBatch.undo) }
+                    .padding(.top, Theme.Space.s)
+            }
             LazyVStack(spacing: 0) {
                 ForEach(filled) { book in
                     if let id = book.bookID, let record = model.library.filled[id] {

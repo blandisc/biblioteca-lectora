@@ -1,7 +1,27 @@
 import LectoraCore
 import SwiftUI
 
+/// La entrada de la app. Con las pruebas de la app (`GabineteAppTests`, P3) arranca una app vacía:
+/// así correr las pruebas nunca abre ni toca tu Gabinete de verdad; cada prueba arma el suyo en una
+/// carpeta temporal.
 @main
+enum GabineteMain {
+    static func main() {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            TestHostApp.main()
+        } else {
+            LectoraApp.main()
+        }
+    }
+}
+
+/// Lo que se ve mientras corren las pruebas: nada.
+private struct TestHostApp: App {
+    var body: some Scene {
+        WindowGroup { EmptyView() }
+    }
+}
+
 struct LectoraApp: App {
     /// Uno para toda la app: la ventana de la biblioteca, las de los libros y Ajustes en la Mac.
     @StateObject private var model = AppModel()
