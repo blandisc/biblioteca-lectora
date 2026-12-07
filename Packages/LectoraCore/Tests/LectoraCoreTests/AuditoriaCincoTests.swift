@@ -150,8 +150,12 @@ final class AuditoriaCincoTests: XCTestCase {
         let call = try! NSRegularExpression(pattern: #"(?<![\w.])(?:library\.|self\.|model\.library\.)?update\((\w+)\s*[,)]"#)
         for file in DesignRulesTests.sources("App/Shared") {
             let text = file.text
-            let functions = text.components(separatedBy: "\n    func ").dropFirst()
-                + text.components(separatedBy: "\n    private func ").dropFirst()
+            // Una función nunca pasa de la llave que cierra su tipo o extensión: con los archivos
+            // partidos (LibraryStore+*.swift) la última de uno no se junta con la siguiente.
+            let functions = text.components(separatedBy: "\n}\n").flatMap { top in
+                Array(top.components(separatedBy: "\n    func ").dropFirst())
+                    + Array(top.components(separatedBy: "\n    private func ").dropFirst())
+            }
             for function in functions {
                 let ns = function as NSString
                 for match in call.matches(in: function, range: NSRange(location: 0, length: ns.length)) {

@@ -51,7 +51,9 @@ final class DesignRulesTests: XCTestCase {
         for file in files {
             guard let group = splitFiles.first(where: { $0.belongs(file.path) }) else { result.append(file); continue }
             if let at = placed[group.logical] {
-                result[at] = Source(path: group.logical, lines: result[at].lines + file.lines)
+                // El archivo de siempre va primero; sus partes, después.
+                let lines = file.path == group.logical ? file.lines + result[at].lines : result[at].lines + file.lines
+                result[at] = Source(path: group.logical, lines: lines)
             } else {
                 placed[group.logical] = result.count
                 result.append(Source(path: group.logical, lines: file.lines))

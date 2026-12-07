@@ -232,6 +232,6 @@ final class AuditoriaOchoTests: XCTestCase {
         let wait = body(of: "func waitUntilIdle() async {", in: store)
         XCTAssertTrue(wait.contains("withTaskCancellationHandler") && wait.contains("!Task.isCancelled"))
         XCTAssertTrue(wait.contains("self?.idleWaiters.removeValue(forKey: id)?.resume()"))
-        XCTAssertTrue(body(of: "private func releaseLock(_ work: LibraryWork) {", in: store).contains("idle.values.forEach { $0.resume() }"))
+        XCTAssertTrue(body(of: "func releaseLock(_ work: LibraryWork) {", in: store).contains("idle.values.forEach { $0.resume() }"))
     }
 }

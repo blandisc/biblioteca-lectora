@@ -191,7 +191,7 @@ final class AuditoriaSeisTests: XCTestCase {
         guard let busy = identify.range(of: "catch LibraryError.busy {") else { return XCTFail("identify distingue «ocupado»") }
         XCTAssertTrue(identify[busy.upperBound...].prefix(500).contains("return .busy"))
         XCTAssertEqual(identify.components(separatedBy: "return .unreachable").count - 1, 1, "Solo sin internet es «sin conexión»")
-        let release = body(of: "private func releaseLock(_ work: LibraryWork) {", in: store)
+        let release = body(of: "func releaseLock(_ work: LibraryWork) {", in: store)
         XCTAssertTrue(release.contains("await self?.retryPendingLookups()"), "Al terminar, se busca de nuevo")
         XCTAssertTrue(body(of: "func retryPendingLookups() async {", in: store).contains("decision == .busy"))
         let review = source("ReviewScreen.swift")

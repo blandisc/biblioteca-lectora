@@ -78,3 +78,24 @@ public struct MetadataRules: Codable, Equatable, Sendable {
         return result
     }
 }
+
+// MARK: - Por clave (para guardar solo lo que cambió)
+
+extension MetadataRules {
+    /// Cada regla con su clave («autor:<id>», «etiqueta:<id>»): así se guarda en el disco solo lo
+    /// que cambió aquí, encima de lo que otro dispositivo haya escrito (vivía en LibraryStore).
+    public var keyed: [String: Rule] {
+        var table: [String: Rule] = [:]
+        for rule in authors { table["autor:\(rule.id)"] = rule }
+        for rule in tags { table["etiqueta:\(rule.id)"] = rule }
+        return table
+    }
+
+    /// Las reglas de vuelta desde sus claves, cada lista en orden alfabético de lo que aparece.
+    public init(keyed table: [String: Rule]) {
+        let sorted = { (prefix: String) in
+            table.filter { $0.key.hasPrefix(prefix) }.values.sorted { $0.from.localizedStandardCompare($1.from) == .orderedAscending }
+        }
+        self.init(authors: sorted("autor:"), tags: sorted("etiqueta:"))
+    }
+}
