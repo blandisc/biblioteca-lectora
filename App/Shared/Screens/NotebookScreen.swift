@@ -155,7 +155,8 @@ struct NotebookScreen: View {
     private var recent: some View {
         if highlights.isEmpty {
             EmptyState(title: "Sin subrayados todavía",
-                       message: "Mantén el dedo sobre el texto mientras lees y elige «Subrayar». Lo que marques aparece aquí.")
+                       message: "Mantén el dedo sobre el texto mientras lees y elige «Subrayar». Lo que marques aparece aquí.",
+                       actionTitle: model.currentBook?.state.openAction, action: model.continueReading)
         } else {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 ForEach(highlights) { highlight in
@@ -185,7 +186,8 @@ struct NotebookScreen: View {
                                author: $0.value.first?.bookAuthor, highlights: $0.value) }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         if groups.isEmpty && outside.isEmpty {
-            EmptyState(title: "Sin libros subrayados", message: "Aquí verás cada libro con el número de subrayados que tiene.")
+            EmptyState(title: "Sin libros subrayados", message: "Aquí verás cada libro con el número de subrayados que tiene.",
+                       actionTitle: model.currentBook?.state.openAction, action: model.continueReading)
         } else {
             LazyVStack(spacing: 0) {
                 ForEach(groups) { group in

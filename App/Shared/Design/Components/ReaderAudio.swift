@@ -47,6 +47,7 @@ struct SessionLine: View {
 /// nombre lo lee VoiceOver). La elegida lleva filo de tinta y palomita: no solo
 /// el color dice cuál es.
 struct FooterPreview: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let name: String
     let text: String
     let paper: Color
@@ -94,7 +95,7 @@ struct FooterPreview: View {
         .accessibilityValue(text)
         // Al elegir: el filo y la palomita llegan con un resorte corto. Al presionar,
         // se hunde (PressableStyle); todas miden siempre lo mismo.
-        .animation(Theme.Motion.select, value: selected)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: selected)
     }
 
     private var ghost: some View {
@@ -181,6 +182,7 @@ struct SlitText: View {
 /// En continuo, bajo el pie: una rayita corta con la tinta del libro que se llena
 /// con lo leído del capítulo. Quieta; en lugar de la barra de desplazamiento (SC-C).
 struct ChapterLine: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let done: Double
     let ink: Color
 
@@ -191,7 +193,7 @@ struct ChapterLine: View {
                 .frame(width: Theme.Reader.chapterLine * min(max(done, 0), 1))
         }
         .frame(width: Theme.Reader.chapterLine, height: Theme.Size.progress)
-        .animation(Theme.Motion.standard, value: done)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: done)
         .accessibilityElement()
         .accessibilityLabel("Capítulo")
         .accessibilityValue(done.percentText)
@@ -201,6 +203,7 @@ struct ChapterLine: View {
 /// Barra de avance del lector: un riel fino, lo leído en tinta y una perilla
 /// chica. Se arrastra o se toca en cualquier punto; el área de toque es alta.
 struct ScrubberBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: Double
     var enabled = true
     let onChange: (Double) -> Void
@@ -222,7 +225,7 @@ struct ScrubberBar: View {
                     .frame(width: Theme.Size.scrubberKnob, height: Theme.Size.scrubberKnob)
                     .scaleEffect(dragging ? Theme.Emphasis.knobGrow : Theme.Emphasis.rest)
                     .offset(x: (width - Theme.Size.scrubberKnob) * clamped)
-                    .animation(Theme.Motion.select, value: dragging)
+                    .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: dragging)
             }
             .frame(maxHeight: .infinity)
             // Se toca en 44 pt de alto aunque se vea fina: el área crece fuera de su lugar.

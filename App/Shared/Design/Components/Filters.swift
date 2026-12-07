@@ -119,6 +119,7 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
 /// En un renglón, o el elegido con su menú si no cabe: antes corría de lado y el último se leía
 /// cortado en la orilla («Si…», UX-2b), y luego el que bajaba solo parecía subtítulo (ronda 4, A37).
 struct FilterBar<Item: Hashable & Identifiable>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let items: [Item]
     @Binding var selection: Item
     let title: (Item) -> String
@@ -144,7 +145,7 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
     private var menu: some View {
         Menu {
             ForEach(items) { item in
-                Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
+                Button { withAnimation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion)) { selection = item } } label: {
                     if item == selection { Label(title(item), systemImage: "checkmark") } else { Text(title(item)) }
                 }
             }
@@ -180,7 +181,7 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         HStack(spacing: Theme.Space.xl) {
             ForEach(items) { item in
                 let selected = item == selection
-                Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
+                Button { withAnimation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion)) { selection = item } } label: {
                     Text(title(item))
                         .font(.subheadlineMedium)
                         .foregroundStyle(selected ? Theme.ink : Theme.secondaryInk)

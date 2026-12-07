@@ -4,6 +4,7 @@ import SwiftUI
 /// Biblioteca: título con dos acciones, filtros en texto, conteo con el orden,
 /// y portadas (con series en pila) o lista con índice A–Z.
 struct LibraryScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Desde cuántos libros aparece el índice A–Z.
     static let letterIndexMinimum = 15
     @EnvironmentObject private var model: AppModel
@@ -61,7 +62,7 @@ struct LibraryScreen: View {
 
     private func jump(to letter: String, in books: [ShelfBook], _ scroller: ScrollViewProxy) {
         if let target = books.first(where: { $0.sortTitle.firstLetter == letter }) {
-            withAnimation(Theme.Motion.standard) { scroller.scrollTo(target.id, anchor: .top) }
+            withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { scroller.scrollTo(target.id, anchor: .top) }
         }
     }
 
@@ -87,7 +88,7 @@ struct LibraryScreen: View {
                             if !model.shelf.isEmpty {
                                 IconButton(systemImage: layout == .covers ? "list.bullet" : "square.grid.2x2",
                                            label: layout == .covers ? "Ver como lista" : "Ver portadas") {
-                                    withAnimation(Theme.Motion.standard) { layout = layout == .covers ? .list : .covers }
+                                    withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { layout = layout == .covers ? .list : .covers }
                                 }
                             }
                             // El único acento verde de la pantalla. Mientras bajo tu biblioteca de iCloud se
