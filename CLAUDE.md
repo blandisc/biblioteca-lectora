@@ -23,6 +23,11 @@
   (`Gabinete/Biblioteca/Autor/Título (id)/archivo + cover.jpg + metadata.opf`). No romper ese formato.
 - Notas: Markdown normal en `Gabinete/Notas/`, legible fuera de la app. Gabinete nunca cambia el nombre de tus notas por su cuenta: el archivo se renombra solo cuando tú cambias el título (si ya hay otra nota con ese nombre, va como «Ideas 2»), y el título se lee siempre igual (lo que quita la vista previa no toca el título; una cerca de código no es título); si no, se rompen sus enlaces en Obsidian (auditorías 7 y 8, `testNotesNeverRenameThemselves`, `testRenamingToATakenTitleUsesTheNextName`).
 - Sin servidor: el catálogo y los subrayados viven en los registros de LectoraCore.
+- Nada se pierde, nada se cuelga (P1, 7 dic 2026; `NadaSePierdeTests`): borrar un libro lo
+  deja 30 días en «Borrados recientemente» y solo vaciarlo es final; ningún archivo falla
+  callado (mover nunca va con `try?`; lo dañado se aparta como `.corrupt`, no se borra); toda
+  espera al lector web o a un trabajo tiene tope que de verdad se rinde (`Deadline`) y al cerrar
+  la pantalla deja de esperar; lo de las capturas solo existe en Debug.
 - Pruebas con fechas: no supongas UTC. Arma las fechas en el calendario local (`Calendar.current`);
   CI corre `swift test` también con `TZ=America/Mexico_City` para atraparlo.
 - Números que llegan del lector web (avance, progreso): siempre por `readingFraction`

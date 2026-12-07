@@ -36,4 +36,9 @@ public struct Change: Hashable, Codable, Sendable {
 
     /// Campo reservado para borrados lógicos (tombstones).
     public static let deletedField = "_deleted"
+
+    /// «Borrados recientemente» (B2, 7 dic 2026): cuándo se borró (segundos desde 1970), o
+    /// `null` si se recuperó. Mientras lo tenga, la entidad no cuenta como viva pero se puede
+    /// recuperar; la lápida (`_deleted`) llega solo al vaciarlo, a los 30 días.
+    public static let trashedField = "_trashed"
 }

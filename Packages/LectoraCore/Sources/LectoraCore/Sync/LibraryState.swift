@@ -54,15 +54,27 @@ public struct LibraryState: Sendable {
         entities[EntityKey(kind: kind, id: id)]?[Change.deletedField]?.value.boolValue == true
     }
 
+    /// Cuándo se mandó a «Borrados recientemente», si sigue ahí (B2).
+    public func trashedAt(_ kind: EntityKind, id: UUID) -> Date? {
+        guard !isDeleted(kind, id: id),
+              let seconds = entities[EntityKey(kind: kind, id: id)]?[Change.trashedField]?.value.doubleValue else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    /// Los IDs que están en «Borrados recientemente» (ni vivos ni borrados para siempre).
+    public func trashedIDs(of kind: EntityKind) -> [UUID] {
+        entities.keys.filter { $0.kind == kind && trashedAt(kind, id: $0.id) != nil }.map(\.id)
+    }
+
     /// Todos los IDs de un tipo, también los borrados (p. ej. libros que se juntaron en otro).
     public func allIDs(of kind: EntityKind) -> [UUID] {
         entities.keys.filter { $0.kind == kind }.map(\.id)
     }
 
-    /// IDs vivos (no borrados) de un tipo de entidad.
+    /// IDs vivos (ni borrados ni en «Borrados recientemente») de un tipo de entidad.
     public func ids(of kind: EntityKind) -> [UUID] {
         entities.keys
-            .filter { $0.kind == kind && !isDeleted(kind, id: $0.id) }
+            .filter { $0.kind == kind && !isDeleted(kind, id: $0.id) && trashedAt(kind, id: $0.id) == nil }
             .map(\.id)
     }
 }

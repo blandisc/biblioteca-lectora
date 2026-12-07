@@ -38,7 +38,25 @@ nuestro queda fuera.
   guardas mientras el registro se lee se aplica encima de la lectura (`WritesDuringRead`), la
   posición se guarda también al cerrar el libro o salir de la app, y cada aparato tiene su
   propio id aunque venga de un respaldo (`DeviceIdentity`, M7). Un archivo de `.lectora/` que
-  no se puede leer no se toca y te lo digo una vez (auditoría de medios; `AuditoriaMediosTests`).
+  ya bajó pero no se entiende se aparta tal cual como `<nombre>.corrupt` (nunca se borra), se
+  escribe de nuevo con lo que tiene este dispositivo y te lo digo una vez; al leerlo, se salta y
+  se sigue con los demás (P1, 7 dic 2026; antes tus cambios esperaban para siempre;
+  `NadaSePierdeTests`, `AuditoriaUnoTests`). Nada falla callado: mover un archivo nunca va con
+  `try?` (si no regresa a su lugar, te digo dónde quedó o queda en la bitácora, `Bitacora`), un
+  conflicto de iCloud se decide por fecha solo en portadas (nunca catálogo, subrayados ni notas),
+  y quitar lo pendiente que no se pudo quitar no cuenta como hecho.
+- Borrar un libro (B2, 7 dic 2026), igual en el iPhone y la Mac, como «Eliminados» de Fotos:
+  primero su carpeta se aparta a `Biblioteca/.lectora/borrados/<id>/` (dentro del Gabinete, así
+  viaja por iCloud) y solo si eso salió se anota en el catálogo el campo `_trashed` con la fecha;
+  si algo falla, la carpeta regresa y el catálogo no se toca. El libro sale de la biblioteca en
+  todos tus aparatos, «Deshacer» lo trae de vuelta unos segundos y luego vive 30 días en
+  Ajustes › Tu Gabinete › «Borrados recientemente», donde lo recuperas (borra `_trashed`: gana el
+  cambio más nuevo, así que recuperar en un aparato lo recupera en todos y la carpeta vuelve a su
+  lugar) o lo borras para siempre. A los 30 días se vacía solo, y solo con todo el registro leído
+  (un registro sin bajar podría traer que lo recuperaste). Vaciar borra primero sus archivos (en
+  la Mac, a la Papelera) y después escribe la lápida `_deleted`, que es la única final. Borrar
+  varios no se detiene en el que falla: «Borré 4 de 5; no pude con «Rayuela».»
+  (`RecentlyDeleted`, `BatchOutcome`; `NadaSePierdeTests`).
 - Lo que iCloud todavía no baja nunca se pisa ni se borra: la app pide bajarlo, espera y te
   dice que vuelvas a intentar; mover el Gabinete primero baja lo que falta y, si no baja, no
   mueve nada (auditoría 1; `AuditoriaUnoTests`, y solo `ChangeLog`,

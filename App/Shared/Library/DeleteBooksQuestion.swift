@@ -1,8 +1,10 @@
 import SwiftUI
 import LectoraCore
+import os
 
 /// «¿Borrar «Rayuela»?»: borrar libros se confirma y dice lo que pasa de verdad (sale de todos tus
-/// aparatos; en la Mac va a la Papelera). Una sola pieza para la ficha del iPhone y la tabla de la Mac.
+/// aparatos y queda 30 días en «Borrados recientemente», B2). Una sola pieza para la ficha del
+/// iPhone y la tabla de la Mac. Si uno falla, los demás se borran igual y te digo cuál no (P1).
 extension View {
     func deleteBooksQuestion(_ ids: Binding<[UUID]?>, done: @escaping () -> Void = {}) -> some View {
         modifier(DeleteBooksQuestion(ids: ids, done: done))
@@ -19,25 +21,60 @@ private struct DeleteBooksQuestion: ViewModifier {
         content
             .question(title, item: $ids) { ids in
                 Button(ids.count == 1 ? "Borrar el libro" : "Borrar \(ids.count.counted("libro", "libros"))", role: .destructive) {
-                    do {
-                        for id in ids { try library.delete(id) }
-                        done()
-                    } catch { failure = error.localizedDescription }
+                    let outcome = library.delete(ids)
+                    if outcome.done > 0 { library.justDeleted = ids.filter { library.book(id: $0) == nil } }
+                    failure = outcome.failureText(verb: "Borré")
+                    if outcome.done > 0 { done() }
                 }
                 Button(ids.count == 1 ? "Conservar el libro" : "Conservar los libros", role: .cancel) {}
             } message: { _ in
-                #if os(macOS)
-                Text("Lo quito de tu Gabinete en todos tus aparatos, con sus formatos, y mando su carpeta a la Papelera.")
-                #else
-                Text("Lo quito de tu Gabinete en todos tus aparatos, con sus formatos y sus archivos. Ya no lo podrás recuperar.")
-                #endif
+                Text(RecentlyDeletedCopy.question)
             }
-            .errorAlert("No pude borrar el libro", message: $failure, back: "Volver")
+            .errorAlert("No pude borrar todos los libros", message: $failure, back: "Volver")
     }
 
     private var title: String {
         guard let ids else { return "" }
         if ids.count == 1, let book = library.book(id: ids[0]) { return "¿Borrar «\(book.title.isolated)»?" }
         return "¿Borrar \(ids.count.counted("libro", "libros"))?"
+    }
+}
+
+/// Lo que dice «Borrados recientemente» en el iPhone y la Mac (regla 8: lo mismo, igual).
+enum RecentlyDeletedCopy {
+    static let title = "Borrados recientemente"
+    static let question = "Lo quito de tu Gabinete en todos tus aparatos. Lo guardo \(RecentlyDeleted.keepDays.counted("día", "días")) en «\(title.isolated)», en Ajustes, por si lo quieres de vuelta."
+    static func undoText(_ count: Int) -> String {
+        count == 1 ? "Borré el libro." : "Borré \(count.counted("libro", "libros"))."
+    }
+    static func daysLeft(_ days: Int) -> String { "Lo borro para siempre en \(days.counted("día", "días"))" }
+}
+
+extension View {
+    /// «Borré el libro. Deshacer» unos segundos tras borrar (B2): lo recupera en todos tus aparatos.
+    func undoDeletedBooks(_ library: LibraryStore) -> some View {
+        undoNotice(Binding(get: { library.justDeleted.isEmpty ? nil : library.justDeleted },
+                           set: { library.justDeleted = $0 ?? [] }),
+                   text: { RecentlyDeletedCopy.undoText($0.count) }) { ids in
+            library.restoreOrSay(ids)
+        }
+    }
+}
+
+extension LibraryStore {
+    /// Recupera estos libros; si alguno no vuelve, te lo digo (sigue en «Borrados recientemente»).
+    func restoreOrSay(_ ids: [UUID]) {
+        var failed: [String] = []
+        for id in ids {
+            do { try restore(id) } catch {
+                Bitacora.archivos.error("No pude recuperar un libro: \(error.localizedDescription, privacy: .public)")
+                failed.append(recentlyDeleted.first { $0.id == id }?.book.title ?? MetadataCleaner.untitled)
+            }
+        }
+        guard !failed.isEmpty else { return }
+        noticeTitle = "No pude recuperar un libro"
+        notice = BatchOutcome(done: ids.count - failed.count, failed: failed).failureText(verb: "Recuperé").map {
+            $0 + " Sigue en «\(RecentlyDeletedCopy.title.isolated)», en Ajustes."
+        }
     }
 }

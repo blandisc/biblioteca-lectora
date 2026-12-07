@@ -136,6 +136,7 @@ extension SettingsScreen {
                     case .rules: RulesScreen()
                     case .connector(let connector): ConnectorScreen(connector: connector)
                     case .location: CabinetLocationScreen()
+                    case .recentlyDeleted: RecentlyDeletedScreen()
                     }
                 }
                 .toolbar {
@@ -303,6 +304,15 @@ extension SettingsScreen {
             NavigationLink(value: SettingsPage.location) { location }
             #endif
             if !model.library.isLocal { spaceRows }
+            // B2: lo que borraste, 30 días, por si lo quieres de vuelta.
+            if !model.library.recentlyDeleted.isEmpty {
+                let deleted = LinkRow(title: RecentlyDeletedCopy.title, value: "\(model.library.recentlyDeleted.count)")
+                #if os(macOS)
+                Button { macPage = .recentlyDeleted } label: { deleted }
+                #else
+                NavigationLink(value: SettingsPage.recentlyDeleted) { deleted }
+                #endif
+            }
             Button {
                 #if os(macOS)
                 // En la Mac, en su propia ventana: dentro de Ajustes el selector de carpetas salía
@@ -454,11 +464,13 @@ enum MacSettingsPage: Identifiable {
     case rules
     case connector(Connector)
     case location
+    case recentlyDeleted
 
     var id: String {
         switch self {
         case .rules: "reglas"
         case .location: "ubicacion"
+        case .recentlyDeleted: "borrados"
         case .connector(let connector): connector.rawValue
         }
     }
@@ -473,6 +485,7 @@ enum SettingsPage: Hashable {
     case rules
     case connector(Connector)
     case location
+    case recentlyDeleted
 }
 
 extension View {
@@ -485,6 +498,7 @@ extension View {
                 case .rules: RulesScreen()
                 case .connector(let connector): ConnectorScreen(connector: connector)
                 case .location: CabinetLocationScreen()
+                case .recentlyDeleted: RecentlyDeletedScreen()
                 }
             }
             .id(page)

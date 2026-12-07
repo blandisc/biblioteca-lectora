@@ -2,6 +2,7 @@ import Combine
 import CryptoKit
 import Foundation
 import LectoraCore
+import os
 import PDFKit
 import UniformTypeIdentifiers
 
@@ -102,9 +103,17 @@ extension LibraryStore {
             keep = try update(DuplicateFinder.merged(keep: keep, with: others))
         } catch {
             let folder = book(id: keepID)?.folderPath.map { root.appendingPathComponent($0, isDirectory: true) } ?? keepFolder
+            // Lo que no regresa no se calla (P1): te digo qué archivos quedaron dónde.
+            var stuck: [String] = []
             for move in done.reversed() {
-                try? FileManager.default.moveItem(at: folder.appendingPathComponent(move.to.lastPathComponent), to: move.from)
+                do {
+                    try FileManager.default.moveItem(at: folder.appendingPathComponent(move.to.lastPathComponent), to: move.from)
+                } catch {
+                    Bitacora.archivos.error("No pude regresar \(move.from.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                    stuck.append(move.from.lastPathComponent)
+                }
             }
+            if !stuck.isEmpty { throw LibraryError.leftBehind(files: stuck, folder: folder.lastPathComponent) }
             throw error
         }
 
@@ -167,15 +176,100 @@ extension LibraryStore {
         DuplicateFinder.absorbed(into: id, table: mergedInto)
     }
 
-    /// Borrar un libro: sale del catálogo con su lápida (tus otros aparatos también lo quitan) y su
-    /// carpeta, con todos sus formatos, se va a la Papelera en la Mac o se borra en el iPhone.
-    func delete(_ bookID: UUID) throws {
+    /// Borrar un libro (B2, 7 dic 2026): sale de la biblioteca en todos tus aparatos y va a
+    /// «Borrados recientemente» 30 días. Primero se aparta su carpeta (a `.lectora/borrados/<id>/`) y
+    /// solo si eso salió se anota en el catálogo: nunca queda un libro sin carpeta ni una carpeta sin
+    /// libro (P1). La lápida llega al vaciarlo (`deleteForGood`).
+    func delete(_ bookID: UUID, now: Date = Date()) throws {
         try ensureCanEdit()
         guard let book = current(bookID) else { throw LibraryError.bookNotFound }
-        try recordNow([Book.deletion(id: book.id, clock: clock)])
-        books = state.books()
+        let manager = FileManager.default
+        var moved: (from: URL, to: URL)?
         if let folder = book.folderPath, !folder.isEmpty {
-            try Self.discard(root.appendingPathComponent(folder, isDirectory: true))
+            let source = root.appendingPathComponent(folder, isDirectory: true)
+            if manager.fileExists(atPath: source.path) {
+                let saved = RecentlyDeleted.folder(for: book.id, in: root)
+                _ = try FolderMove.createFolder(RecentlyDeleted.folderName, in: root)
+                if manager.fileExists(atPath: saved.path) { try Self.discard(saved) }
+                try manager.moveItem(at: source, to: saved)
+                moved = (source, saved)
+            }
+        }
+        do {
+            try recordNow([RecentlyDeleted.trashing(book.id, at: now, clock: clock)])
+        } catch {
+            if let moved { Self.moveBack(moved) }
+            throw error
+        }
+        if let moved { removeIfEmpty(moved.from.deletingLastPathComponent()) }
+        books = state.books()
+    }
+
+    /// Borra varios sin detenerse en el que falla (P1): «Borré 4 de 5; no pude con «X».»
+    func delete(_ ids: [UUID]) -> BatchOutcome {
+        var outcome = BatchOutcome()
+        for id in ids {
+            let title = book(id: id)?.title ?? current(id)?.title ?? MetadataCleaner.untitled
+            do {
+                try delete(id)
+                outcome.done += 1
+            } catch {
+                Bitacora.archivos.error("No pude borrar un libro: \(error.localizedDescription, privacy: .public)")
+                outcome.failed.append(title)
+            }
+        }
+        return outcome
+    }
+
+    /// Lo que está en «Borrados recientemente», el más reciente primero.
+    var recentlyDeleted: [RecentlyDeleted.Entry] { RecentlyDeleted.books(in: state) }
+
+    /// Recuperar un libro borrado: su carpeta vuelve a su lugar y el libro a la biblioteca, en todos
+    /// tus aparatos.
+    func restore(_ bookID: UUID) throws {
+        try ensureCanEdit()
+        guard state.trashedAt(.book, id: bookID) != nil,
+              let book = state.fields(of: .book, id: bookID).flatMap({ Book(id: bookID, fields: $0) })
+        else { throw LibraryError.bookNotFound }
+        let manager = FileManager.default
+        let saved = RecentlyDeleted.folder(for: bookID, in: root)
+        var moved: (from: URL, to: URL)?
+        if let folder = book.folderPath, !folder.isEmpty, manager.fileExists(atPath: saved.path) {
+            guard !CloudFile.isTaken(root.appendingPathComponent(folder, isDirectory: true)) else { throw LibraryError.folderTaken }
+            // Su autor con el nombre que ya está en el disco (nunca una gemela en mayúsculas).
+            let author = try FolderMove.createFolder((folder as NSString).deletingLastPathComponent, in: root)
+            let target = root.appendingPathComponent(author, isDirectory: true)
+                .appendingPathComponent((folder as NSString).lastPathComponent, isDirectory: true)
+            try manager.moveItem(at: saved, to: target)
+            moved = (saved, target)
+        }
+        do {
+            try recordNow([RecentlyDeleted.restoring(bookID, clock: clock)])
+        } catch {
+            if let moved { Self.moveBack(moved) }
+            throw error
+        }
+        books = state.books()
+    }
+
+    /// Borrar para siempre uno de «Borrados recientemente»: primero sus archivos (en la Mac, a la
+    /// Papelera) y después la lápida, que ya es final en todos tus aparatos.
+    func deleteForGood(_ bookID: UUID) throws {
+        try ensureCanEdit()
+        guard state.trashedAt(.book, id: bookID) != nil else { throw LibraryError.bookNotFound }
+        let saved = RecentlyDeleted.folder(for: bookID, in: root)
+        if FileManager.default.fileExists(atPath: saved.path) { try Self.discard(saved) }
+        try recordNow([Book.deletion(id: bookID, clock: clock)])
+        books = state.books()
+    }
+
+    /// Vacía solo lo que ya cumplió sus 30 días. Si algo no se puede (otro trabajo corre, un archivo
+    /// no se deja), espera a la siguiente vez: no se pierde nada por esperar.
+    func purgeExpiredDeletions(now: Date = Date()) {
+        for id in RecentlyDeleted.expired(in: state, now: now) {
+            do { try deleteForGood(id) } catch {
+                Bitacora.archivos.error("Vaciar un borrado espera: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
@@ -202,6 +296,16 @@ extension LibraryStore {
     #endif
 
     /// A la Papelera en la Mac (se puede recuperar); en el iPhone no hay Papelera.
+    /// Regresa algo que se movió cuando lo que seguía falló. Si no regresa, queda en la bitácora con
+    /// dónde está (P1: mover nunca falla callado).
+    private static func moveBack(_ moved: (from: URL, to: URL)) {
+        do {
+            try FileManager.default.moveItem(at: moved.to, to: moved.from)
+        } catch {
+            Bitacora.archivos.error("No pude regresar \(moved.from.lastPathComponent, privacy: .public); sigue en \(moved.to.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     private static func discard(_ url: URL) throws {
         #if os(macOS)
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
