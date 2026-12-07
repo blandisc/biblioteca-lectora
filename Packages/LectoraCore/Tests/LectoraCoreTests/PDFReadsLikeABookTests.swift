@@ -197,6 +197,12 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertFalse(reader.contains(".transition(.asymmetric(insertion: .move"), "Lo que se desliza pasa por Theme.Motion.slide")
     }
 
+    /// PC-2: «Aa» en panel junto al libro toma el tono del libro.
+    func testBookPanelTakesTheBookTone() {
+        XCTAssertTrue(raw("App/Shared/Reader/ReaderAppearance.swift").contains("readSheet(panelPaper: palette.background)"))
+        XCTAssertTrue(raw("App/Shared/Reader/ReadSheet.swift").contains("(panelPaper ?? Theme.paper)"))
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

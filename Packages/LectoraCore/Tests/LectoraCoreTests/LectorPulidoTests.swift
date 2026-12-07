@@ -43,7 +43,7 @@ final class LectorPulidoTests: XCTestCase {
     /// Una sola tarjeta «Aa» para libro, PDF y cómic, en hoja y en panel; en panel, fija si cabe.
     func testLookCardIsOneForEveryReader() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift")
-        XCTAssertTrue(book.contains("private var sized: some View { content.readSheet() }"), "El libro usa la misma tarjeta")
+        XCTAssertTrue(book.contains("private var sized: some View { content.readSheet(panelPaper: palette.background) }"), "El libro usa la misma tarjeta")
         XCTAssertFalse(book.contains("ScrollView {\n                content.onGeometryChange"), "Sin panel propio del libro")
         let card = text("App/Shared/Reader/ReadSheet.swift")
         XCTAssertTrue(card.contains("ViewThatFits(in: .vertical)"), "En panel, pantalla fija si cabe")

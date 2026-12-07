@@ -314,7 +314,7 @@ struct ReaderAppearanceSheet: View {
 
     /// La misma tarjeta que la del PDF y el cómic, en hoja y en panel (`readSheet`): abre a su alto, crece con
     /// la misma curva y, en panel, se ve como pantalla fija si cabe (6 dic 2026: el libro tenía su propio panel).
-    private var sized: some View { content.readSheet() }
+    private var sized: some View { content.readSheet(panelPaper: palette.background) }
 
     /// Dos tiempos, para que nada se cruce: al irse, la fila se desvanece en su
     /// lugar y después se cierra el hueco (y la hoja «Aa» se acorta) con la misma

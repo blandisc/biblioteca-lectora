@@ -8,10 +8,13 @@ extension View {
     /// altura y se desplaza. Con la letra más grande, a todo lo alto (5 dic 2026: la del PDF abría a media
     /// pantalla y luego brincaba a su alto).
     /// Un solo papel para todas: libro, cómic y PDF se ven igual (Fernando, 6 dic 2026).
-    func readSheet() -> some View { modifier(ReadSheet()) }
+    /// PC-2 (Fernando, 6 dic 2026): abierta como panel junto al libro, la tarjeta toma el tono del libro
+    /// (sepia, noche) con `panelPaper`; en hoja, el papel único.
+    func readSheet(panelPaper: Color? = nil) -> some View { modifier(ReadSheet(panelPaper: panelPaper)) }
 }
 
 private struct ReadSheet: ViewModifier {
+    var panelPaper: Color?
     @Environment(\.openerHeight) private var openerHeight
     /// El de la tarjeta (el cómic la pone de noche), no el de la app.
     @Environment(\.colorScheme) private var scheme
@@ -43,7 +46,7 @@ private struct ReadSheet: ViewModifier {
                     .contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)
             }
             .preference(key: PanelIdealHeight.self, value: panelHeight + Theme.Space.xxl)
-            .background(Theme.paper.ignoresSafeArea())
+            .background((panelPaper ?? Theme.paper).ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {
             ScrollView { content }
                 .presentationDetents([.large])
