@@ -167,6 +167,18 @@ extension LibraryStore {
         DuplicateFinder.absorbed(into: id, table: mergedInto)
     }
 
+    #if os(macOS) && DEBUG
+    /// Mantenimiento (scripts/calibre-lotes): quita del catálogo el libro de esa carpeta con su lápida,
+    /// para que tus otros aparatos también lo quiten, y manda su carpeta a la Papelera. Solo en Debug.
+    func trashForMaintenance(folderPath: String) throws -> String? {
+        guard let book = books.first(where: { $0.folderPath == folderPath }) else { return nil }
+        try recordNow([Book.deletion(id: book.id, clock: clock)])
+        books = state.books()
+        try Self.discard(root.appendingPathComponent(folderPath, isDirectory: true))
+        return book.title
+    }
+    #endif
+
     /// A la Papelera en la Mac (se puede recuperar); en el iPhone no hay Papelera.
     private static func discard(_ url: URL) throws {
         #if os(macOS)

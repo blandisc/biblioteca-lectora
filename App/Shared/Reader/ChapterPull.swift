@@ -12,12 +12,17 @@ final class ChapterPull: ObservableObject {
     var full: Bool { progress >= 1 }
 }
 
-/// «Siguiente capítulo» (o «Capítulo anterior») en la orilla hacia donde jalas, como «jalar para
-/// actualizar»: aparece con lo que jalas, su anillo se llena y, lleno, el lector pasa de capítulo.
-/// No brinca (Duo cerrado, 6 dic 2026): mide siempre lo mismo a lo ancho (`Theme.Size.readingPanel`), aparta
-/// el lugar de su letrero más largo y, al soltar, se desvanece en la orilla donde estaba.
+/// CB-1 (Fernando, 7 dic 2026): el paso de capítulo es tinta sobre el papel, sin caja. Una raya crece
+/// desde el centro al ritmo de lo que jalas; debajo, en versalitas, a dónde vas («Capítulo 4», «Siguiente
+/// parte») y el nombre en cursiva. Llena, la raya se pone verde y suena un toque; nada cambia de lugar ni
+/// de tamaño (el toque en la mano lo da el lector, `pullFeedback`). Mide siempre lo mismo a lo ancho (`Theme.Size.readingPanel`) y aparta el lugar de su
+/// letrero más largo, así no brinca con el Duo abierto, cerrado, de pie o acostado; al soltar se
+/// desvanece en la orilla donde estaba.
 struct ChapterPullHint: View {
     @ObservedObject var pull: ChapterPull
+    /// El papel del libro: detrás del aviso se funde hacia la orilla, sin caja, para que nunca se lea
+    /// encima del texto (Duo cerrado acostado, 7 dic 2026).
+    var paper: Color = Theme.paper
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// La última orilla: al soltar (`dir` 0) el aviso se va desde ahí, sin cruzar la pantalla.
     @State private var lastDown = true
@@ -27,50 +32,50 @@ struct ChapterPullHint: View {
         let down = pull.dir == 0 ? lastDown : pull.dir > 0
         // Una parte del libro se llama parte, no capítulo («Maneras de amar»).
         let part = pull.title.map(ChapterHeading.isPart) ?? false
-        let noun = part ? "parte" : "capítulo"
-        let label = pull.full ? (down ? (part ? "Pasando a la siguiente" : "Pasando al siguiente") : "Regresando")
-                              : (down ? "Siguiente \(noun)" : (part ? "Parte anterior" : "Capítulo anterior"))
-        let shownTitle = pull.title.map { ChapterHeading.split($0)?.title ?? $0 }
+        let split = pull.title.flatMap(ChapterHeading.split)
+        let kicker = split?.kicker ?? (down ? (part ? "Siguiente parte" : "Siguiente capítulo")
+                                            : (part ? "Parte anterior" : "Capítulo anterior"))
+        let shownTitle = split?.title ?? pull.title
         VStack {
             if shown {
-                HStack(spacing: Theme.Space.s) {
+                VStack(spacing: Theme.Space.xs) {
+                    // La raya: crece del centro; llena, verde.
+                    Capsule()
+                        .fill(pull.full ? Theme.action : Theme.ink)
+                        .frame(width: Theme.Size.chapterLine * min(Theme.Emphasis.rest, pull.progress), height: Theme.Size.quoteRule)
+                        .frame(width: Theme.Size.chapterLine)
+                    // El letrero no mueve el aviso: el lugar es el del más largo.
                     ZStack {
-                        Circle().stroke(Theme.track, lineWidth: Theme.Size.quoteRule)
-                        Circle().trim(from: 0, to: pull.progress)
-                            .stroke(Theme.ink, style: StrokeStyle(lineWidth: Theme.Size.quoteRule, lineCap: .round))
-                            .rotationEffect(Theme.Size.ringStart)
-                        Image(systemName: down ? "arrow.down" : "arrow.up").font(.badge)
+                        CapsText(text: "Siguiente capítulo").hidden()
+                        CapsText(text: kicker)
                     }
-                    .frame(width: Theme.Size.pullRing, height: Theme.Size.pullRing)
-                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        // El letrero cambia sin mover el aviso: el lugar es el del más largo.
-                        ZStack(alignment: .leading) {
-                            Text("Pasando a la siguiente").hidden()
-                            Text(label).contentTransition(.opacity)
-                        }
-                        .font(.footnoteMedium)
-                        .lineLimit(1)
-                        if let shownTitle {
-                            Text(shownTitle).font(.footnote).foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText)).lineLimit(1)
-                        }
+                    if let shownTitle {
+                        Text(shownTitle)
+                            .font(.quote)
+                            .foregroundStyle(Theme.ink)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(Theme.Size.labelLines)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: Theme.Size.readingPanel)
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.vertical, Theme.Space.s)
-                .glassPanel(cornerRadius: Theme.Radius.panel, clipped: false)
+                .padding(down ? .top : .bottom, Theme.Space.xl)
+                .frame(maxWidth: .infinity)
+                .background {
+                    VStack(spacing: 0) {
+                        if down { PaperFade(paper: paper, toward: .top, height: Theme.Space.xl); paper } else { paper; PaperFade(paper: paper, toward: .bottom, height: Theme.Space.xl) }
+                    }
+                    .padding(down ? .bottom : .top, -Theme.Space.xxl)
+                    .padding(.horizontal, -Theme.Space.l)
+                }
                 .opacity(min(Theme.Emphasis.rest, pull.progress * Theme.Reader.pullFadeIn))
-                .scaleEffect(pull.full ? Theme.Emphasis.knobGrow : Theme.Emphasis.rest)
                 .transition(.opacity)
                 .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: down ? .bottom : .top)
         .padding(.vertical, Theme.Space.xxl)
-        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: pull.full)
         .animation(Theme.Motion.unlessReduced(Theme.Motion.ringFill, reduceMotion), value: shown)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: pull.full)
         .padding(.horizontal, Theme.Space.l)
         .allowsHitTesting(false)
         .onChange(of: pull.dir) { _, dir in if dir != 0 { lastDown = dir > 0 } }

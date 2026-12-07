@@ -294,7 +294,12 @@ struct ReaderView: View {
         }
         .onChange(of: tools, initial: true) { _, now in if let now { toolsTyping = now == .search } }
         // En continuo, «Siguiente capítulo» se llena mientras jalas en la orilla.
-        .overlay { if flow == .scrolled { ChapterPullHint(pull: controller.pull) } }
+        .overlay { if flow == .scrolled { ChapterPullHint(pull: controller.pull, paper: palette.background) } }
+        // Al empezar a jalar se esconden los controles, como al leer: el aviso (CB-1) nunca queda encima de
+        // la barra de abajo. Solo escucha cuándo empiezas, no cada milímetro.
+        .onReceive(controller.pull.$dir.removeDuplicates()) { dir in
+            if dir != 0, showsChrome { withAnimation(Theme.Motion.standard) { showsChrome = false } }
+        }
         // Tras ir a un resultado: anterior y siguiente sin abrir otra vez la lista.
         .overlay(alignment: .bottom) {
             if let index = controller.searchIndex, !showsChrome, !showsSession, tools == nil,
@@ -842,6 +847,11 @@ extension ReaderView {
                 // Baja dos pantallas sin guardar la posición: en continuo, el pie y la marca
                 // «—— N ——» deben decir el mismo número.
                 controller.demoScreenDown(Double(UserDefaults.standard.string(forKey: "screenshot.query") ?? "") ?? 0.6)
+            case "pull", "pullFull":
+                // CB-1: el paso de capítulo a medio jalar (o lleno), para revisarlo en cada pantalla.
+                controller.pull.title = "Capítulo 4. El viaje al norte"
+                controller.pull.dir = 1
+                controller.pull.progress = demo == "pull" ? 0.6 : 1
             case "aa":
                 showsAppearance = true
             case "guide":

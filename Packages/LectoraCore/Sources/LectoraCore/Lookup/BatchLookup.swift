@@ -10,7 +10,7 @@ public enum BatchLookup {
 
     /// Le falta algo que internet suele tener: portada, sinopsis, ISBN, editorial o año.
     public static func needsData(_ book: Book, hasCover: Bool) -> Bool {
-        !hasCover || (book.summary ?? "").isEmpty || book.identifiers["isbn"] == nil
+        !hasCover || (book.summary ?? "").isEmpty || book.identifiers["isbn"].flatMap(ISBN.normalized) == nil
             || (book.publisher ?? "").isEmpty || (book.published ?? "").isEmpty
     }
 

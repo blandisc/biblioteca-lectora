@@ -34,7 +34,7 @@ final class ContinuousCrossesTests: XCTestCase {
         let controller = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderController.swift"), encoding: .utf8)
         XCTAssertTrue(controller.contains("pullFeedback.impactOccurred()"))
         let view = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderView.swift"), encoding: .utf8)
-        XCTAssertTrue(view.contains("ChapterPullHint(pull: controller.pull)"))
+        XCTAssertTrue(view.contains("ChapterPullHint(pull: controller.pull, paper: palette.background)"))
     }
 
     func testBookPageShowsDownloadOnce() {

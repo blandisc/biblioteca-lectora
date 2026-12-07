@@ -12,6 +12,15 @@ final class BatchLookupTests: XCTestCase {
         XCTAssertTrue(BatchLookup.needsData(complete, hasCover: true), "Sin sinopsis")
     }
 
+    /// SY-1: un ISBN imposible (venido de Calibre) cuenta como que falta, y se cambia por el bueno.
+    func testImpossibleISBNCountsAsMissing() {
+        let book = Book(title: "Nuestra parte de noche", identifiers: ["isbn": "1125246"], publisher: "Anagrama",
+                        published: "2019", summary: "Una novela.")
+        XCTAssertTrue(BatchLookup.needsData(book, hasCover: true))
+        let candidate = MetadataCandidate(id: "x", source: .openLibrary, title: "Nuestra parte de noche", isbn: "9788433998941")
+        XCTAssertEqual(MetadataMatcher.fillMissing(book, from: candidate).identifiers["isbn"], "9788433998941")
+    }
+
     func testProgressTally() {
         var progress = BatchLookup.Progress(total: 5)
         for decision: MetadataService.Decision in [.apply, .apply, .review, .notFound] { progress.record(decision) }

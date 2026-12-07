@@ -225,6 +225,12 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertFalse(metadata.contains("if coverURL(for: book) == nil { cover = await"), "Autocompletar respeta la portada que viene")
     }
 
+    /// SY-1: una portada cambiada en dos aparatos a la vez se queda con la más nueva, sin copias.
+    func testCoverConflictsSettle() {
+        XCTAssertTrue(raw("App/Shared/Library/CabinetLocation.swift").contains("unresolvedConflictVersionsOfItem"))
+        XCTAssertTrue(raw("App/Shared/Model/ShelfBook.swift").contains("CloudFiles.settleConflicts(cover)"))
+    }
+
     func testButtonsAreCapsules() {
         for file in ["App/Shared/Design/Components/Buttons.swift", "App/Shared/Design/Components/SecondaryActions.swift"] {
             let source = raw(file)

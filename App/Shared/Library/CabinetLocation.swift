@@ -204,6 +204,19 @@ enum CloudFiles {
     /// El archivo no está bajado: en su lugar hay un «.nombre.icloud».
     static func isPlaceholder(_ file: URL) -> Bool { CloudFile.isPlaceholder(file) }
 
+    /// Si dos aparatos cambiaron el mismo archivo a la vez (una portada), iCloud guarda las dos versiones
+    /// en conflicto: se queda la más nueva y las demás se descartan, sin copias sueltas (SY-1, 7 dic 2026).
+    static func settleConflicts(_ url: URL) {
+        guard let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url), !conflicts.isEmpty,
+              let current = NSFileVersion.currentVersionOfItem(at: url) else { return }
+        let newest = conflicts.max { ($0.modificationDate ?? .distantPast) < ($1.modificationDate ?? .distantPast) }
+        if let newest, (newest.modificationDate ?? .distantPast) > (current.modificationDate ?? .distantPast) {
+            _ = try? newest.replaceItem(at: url)
+        }
+        for version in conflicts { version.isResolved = true }
+        try? NSFileVersion.removeOtherVersionsOfItem(at: url)
+    }
+
     /// ¿Está el archivo en el dispositivo? (Fuera de iCloud, siempre.)
     static func isDownloaded(_ url: URL) -> Bool {
         // Solo su marcador de iCloud está aquí (auditoría 8, A1): no está bajado. Antes, sin archivo

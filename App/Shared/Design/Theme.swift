@@ -399,6 +399,8 @@ enum Theme {
         static let coverRow: CGFloat = 40
         /// Donde empieza el texto de una fila con portada: portada más su espacio (`BookRow`).
         static let coverRowText: CGFloat = coverRow + Space.rowGap
+        /// La raya del paso de capítulo en continuo, llena (CB-1).
+        static let chapterLine: CGFloat = 120
         static let coverMini: CGFloat = 26
         static let coverEditor: CGFloat = 84
         /// Alto mínimo de un campo de texto largo (sinopsis).

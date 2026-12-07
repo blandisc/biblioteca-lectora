@@ -236,7 +236,8 @@ public enum MetadataMatcher {
         }
         if sameLanguage {
             if book.publisher == nil { book.publisher = candidate.publisher }
-            if book.identifiers["isbn"] == nil, let isbn = candidate.isbn { book.identifiers["isbn"] = isbn }
+            // Un ISBN imposible («1125246», venido de Calibre) cuenta como que falta (SY-1, 7 dic 2026).
+            if book.identifiers["isbn"].flatMap(ISBN.normalized) == nil, let isbn = candidate.isbn { book.identifiers["isbn"] = isbn }
         }
         if book.series == nil, let series = candidate.series {
             book.series = series

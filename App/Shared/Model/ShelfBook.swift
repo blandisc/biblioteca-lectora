@@ -170,6 +170,7 @@ struct FileFacts: Equatable, Sendable {
     static let unknown = FileFacts(inCloud: false, cloudOnly: false, hasCover: true)
 
     static func read(file: URL?, cover: URL?) -> FileFacts {
+        if let cover, FileManager.default.fileExists(atPath: cover.path) { CloudFiles.settleConflicts(cover) }
         let status = file.map(CloudFiles.status)
         let cloudOnly = status.map { !$0.downloaded } ?? false
         return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: cloudOnly,

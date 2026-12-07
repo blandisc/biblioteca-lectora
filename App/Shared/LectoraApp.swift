@@ -90,6 +90,7 @@ private struct CalibreWindow: View {
 /// deja `informe.txt` en la carpeta y cierra la app. Solo en Debug.
 enum CalibreBatch {
     @MainActor static func runIfAsked(_ model: AppModel) async {
+        let trash = UserDefaults.standard.string(forKey: "library.trash")
         guard let path = UserDefaults.standard.string(forKey: "calibre.autoimport") else { return }
         let folder = URL(fileURLWithPath: path)
         var lines: [String] = []
@@ -101,10 +102,13 @@ enum CalibreBatch {
         if model.library.waitingForCloud || model.library.books.isEmpty {
             lines = ["error biblioteca_no_lista"]
         } else { do {
+            // `-library.trash "Autor/Título (id)"`: antes de traer, quita ese libro (el Dune de prueba que
+            // tapaba al tuyo, DU-1, 7 dic 2026).
+            if let trash { lines.append("borrado \(try model.library.trashForMaintenance(folderPath: trash) ?? "no_encontrado")") }
             let entries = try await Task.detached { try CalibreLibrary.read(libraryAt: folder) }.value
             let plan = CalibreMigrationPlan(entries: entries, existing: model.library.books)
             let report = await model.library.migrateFromCalibre(folder, plan: plan, annotations: model.annotations)
-            lines = ["traidos \(report.imported)", "ya_estaban \(report.alreadyHere)", "subrayados \(report.annotations)",
+            lines += ["traidos \(report.imported)", "ya_estaban \(report.alreadyHere)", "subrayados \(report.annotations)",
                      "total \(model.library.books.count)"]
                 + report.withoutFiles.map { "sin_archivo \($0)" }
                 + report.failed.map { "fallo \($0.title): \($0.reason)" }
