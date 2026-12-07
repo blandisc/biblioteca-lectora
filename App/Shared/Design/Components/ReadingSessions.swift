@@ -159,7 +159,7 @@ struct StageChart: View {
         }
         .chartYScale(domain: ReadingStage.allCases.map(\.title))
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+            AxisMarks(values: .automatic(desiredCount: Theme.Size.chartTimeMarks)) { _ in
                 AxisValueLabel(format: .dateTime.hour().minute().locale(.gabinete))
             }
         }

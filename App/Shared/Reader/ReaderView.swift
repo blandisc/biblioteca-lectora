@@ -947,13 +947,7 @@ private struct TopControls: View {
             // En la Mac el libro se cierra con el botón rojo de su ventana (o ⌘W): la flecha
             // de iOS chocaba con los botones de la ventana.
             #if os(iOS)
-            Button(action: onClose) {
-                Image(systemName: "chevron.down")
-                    .font(.bodyStrong)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-                    .glassCircle()
-            }
-            .accessibilityLabel("Cerrar libro")
+            CloseButton(label: "Cerrar libro", style: .glass, mark: .down, action: onClose)
             #endif
             Spacer()
             Button {
