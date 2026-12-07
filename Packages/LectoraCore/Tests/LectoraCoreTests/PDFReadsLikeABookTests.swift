@@ -1,4 +1,5 @@
 import XCTest
+import LectoraCore
 
 /// Regla: un PDF se lee como un libro (se desliza, se selecciona, se subraya y se busca); el lector
 /// de cuadros es solo para cómics, y se pide desde «Aa» (PD1, 3 dic 2026).
@@ -289,7 +290,11 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(reader.contains("library.readingURL(for: $0)"), "El lector sigue al formato que se lee")
         XCTAssertFalse(reader.contains("library.fileURL(for: $0)"), "El lector no debe abrir el archivo principal si no es el que se lee")
         XCTAssertTrue(raw("App/Shared/Mac/MacReaderWindow.swift").contains("readingURL(for: $0)"))
-        XCTAssertTrue(reader.contains("Theme.Reader.openWait") && reader.contains("no termina de abrir"))
+        // P1 (7 dic 2026): el vigilante vive en el controlador y ofrece «Intentar de nuevo».
+        let controller = raw("App/Shared/Reader/ReaderController.swift")
+        XCTAssertTrue(controller.contains("Theme.Reader.openWait") && controller.contains("ReaderOpening.stuck"))
+        XCTAssertTrue(ReaderOpening.stuck.contains("no termina de abrir"))
+        XCTAssertTrue(reader.contains("ReaderOpening.retry"), "El aviso deja intentarlo de nuevo")
         // Un inicio de Calibre fuera del orden del libro («Nuestra parte de noche») no deja la página en blanco.
         XCTAssertTrue(raw("App/Resources/Reader/reader.js").contains("if (!view.lastLocation) await view.next()"))
     }
@@ -303,7 +308,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
 
     /// Un libro se puede borrar desde la ficha y desde la tabla de la Mac, y se confirma.
     func testBooksCanBeDeleted() {
-        XCTAssertTrue(raw("App/Shared/Library/LibraryStore+Duplicates.swift").contains("func delete(_ bookID: UUID)"))
+        XCTAssertTrue(raw("App/Shared/Library/LibraryStore+Duplicates.swift").contains("func delete(_ bookID: UUID"))
         XCTAssertTrue(raw("App/Shared/Screens/BookDetailScreen.swift").contains(".deleteBooksQuestion("))
         XCTAssertTrue(raw("App/Shared/Mac/MacBookTable.swift").contains(".deleteBooksQuestion("))
         XCTAssertTrue(raw("App/Shared/Mac/MacBookTable.swift").contains(".onDeleteCommand"), "En la Mac la tecla Borrar pregunta y borra")

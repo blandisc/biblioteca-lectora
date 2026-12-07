@@ -14,6 +14,18 @@ extension View {
         oneButtonAlert(title, message: message, back: back, onBack: onBack)
     }
 
+    /// Con un segundo botón para volver a intentarlo («Intentar de nuevo», P1) sin salir; `retry`
+    /// nil es el aviso de siempre.
+    func errorAlert(_ title: String, message: Binding<String?>, back: String, retry: String?,
+                    onRetry: @escaping () -> Void, onBack: @escaping () -> Void) -> some View {
+        pageAlert(title, item: message) { _ in
+            if let retry { Button(retry, action: onRetry) }
+            Button(back, role: .cancel, action: onBack)
+        } message: { text in
+            Text(text)
+        }
+    }
+
     /// Una pregunta antes de hacer algo («¿Borrar la nota?»): un aviso al centro de la página de quien
     /// pregunta (`pageAlert`: con el Duo abierto, en su página, nunca sobre el pliegue) con su botón
     /// para quedarse siempre a la vista (regla 7). Como `confirmationDialog`, en iOS 26 salía como

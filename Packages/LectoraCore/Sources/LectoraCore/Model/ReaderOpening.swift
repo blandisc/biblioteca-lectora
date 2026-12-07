@@ -26,6 +26,13 @@ public enum ReaderOpening {
         return fileExists || inCloud ? .keep : .close
     }
 
+    /// El botón que vuelve a intentar abrir el libro (P1, 7 dic 2026).
+    public static let retry = "Intentar de nuevo"
+    /// La primera página no llegó a tiempo.
+    public static let stuck = "Este libro no termina de abrir. Puedo intentarlo de nuevo; si sigue igual, elige otro formato en su ficha."
+    /// La página del lector se cerró dos veces seguidas con este libro.
+    public static let crashed = "El lector se cerró dos veces con este libro. Puedo intentarlo de nuevo donde ibas; si sigue igual, elige otro formato en su ficha."
+
     /// Lo que dice el aviso «No pude abrir el libro», en español y en primera persona (regla 7):
     /// el lector web solo sabe decir «Load failed» o «File type not supported».
     public static func message(for raw: String?, fileExists: Bool) -> String {

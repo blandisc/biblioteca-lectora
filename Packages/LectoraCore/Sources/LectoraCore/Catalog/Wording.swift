@@ -292,3 +292,12 @@ public enum SheetWording {
     /// Su dibujo, cuando va como botón con los otros que lo llevan.
     public static let leaveSymbol = "arrow.uturn.backward"
 }
+
+/// Lo que dice el lector mientras abre un libro: una sola frase en todos lados (el lector, la
+/// hendidura, la Mac). La hendidura decía «Abriendo…» y el lector «Abriendo el libro…» (P1, 7 dic 2026).
+public enum OpeningWords {
+    public static let opening = "Abriendo el libro…"
+    /// Con datos móviles elegiste esperar: lo digo y te dejo cambiar de idea.
+    public static let waitingWiFi = "Esperando el Wi-Fi para bajarlo…"
+    public static let downloadNow = "Bajarlo ahora"
+}

@@ -168,7 +168,7 @@ struct SlitScreen: View {
                     } else if let current {
                         SlitText(text: current.text, focus: unit == .word ? Slit.focusIndex(of: current.text) : nil, ink: ink)
                     } else {
-                        Text(loading ? "Abriendo…" : "").font(.bookTitle)
+                        Text(loading ? OpeningWords.opening : "").font(.bookTitle)
                     }
                 }
                 // El mismo alto por frase o por palabra: los filos no brincan al cambiar.
@@ -186,7 +186,7 @@ struct SlitScreen: View {
         }
         .padding(.horizontal, Theme.Reader.textMargin)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(finished ? "Fin del capítulo" : (current?.text ?? (loading ? "Abriendo…" : "")))
+        .accessibilityLabel(finished ? "Fin del capítulo" : (current?.text ?? (loading ? OpeningWords.opening : "")))
         .accessibilityHint("Desliza arriba o abajo con un dedo para moverte; toca dos veces con dos dedos para empezar o pausar")
         // Con VoiceOver el toque y el deslizón de la pantalla no llegan: lo mismo, por sus gestos.
         .accessibilityAdjustableAction { direction in

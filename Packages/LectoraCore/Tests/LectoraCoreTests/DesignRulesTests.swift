@@ -1709,6 +1709,8 @@ final class DesignRulesTests: XCTestCase {
     /// ruedita sola. Las pantallas usan LoadingLine.
     func testWaitingSaysWhat() {
         check(hits(#"ProgressView\(\)"#, in: Self.screens), "Ruedita sola: usa LoadingLine(text: \"Buscando…\")")
+        // P1 (7 dic 2026): abrir un libro se dice con una sola frase (la hendidura decía «Abriendo…»).
+        check(hits(#""Abriendo( el libro)?…""#, in: Self.ui), "Abrir un libro se dice con OpeningWords.opening")
         // Auditoría 4 (27 nov 2026): con tu biblioteca todavía en iCloud, la Mesa decía «Todavía no hay
         // libros» y ofrecía «Añadir libros» (la Biblioteca ya decía «Bajando tu biblioteca»): te llevaba
         // a importar dos veces. Todo vacío de la biblioteca sale de `LibraryEmptyKind`, que sigue a

@@ -343,6 +343,8 @@ struct TextAction: View {
     /// Su dibujo, cuando la acción va sola sobre una lista y sin él se leía como un rótulo
     /// («Elegir varios», «Completar los muy probables»; ronda 10, A25).
     var systemImage: String? = nil
+    /// Sobre la página del libro, el color de su texto (como `LoadingLine`).
+    var tone: Color? = nil
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -352,7 +354,7 @@ struct TextAction: View {
                 if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
             }
                 .font(.subheadlineMedium)
-                .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
+                .foregroundStyle(isEnabled ? tone ?? Theme.ink : Theme.tertiaryInk)
                 .frame(minHeight: Theme.Size.tapTarget)
                 .contentShape(Rectangle())
         }
@@ -362,12 +364,25 @@ struct TextAction: View {
 
 /// Lo que acabo de hacer en lote, con «Deshacer» a la derecha (UX-5): una línea en tinta
 /// secundaria, su acción en tinta y una línea finísima debajo. Con la letra más grande,
-/// «Deshacer» baja bajo el texto.
+/// «Deshacer» baja bajo el texto. `floating`: flota abajo de la pantalla en vidrio, sin línea
+/// (borrar un libro, quitar un subrayado; B2 y P1, 7 dic 2026).
 struct UndoNotice: View {
     let text: String
+    var floating = false
     let undo: () -> Void
 
     var body: some View {
+        if floating {
+            line
+                .padding(.horizontal, Theme.Space.l)
+                .glassPanel(cornerRadius: Theme.Radius.tile)
+                .padding(Theme.Space.l)
+        } else {
+            line.overlay(alignment: .bottom) { Hairline() }
+        }
+    }
+
+    private var line: some View {
         AdaptiveStack(spacing: Theme.Space.l) {
             Text(text)
                 .font(.subheadline)
@@ -375,6 +390,38 @@ struct UndoNotice: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             TextAction(title: "Deshacer", action: undo)
         }
-        .overlay(alignment: .bottom) { Hairline() }
+    }
+}
+
+extension View {
+    /// «Deshacer» flotando abajo mientras `item` exista; se va solo pasado `Theme.Motion.undoWindow`.
+    func undoNotice<Item: Equatable>(_ item: Binding<Item?>, text: @escaping (Item) -> String,
+                                     undo: @escaping (Item) -> Void) -> some View {
+        modifier(FloatingUndo(item: item, text: text, undo: undo))
+    }
+}
+
+private struct FloatingUndo<Item: Equatable>: ViewModifier {
+    @Binding var item: Item?
+    let text: (Item) -> String
+    let undo: (Item) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let value = item {
+                    UndoNotice(text: text(value), floating: true) {
+                        item = nil
+                        undo(value)
+                    }
+                    .transition(Theme.Motion.slide(.move(edge: .bottom)))
+                    .task(id: value) {
+                        try? await Task.sleep(for: Theme.Motion.undoWindow)
+                        if !Task.isCancelled, item == value { item = nil }
+                    }
+                }
+            }
+            .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: item)
     }
 }

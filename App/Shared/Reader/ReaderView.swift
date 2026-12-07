@@ -26,6 +26,10 @@ struct ReaderView: View {
     /// AL1: libro pesado con datos móviles; la respuesta sigue la bajada.
     @State private var heavyAsk: Int64?
     @State private var heavyAnswer: CheckedContinuation<Bool, Never>?
+    /// La espera al Wi-Fi: «Bajarlo ahora» la corta.
+    @State private var wifiWait: Task<Void, Never>?
+    /// Abrir el libro (bajarlo, esperar, acomodarlo): se cancela al cerrar el lector.
+    @State private var opening: Task<Void, Never>?
     @State private var waitingWiFi = false
     @State private var showsEnd = false
     /// El panel de abajo subido (con el pie y la sesión) o solo la tira.
@@ -104,6 +108,10 @@ struct ReaderView: View {
             .onDisappear {
                 controller.flushPosition()
                 controller.session?.finish()
+                // Cerrado con la pregunta de datos móviles a la vista: nadie la va a contestar (P1).
+                opening?.cancel()
+                wifiWait?.cancel()
+                answerHeavy(false)
             })))
     }
 
@@ -232,10 +240,16 @@ struct ReaderView: View {
                 FirstDownloadArt(text: downloadText(size), tone: palette.textColor)
                     .transition(.opacity)
             } else if !controller.isSettled && controller.errorMessage == nil {
-                LoadingLine(text: waitingWiFi ? "Espero al Wi-Fi para bajarlo…"
-                                : downloading.map(downloadText) ?? "Abriendo el libro…",
-                            tone: palette.textColor)
-                    .transition(.opacity)
+                VStack(spacing: Theme.Space.s) {
+                    LoadingLine(text: waitingWiFi ? OpeningWords.waitingWiFi
+                                    : downloading.map(downloadText) ?? OpeningWords.opening,
+                                tone: palette.textColor)
+                    // Esperar al Wi-Fi no es para siempre: cambias de idea y lo bajo ya (P1).
+                    if waitingWiFi {
+                        TextAction(title: OpeningWords.downloadNow, tone: palette.textColor) { wifiWait?.cancel() }
+                    }
+                }
+                .transition(.opacity)
             }
         }
         .animation(Theme.Motion.standard, value: controller.isSettled)
@@ -512,8 +526,11 @@ extension ReaderView {
         } message: { target in
             Text("«\(target.quote.isolated)»")
         }
-        .errorAlert("No pude abrir el libro", message: $controller.errorMessage, back: "Volver a la biblioteca") { dismiss() }
+        .errorAlert("No pude abrir el libro", message: $controller.errorMessage, back: "Volver a la biblioteca",
+                    retry: controller.canRetry ? ReaderOpening.retry : nil, onRetry: { controller.retryOpen() },
+                    onBack: { dismiss() })
         .errorAlert("No pude guardar el subrayado", message: $controller.saveError, back: "Seguir leyendo")
+        .undoNotice($controller.removedHighlight, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
         .noticeAlert("Llevé el pasaje a tu nota", message: $controller.notice, back: "Seguir leyendo")
     }
 
@@ -566,7 +583,7 @@ extension ReaderView {
             // Solo el avance (de un libro que se juntó con este): se abre a esa altura.
             let resumeFraction = resume == nil ? saved?.fraction : nil
             // En iCloud Drive el libro puede no estar en el dispositivo: primero se baja.
-            Task { @MainActor in
+            opening = Task { @MainActor in
                 // Mientras bajaba, el libro pudo cambiar de carpeta (lo ordenaste o lo identificaste):
                 // se abre el de ahora, no la ruta de antes de esperar (auditoría 9, B1).
                 var file = currentFile ?? bookFile
@@ -581,12 +598,17 @@ extension ReaderView {
                         heavyAnswer = answer
                         heavyAsk = size
                     }
+                    guard !Task.isCancelled else { return }
                     if !now {
                         waitingWiFi = true
-                        await CellularGate.waitForWiFi()
+                        let wait = Task { await CellularGate.waitForWiFi() }
+                        wifiWait = wait
+                        await wait.value
+                        wifiWait = nil
                         waitingWiFi = false
                     }
                 }
+                guard !Task.isCancelled else { return }
                 for _ in 0..<Theme.Reader.followAttempts {
                     guard await CloudFiles.ensureDownloaded(file) else {
                         controller.errorMessage = "No pude bajar el libro de iCloud. Revisa tu conexión y vuelve a abrirlo desde la biblioteca."
@@ -596,12 +618,9 @@ extension ReaderView {
                     if now == file { break }
                     file = now
                 }
+                // Ya bajado, si no acomoda la primera página el controlador lo dice y ofrece
+                // «Intentar de nuevo» (su vigilante, `Theme.Reader.openWait`).
                 controller.open(bookFile: file, bookID: bookID, lastCFI: resume, fraction: resumeFraction)
-                // Ya bajó y no acomoda la primera página: no se queda en «Abriendo el libro…» para siempre.
-                try? await Task.sleep(for: .seconds(Theme.Reader.openWait))
-                if !controller.isSettled, controller.errorMessage == nil {
-                    controller.errorMessage = "Este libro no termina de abrir. Ciérralo y vuelve a intentarlo; si sigue igual, elige otro formato en su ficha."
-                }
             }
         }
         // El libro que lees sigue abierto aunque cambie de carpeta (auditoría 8, A1): lo identificas,

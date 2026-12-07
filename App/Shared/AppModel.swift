@@ -335,7 +335,7 @@ final class AppModel: ObservableObject {
             try? FileManager.default.removeItem(at: folder)
             rebuildShelf()
         }
-        #endif
+        // La semilla de las capturas nunca corre en lo que llega a la App Store (P1).
         guard LaunchOptions.seed, library.books.isEmpty else { return }
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Semilla", isDirectory: true)
@@ -353,6 +353,7 @@ final class AppModel: ObservableObject {
         #endif
         rebuildShelf()
         if Features.audiobook, LaunchOptions.listening { listening = currentBook }
+        #endif
     }
 
     /// Sesiones de muestra de esta semana para las capturas de la Mesa y el diario.

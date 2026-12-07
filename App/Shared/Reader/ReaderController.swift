@@ -1,5 +1,6 @@
 import Foundation
 import LectoraCore
+import os
 import WebKit
 
 /// Estado y comandos del lector. Recibe los eventos de `reader.js`.
@@ -88,6 +89,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     @Published var saveError: String?
     /// Algo que salió bien y conviene saber (el pasaje quedó en una nota).
     @Published var notice: String?
+    /// El subrayado que acabas de quitar (para «Deshacer»).
+    @Published var removedHighlight: RemovedHighlight?
     /// Subrayado que se tocó (CFI), para ofrecer borrarlo.
     @Published var tappedHighlight: String?
     /// Hay texto seleccionado: aparece la barra propia de la selección.
@@ -136,6 +139,14 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private var fontScript: String?
     private var flowScript: String?
     private var bookID: UUID?
+    /// Lo último que se pidió abrir, para «Intentar de nuevo» y para recuperarse si WebKit cae.
+    private var lastOpen: (file: URL, bookID: UUID?, cfi: String?, fraction: Double?)?
+    /// Vigila que la primera página llegue (P1): si no, lo digo y ofrezco «Intentar de nuevo».
+    private var openWatchdog: Task<Void, Never>?
+    /// Cuántas veces cayó el proceso de la página con este libro: a la segunda, ya no insisto solo.
+    private var crashes = 0
+    /// Hay algo que volver a abrir.
+    var canRetry: Bool { lastOpen != nil }
 
     func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -144,6 +155,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         configuration.userContentController.add(self, name: "lectora")
         let webView = LectoraWebView(frame: .zero, configuration: configuration)
         webView.controller = self
+        webView.navigationDelegate = self
         #if os(iOS)
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -169,6 +181,9 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         flushPosition()
         schemeHandler.bookFile = bookFile
         isSettled = false
+        if lastOpen?.file != bookFile { crashes = 0 }
+        lastOpen = (bookFile, bookID, lastCFI, fraction)
+        watchOpening()
         self.bookID = bookID ?? AnnotationStore.bookID(for: bookFile)
         // Solo los libros del catálogo tienen sesiones (para el diario y la ficha).
         session = bookID.map { SessionTracker(bookID: $0) }
@@ -177,6 +192,27 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         let fractionArgument = fraction?.readingFraction.map { "\($0)" } ?? "null"
         let script = "window.lectora.open('\(ReaderSchemeHandler.bookURL(for: bookFile).absoluteString)', \(cfiArgument), \(fractionArgument))"
         if isReady { evaluate(script) } else { pendingOpen = script }
+    }
+
+    /// Si la primera página no llega a tiempo, no se queda en «Abriendo el libro…» para siempre.
+    private func watchOpening() {
+        openWatchdog?.cancel()
+        openWatchdog = Task { [weak self] in
+            try? await Task.sleep(for: Theme.Reader.openWait)
+            guard !Task.isCancelled, let self, !self.isSettled, self.errorMessage == nil else { return }
+            Bitacora.lector.error("El libro no abrió a tiempo")
+            self.errorMessage = ReaderOpening.stuck
+        }
+    }
+
+    /// «Intentar de nuevo»: vuelve a cargar el lector y abre el libro donde ibas.
+    func retryOpen() {
+        guard let lastOpen else { return }
+        errorMessage = nil
+        isReady = false
+        webView?.reload()
+        open(bookFile: schemeHandler.bookFile ?? lastOpen.file, bookID: lastOpen.bookID,
+             lastCFI: location?.cfi ?? lastOpen.cfi, fraction: location == nil ? lastOpen.fraction : nil)
     }
 
     /// El archivo del libro abierto cambió de carpeta (auditoría 8, A1): no lo vuelvo a abrir (ya
@@ -253,9 +289,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// Pasa de página sin animación y avisa si de verdad se movió.
     func turnInstantly(forward: Bool, done: @escaping (Bool) -> Void) {
         guard let webView else { done(false); return }
+        // Si la página no contesta (su proceso murió), la hoja no se queda a media vuelta.
+        let answer = Deadline.once(after: Theme.Reader.webAnswerWait, fallback: false, done)
         webView.callAsyncJavaScript("return await window.lectora.turn(dir)",
                                     arguments: ["dir": forward ? 1 : -1], in: nil, in: .page) { result in
-            done(((try? result.get()) as? Bool) ?? false)
+            answer(((try? result.get()) as? Bool) ?? false)
         }
     }
     func goTo(fraction: Double) { evaluate("window.lectora.goToFraction(\(fraction))") }
@@ -279,8 +317,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     func slitText(nextChapter: Bool = false) async -> String? {
         guard let webView else { return nil }
         let script = nextChapter ? "return await window.lectora.slitNextSection()" : "return window.lectora.slitText()"
-        let value = try? await webView.callAsyncJavaScript(script, contentWorld: .page)
-        return (value as? [String: Any])?["text"] as? String
+        // Con tope (P1): si la página no contesta, la hendidura dice que no hay más en vez de trabarse.
+        return try? await Deadline.race(Theme.Reader.slitWait) { @MainActor in
+            let value = try await webView.callAsyncJavaScript(script, contentWorld: .page)
+            return (value as? [String: Any])?["text"] as? String
+        }
     }
     /// Al salir de la hendidura: el libro queda en el pedazo donde ibas.
     func slitGoTo(offset: Int) { evaluate("window.lectora.slitGoTo(\(offset))") }
@@ -371,10 +412,12 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             pages.dissolve { [weak self] settled in
                 guard let self, let webView = self.webView else { settled(); return }
                 self.evaluate(script)
-                // La foto se va cuando el libro ya está acomodado, no a un tiempo fijo.
+                // La foto se va cuando el libro ya está acomodado, no a un tiempo fijo; si la página
+                // no contesta, se va igual (P1): la foto vieja no se queda encima para siempre.
+                let gone = Deadline.once(after: Theme.Reader.webAnswerWait, fallback: ()) { settled() }
                 webView.callAsyncJavaScript("await window.lectora.settled(ms)",
                                             arguments: ["ms": Theme.Reader.flowSettle.milliseconds],
-                                            in: nil, in: .page) { _ in settled() }
+                                            in: nil, in: .page) { _ in gone(()) }
             }
             return
         }
@@ -508,13 +551,41 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         noteLinkTarget = AnnotationStore.shared.annotations(forBook: bookID).first { $0.cfi == cfi }
     }
 
+    /// Quita un subrayado. Si no se pudo borrar, se queda en la página y te lo digo (P1); si se
+    /// quitó, «Deshacer» lo trae de vuelta unos segundos (`removedHighlight`).
     func removeHighlight(cfi: String) {
+        var removed: [Annotation] = []
         if let bookID {
             for annotation in AnnotationStore.shared.annotations(forBook: bookID) where annotation.cfi == cfi {
-                try? AnnotationStore.shared.delete(id: annotation.id)
+                do {
+                    try AnnotationStore.shared.delete(id: annotation.id)
+                    removed.append(annotation)
+                } catch {
+                    Bitacora.lector.error("No pude quitar un subrayado: \(error.localizedDescription, privacy: .public)")
+                    saveError = "No pude quitar el subrayado; sigue en la página. Vuelve a intentarlo en un momento."
+                }
             }
         }
+        // Lo que no se borró se queda pintado: la página dice lo que de verdad guardé.
+        guard saveError == nil || !removed.isEmpty else { return }
         evaluate("window.lectora.removeHighlight(\(Self.js(cfi)))")
+        if !removed.isEmpty { removedHighlight = RemovedHighlight(cfi: cfi, annotations: removed) }
+    }
+
+    /// El subrayado que acabas de quitar, mientras «Deshacer» sigue a la vista.
+    struct RemovedHighlight: Equatable {
+        var cfi: String
+        var annotations: [Annotation]
+    }
+
+    /// «Deshacer»: vuelve el subrayado, con su nota, al registro y a la página.
+    func undoRemove(_ removed: RemovedHighlight) {
+        do {
+            for annotation in removed.annotations { try AnnotationStore.shared.restore(annotation) }
+            evaluate("window.lectora.addHighlight(\(Self.js(removed.cfi)))")
+        } catch {
+            saveError = "No pude traer de vuelta el subrayado. Vuelve a intentarlo en un momento."
+        }
     }
 
     private func restoreHighlights() {
@@ -627,8 +698,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                     try? await Task.sleep(for: .seconds(Theme.Reader.openSettle))
                     guard !Task.isCancelled else { return }
                     self?.isSettled = true
+                    self?.openWatchdog?.cancel()
                     // El estudio del Duo espera a que el libro esté en su página antes de retratarlo.
+                    #if DEBUG
                     if LaunchOptions.frozen { FileManager.default.createFile(atPath: LaunchOptions.readyMarker.path, contents: nil) }
+                    #endif
                 }
             }
             session?.pageShown(words: body["words"] as? Int ?? 0,
@@ -746,4 +820,21 @@ final class LectoraWebView: WKWebView {
     @objc private func underlineToNote() { controller?.highlightSelection(toNote: true) }
     @objc private func lookUpSelection() { controller?.lookUpSelection() }
     #endif
+}
+
+/// Si WebKit cierra el proceso de la página (memoria, un libro que lo tumba), el lector no se
+/// queda en blanco: la primera vez se recarga solo donde ibas; si vuelve a caer, lo digo con
+/// «Intentar de nuevo» (P1, 7 dic 2026).
+extension ReaderController: WKNavigationDelegate {
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Bitacora.lector.error("El proceso de la página del lector se cerró")
+        flushPosition()
+        crashes += 1
+        if crashes <= 1 {
+            retryOpen()
+        } else {
+            isReady = false
+            errorMessage = ReaderOpening.crashed
+        }
+    }
 }

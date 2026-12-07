@@ -650,8 +650,14 @@ enum Theme {
         static let nextZone = 1 - edgeZone
         /// Cuántas veces sigo al libro que cambió de carpeta mientras bajaba de iCloud, antes de abrirlo.
         static let followAttempts = 3
-        /// Segundos que espera a la primera página de un libro ya bajado antes de decir que no abre.
-        static let openWait: Double = 30
+        /// Lo que espera a la primera página de un libro ya bajado antes de decir que no abre y
+        /// ofrecer «Intentar de nuevo» (P1: 30 s parecían trabados).
+        static let openWait: Duration = .seconds(15)
+        /// Lo que espera al lector web en algo que siempre contesta rápido (pasar la hoja, quitar la
+        /// foto de encima): si su proceso murió, sigue sin él en vez de trabarse (P1).
+        static let webAnswerWait: Duration = .seconds(3)
+        /// La hendidura arma un capítulo entero: espera más, pero no para siempre.
+        static let slitWait: Duration = .seconds(10)
         /// La hoja de prueba con que se calienta la vuelta de página al abrir el libro (un recorte chico
         /// y la vuelta a la mitad), para que la primera vuelta no tropiece.
         static let curlWarmup = CGSize(width: 32, height: 48)
@@ -955,6 +961,8 @@ enum Theme {
     }
 
     enum Motion {
+        /// Lo que dura «Deshacer» tras borrar un libro (B2): después sigue en «Borrados recientemente».
+        static let undoWindow: Duration = .seconds(10)
         /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
         static let spotlightSettle: Duration = .seconds(2)
         static let standard = Animation.snappy(duration: 0.25)

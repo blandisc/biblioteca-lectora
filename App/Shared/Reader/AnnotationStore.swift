@@ -117,6 +117,17 @@ final class AnnotationStore: ObservableObject {
         onChange?(before, nil)
     }
 
+    /// «Deshacer» tras quitar un subrayado (P1): la lápida se levanta con un cambio más nuevo, así
+    /// vuelve el mismo subrayado (con su nota) en todos tus aparatos.
+    func restore(_ annotation: Annotation) throws {
+        let change = Change(hlc: clock.tick(), entity: .annotation, entityID: annotation.id,
+                            field: Change.deletedField, value: .bool(false))
+        try log.append([change])
+        state.apply(change)
+        revision += 1
+        onChange?(nil, self.annotation(id: annotation.id) ?? annotation)
+    }
+
     nonisolated static var defaultDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Registro", isDirectory: true)
