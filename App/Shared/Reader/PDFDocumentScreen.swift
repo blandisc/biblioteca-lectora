@@ -429,7 +429,10 @@ struct PDFDocumentScreen: View {
     private var topControls: some View {
         HStack {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.down").glassCircle()
+                Image(systemName: "chevron.down")
+                    .font(.bodyStrong)
+                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                    .glassCircle()
             }
             .accessibilityLabel("Cerrar «\(model.title)»")
             Spacer()

@@ -175,4 +175,21 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(screen.contains("Task.detached"), "Y fuera del hilo principal")
         XCTAssertTrue(screen.contains("await model.thumbnail("), "La barra pide miniaturas sin esperar")
     }
+
+    /// Regla (6 dic 2026): todo botón redondo de vidrio mide lo mismo que un dedo; un ícono suelto
+    /// dentro del vidrio lo encoge (el «cerrar» del PDF se hizo chiquito).
+    func testGlassButtonsHaveFingerSize() {
+        for source in DesignRulesTests.sources("App") {
+            let lines = source.lines
+            for (i, line) in lines.enumerated() where line.contains("Image(systemName:") && line.contains(".glassCircle()") {
+                XCTFail("\(source.path):\(i + 1) ícono en vidrio sin tamaño de dedo")
+            }
+            for (i, line) in lines.enumerated() where line.contains(".glassCircle()") && !line.contains("Image(") {
+                let before = lines[max(0, i - 3)..<i].joined()
+                if before.contains("Image(systemName:") {
+                    XCTAssertTrue(before.contains("tapTarget"), "\(source.path):\(i + 1) vidrio sin tamaño de dedo")
+                }
+            }
+        }
+    }
 }
