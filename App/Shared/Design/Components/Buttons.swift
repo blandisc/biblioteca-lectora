@@ -1,0 +1,379 @@
+import Charts
+import LectoraCore
+import SwiftUI
+
+// Componentes del sistema de diseño (antes un solo Components.swift). Cada pantalla se arma
+// solo con estos componentes y los tokens de `Theme`; ver «Recetas» en docs/sistema-diseno.md.
+
+// MARK: - Botones
+
+/// Mosaico chico de una acción u opción: ícono arriba (todos del mismo alto) y
+/// nombre abajo; elegido, con borde de tinta. Estilo de la hoja y acciones de un subrayado.
+struct IconTile<Icon: View>: View {
+    let title: String
+    var selected = false
+    /// La acción principal: en tinta, letras claras («Subrayar»).
+    var prominent = false
+    @ViewBuilder var icon: Icon
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Con la letra más grande, el ícono va al lado de su nombre y el nombre crece
+        // (antes se achicaba y se cortaba: «Su…», «Co…»).
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(HStackLayout(spacing: Theme.Space.l)) : AnyLayout(VStackLayout(spacing: Theme.Space.s))
+        layout {
+            icon.frame(height: Theme.Space.xl)
+            Text(title)
+                .font(.captionMedium)
+                // Dos renglones antes que «…»: en la columna angosta de «Aa» salía «Sin anim…» (A-1).
+                .lineLimit(Theme.Size.labelLines)
+                .multilineTextAlignment(large ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .minimumScaleFactor(large ? Theme.Emphasis.rest : Theme.Emphasis.labelMinScale)
+        }
+        .foregroundStyle(prominent ? Theme.onInk : Theme.ink)
+        // Los mosaicos de una fila miden lo mismo, con el ícono arriba a la misma altura, aunque un
+        // nombre vaya en dos renglones («Sin animación», A-1). Quien los pone en fila fija su alto.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: large ? .leading : .top)
+        // Su nombre nunca toca la orilla del mosaico («Sin animación», ronda 3, A23).
+        .padding(.horizontal, large ? Theme.Space.l : Theme.Space.s)
+        .padding(.vertical, Theme.Space.l)
+        .background(prominent ? Theme.ink : Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
+                .strokeBorder(selected ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
+        }
+    }
+}
+
+extension IconTile where Icon == AnyView {
+    /// El mosaico con un símbolo de SF.
+    init(symbol: String, title: String, selected: Bool = false, prominent: Bool = false) {
+        self.init(title: title, selected: selected, prominent: prominent) { AnyView(Image(systemName: symbol).font(.body)) }
+    }
+}
+
+/// Cómo se mueve una hoja que pasa: un resorte sin rebote (amortiguado justo). Sale
+/// de quieta sin tirón y, si la soltaste con el dedo, sigue con tu misma velocidad.
+/// Lo usan la hoja de verdad (`ReaderPagesController`) y su muestra en «Aa».
+enum TurnMotion {
+    /// Dónde va (0 → 1) a los `t` segundos, saliendo de quieta.
+    static func position(at t: Double, stiffness: Double) -> Double {
+        let (x, _) = step(offset: -1, velocity: 0, stiffness: stiffness, dt: t)
+        return 1 + x
+    }
+
+    /// Un paso del resorte: `offset` es cuánto falta (con signo) y `velocity` en
+    /// unidades por segundo. Exacto para cualquier `dt`: no se descompone si un cuadro tarda.
+    static func step(offset: Double, velocity: Double, stiffness: Double, dt: Double) -> (Double, Double) {
+        let w = stiffness, decay = exp(-w * dt), carry = velocity + w * offset
+        return ((offset + carry * dt) * decay, (velocity - w * carry * dt) * decay)
+    }
+
+    /// Fundido como relevo: el texto de antes se va en la primera parte…
+    static func fadeOut(_ p: Double) -> Double { smooth(p / Theme.Reader.fadeSpan) }
+    /// …y el nuevo llega en la última, sin que se lean los dos a la vez.
+    static func fadeIn(_ p: Double) -> Double { smooth(1 - (1 - p) / Theme.Reader.fadeSpan) }
+
+    private static func smooth(_ x: Double) -> Double {
+        let c = min(max(x, 0), 1)
+        return c * c * (3 - 2 * c)
+    }
+}
+
+/// La esquina de abajo a la derecha de una hoja, doblada por la recta x + y = `line`:
+/// lo que queda de la hoja o, con `flap`, la parte doblada (en espejo sobre la recta).
+private struct PageCorner: Shape {
+    var line: CGFloat
+    var flap = false
+
+    func path(in rect: CGRect) -> Path {
+        let corners = [CGPoint(x: 0, y: 0), CGPoint(x: rect.width, y: 0),
+                       CGPoint(x: rect.width, y: rect.height), CGPoint(x: 0, y: rect.height)]
+        // Qué tan adentro de la parte buscada está un punto (recorte de un polígono por una recta).
+        func inside(_ point: CGPoint) -> CGFloat { (point.x + point.y - line) * (flap ? 1 : -1) }
+        var kept: [CGPoint] = []
+        for (index, a) in corners.enumerated() {
+            let b = corners[(index + 1) % corners.count]
+            let sa = inside(a), sb = inside(b)
+            if sa >= 0 { kept.append(a) }
+            if (sa >= 0) != (sb >= 0) {
+                let t = sa / (sa - sb)
+                kept.append(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            }
+        }
+        if flap { kept = kept.map { CGPoint(x: line - $0.y, y: line - $0.x) } }
+        var path = Path()
+        guard kept.count > 2 else { return path }
+        path.addLines(kept.map { CGPoint(x: $0.x + rect.minX, y: $0.y + rect.minY) })
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Una hoja chiquita que pasa con el estilo elegido, en bucle, como en el libro y
+/// con la misma curva que la hoja de verdad (`TurnMotion`): la de abajo es la
+/// página siguiente (otros renglones, empieza con párrafo) y, al terminar, pasa a
+/// ser la de arriba: el bucle nunca salta de regreso.
+/// Hoja: la esquina se levanta y se dobla, con revés de papel y su sombra.
+/// Deslizar: se va de lado, opaca, y la de abajo sale de la sombra. Fundido: relevo,
+/// el texto se va y llega el otro. Solo se mueve la elegida, y empieza en cuanto la eliges.
+struct TurnPreview: View {
+    let style: ReaderTurnStyle
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let size = Theme.Size.turnPreview
+        let moving = active && !reduceMotion
+        TimelineView(.animation(paused: !moving)) { timeline in
+            let (p, odd) = moving ? progress(at: timeline.date) : (0, false)
+            ZStack {
+                page(next: !odd, lines: style == .fade ? TurnMotion.fadeIn(p) : Theme.Emphasis.rest)
+                    .overlay { if style == .slide { Theme.ink.opacity(Theme.Reader.slideDim * (Theme.Emphasis.rest - p)) } }
+                turned(page(next: odd), p, width: size.width)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous))
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityHidden(true)
+    }
+
+    /// La primera vuelta sale casi en cuanto la eliges: no hay que esperar la pausa.
+    @State private var start = Date().addingTimeInterval(-Theme.Reader.previewLead)
+
+    /// La vuelta en bucle: quieta, pasa y la de abajo queda arriba. `odd` dice qué
+    /// página va arriba en esta vuelta (se turnan).
+    private func progress(at date: Date) -> (Double, Bool) {
+        let pause = Theme.Reader.previewPause, period = pause + Theme.Reader.previewTurn
+        let elapsed = max(date.timeIntervalSince(start), 0)
+        let odd = Int(elapsed / period) % 2 == 1
+        let t = elapsed.truncatingRemainder(dividingBy: period) - pause
+        guard t > 0 else { return (0, odd) }
+        if style == .none { return (1, odd) }
+        let stiffness = style == .fade ? Theme.Reader.fadeSpring : Theme.Reader.turnSpring
+        return (TurnMotion.position(at: t, stiffness: stiffness * Theme.Reader.previewPace), odd)
+    }
+
+    @ViewBuilder
+    private func turned(_ content: some View, _ p: Double, width: CGFloat) -> some View {
+        switch style {
+        case .matte:
+            // La esquina de abajo se levanta y se dobla hacia el lomo, como al pasar
+            // una hoja con el dedo: el revés es papel, más oscuro junto al doblez,
+            // y deja su sombra sobre la página de abajo.
+            let size = Theme.Size.turnPreview
+            let line = (size.width + size.height) * (1 - p)
+            let flap = PageCorner(line: line, flap: true)
+            content
+                .mask { PageCorner(line: line) }
+                .overlay {
+                    flap.fill(Theme.paper)
+                        .overlay {
+                            flap.fill(LinearGradient(colors: [.clear, Theme.ink.opacity(Theme.Reader.previewShadow)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                        }
+                        .overlay { flap.stroke(Theme.secondaryInk, lineWidth: Theme.Size.hairline) }
+                        .shadow(color: Theme.ink.opacity(Theme.Reader.previewShadow), radius: Theme.Size.hairline)
+                }
+        case .slide:
+            // Opaca, como papel: nunca se leen dos textos encimados.
+            content.offset(x: -p * width)
+                .shadow(color: Theme.ink.opacity(Theme.Reader.previewShadow), radius: Theme.Size.hairline)
+        case .fade:
+            content.opacity(Theme.Emphasis.rest - TurnMotion.fadeOut(p))
+        case .none:
+            content.opacity(Theme.Emphasis.rest - p)
+        }
+    }
+
+    /// Una página con renglones; la siguiente empieza con sangría y termina corta.
+    /// `lines`: qué tanto se ven los renglones (en el fundido llegan después del papel).
+    private func page(next: Bool, lines: Double = 1) -> some View {
+        RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
+            .fill(Theme.paper)
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
+                    .strokeBorder(Theme.secondaryInk, lineWidth: Theme.Size.hairline)
+            }
+            .overlay {
+                VStack(alignment: .trailing, spacing: 0) {
+                    ForEach(0..<Theme.Reader.previewLines, id: \.self) { line in
+                        let short = next ? line == 0 : line == Theme.Reader.previewLastLine
+                        Capsule().fill(Theme.secondaryInk.opacity(lines))
+                            .frame(height: Theme.Size.hairline)
+                            .padding(next && line == 0 ? .leading : .trailing, short ? Theme.Space.xs : 0)
+                            .frame(maxHeight: .infinity)
+                    }
+                }
+                .padding(Theme.Space.xxs)
+            }
+            .compositingGroup()
+    }
+}
+
+/// Dos o más opciones lado a lado, una elegida (fondo de papel sobre el carril).
+/// La marca se desliza de una a otra.
+struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    @ViewBuilder var label: (Option) -> Label
+    @Namespace private var mark
+
+    var body: some View {
+        // Con la letra más grande, una opción bajo otra («Pági / nas» ya no se parte).
+        AdaptiveStack(spacing: 0) {
+            ForEach(options) { option in
+                Button { selection = option } label: {
+                    label(option)
+                        .font(.subheadlineMedium)
+                        .foregroundStyle(option == selection ? Theme.ink : Theme.secondaryInk)
+                        .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
+                        .background {
+                            if option == selection {
+                                RoundedRectangle(cornerRadius: Theme.Radius.segment, style: .continuous)
+                                    .fill(Theme.paper)
+                                    .matchedGeometryEffect(id: "marca", in: mark)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(option == selection ? .isSelected : [])
+            }
+        }
+        .padding(Theme.Space.xxs)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        .animation(Theme.Motion.standard, value: selection)
+    }
+}
+
+/// Respuesta al toque: se hunde un poco, sin cambiar de color.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? Theme.Emphasis.pressedScale : Theme.Emphasis.rest)
+            .opacity(configuration.isPressed ? Theme.Emphasis.pressed : Theme.Emphasis.rest)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// Acción principal de una pantalla. Una sola por pantalla.
+struct PrimaryButton: View {
+    let title: String
+    var systemImage: String? = nil
+    var fillsWidth = false
+    let action: () -> Void
+    /// Apagado se ve apagado (regla 7): sin el verde, en el gris de un campo.
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let systemImage {
+                    Label(title, systemImage: systemImage)
+                } else {
+                    Text(title)
+                }
+            }
+            .font(.bodyMedium)
+            .foregroundStyle(isEnabled ? Theme.onAction : Theme.secondaryInk)
+            .padding(.horizontal, Theme.Space.buttonX)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: Theme.Size.control)
+            .background(isEnabled ? Theme.action : Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .strokeBorder(Theme.ink.opacity(Theme.Emphasis.actionEdge), lineWidth: Theme.Size.hairline)
+            }
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+/// Acento verde y escaso: un ícono de acción («+» de la Biblioteca) en verde, sin fondo. Uno por pantalla como mucho.
+struct AccentIconButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+    /// Apagado se ve apagado (ronda 3 del Duo, A38: el «+» seguía verde mientras bajaba iCloud).
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.bodyStrong)
+                .foregroundStyle(isEnabled ? Theme.accent : Theme.tertiaryInk)
+                // Mide 44: el dibujo crece hasta donde cabe en él.
+                .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
+                .frame(width: Theme.Size.accentButton, height: Theme.Size.accentButton)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+/// Botón redondo secundario (audiolibro junto a «Seguir leyendo»).
+struct RoundIconButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+    /// Apagado se ve apagado (ronda 3 del Duo, A38: el «+» seguía verde mientras bajaba iCloud).
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.icon)
+                .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
+                .frame(width: Theme.Size.control, height: Theme.Size.control)
+                .background(Theme.field, in: Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+/// Acción de texto en tinta («Todo bien», «Ver los 12 subrayados», «Nota nueva»): las
+/// acciones no van en verde (SD-1). Responde en 44 aunque se dibuje chica.
+struct TextAction: View {
+    let title: String
+    /// Su dibujo, cuando la acción va sola sobre una lista y sin él se leía como un rótulo
+    /// («Elegir varios», «Completar los muy probables»; ronda 10, A25).
+    var systemImage: String? = nil
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+            }
+                .font(.subheadlineMedium)
+                .foregroundStyle(isEnabled ? Theme.ink : Theme.tertiaryInk)
+                .frame(minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Lo que acabo de hacer en lote, con «Deshacer» a la derecha (UX-5): una línea en tinta
+/// secundaria, su acción en tinta y una línea finísima debajo. Con la letra más grande,
+/// «Deshacer» baja bajo el texto.
+struct UndoNotice: View {
+    let text: String
+    let undo: () -> Void
+
+    var body: some View {
+        AdaptiveStack(spacing: Theme.Space.l) {
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            TextAction(title: "Deshacer", action: undo)
+        }
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+}

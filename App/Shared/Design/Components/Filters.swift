@@ -1,0 +1,198 @@
+import Charts
+import LectoraCore
+import SwiftUI
+
+// Componentes del sistema de diseño (antes un solo Components.swift). Cada pantalla se arma
+// solo con estos componentes y los tokens de `Theme`; ver «Recetas» en docs/sistema-diseno.md.
+
+// MARK: - Filtros y pestañas
+
+/// El conteo de una lista en versalitas («32 LIBROS · 32 EN ESTE IPHONE») y, a la
+/// derecha, cómo se ordena si se puede elegir.
+struct CountLine<Trailing: View>: View {
+    let text: String
+    @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Con la letra más grande, el orden baja bajo el conteo («TÍT…» ya no se corta).
+        AdaptiveStack(spacing: Theme.Space.l) {
+            count.frame(maxWidth: .infinity, alignment: .leading)
+            // Sus acciones juntas en un renglón: con AX5 el orden y la letra iban cada uno en el suyo
+            // y la lista empezaba a media pantalla (ronda 3 del Duo, A31). Si juntas no caben, una bajo
+            // otra, enteras: apretadas se partía «TÍTU-LO» con guion (ronda 4, A11).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.l) { trailing }
+                VStack(alignment: .leading, spacing: Theme.Space.joined) { trailing }
+            }
+        }
+        .frame(minHeight: Theme.Size.tapTarget)
+        // Con la letra más grande el conteo es más alto que su renglón de 44 y quedaba pegado a
+        // los filtros de arriba: lleva su propio aire.
+        .padding(.top, typeSize.isAccessibilitySize ? Theme.Space.s : 0)
+    }
+}
+
+extension CountLine {
+    /// Cada cifra va pegada a su palabra («3 libros» nunca se parte) y, con la letra más grande, si
+    /// el conteo no cabe en un renglón cada par baja al suyo, sin el «·» colgando al final
+    /// («1 SERIE · / 3 LIBROS», auditoría 3).
+    static func pairs(_ text: String) -> [String] {
+        text.components(separatedBy: " · ").map {
+            $0.replacingOccurrences(of: #"(\d) "#, with: "$1\u{00A0}", options: .regularExpression)
+        }
+    }
+
+    @ViewBuilder fileprivate var count: some View {
+        let pairs = Self.pairs(text)
+        if typeSize.isAccessibilitySize, pairs.count > 1 {
+            ViewThatFits(in: .horizontal) {
+                CapsText(text: pairs.joined(separator: " · "))
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    ForEach(Array(pairs.enumerated()), id: \.offset) { CapsText(text: $0.element) }
+                }
+            }
+        } else {
+            CapsText(text: pairs.joined(separator: " · "), lines: Theme.Size.countLines)
+        }
+    }
+}
+
+/// Datos de un renglón separados por « · » («Fundación · libro 1»): si no caben en uno, cada
+/// dato baja entero a su renglón y el punto se va. Nunca queda un «·» colgando al final
+/// («Fundación ·» / «libro 1» con la letra más grande, iPhone Duo ronda 0).
+struct DotLine: View {
+    let parts: [String]
+    var alignment: HorizontalAlignment = .leading
+
+    var body: some View {
+        let parts = parts.filter { !$0.isEmpty }
+        ViewThatFits(in: .horizontal) {
+            Text(parts.joined(separator: " · ")).lineLimit(1)
+            VStack(alignment: alignment, spacing: Theme.Space.xxs) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { Text($0.element) }
+            }
+        }
+    }
+}
+
+extension CountLine where Trailing == EmptyView {
+    init(text: String) {
+        self.init(text: text) { EmptyView() }
+    }
+}
+
+/// Menú para elegir el orden de una lista, en versalitas de tinta con su flecha.
+struct SortMenu<Option: Hashable & Identifiable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let title: (Option) -> String
+
+    var body: some View {
+        Menu {
+            Picker("Ordenar por", selection: $selection) {
+                ForEach(options) { Text(title($0)).tag($0) }
+            }
+        } label: {
+            HStack(spacing: Theme.Space.xs) {
+                CapsText(text: title(selection), tone: Theme.ink)
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.captionMedium)
+                    .foregroundStyle(Theme.ink)
+            }
+            // Entero, nunca partido con guion (ronda 4, A11): en un renglón y, si no cabe, un poco más
+            // chico; con ancho fijo se salía de la orilla con la letra más grande (ronda 5, C9).
+            .lineLimit(1)
+            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...Theme.Letter.headerLargest)
+        .accessibilityLabel("Ordenar: \(title(selection))")
+    }
+}
+
+/// Filtros en texto (SD-3, 26 nov 2026): la elegida en tinta con un trazo verde debajo,
+/// las demás en gris; sin píldoras. Filtros de la Biblioteca y partes del Cuaderno.
+/// En un renglón, o el elegido con su menú si no cabe: antes corría de lado y el último se leía
+/// cortado en la orilla («Si…», UX-2b), y luego el que bajaba solo parecía subtítulo (ronda 4, A37).
+struct FilterBar<Item: Hashable & Identifiable>: View {
+    let items: [Item]
+    @Binding var selection: Item
+    let title: (Item) -> String
+    @Namespace private var mark
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Con la letra más grande y muchas opciones, el elegido con su menú: la fila partida llenaba
+        // la pantalla y en una ventana baja no se veía ni un libro (D6-B, ronda 1).
+        if typeSize.isAccessibilitySize && items.count > Theme.Lists.filtersInline {
+            menu.dynamicTypeSize(...Theme.Letter.headerLargest)
+        } else {
+            // Un renglón o el menú, nunca dos renglones: el que bajaba solo («Posibles duplicados» con
+            // el Duo cerrado) se leía como un subtítulo y no como otro filtro (ronda 4, A37).
+            ViewThatFits(in: .horizontal) {
+                row
+                menu
+            }
+            .dynamicTypeSize(...Theme.Letter.headerLargest)
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            ForEach(items) { item in
+                Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
+                    if item == selection { Label(title(item), systemImage: "checkmark") } else { Text(title(item)) }
+                }
+            }
+        } label: {
+            HStack(spacing: Theme.Space.s) {
+                Text(title(selection))
+                    .font(.subheadlineMedium)
+                    .foregroundStyle(Theme.ink)
+                    // El trazo mide lo que la palabra: con la letra grande, uno corto quedaba bajo la
+                    // primera letra como un subrayado sin querer (ronda 4, A35).
+                    .frame(minHeight: Theme.Size.tapTarget)
+                    .overlay(alignment: .bottom) { selectedMark }
+                Image(systemName: "chevron.down")
+                    .font(.footnoteStrong)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Filtro: \(title(selection))")
+        .accessibilityHint("Elige otro filtro")
+    }
+
+    /// El trazo verde bajo la elegida, del ancho de su palabra (ronda 4, A35).
+    private var selectedMark: some View {
+        Capsule()
+            .fill(Theme.accent)
+            .frame(maxWidth: .infinity)
+            .frame(height: Theme.Size.tabMark.height)
+    }
+
+    private var row: some View {
+        HStack(spacing: Theme.Space.xl) {
+            ForEach(items) { item in
+                let selected = item == selection
+                Button { withAnimation(Theme.Motion.select) { selection = item } } label: {
+                    Text(title(item))
+                        .font(.subheadlineMedium)
+                        .foregroundStyle(selected ? Theme.ink : Theme.secondaryInk)
+                        .frame(minHeight: Theme.Size.tapTarget)
+                        .overlay(alignment: .bottom) {
+                            if selected { selectedMark.matchedGeometryEffect(id: "trazo", in: mark) }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+}

@@ -1,0 +1,347 @@
+import Charts
+import LectoraCore
+import SwiftUI
+
+// Componentes del sistema de diseño (antes un solo Components.swift). Cada pantalla se arma
+// solo con estos componentes y los tokens de `Theme`; ver «Recetas» en docs/sistema-diseno.md.
+
+// MARK: - Lector y audio
+
+/// La sesión en una línea dentro del panel; tocándola, su tarjeta.
+struct SessionLine: View {
+    @ObservedObject var tracker: SessionTracker
+    /// En la fila del capítulo: solo las palabras y la flecha.
+    var compact = false
+    let action: () -> Void
+
+    var body: some View {
+        // En la tarjeta del lector, nada hasta la primera palabra: «0 palabras ›» al abrir el
+        // libro parecía un error.
+        if compact && tracker.words == 0 { EmptyView() } else { line }
+    }
+
+    private var line: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.s) {
+                // Sin punto: el verde solo en el dato, las palabras de esta sesión.
+                // En la tarjeta del lector, en gris como la página; en la hoja de la sesión, el dato en verde.
+                Text("\(Text(compact ? "" : "Esta sesión · "))\(Text(tracker.words.counted("palabra", "palabras", shown: ReadingFormat.words(tracker.words))).foregroundStyle(compact ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.accent))")
+                    .monospacedDigit()
+                    .lineLimit(1)
+                if !compact { Spacer(minLength: 0) }
+                Image(systemName: "chevron.right").font(.captionMedium)
+            }
+            .font(compact ? .footnote : .footnoteMedium)
+            .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ver la sesión")
+    }
+}
+
+/// Muestra del pie: un recorte chico de la parte de abajo de la página, con el
+/// papel y la tinta del libro, dos renglones insinuados y el pie tal como se
+/// leerá. Sin tarjeta ni nombre debajo: el recorte ya dice cómo se verá (el
+/// nombre lo lee VoiceOver). La elegida lleva filo de tinta y palomita: no solo
+/// el color dice cuál es.
+struct FooterPreview: View {
+    let name: String
+    let text: String
+    let paper: Color
+    let ink: Color
+    var available = true
+    var selected = false
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.Radius.inset, style: .continuous) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            // El primero deja sitio a la palomita; el segundo cierra el párrafo.
+            ghost.padding(.trailing, Theme.Space.l)
+            ghost.padding(.trailing, Theme.Space.xxl)
+            Spacer(minLength: 0)
+            Text(text)
+                .font(.captionMedium)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+                .foregroundStyle(ink.opacity(available ? Theme.Emphasis.folio : Theme.Emphasis.folioMuted))
+                .frame(maxWidth: .infinity)
+                .contentTransition(.numericText())
+        }
+        .padding(Theme.Space.s)
+        // Crece con el tamaño de texto de iOS: el pie nunca se corta.
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.footerPreview)
+        .background(paper, in: shape)
+        .overlay {
+            shape.strokeBorder(selected ? ink : ink.opacity(Theme.Emphasis.ghost),
+                               lineWidth: selected ? Theme.Size.selection : Theme.Size.hairline)
+        }
+        .overlay(alignment: .topTrailing) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.badge)
+                    .foregroundStyle(ink)
+                    .background(Circle().fill(paper))
+                    .padding(Theme.Space.xs)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityValue(text)
+        // Al elegir: el filo y la palomita llegan con un resorte corto. Al presionar,
+        // se hunde (PressableStyle); todas miden siempre lo mismo.
+        .animation(Theme.Motion.select, value: selected)
+    }
+
+    private var ghost: some View {
+        Capsule().fill(ink.opacity(Theme.Emphasis.ghost)).frame(height: Theme.Size.ghostLine)
+    }
+}
+
+/// Lectura guiada (LG-B): todo menos el renglón que lees queda en penumbra,
+/// con el papel del libro encima. La guía viaja con un resorte corto.
+/// Dónde va el renglón: su alto y, con dos páginas, el ancho de la página donde está (`nil`, todo
+/// el ancho): la guía aclara un solo renglón aunque haya otro a la misma altura en la otra página.
+struct GuideBand: Equatable {
+    let rows: ClosedRange<CGFloat>
+    var across: ClosedRange<CGFloat>? = nil
+}
+
+struct GuideShade: View {
+    let band: GuideBand
+    let paper: Color
+    /// Con Reducir movimiento el renglón salta al siguiente sin resorte.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let rows = band.rows
+            // La página del renglón llega de orilla a orilla: se aclara solo su texto, sin los márgenes
+            // de la página. Con la página entera, la sombra del lomo asomaba como una franja gris a la
+            // izquierda del renglón (ronda 3, A22).
+            let page = band.across ?? 0...proxy.size.width
+            let across = (page.lowerBound + Theme.Reader.textMargin)...max(page.lowerBound + Theme.Reader.textMargin,
+                                                                             page.upperBound - Theme.Reader.textMargin)
+            VStack(spacing: 0) {
+                paper.frame(height: max(Theme.Size.collapsed, rows.lowerBound))
+                // Solo el renglón se aclara: las orillas siguen en penumbra, para que la
+                // sombra de la página en la orilla no asome como una franja gris (auditoría 8).
+                HStack(spacing: 0) {
+                    paper.frame(width: max(Theme.Size.collapsed, across.lowerBound))
+                    Color.clear.frame(width: max(Theme.Size.collapsed, across.upperBound - across.lowerBound))
+                    paper.frame(width: max(Theme.Size.collapsed, proxy.size.width - across.upperBound))
+                }
+                .frame(height: rows.upperBound - rows.lowerBound)
+                paper.frame(height: max(Theme.Size.collapsed, proxy.size.height - rows.upperBound))
+            }
+            .opacity(Theme.Reader.guideShade)
+        }
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: band)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// La hendidura: el pedazo que se lee, grande, con la letra del libro. Palabra
+/// por palabra (HE-A) lleva su letra de enfoque en verde, siempre en el mismo
+/// lugar de la ranura para que el ojo no se mueva; por frase (HE-B), centrada.
+struct SlitText: View {
+    let text: String
+    let focus: Int?
+    let ink: Color
+
+    var body: some View {
+        if let focus, focus < text.count {
+            let characters = Array(text)
+            // La letra de enfoque queda al centro: lo de antes a la izquierda, lo demás a la derecha.
+            HStack(spacing: 0) {
+                Text(String(characters[..<focus]))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Text(String(characters[focus])).foregroundStyle(Theme.highlight)
+                Text(String(characters[(focus + 1)...]))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.bookTitle)
+            .foregroundStyle(ink)
+            .lineLimit(1)
+        } else {
+            Text(text)
+                .font(.bookTitle)
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// En continuo, bajo el pie: una rayita corta con la tinta del libro que se llena
+/// con lo leído del capítulo. Quieta; en lugar de la barra de desplazamiento (SC-C).
+struct ChapterLine: View {
+    let done: Double
+    let ink: Color
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(ink.opacity(Theme.Emphasis.ghost))
+            Capsule().fill(ink)
+                .frame(width: Theme.Reader.chapterLine * min(max(done, 0), 1))
+        }
+        .frame(width: Theme.Reader.chapterLine, height: Theme.Size.progress)
+        .animation(Theme.Motion.standard, value: done)
+        .accessibilityElement()
+        .accessibilityLabel("Capítulo")
+        .accessibilityValue(done.percentText)
+    }
+}
+
+/// Barra de avance del lector: un riel fino, lo leído en tinta y una perilla
+/// chica. Se arrastra o se toca en cualquier punto; el área de toque es alta.
+struct ScrubberBar: View {
+    let value: Double
+    var enabled = true
+    let onChange: (Double) -> Void
+    let onEnd: () -> Void
+    @State private var dragging = false
+    @State private var vertical = false
+    /// El dedo sigue en la barra. Si iOS cancela el arrastre (en «Seguido» el PDF se quedaba con el toque),
+    /// no llega `onEnded`: el número cambiaba y la hoja no (5 dic 2026). Al soltarse, igual se va.
+    @GestureState private var touching = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let clamped = min(max(value, 0), 1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.ink.opacity(Theme.Emphasis.scrubberTrack)).frame(height: Theme.Size.stageBarThin)
+                Capsule().fill(Theme.ink).frame(width: max(width * clamped, Theme.Size.stageBarThin), height: Theme.Size.stageBarThin)
+                Circle().fill(Theme.ink)
+                    .frame(width: Theme.Size.scrubberKnob, height: Theme.Size.scrubberKnob)
+                    .scaleEffect(dragging ? Theme.Emphasis.knobGrow : Theme.Emphasis.rest)
+                    .offset(x: (width - Theme.Size.scrubberKnob) * clamped)
+                    .animation(Theme.Motion.select, value: dragging)
+            }
+            .frame(maxHeight: .infinity)
+            // Se toca en 44 pt de alto aunque se vea fina: el área crece fuera de su lugar.
+            .contentShape(Rectangle().inset(by: -Theme.Size.scrubberReach))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($touching) { _, touching, _ in touching = true }
+                    .onChanged { drag in
+                        guard enabled, width > 0, !vertical else { return }
+                        let dx = abs(drag.translation.width), dy = abs(drag.translation.height)
+                        if !dragging {
+                            // Hasta saber hacia dónde va el dedo no se mueve nada: subir
+                            // el panel por encima de la barra ya no la arrastra.
+                            guard max(dx, dy) > Theme.Size.dragSlop else { return }
+                            guard dx >= dy else { vertical = true; return }
+                            dragging = true
+                        }
+                        onChange(min(max(drag.location.x / width, 0), 1))
+                    }
+                    .onEnded { drag in
+                        defer { dragging = false; vertical = false }
+                        guard enabled, width > 0, !vertical else { return }
+                        if !dragging { onChange(min(max(drag.location.x / width, 0), 1)) }
+                        onEnd()
+                    }
+            )
+            .onChange(of: touching) { _, now in
+                // Cancelado a medio arrastre: va a donde quedó el dedo, como al soltar.
+                guard !now, dragging else { return }
+                dragging = false; vertical = false
+                onEnd()
+            }
+        }
+        .frame(height: Theme.Size.scrubberHeight)
+        .opacity(enabled ? Theme.Emphasis.rest : Theme.Emphasis.pressed)
+        .accessibilityElement()
+        .accessibilityAdjustableAction { direction in
+            let step = Theme.Reader.scrubStep
+            onChange(min(max(value + (direction == .increment ? step : -step), 0), 1))
+            onEnd()
+        }
+    }
+}
+
+/// Botón en cápsula del panel del lector («Guiada», «Escuchar»). El destacado va en tinta.
+struct ReaderPillButton: View {
+    let title: String
+    let systemImage: String
+    var prominent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .foregroundStyle(prominent ? Theme.onInk : Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
+                .background(prominent ? Theme.ink : Theme.field, in: Capsule())
+        }
+        .font(.subheadlineMedium)
+        .buttonStyle(.plain)
+    }
+}
+
+/// Reproducir o pausar, con el avance del capítulo en un anillo verde.
+struct PlayRingButton: View {
+    let playing: Bool
+    let progress: Double
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().stroke(Theme.track, lineWidth: Theme.Size.quoteRule)
+                Circle().trim(from: 0, to: progress)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: Theme.Size.quoteRule, lineCap: .round))
+                    .rotationEffect(Theme.Size.ringStart)
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.subheadlineStrong)
+            }
+            .frame(width: Theme.Size.playRing, height: Theme.Size.playRing)
+            // El anillo mide 38; se toca en 44.
+            .sizeTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playing ? "Pausa" : "Reproducir")
+    }
+}
+
+/// Tres barras que se mueven: hay audio sonando.
+struct EqualizerBars: View {
+    var body: some View {
+        HStack(alignment: .bottom, spacing: Theme.Space.xxs) {
+            ForEach(Theme.Size.equalizerBars, id: \.self) { height in
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: Theme.Size.equalizerBar, height: Theme.Size.equalizerHeight * height)
+                    .phaseAnimator([Theme.Emphasis.rest, Theme.Emphasis.equalizerLow]) { bar, phase in
+                        bar.scaleEffect(y: phase, anchor: .bottom)
+                    } animation: { _ in Theme.Motion.equalizer(height) }
+            }
+        }
+        .frame(height: Theme.Size.equalizerHeight, alignment: .bottom)
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Esquinas de portada para una imagen que hace de portada.
+    func coverShape() -> some View {
+        clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover))
+    }
+}
+
+/// «Recientes ⇅»: texto primero, icono después.
+struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            configuration.title
+            configuration.icon.font(.badge)
+        }
+    }
+}

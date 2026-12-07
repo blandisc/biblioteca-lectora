@@ -103,7 +103,7 @@ final class AuditoriaTresTests: XCTestCase {
 
     func testRepairRunsOffTheMainThreadAndSavesOnce() {
         let store = source("App/Shared/Library", "LibraryStore.swift")
-        let repair = body(of: "private func repairPathCase() {", in: store)
+        let repair = body(of: "func repairPathCase() {", in: store)
         XCTAssertTrue(repair.contains("Task.detached"), "Las rutas se revisan fuera del hilo de la interfaz")
         XCTAssertTrue(repair.contains("FolderMove.repairedSpellings(of:"), "Con un solo índice para todos los libros")
         let save = body(of: "private func recordRepairs(", in: store)
@@ -215,7 +215,7 @@ final class AuditoriaTresTests: XCTestCase {
         pending.removeLines("registro.json")
         XCTAssertTrue(pending.isEmpty)
         let store = source("App/Shared/Library", "LibraryStore.swift")
-        let keep = body(of: "private func appendOrKeep(_ changes: [Change]) {", in: store)
+        let keep = body(of: "func appendOrKeep(_ changes: [Change]) {", in: store)
         XCTAssertTrue(keep.contains("appendLines(changes"), "Lo pendiente crece por renglones")
         XCTAssertFalse(keep.contains("pendingWrites.set("), "Ya no se reescribe todo en cada página")
     }
