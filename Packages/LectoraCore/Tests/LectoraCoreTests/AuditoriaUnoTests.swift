@@ -262,7 +262,7 @@ final class AuditoriaUnoTests: XCTestCase {
     /// `SideFile`, que no pisan lo que iCloud no ha bajado. Fuera de ellos solo se escriben
     /// la portada, el metadata.opf (salen del catálogo) y lo que exportas tú.
     func testCabinetWritersKnowAboutICloud() {
-        let allowed = ["cover.write(to:", "jpeg.write(to:", "CalibreOPF.write(", "ReadwiseCSV.export("]
+        let allowed = ["cover.write(to:", "jpeg.write(to:", "CalibreOPF.write(", "ReadwiseCSV.export(", "revision-tarjeta.txt"]  // la nota de solo Debug para scripts/revisar-tarjetas, fuera del gabinete
         var problems: [String] = []
         for file in DesignRulesTests.sources("App/Shared") {
             for (index, line) in file.lines.enumerated() where line.contains(".write(to:") || line.contains("FileHandle(forWritingTo:") {

@@ -739,3 +739,15 @@ de 6», deslizar arriba o abajo cambia de cuadro. Los cuadros se buscan en el ap
 por sus calles claras y se guardan por página: `LectoraCore/Comics` (`ComicPanelFinder`, `ComicPlan`,
 `ComicArchive`), con sus pruebas (`ComicPanelsTests`). Una página sin calles (portada, ilustración
 grande, cuadros pegados sin blanco) se lee entera.
+
+## Antes de enseñar una tarjeta u hoja
+
+Corre `scripts/revisar-tarjetas/revisar.sh <udid>` y mira las capturas juntas. Revisa, desde cada lugar donde aparece (libro, cómic, PDF; claro y oscuro):
+
+1. ¿Se ve igual desde todos lados? Mismo papel, mismas piezas.
+2. ¿Cabe al abrir? El script falla si se ve menos del 85 %.
+3. ¿Nada queda pegado ni cortado en una orilla?
+4. ¿Cada opción se distingue estando quieta, sin animación?
+5. ¿Solo medidas y piezas del sistema?
+
+Si una falla, se arregla antes de enseñarla.

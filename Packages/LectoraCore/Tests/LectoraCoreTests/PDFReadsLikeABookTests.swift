@@ -69,7 +69,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
         let card = text("App/Shared/Reader/ReadSheet.swift")
         XCTAssertTrue(card.contains(".presentationContentInteraction(.scrolls)"))
         XCTAssertTrue(card.contains("preference(key: PanelIdealHeight.self"), "En el Duo abierto mide lo que trae")
-        XCTAssertTrue(card.contains("presentationBackground(color)"), "El papel es el del fondo elegido")
+        XCTAssertTrue(card.contains("presentationBackground { Theme.paper"), "Un solo papel para libro, cómic y PDF (Fernando, 6 dic 2026)")
         let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift"), comic = text("App/Shared/Reader/ComicScreen.swift")
         XCTAssertTrue(pdf.contains("Button(action: openLook)") && comic.contains("Button(action: openLook)"), "«Aa» siempre abre")
         XCTAssertFalse(pdf.contains("colorInvert()"), "Noche sin negativos")
@@ -158,6 +158,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(look.contains("let lit = active ? Int(p * 3) : 0"), "En reposo «Manga» e «Izquierda a derecha» deben verse distintos")
         let sheet = text("App/Shared/Reader/ReadSheet.swift")
         XCTAssertTrue(sheet.contains("scrollEdgeEffectStyle(.soft"), "Lo que pasa bajo la orilla de la tarjeta se desvanece, no se corta")
+        XCTAssertTrue(sheet.contains(".presentationBackground { Theme.paper.environment(\\.colorScheme, scheme) }"), "Libro, cómic y PDF: el mismo papel, en el modo de la tarjeta, nunca el vidrio claro del sistema")
         let aa = text("App/Shared/Reader/ReaderAppearance.swift")
         XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.xl)"), "Lo último de la tarjeta no queda pegado a su esquina")
     }

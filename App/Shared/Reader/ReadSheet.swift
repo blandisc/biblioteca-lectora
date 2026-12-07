@@ -7,13 +7,14 @@ extension View {
     /// arriba, y lo nuevo aparece desde abajo. Si no cabe en `Window.peekSheetShare` de la ventana, abre a esa
     /// altura y se desplaza. Con la letra más grande, a todo lo alto (5 dic 2026: la del PDF abría a media
     /// pantalla y luego brincaba a su alto).
-    /// `paper`: el papel de la tarjeta, el mismo fondo que elegiste para leer (hoja y panel).
-    func readSheet(paper: Color? = nil) -> some View { modifier(ReadSheet(paper: paper)) }
+    /// Un solo papel para todas: libro, cómic y PDF se ven igual (Fernando, 6 dic 2026).
+    func readSheet() -> some View { modifier(ReadSheet()) }
 }
 
 private struct ReadSheet: ViewModifier {
-    let paper: Color?
     @Environment(\.openerHeight) private var openerHeight
+    /// El de la tarjeta (el cómic la pone de noche), no el de la app.
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.closePanel) private var inPanel
     @Environment(\.panelBelowClock) private var panelBelowClock
     @State private var panelHeight: CGFloat = 0
@@ -37,7 +38,7 @@ private struct ReadSheet: ViewModifier {
             .scrollBounceBehavior(.basedOnSize)
             .preference(key: PanelIdealHeight.self, value: panelHeight + Theme.Space.xxl)
             .contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)
-            .background((paper ?? Theme.paper).ignoresSafeArea())
+            .background(Theme.paper.ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {
             ScrollView { content }
                 .presentationDetents([.large])
@@ -59,7 +60,9 @@ private struct ReadSheet: ViewModifier {
             .presentationDragIndicator(.visible)
             // Deslizar adentro mueve lo de adentro: antes la tarjeta brincaba a pantalla completa.
             .presentationContentInteraction(.scrolls)
-            .modifier(SheetPaper(color: paper))
+            // Papel propio, nunca el vidrio del sistema: sobre un cómic claro el vidrio dejaba mosaicos oscuros
+            // en una hoja clara, y libro y PDF salían de distinto color.
+            .presentationBackground { Theme.paper.environment(\.colorScheme, scheme) }
         }
     }
 
@@ -69,6 +72,12 @@ private struct ReadSheet: ViewModifier {
         let share = openerHeight <= Theme.Window.peekSheetSmallWindow ? Theme.Window.peekSheetShareSmall : Theme.Window.peekSheetShare
         let peek = WindowLayout.peekSheet(content: height, opener: openerHeight, share: share)
         tall = peek.tall
+        #if DEBUG
+        // Para scripts/revisar-tarjetas: cuánto trae la tarjeta y cuánto se ve al abrir.
+        if LaunchOptions.screen != nil, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? "contenido \(Int(height)) visible \(Int(peek.height))\n".write(to: docs.appendingPathComponent("revision-tarjeta.txt"), atomically: true, encoding: .utf8)
+        }
+        #endif
         let target = PresentationDetent.height(peek.height)
         // Más alta que su tope, también se puede subir a todo lo alto.
         let settled: Set<PresentationDetent> = tall ? [target, .large] : [target]
@@ -82,14 +91,6 @@ private struct ReadSheet: ViewModifier {
             try? await Task.sleep(for: .seconds(Theme.Motion.sheetSettle))
             if detent == target { detents = settled }
         }
-    }
-}
-
-/// El papel de la tarjeta como hoja: el del fondo que elegiste (Blanco, Noche…); sin él, el de la app.
-private struct SheetPaper: ViewModifier {
-    let color: Color?
-    func body(content: Content) -> some View {
-        if let color { content.presentationBackground(color) } else { content }
     }
 }
 
