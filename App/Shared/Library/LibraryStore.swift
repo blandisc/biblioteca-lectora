@@ -2,6 +2,7 @@ import Combine
 import CryptoKit
 import Foundation
 import LectoraCore
+import os
 import PDFKit
 import UniformTypeIdentifiers
 
@@ -30,6 +31,8 @@ final class LibraryStore: ObservableObject {
         /// Tu biblioteca sigue bajando de iCloud (auditoría 6): con la lista a medias, lo que traigo
         /// o añado saldría repetido y con el número de Calibre de otro libro.
         case downloadingFromCloud
+        /// Algo falló a medias y unos archivos no regresaron a su lugar (P1): quedan en `folder`.
+        case leftBehind(files: [String], folder: String)
         var errorDescription: String? {
             switch self {
             case .busy(let work): work.reason
@@ -40,6 +43,8 @@ final class LibraryStore: ObservableObject {
             case .bookNotFound: "No encontré ese libro en la biblioteca."
             case .folderTaken: "Ya hay otro libro con ese título y autor en la carpeta."
             case .coverUnavailable: "No pude bajar esa portada. Prueba con otra."
+            case .leftBehind(let files, let folder):
+                "No terminé y no pude regresar todo a su lugar: \(files.map { "«\($0.isolated)»" }.joined(separator: ", ")) quedó en la carpeta «\(folder.isolated)». Ahí lo encuentras."
             }
         }
     }
@@ -108,6 +113,8 @@ final class LibraryStore: ObservableObject {
     /// El título de ese aviso: cada aviso con el suyo (auditoría 5: el de iCloud decía «No pude
     /// leer un archivo de tu Gabinete»).
     @Published var noticeTitle = LibraryStore.damagedNoticeTitle
+    /// Los libros que acabas de borrar, mientras «Deshacer» sigue a la vista (B2).
+    @Published var justDeleted: [UUID] = []
     static let damagedNoticeTitle = "No pude leer un archivo de tu Gabinete"
     /// Dice lo mismo que el aviso: algo sí llegó, falta lo demás (auditoría 6: «no ha bajado» y
     /// luego «ya llegaron 12»).
@@ -141,10 +148,22 @@ final class LibraryStore: ObservableObject {
     var lockWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// Toma el candado, esperando a que termine el trabajo que lo tenga.
-    func waitForLock(_ work: LibraryWork) async {
+    /// Si quien espera se va (se canceló su tarea), deja de esperar y devuelve false sin el candado
+    /// (P1, como `waitUntilIdle`): antes se quedaba colgado hasta que el otro trabajo terminara.
+    @discardableResult
+    func waitForLock(_ work: LibraryWork) async -> Bool {
         while !lock.begin(work) {
-            await withCheckedContinuation { lockWaiters.append($0) }
+            guard !Task.isCancelled else { return false }
+            let id = UUID()
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if Task.isCancelled { continuation.resume() } else { idleWaiters[id] = continuation }
+                }
+            } onCancel: {
+                Task { @MainActor [weak self] in self?.idleWaiters.removeValue(forKey: id)?.resume() }
+            }
         }
+        return true
     }
 
     /// Espera a que ningún trabajo de toda la biblioteca tenga el candado (sin tomarlo). Si quien
@@ -705,6 +724,9 @@ final class LibraryStore: ObservableObject {
         if lock.current != .tidying { repairPathCase() }
         // Estantes, reglas y «Por revisar» también pudieron cambiar en otro dispositivo.
         loadReviews()
+        // B2: lo que cumplió 30 días en «Borrados recientemente» se vacía, solo con todo el registro
+        // leído (un registro sin bajar podría traer que lo recuperaste en otro aparato).
+        if notDownloaded.isEmpty, changes != nil { purgeExpiredDeletions() }
     }
 
     func book(id: UUID) -> Book? { booksByID[id] }
@@ -873,13 +895,11 @@ final class LibraryStore: ObservableObject {
     func persist<K: Codable & Hashable, V: Codable>(_ mine: [K: V], keys: some Sequence<K>, to url: URL,
                                                            read: (Data) -> [K: V]?, write: ([K: V]) -> Data?) -> [K: V] {
         let result = SideFile.persist(mine, keys: keys, at: url, pending: pendingWrites, decode: read, encode: write)
-        if !result.written {
-            keepRetrying()
-            // Dañado (no es esperar a iCloud): te lo digo una vez, no en cada intento.
-            if SideFile.isDamaged(url, decode: read), damagedNoticed.insert(url.lastPathComponent).inserted {
-                noticeTitle = Self.damagedNoticeTitle
-                notice = SideFile.damagedNotice(url.lastPathComponent)
-            }
+        if !result.written { keepRetrying() }
+        // Estaba dañado: lo aparté como `.corrupt` y lo escribí de nuevo. Te lo digo una vez.
+        if result.aside != nil, damagedNoticed.insert(url.lastPathComponent).inserted {
+            noticeTitle = Self.damagedNoticeTitle
+            notice = SideFile.damagedNotice(url.lastPathComponent)
         }
         return result.table
     }
@@ -933,31 +953,39 @@ final class LibraryStore: ObservableObject {
         return try? Data(contentsOf: url)
     }
 
+    /// Lee un archivo de `.lectora/`. Si está dañado no detiene la carga: lo anoto en la
+    /// bitácora y sigo con los demás (al guardar, se aparta como `.corrupt`).
+    private func loaded<T: Decodable>(_ url: URL, as type: T.Type) -> T? {
+        guard let data = settled(url) else { return nil }
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            Bitacora.archivos.error("\(url.lastPathComponent, privacy: .public) no se entiende y lo salto: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
     private func loadReviews() {
         retryWaitingFiles()
-        if let data = settled(reviewsURL),
-           let saved = try? JSONDecoder().decode([UUID: [MetadataCandidate]].self, from: data) {
+        if let saved = loaded(reviewsURL, as: [UUID: [MetadataCandidate]].self) {
             reviews = books.isEmpty ? saved : saved.filter { book(id: $0.key) != nil }
         }
-        if let data = settled(pendingURL), let saved = try? JSONDecoder().decode(Set<UUID>.self, from: data) {
+        if let saved = loaded(pendingURL, as: Set<UUID>.self) {
             pendingLookup = books.isEmpty ? saved : saved.filter { book(id: $0) != nil }
         }
-        if let data = settled(filledURL),
-           let saved = try? JSONDecoder().decode([UUID: FilledRecord].self, from: data) {
+        if let saved = loaded(filledURL, as: [UUID: FilledRecord].self) {
             filled = books.isEmpty ? saved : saved.filter { book(id: $0.key) != nil }
         }
-        if let data = settled(rulesURL), let saved = try? JSONDecoder().decode(MetadataRules.self, from: data) {
+        if let saved = loaded(rulesURL, as: MetadataRules.self) {
             rules = saved
         }
-        if let data = settled(shelvesURL), let saved = try? JSONDecoder().decode([SavedShelf].self, from: data) {
+        if let saved = loaded(shelvesURL, as: [SavedShelf].self) {
             shelves = Self.ordered(Self.shelfTable(saved))
         }
-        if let data = settled(declinedURL),
-           let saved = try? JSONDecoder().decode([UUID: Set<String>].self, from: data) {
+        if let saved = loaded(declinedURL, as: [UUID: Set<String>].self) {
             declined = saved
         }
-        if let data = settled(notDuplicatesURL),
-           let saved = try? JSONDecoder().decode(Set<DuplicateFinder.Pair>.self, from: data) {
+        if let saved = loaded(notDuplicatesURL, as: Set<DuplicateFinder.Pair>.self) {
             notDuplicates = saved
         }
     }

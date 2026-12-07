@@ -52,6 +52,9 @@ public enum CalibreLibrary {
         }
     }
 
+    /// Los archivos que acompañan a `metadata.db` mientras Calibre la tiene abierta.
+    static let sidecarSuffixes = ["-wal", "-shm"]
+
     /// Todos los libros de la biblioteca en `folder`.
     public static func read(libraryAt folder: URL) throws -> [CalibreEntry] {
         let database = folder.appendingPathComponent(databaseName)
@@ -59,7 +62,16 @@ public enum CalibreLibrary {
         // Una copia: Calibre puede estar abierto y la base no se toca nunca.
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("calibre-\(UUID().uuidString).db")
         try FileManager.default.copyItem(at: database, to: copy)
-        defer { try? FileManager.default.removeItem(at: copy) }
+        // Con Calibre abierto, lo último que guardó puede vivir aún en `-wal` (y su índice `-shm`):
+        // sin ellos la copia no trae los libros recién añadidos (P1, 7 dic 2026).
+        let companions = sidecarSuffixes.filter { FileManager.default.fileExists(atPath: database.path + $0) }
+        for suffix in companions {
+            try FileManager.default.copyItem(atPath: database.path + suffix, toPath: copy.path + suffix)
+        }
+        defer {
+            try? FileManager.default.removeItem(at: copy)
+            for suffix in sidecarSuffixes { try? FileManager.default.removeItem(atPath: copy.path + suffix) }
+        }
         // Calibre a veces anota un formato cuyo archivo ya no está (en la migración de Fernando,
         // dos libros con solo portada y datos): ese no cuenta, y se usa otro formato si lo hay;
         // sin ninguno, el libro queda «Sin archivo en Calibre» en vez de fallar (4 dic 2026).

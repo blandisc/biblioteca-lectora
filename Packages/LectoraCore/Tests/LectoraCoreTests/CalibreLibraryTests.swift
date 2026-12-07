@@ -73,6 +73,25 @@ final class CalibreLibraryTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// P1 (7 dic 2026): con Calibre abierto, lo recién añadido vive en `metadata.db-wal`. La copia
+    /// lo trae; antes se copiaba solo la base y ese libro no llegaba.
+    func testReadsWhatCalibreStillHasInItsJournal() throws {
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(folder.appendingPathComponent("metadata.db").path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = """
+        PRAGMA journal_mode=WAL;
+        PRAGMA wal_autocheckpoint=0;
+        INSERT INTO books VALUES (3, 'Recién llegado', 'Recién llegado', '2026-12-07 10:00:00+00:00', '0101-01-01 00:00:00+00:00',
+          1.0, '', '', '', 'Desconocido/Recien (3)', 0, 'uuid-3', 0, '');
+        """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("metadata.db-wal").path))
+        // Calibre sigue abierto (la conexión no se cierra): lo nuevo está solo en el diario.
+        let titles = try CalibreLibrary.read(libraryAt: folder).map(\.book.title)
+        XCTAssertTrue(titles.contains("Recién llegado"), "\(titles)")
+    }
+
     func testReadsEverythingAGabineteBookNeeds() throws {
         let entries = try CalibreLibrary.read(libraryAt: folder)
         XCTAssertEqual(entries.count, 2)

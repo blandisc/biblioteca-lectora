@@ -82,13 +82,21 @@ public struct ComicArchive: Sendable {
         return entries
     }
 
+    /// Lo más que puede pesar una página ya descomprimida. Un CBZ dañado (o hecho para tumbar la app)
+    /// dice que su página pesa gigas y pedía esa memoria de golpe (P1, 7 dic 2026).
+    static let maxPageSize = 200 * 1024 * 1024
+    /// Ninguna imagen real se comprime a una milésima de su tamaño.
+    static let maxRatio = 1000
+
     static func inflate(_ input: Data, size: Int) throws -> Data {
         guard size > 0 else { return Data() }
+        guard !input.isEmpty, size <= maxPageSize, size <= input.count * maxRatio else { throw Failure.damaged }
         var output = Data(count: size)
-        let written = output.withUnsafeMutableBytes { out in
-            input.withUnsafeBytes { inp in
-                compression_decode_buffer(out.bindMemory(to: UInt8.self).baseAddress!, size,
-                                          inp.bindMemory(to: UInt8.self).baseAddress!, input.count, nil, COMPRESSION_ZLIB)
+        let written = output.withUnsafeMutableBytes { out -> Int in
+            input.withUnsafeBytes { inp -> Int in
+                guard let destination = out.bindMemory(to: UInt8.self).baseAddress,
+                      let source = inp.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return compression_decode_buffer(destination, size, source, input.count, nil, COMPRESSION_ZLIB)
             }
         }
         guard written == size else { throw Failure.damaged }

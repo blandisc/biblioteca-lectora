@@ -37,7 +37,11 @@ public enum FolderMove {
             do {
                 try FileManager.default.moveItem(at: temporary, to: to)
             } catch {
-                try? FileManager.default.moveItem(at: temporary, to: from)
+                do {
+                    try FileManager.default.moveItem(at: temporary, to: from)
+                } catch let back {
+                    Bitacora.archivos.error("No pude regresar \(from.lastPathComponent, privacy: .public) de \(temporary.lastPathComponent, privacy: .public): \(back.localizedDescription, privacy: .public)")
+                }
                 throw error
             }
         } else {
@@ -193,7 +197,13 @@ public enum FolderMove {
                 for child in children(twin) {
                     let from = root.appendingPathComponent(twin).appendingPathComponent(child)
                     let to = root.appendingPathComponent(keep).appendingPathComponent(child)
-                    guard !CloudFile.isTaken(to), (try? manager.moveItem(at: from, to: to)) != nil else { continue }
+                    guard !CloudFile.isTaken(to) else { continue }
+                    do {
+                        try manager.moveItem(at: from, to: to)
+                    } catch {
+                        Bitacora.archivos.error("No pude juntar \(child, privacy: .public) en su carpeta gemela: \(error.localizedDescription, privacy: .public)")
+                        continue
+                    }
                     moved["\(twin)/\(child)"] = "\(keep)/\(child)"
                 }
                 removeIfEmpty(root.appendingPathComponent(twin))

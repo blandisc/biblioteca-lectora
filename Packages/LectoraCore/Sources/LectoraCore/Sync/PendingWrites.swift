@@ -99,12 +99,20 @@ public struct PendingWrites: Sendable {
         (try? Data(contentsOf: url(name))).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }
 
-    /// Guarda lo pendiente (nil lo quita). Devuelve si quedó guardado.
+    /// Guarda lo pendiente (nil lo quita). Devuelve si quedó guardado (o quitado): si no se
+    /// pudo quitar, devuelve false y lo pendiente sigue ahí.
     @discardableResult
     public func set<T: Encodable>(_ value: T?, _ name: String) -> Bool {
         guard let value else {
-            try? FileManager.default.removeItem(at: url(name))
-            return true
+            let file = url(name)
+            guard FileManager.default.fileExists(atPath: file.path) else { return true }
+            do {
+                try FileManager.default.removeItem(at: file)
+                return true
+            } catch {
+                Bitacora.archivos.error("No pude quitar lo pendiente de \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                return false
+            }
         }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -142,7 +150,7 @@ extension SideFile {
     public static func persist<K: Codable & Hashable, V: Codable>(
         _ mine: [K: V], keys: some Sequence<K>, at url: URL, pending: PendingWrites,
         decode: (Data) -> [K: V]?, encode: ([K: V]) -> Data?
-    ) -> (table: [K: V], written: Bool) {
+    ) -> (table: [K: V], written: Bool, aside: URL?) {
         let name = url.lastPathComponent
         let changed = Set(keys)
         let waiting = pending.table(name, as: [K: V].self)
@@ -154,10 +162,13 @@ extension SideFile {
         switch persist(current, keys: all, at: url, decode: decode, encode: encode) {
         case .written(let merged):
             pending.set(String?.none, name)
-            return (merged, true)
+            return (merged, true, nil)
+        case .recovered(let merged, let aside):
+            pending.set(String?.none, name)
+            return (merged, true, aside)
         case .postponed:
             pending.setTable(name, keys: all, values: current)
-            return (current, false)
+            return (current, false, nil)
         }
     }
 }

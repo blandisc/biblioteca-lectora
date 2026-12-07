@@ -251,8 +251,8 @@ final class AuditoriaMediosTests: XCTestCase {
         try Data("{\"a\": ".utf8).write(to: file)
         XCTAssertTrue(SideFile.isDamaged(file, decode: decode))
         let notice = SideFile.damagedNotice("estantes.json")
-        XCTAssertTrue(notice.hasPrefix("No puedo leer tus estantes"), notice)
-        XCTAssertTrue(notice.contains("no lo toqué"))
+        XCTAssertTrue(notice.hasPrefix("No podía leer tus estantes"), notice)
+        XCTAssertTrue(notice.contains("estantes.json.corrupt"), "Dice dónde quedó lo dañado")
         let store = source("App/Shared/Library", "LibraryStore.swift")
         XCTAssertTrue(store.contains("damagedNoticed.insert("), "El aviso sale una vez por archivo, no en cada intento")
     }

@@ -19,7 +19,9 @@ extension LibraryStore {
             _ = await previous?.value
             // Mientras ordeno, muevo el Gabinete o traigo de Calibre, lo que añades espera su turno
             // (auditoría 4): con una lista vieja, los duplicados y el número de Calibre salían mal.
-            await self.waitForLock(.importing)
+            guard await self.waitForLock(.importing) else {
+                return urls.map { _ -> Result<ImportOutcome, Error> in .failure(CancellationError()) }
+            }
             // Pudo empezar a bajar mientras esperaba su turno (cambiaste de Gabinete).
             if self.waitingForCloud {
                 self.releaseLock(.importing)

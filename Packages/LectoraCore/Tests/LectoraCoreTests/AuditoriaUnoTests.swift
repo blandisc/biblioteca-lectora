@@ -55,13 +55,38 @@ final class AuditoriaUnoTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "No se crea uno nuevo con solo lo de hoy")
     }
 
-    func testSideFileNeverOverwritesWhatItCannotRead() throws {
+    /// P1 (7 dic 2026): un archivo bajado pero dañado no deja los cambios esperando para
+    /// siempre. Se aparta tal cual (nunca se borra) y se escribe de nuevo con todo lo de aquí.
+    func testDamagedSideFileIsSetAsideNotOverwritten() throws {
         let file = try tempDir().appendingPathComponent("reglas.json")
         let broken = Data("{a medio sincronizar".utf8)
         try broken.write(to: file)
-        let outcome = SideFile.persist(["nuevo": 1], keys: ["nuevo"], at: file, decode: decode, encode: encode)
-        guard case .postponed = outcome else { return XCTFail("Se pisó un archivo que no se pudo leer") }
-        XCTAssertEqual(try Data(contentsOf: file), broken)
+        let outcome = SideFile.persist(["nuevo": 1, "viejo": 2], keys: ["nuevo"], at: file, decode: decode, encode: encode)
+        guard case .recovered(let table, let aside) = outcome else { return XCTFail("El cambio se quedó esperando: \(outcome)") }
+        XCTAssertEqual(aside.lastPathComponent, "reglas.json.corrupt")
+        XCTAssertEqual(try Data(contentsOf: aside), broken, "Lo dañado se guarda tal cual, aparte")
+        XCTAssertEqual(table, ["nuevo": 1, "viejo": 2], "Se escribe todo lo que tiene el dispositivo, no solo lo de hoy")
+        XCTAssertEqual(decode(try Data(contentsOf: file)), ["nuevo": 1, "viejo": 2])
+        // Un segundo daño no pisa el primero apartado.
+        try broken.write(to: file)
+        guard case .recovered(_, let second) = SideFile.persist(["a": 1], keys: ["a"], at: file, decode: decode, encode: encode)
+        else { return XCTFail("Debió apartarlo otra vez") }
+        XCTAssertNotEqual(second, aside)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: aside.path))
+    }
+
+    /// P1: quitar lo pendiente que no se pudo quitar no cuenta como hecho.
+    func testPendingRemovalReportsFailure() throws {
+        let dir = try tempDir()
+        let pending = PendingWrites(directory: dir)
+        XCTAssertTrue(pending.set(["a": 1], "x.json"))
+        XCTAssertTrue(pending.set([String: Int]?.none, "x.json"))
+        XCTAssertFalse(pending.has("x.json"))
+        XCTAssertTrue(pending.set(["a": 1], "x.json"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+        XCTAssertFalse(pending.set([String: Int]?.none, "x.json"), "No se pudo quitar y dijo que sí")
+        XCTAssertTrue(pending.has("x.json"))
     }
 
     func testSideFileKeepsWhatOthersSaved() throws {

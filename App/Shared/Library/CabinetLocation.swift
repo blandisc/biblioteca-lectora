@@ -1,4 +1,5 @@
 import Foundation
+import os
 import LectoraCore
 
 /// Dónde vive el Gabinete: una carpeta con la biblioteca (forma de Calibre) y
@@ -186,8 +187,18 @@ enum CabinetLocation {
         let target = library(in: local)
         let manager = FileManager.default
         guard manager.fileExists(atPath: legacy.path), !manager.fileExists(atPath: target.path) else { return }
-        try? manager.createDirectory(at: local, withIntermediateDirectories: true)
-        try? manager.moveItem(at: legacy, to: target)
+        let hadLocal = manager.fileExists(atPath: local.path)
+        do {
+            try manager.createDirectory(at: local, withIntermediateDirectories: true)
+            try manager.moveItem(at: legacy, to: target)
+        } catch {
+            // P1: si no se movió, la biblioteca vieja se queda donde estaba y no nace una vacía
+            // que la tape la próxima vez.
+            Bitacora.archivos.error("No pude mover «Biblioteca Lectora» a Gabinete: \(error.localizedDescription, privacy: .public)")
+            if !hadLocal, (try? manager.contentsOfDirectory(atPath: local.path))?.isEmpty == true {
+                try? manager.removeItem(at: local)
+            }
+        }
     }
 }
 
@@ -206,7 +217,12 @@ enum CloudFiles {
 
     /// Si dos aparatos cambiaron el mismo archivo a la vez (una portada), iCloud guarda las dos versiones
     /// en conflicto: se queda la más nueva y las demás se descartan, sin copias sueltas (SY-1, 7 dic 2026).
+    /// Solo portadas (P1): un catálogo o unos subrayados en conflicto no se deciden por la fecha.
     static func settleConflicts(_ url: URL) {
+        guard CloudFile.isCover(url) else {
+            assertionFailure("settleConflicts solo es para portadas: \(url.lastPathComponent)")
+            return
+        }
         guard let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url), !conflicts.isEmpty,
               let current = NSFileVersion.currentVersionOfItem(at: url) else { return }
         let newest = conflicts.max { ($0.modificationDate ?? .distantPast) < ($1.modificationDate ?? .distantPast) }

@@ -1,9 +1,10 @@
 import Foundation
+import LectoraCore
 import PDFKit
 import WebKit
 
 /// Lo que trae el archivo de un libro.
-struct ExtractedMetadata {
+struct ExtractedMetadata: Sendable {
     var title: String?
     var authors: [String] = []
     var language: String?
@@ -39,26 +40,30 @@ final class MetadataExtractor: NSObject, WKNavigationDelegate {
         let webView = try await readyWebView()
         schemeHandler.bookFile = file
         let url = ReaderSchemeHandler.bookURL(for: file).absoluteString
-        let result: Any?
+        // El tope de verdad se rinde (P1): antes el grupo de tareas esperaba al WebView atorado y la
+        // importación no seguía. Al rendirse se tira el WebView; el siguiente libro arma otro.
         do {
-            result = try await withThrowingTaskGroup(of: Any?.self) { group in
-                group.addTask { @MainActor in
-                    try await webView.callAsyncJavaScript("return await window.lectora.extract(url)",
-                                                          arguments: ["url": url], contentWorld: .page)
-                }
-                group.addTask {
-                    try await Task.sleep(for: Self.timeout)
-                    throw CancellationError()
-                }
-                let first = try await group.next() ?? nil
-                group.cancelAll()
-                return first
+            return try await Deadline.race(Self.timeout, onExpire: { @MainActor [weak self] in
+                self?.tearDown(webView)
+            }) { @MainActor in
+                let result = try await webView.callAsyncJavaScript("return await window.lectora.extract(url)",
+                                                                   arguments: ["url": url], contentWorld: .page)
+                return Self.metadata(from: result)
             }
         } catch {
-            // Se rehace el WebView: el anterior puede seguir atorado con ese libro.
-            ready = nil
+            tearDown(webView)
             throw error
         }
+    }
+
+    /// Suelta un WebView atorado: deja de cargar y ya no se reutiliza.
+    private func tearDown(_ webView: WKWebView) {
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        ready = nil
+    }
+
+    private static func metadata(from result: Any?) -> ExtractedMetadata {
         guard let values = result as? [String: Any] else { return ExtractedMetadata() }
         var metadata = ExtractedMetadata()
         metadata.title = values["title"] as? String
