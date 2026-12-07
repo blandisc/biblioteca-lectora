@@ -162,4 +162,13 @@ final class PDFReadsLikeABookTests: XCTestCase {
             }
         }
     }
+
+    /// Regla (6 dic 2026): el PDF nunca congela la pantalla: miniaturas y búsqueda de cuadros se
+    /// dibujan aparte, con su propia copia del archivo, fuera del hilo principal.
+    func testPDFDrawsOffTheMainThread() {
+        let screen = text("App/Shared/Reader/PDFDocumentScreen.swift")
+        XCTAssertTrue(screen.contains("PDFPageSampler(url:"), "Una copia ligera dibuja aparte")
+        XCTAssertTrue(screen.contains("Task.detached"), "Y fuera del hilo principal")
+        XCTAssertTrue(screen.contains("await model.thumbnail("), "La barra pide miniaturas sin esperar")
+    }
 }

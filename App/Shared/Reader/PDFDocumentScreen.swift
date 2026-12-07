@@ -121,6 +121,9 @@ final class PDFDocumentModel {
     @ObservationIgnored private var highlighted: Set<Int> = []
     /// Miniaturas de la barra de abajo ya hechas.
     @ObservationIgnored fileprivate var thumbnails: [Int: CGImage] = [:]
+    /// Miniaturas y muestras de cuadros, fuera del hilo de la pantalla.
+    @ObservationIgnored private(set) lazy var sampler = PDFPageSampler(url: file)
+
 
     /// Pinta los subrayados de este PDF (los tuyos de cualquier aparato) sobre sus páginas.
     func drawHighlights(_ store: AnnotationStore) {
@@ -312,19 +315,13 @@ extension PDFDocumentModel {
         return found
     }
 
-    /// La miniatura de una hoja para la barra de abajo. La hace PDFKit (`PDFPage.thumbnail`), en el hilo
-    /// de la pantalla porque es el mismo PDF que se ve; es chica y se guardan las últimas.
-    func thumbnail(_ index: Int) -> CGImage? {
+    /// La miniatura de una hoja para la barra de abajo: se dibuja aparte, sin trabar el dedo; se guardan
+    /// las últimas.
+    func thumbnail(_ index: Int) async -> CGImage? {
         if let kept = thumbnails[index] { return kept }
-        guard let page = document?.page(at: index) else { return nil }
-        let size = CGSize(width: Theme.Reader.scrubThumb.width * Theme.Reader.comicSharpness,
-                          height: Theme.Reader.scrubThumb.height * Theme.Reader.comicSharpness)
-        let image = page.thumbnail(of: size, for: .cropBox)
-        #if os(macOS)
-        let drawn = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        #else
-        let drawn = image.cgImage
-        #endif
+        guard let sampler else { return nil }
+        let width = Theme.Reader.scrubThumb.width * Theme.Reader.comicSharpness
+        let drawn = await Task.detached(priority: .userInitiated) { sampler.image(index, width: width) }.value
         if thumbnails.count > Theme.Reader.comicThumbsKept { thumbnails = [:] }
         thumbnails[index] = drawn
         return drawn
@@ -504,8 +501,9 @@ struct PDFDocumentScreen: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
                 Button { showingIndex = true } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        SectionLabel(text: eyebrow, tone: Theme.secondaryInk)
+                    // Como la tarjeta de abajo del libro: rótulo en tinta de vidrio y su mismo aire.
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        SectionLabel(text: eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glassText))
                             .lineLimit(1)
                         Text(chapter?.title ?? model.title)
                             .font(.rowTitle)
@@ -525,24 +523,23 @@ struct PDFDocumentScreen: View {
                 .accessibilityLabel("Cómo se ve el PDF")
             }
             PageScrubber(page: model.page, count: model.pageCount, label: "Avance en el PDF",
-                         thumbnail: { model.thumbnail($0) },
+                         thumbnail: { await model.thumbnail($0) },
                          jump: { model.go(to: $0) },
                          dragging: $scrubbing)
             Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
                 .font(.footnote.monospacedDigit())
-                .foregroundStyle(Theme.secondaryInk)
-                .frame(maxWidth: .infinity)
+                .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var searchCard: some View {
         VStack(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                TextField(SearchWording.inBook, text: $model.searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($searchFocused)
-                    .submitLabel(.search)
-                    .onSubmit { model.search() }
+                // El mismo campo que el buscador del libro: el del sistema se veía de otra app (6 dic 2026).
+                SearchField(prompt: SearchWording.inBook, text: $model.searchText, focused: $searchFocused,
+                            onSubmit: { model.search() })
                 Button { searching = false; model.endSearch() } label: {
                     Image(systemName: "xmark").roundInGlass()
                 }
@@ -556,12 +553,12 @@ struct PDFDocumentScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if !model.matches.isEmpty {
                 HStack {
-                    Button { model.nextMatch(forward: false) } label: { Image(systemName: "chevron.up").roundInGlass() }
+                    Button { model.nextMatch(forward: false) } label: { Image(systemName: "chevron.left").roundInGlass() }
                         .accessibilityLabel("Ir al resultado anterior")
                     Spacer()
                     Text(model.finding ? "\(model.match + 1) de \(model.matches.count)…" : "\(model.match + 1) de \(model.matches.count)").font(.subheadline.monospacedDigit())
                     Spacer()
-                    Button { model.nextMatch(forward: true) } label: { Image(systemName: "chevron.down").roundInGlass() }
+                    Button { model.nextMatch(forward: true) } label: { Image(systemName: "chevron.right").roundInGlass() }
                         .accessibilityLabel("Ir al siguiente resultado")
                 }
             }
@@ -643,7 +640,7 @@ struct PDFDocumentScreen: View {
     // MARK: CQ1 · Buscar cuadros una sola vez
 
     private func checkPanels() {
-        guard let document = model.document else { return }
+        guard model.document != nil else { return }
         let key = model.bookID.uuidString
         var plan = ComicPlanStore.app.load(key)
         // Ya se miró una vez: no se vuelve a buscar (antes cada visita a «Cómic» repetía la búsqueda).
@@ -651,7 +648,7 @@ struct PDFDocumentScreen: View {
             if known { openAsComic() } else { noPanels = true }
             return
         }
-        let pages = ComicPages(document: document)
+        guard let sampler = model.sampler else { return }
         let samples = PDFKind.panelSamplePages(pageCount: model.pageCount)
         checking = 0
         checkTask = Task {
@@ -659,10 +656,13 @@ struct PDFDocumentScreen: View {
             for (done, index) in samples.enumerated() {
                 if Task.isCancelled { return }
                 // Una página que no se pudo dibujar no cuenta: si no, un PDF quedaba «sin cuadros» para siempre.
-                // En el hilo de la pantalla, una página a la vez: el PDF es el mismo que se está viendo y PDFKit
-                // no aguanta dibujarlo desde dos hilos (podía tronar). Entre página y página la pantalla respira.
-                await Task.yield()
-                if let found = pages.panels(index) {
+                // Se dibuja y se busca fuera del hilo de la pantalla, con su propia copia del PDF: antes la
+                // tarjeta y la barra se congelaban mientras buscaba.
+                let width = CGFloat(ComicPanelFinder.sampleWidth)
+                let found = await Task.detached(priority: .userInitiated) {
+                    sampler.image(index, width: width).map(ComicPages.panels(in:))
+                }.value
+                if let found {
                     // Los cuadros que ya se encontraron se quedan: el lector no los vuelve a buscar.
                     plan.pages[index] = found
                     counts.append(found.count)
