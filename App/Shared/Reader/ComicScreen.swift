@@ -16,6 +16,8 @@ final class ComicReader {
     var loading = true
     /// Lo que pesa el cómic mientras baja de iCloud.
     var downloading: Int64?
+    /// El archivo que baja, para el porcentaje.
+    var downloadingFile: URL?
     var errorMessage: String?
     /// CM1: los controles se ven al abrir y un toque en el centro los esconde o los enseña.
     var chrome = true
@@ -102,7 +104,7 @@ final class ComicReader {
     private func open(_ file: URL) async {
         // En iCloud el cómic puede no estar en el aparato: primero se baja (antes se abría el marcador y se quedaba trabado).
         if !CloudFiles.isDownloaded(file) {
-            downloading = CloudFiles.size(of: file) ?? 0
+            downloading = CloudFiles.size(of: file) ?? 0; downloadingFile = file
             let arrived = await CloudFiles.ensureDownloaded(file)
             downloading = nil
             guard arrived else {
@@ -486,7 +488,7 @@ struct ComicReaderView: View {
     /// Bajando, abriendo, la página que viene o la que no se pudo dibujar.
     @ViewBuilder private var status: some View {
         if reader.loading, let size = reader.downloading {
-            FirstDownloadArt(text: "Bajando \(reader.document ? "el PDF" : "el cómic") de iCloud · \(CloudFiles.sizeText(size))…", tone: Theme.paper)
+            FirstDownloadArt(text: "Bajando \(reader.document ? "el PDF" : "el cómic") de iCloud · \(CloudFiles.sizeText(size))\(DownloadCenter.percentSuffix(reader.downloadingFile))…", tone: Theme.paper)
         } else if reader.loading, reader.image == nil {
             LoadingLine(text: reader.document ? "Abro el PDF…" : "Abro el cómic…", tone: Theme.paper)
         } else if reader.loading {

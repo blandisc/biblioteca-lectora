@@ -11,6 +11,7 @@ struct BookDetailScreen: View {
     @Kept private var editing: Bool
     @State private var searching = false
     @State private var formatError: String?
+    @State private var deleting: [UUID]?
     @Kept private var choosingCover: Bool
     @Environment(\.windowLayout) private var window
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -158,10 +159,15 @@ struct BookDetailScreen: View {
                             }
                             .pickerStyle(.menu)
                         }
+                        Divider()
+                        Button(role: .destructive) { deleting = record.map { [$0.id] } } label: {
+                            Label("Borrar el libro", systemImage: "trash")
+                        }
                     }
                 }
             }
         }
+        .deleteBooksQuestion($deleting)
         .navigationDestination(isPresented: $searching) {
             // Un lugar más en la pila: sin él, en la página de un pliego «Elige los datos» se creía la
             // primera y no traía «atrás» (ronda 9, B4).
@@ -199,6 +205,8 @@ extension BookDetailScreen {
                 FormatList(options: record.formatOptions,
                            folder: model.library.fileURL(for: record)?.deletingLastPathComponent()) { file in
                     do { try model.library.chooseFormat(file, of: record.id) } catch { formatError = error.localizedDescription }
+                } remove: { file in
+                    do { try model.library.removeFormat(file, of: record.id) } catch { formatError = error.localizedDescription }
                 }
             }
             .padding(.top, Theme.Space.l)

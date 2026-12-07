@@ -281,4 +281,28 @@ final class PDFReadsLikeABookTests: XCTestCase {
             }
         }
     }
+
+    /// Un libro nunca se queda en «Abriendo el libro…»: se abre el formato que Gabinete lee (no el
+    /// principal si es un AZW3), y si la primera página no llega, lo dice.
+    func testOpeningNeverHangs() {
+        let reader = raw("App/Shared/Reader/ReaderView.swift")
+        XCTAssertTrue(reader.contains("library.readingURL(for: $0)"), "El lector sigue al formato que se lee")
+        XCTAssertFalse(reader.contains("library.fileURL(for: $0)"), "El lector no debe abrir el archivo principal si no es el que se lee")
+        XCTAssertTrue(raw("App/Shared/Mac/MacReaderWindow.swift").contains("readingURL(for: $0)"))
+        XCTAssertTrue(reader.contains("Theme.Reader.openWait") && reader.contains("no termina de abrir"))
+    }
+
+    /// Bajar de iCloud dice cuánto lleva, en los tres lectores.
+    func testDownloadSaysHowMuch() {
+        for path in ["App/Shared/Reader/ReaderView.swift", "App/Shared/Reader/ComicScreen.swift", "App/Shared/Reader/PDFDocumentScreen.swift"] {
+            XCTAssertTrue(raw(path).contains("DownloadCenter.percentSuffix"), path)
+        }
+    }
+
+    /// Un libro se puede borrar desde la ficha y desde la tabla de la Mac, y se confirma.
+    func testBooksCanBeDeleted() {
+        XCTAssertTrue(raw("App/Shared/Library/LibraryStore+Duplicates.swift").contains("func delete(_ bookID: UUID)"))
+        XCTAssertTrue(raw("App/Shared/Screens/BookDetailScreen.swift").contains(".deleteBooksQuestion("))
+        XCTAssertTrue(raw("App/Shared/Mac/MacBookTable.swift").contains(".deleteBooksQuestion("))
+    }
 }

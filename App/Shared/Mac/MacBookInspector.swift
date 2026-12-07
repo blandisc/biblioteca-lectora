@@ -117,6 +117,8 @@ struct MacBookInspector: View {
                     FormatList(options: book.formatOptions,
                                folder: library.fileURL(for: book)?.deletingLastPathComponent()) { file in
                         do { try library.chooseFormat(file, of: book.id) } catch { errorMessage = error.localizedDescription }
+                    } remove: { file in
+                        do { try library.removeFormat(file, of: book.id) } catch { errorMessage = error.localizedDescription }
                     }
                 }
             }

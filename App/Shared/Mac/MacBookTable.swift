@@ -15,6 +15,7 @@ struct MacBookTable: View {
     var showAll: () -> Void = {}
 
     @State private var selection = Set<UUID>()
+    @State private var deleting: [UUID]?
     @State private var sortOrder = [KeyPathComparator(\MacBookRow.titleKey)]
     @State private var query = ""
     /// «Guardar como estante» con la búsqueda escrita (CB-1).
@@ -242,9 +243,14 @@ struct MacBookTable: View {
             Button(LibraryAction.findData(count: ids.count)) { lookUp(ids) }
             Divider()
             Button("Mostrar en el Finder") { reveal(ids) }
+            Divider()
+            Button(ids.count > 1 ? "Borrar \(ids.count.counted("libro", "libros"))…" : "Borrar el libro…", role: .destructive) {
+                deleting = Array(ids)
+            }
         } primaryAction: { ids in
             open(ids)
         }
+        .deleteBooksQuestion($deleting) { selection = [] }
     }
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>

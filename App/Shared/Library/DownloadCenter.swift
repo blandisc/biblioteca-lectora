@@ -61,6 +61,12 @@ final class DownloadCenter {
         return requested.contains(key) ? 0 : nil
     }
 
+    /// « · 42 %» mientras baja, en cuanto iCloud da el primer número; nada antes.
+    static func percentSuffix(_ file: URL?) -> String {
+        guard let file, let done = shared.downloading(file), done > 0 else { return "" }
+        return " · \(done.formatted(.percent.precision(.fractionLength(0))))"
+    }
+
     static let batching: TimeInterval = 0.25
     static let changed = Notification.Name("Gabinete.descargas")
 

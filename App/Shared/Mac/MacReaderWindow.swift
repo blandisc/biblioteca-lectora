@@ -80,7 +80,7 @@ struct MacReaderWindow: View {
     /// El archivo del libro ahora: el de la biblioteca (pudo cambiar de carpeta desde que lo
     /// abriste) o, si es un archivo suelto, el de siempre.
     private var currentFile: URL {
-        book.bookID.flatMap { model.library.book(id: $0) }.flatMap { model.library.fileURL(for: $0) } ?? book.url
+        book.bookID.flatMap { model.library.book(id: $0) }.flatMap { model.library.readingURL(for: $0) } ?? book.url
     }
 
     private var title: String {

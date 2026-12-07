@@ -51,7 +51,7 @@ final class AuditoriaOchoTests: XCTestCase {
         XCTAssertTrue(once.contains("guard file == nil else { return }"))
         XCTAssertTrue(once.contains("guard !model.openedWindows.contains(book) else {"), "Lo que abriste tú no se revisa")
         XCTAssertTrue(once.contains("inCloud: CloudFile.isPlaceholder(url)"))
-        XCTAssertTrue(window.contains("model.library.fileURL(for: $0)"), "El archivo de ahora, de la biblioteca")
+        XCTAssertTrue(window.contains("model.library.readingURL(for: $0)"), "El archivo de ahora, de la biblioteca")
         let root = source("RootView.swift")
         guard let mark = root.range(of: "model.openedWindows.insert(book)"),
               let open = root.range(of: "openWindow(id: MacReaderWindow.id, value: book)") else {

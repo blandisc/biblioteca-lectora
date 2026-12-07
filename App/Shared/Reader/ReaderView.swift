@@ -21,6 +21,8 @@ struct ReaderView: View {
     /// La tarjeta de «Llegaste al final», con la calificación que vas poniendo.
     /// Lo que pesa el libro mientras baja de iCloud (nil si ya está aquí).
     @State private var downloading: Int64?
+    /// El archivo que baja, para leer en `DownloadCenter` cuánto lleva.
+    @State private var openingFile: URL?
     /// AL1: libro pesado con datos móviles; la respuesta sigue la bajada.
     @State private var heavyAsk: Int64?
     @State private var heavyAnswer: CheckedContinuation<Bool, Never>?
@@ -227,11 +229,11 @@ struct ReaderView: View {
                 .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.
             if !controller.isSettled && controller.errorMessage == nil, !waitingWiFi, let size = downloading {
-                FirstDownloadArt(text: "Bajando el libro de iCloud · \(CloudFiles.sizeText(size))…", tone: palette.textColor)
+                FirstDownloadArt(text: downloadText(size), tone: palette.textColor)
                     .transition(.opacity)
             } else if !controller.isSettled && controller.errorMessage == nil {
                 LoadingLine(text: waitingWiFi ? "Espero al Wi-Fi para bajarlo…"
-                                : downloading.map { "Bajando el libro de iCloud · \(CloudFiles.sizeText($0))…" } ?? "Abriendo el libro…",
+                                : downloading.map(downloadText) ?? "Abriendo el libro…",
                             tone: palette.textColor)
                     .transition(.opacity)
             }
@@ -515,9 +517,15 @@ extension ReaderView {
         .noticeAlert("Llevé el pasaje a tu nota", message: $controller.notice, back: "Seguir leyendo")
     }
 
+    /// «Bajando el libro de iCloud · 12 MB · 42 %»: el porcentaje en cuanto iCloud lo dice.
+    private func downloadText(_ size: Int64) -> String {
+        let percent = openingFile.map(DownloadCenter.percentSuffix) ?? ""
+        return "Bajando el libro de iCloud · \(CloudFiles.sizeText(size))\(percent)…"
+    }
+
     /// Dónde está ahora el archivo de este libro en la biblioteca (nil si no es de la biblioteca).
     private var currentFile: URL? {
-        bookID.flatMap { library.book(id: $0) }.flatMap { library.fileURL(for: $0) }
+        bookID.flatMap { library.book(id: $0) }.flatMap { library.readingURL(for: $0) }
     }
 
     /// Al abrir y cuando cambia la letra, el tema o el modo: se lo dice al libro.
@@ -563,7 +571,10 @@ extension ReaderView {
                 // se abre el de ahora, no la ruta de antes de esperar (auditoría 9, B1).
                 var file = currentFile ?? bookFile
                 // AL1: mientras baja, dice cuánto pesa (un cómic de 300 MB tarda; que no parezca trabado).
-                if !CloudFiles.isDownloaded(file) { downloading = CloudFiles.size(of: file) }
+                if !CloudFiles.isDownloaded(file) {
+                    downloading = CloudFiles.size(of: file)
+                    openingFile = file
+                }
                 defer { downloading = nil; waitingWiFi = false }
                 if let size = downloading, size > CloudFiles.heavy, await CellularGate.isExpensive() {
                     let now = await withCheckedContinuation { answer in
@@ -586,6 +597,11 @@ extension ReaderView {
                     file = now
                 }
                 controller.open(bookFile: file, bookID: bookID, lastCFI: resume, fraction: resumeFraction)
+                // Ya bajó y no acomoda la primera página: no se queda en «Abriendo el libro…» para siempre.
+                try? await Task.sleep(for: .seconds(Theme.Reader.openWait))
+                if !controller.isSettled, controller.errorMessage == nil {
+                    controller.errorMessage = "Este libro no termina de abrir. Ciérralo y vuelve a intentarlo; si sigue igual, elige otro formato en su ficha."
+                }
             }
         }
         // El libro que lees sigue abierto aunque cambie de carpeta (auditoría 8, A1): lo identificas,

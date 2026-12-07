@@ -167,6 +167,28 @@ extension LibraryStore {
         DuplicateFinder.absorbed(into: id, table: mergedInto)
     }
 
+    /// Borrar un libro: sale del catálogo con su lápida (tus otros aparatos también lo quitan) y su
+    /// carpeta, con todos sus formatos, se va a la Papelera en la Mac o se borra en el iPhone.
+    func delete(_ bookID: UUID) throws {
+        try ensureCanEdit()
+        guard let book = current(bookID) else { throw LibraryError.bookNotFound }
+        try recordNow([Book.deletion(id: book.id, clock: clock)])
+        books = state.books()
+        if let folder = book.folderPath, !folder.isEmpty {
+            try Self.discard(root.appendingPathComponent(folder, isDirectory: true))
+        }
+    }
+
+    /// Quita uno de sus otros formatos (nunca el que se abre): se borra el archivo y se anota.
+    func removeFormat(_ fileName: String, of bookID: UUID) throws {
+        try ensureCanEdit()
+        guard var book = current(bookID), book.extraFiles.contains(fileName),
+              let folder = book.folderPath else { return }
+        try Self.discard(root.appendingPathComponent(folder, isDirectory: true).appendingPathComponent(fileName))
+        book.extraFiles.removeAll { $0 == fileName }
+        try record(book)
+    }
+
     #if os(macOS) && DEBUG
     /// Mantenimiento (scripts/calibre-lotes): quita del catálogo el libro de esa carpeta con su lápida,
     /// para que tus otros aparatos también lo quiten, y manda su carpeta a la Papelera. Solo en Debug.

@@ -650,6 +650,8 @@ enum Theme {
         static let nextZone = 1 - edgeZone
         /// Cuántas veces sigo al libro que cambió de carpeta mientras bajaba de iCloud, antes de abrirlo.
         static let followAttempts = 3
+        /// Segundos que espera a la primera página de un libro ya bajado antes de decir que no abre.
+        static let openWait: Double = 30
         /// La hoja de prueba con que se calienta la vuelta de página al abrir el libro (un recorte chico
         /// y la vuelta a la mitad), para que la primera vuelta no tropiece.
         static let curlWarmup = CGSize(width: 32, height: 48)

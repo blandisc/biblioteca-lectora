@@ -328,6 +328,8 @@ struct FormatList: View {
     /// La carpeta del libro, para leer el tamaño de cada archivo.
     let folder: URL?
     let choose: (String) -> Void
+    /// Quitar uno que no es con el que lees (mantén presionado).
+    var remove: ((String) -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -341,6 +343,13 @@ struct FormatList: View {
                 .buttonStyle(.plain)
                 .disabled(!option.canOpen || option.opensWhenReading)
                 .accessibilityAddTraits(option.opensWhenReading ? .isSelected : [])
+                .contextMenu {
+                    if let remove, !option.opensWhenReading {
+                        Button(role: .destructive) { remove(option.fileName) } label: {
+                            Label("Quitar el \(option.name)", systemImage: "trash")
+                        }
+                    }
+                }
             }
         }
     }
@@ -358,3 +367,4 @@ struct FormatList: View {
         return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
     }
 }
+

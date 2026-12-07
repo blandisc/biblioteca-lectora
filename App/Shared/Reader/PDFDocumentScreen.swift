@@ -389,7 +389,7 @@ struct PDFDocumentScreen: View {
                             chapters = model.chapters
                         }
                 } else if let size = model.downloading {
-                    FirstDownloadArt(text: "Bajando el PDF de iCloud · \(CloudFiles.sizeText(size))…")
+                    FirstDownloadArt(text: "Bajando el PDF de iCloud · \(CloudFiles.sizeText(size))\(DownloadCenter.percentSuffix(model.file))…")
                 } else if model.loading {
                     LoadingLine(text: "Abro el PDF…")
                 }
