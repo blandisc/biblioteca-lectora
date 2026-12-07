@@ -257,7 +257,8 @@ final class DuoPulidoTests: XCTestCase {
     /// «Aa» nunca se desplaza si todo cabe: con el Duo abierto de pie sube sobre el pliegue lo que mide
     /// (en vez de partirse en dos columnas) y acostado no rebota (Fernando, 1 dic 2026).
     func testAppearanceGrowsInsteadOfScrolling() {
-        let panel = source("ReaderAppearance.swift")
+        // El libro usa la tarjeta de PDF y cómic (`readSheet`, 6 dic 2026).
+        let panel = source("ReadSheet.swift")
         XCTAssertTrue(panel.contains(".scrollBounceBehavior(.basedOnSize)"))
         XCTAssertTrue(panel.contains(".preference(key: PanelIdealHeight.self"))
         XCTAssertTrue(source("Layout.swift").contains("min(max(half, idealHeight), frame.height)"))

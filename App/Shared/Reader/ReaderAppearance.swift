@@ -287,11 +287,6 @@ struct ReaderAppearanceSheet: View {
     /// de un alto al otro (como al arrastrarla); asignado directo, iOS lo cambia de golpe.
     /// Abierta como panel en una página (`SidePanel`), no como hoja.
     @Environment(\.closePanel) private var inPanel
-    /// En una página o la mitad de arriba la hora y el wifi caen sobre el renglón de «Letra» y su ✕.
-    @Environment(\.panelBelowClock) private var panelBelowClock
-    /// Se abre como hoja o como panel: `SheetDismiss` cierra los dos (ronda 11, C5).
-    @Environment(\.openerHeight) private var openerHeight
-    /// Si el contenido pasa de `Window.peekSheetShare` de la ventana: entonces se desplaza.
     /// Ya se abrió la hoja: lo que aparezca de aquí en adelante entra animado.
     @State private var opened = false
     /// La fila de la hoja ocupa su lugar / ya se desvaneció (se va en dos tiempos).
@@ -317,44 +312,9 @@ struct ReaderAppearanceSheet: View {
             .presentationDragIndicator(.visible)
     }
 
-    /// Lo que ocupa la hora arriba de la ventana (su margen seguro de UIKit).
-    private static var clockInset: CGFloat {
-        #if os(iOS)
-        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).first(where: \.isKeyWindow)
-        return window?.safeAreaInsets.top ?? 0
-        #else
-        0
-        #endif
-    }
-
-    @ViewBuilder
-    private var sized: some View {
-        if inPanel != nil {
-            // En una página (o en la mitad de abajo) el alto es el que hay: siempre se desplaza. Sin
-            // desplazarse, lo de abajo se cortaba en la mitad de abajo del Duo abierto de pie. Con aire al
-            // final: la última fila tocaba la orilla y la raya de inicio pasaba encima (ronda 5, B28).
-            // Sin barra propia: su ✕ va en el renglón de «Letra», como en la hoja; la barra vacía dejaba
-            // 40 pt de aire muerto arriba (1 dic 2026).
-            // Sin su barra, el panel empieza en la orilla de arriba (el libro no deja márgenes): la ✕ quedaba
-            // bajo la hora y se cortaba con el Duo abierto de pie (1 dic 2026). Baja lo que ocupa la hora.
-            ScrollView {
-                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-            }
-                // Si todo se ve, no se desplaza: acostado rebotaba un poco aunque cabía (1 dic 2026).
-                .scrollBounceBehavior(.basedOnSize)
-                // Su alto, para que de pie el panel suba lo necesario (`PanelIdealHeight`); con el aire de abajo
-                // y la raya de inicio.
-                .preference(key: PanelIdealHeight.self, value: contentHeight + Theme.Space.xxl)
-                .contentMargins(.top, panelBelowClock ? Self.clockInset : 0, for: .scrollContent)
-                // Abajo ya está el margen de la raya de inicio: con 24 pt más sobraban ~80 pt vacíos (1 dic 2026).
-                .contentMargins(.bottom, Theme.Space.s, for: .scrollContent)
-                .background(palette.background.ignoresSafeArea())
-        } else {
-            // La misma tarjeta que la del PDF y el cómic: abre a su alto y crece con la misma curva.
-            content.readSheet()
-        }
-    }
+    /// La misma tarjeta que la del PDF y el cómic, en hoja y en panel (`readSheet`): abre a su alto, crece con
+    /// la misma curva y, en panel, se ve como pantalla fija si cabe (6 dic 2026: el libro tenía su propio panel).
+    private var sized: some View { content.readSheet() }
 
     /// Dos tiempos, para que nada se cruce: al irse, la fila se desvanece en su
     /// lugar y después se cierra el hueco (y la hoja «Aa» se acorta) con la misma
@@ -461,7 +421,6 @@ struct ReaderAppearanceSheet: View {
     /// extiende: las cuatro letras en un renglón. Dos columnas partían la hoja en dos (Fernando, 1 dic 2026).
     private var wide: Bool { inPanel != nil && panelWidth >= Theme.Size.appearanceWide }
     @State private var panelWidth: CGFloat = 0
-    @State private var contentHeight: CGFloat = 0
 
     private var content: some View {
         // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.

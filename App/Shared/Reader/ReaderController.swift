@@ -589,10 +589,13 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             title = body["title"] as? String
             language = body["language"] as? String
             let entries = (body["toc"] as? [[String: Any]]) ?? []
-            contents = entries.enumerated().compactMap { index, entry in
+            let found: [ContentsEntry] = entries.enumerated().compactMap { index, entry in
                 guard let label = entry["label"] as? String, !label.isEmpty else { return nil }
                 return ContentsEntry(id: index, label: label, href: entry["href"] as? String, depth: entry["depth"] as? Int ?? 0)
             }
+            // Una parte del libro es encabezado, no capítulo: sus capítulos se ven como capítulos.
+            let depths = ChapterHeading.contentsDepths(labels: found.map(\.label), depths: found.map(\.depth))
+            contents = zip(found, depths).map { ContentsEntry(id: $0.id, label: $0.label, href: $0.href, depth: $1) }
             restoreHighlights()
             anchorPending()
         case "marks":

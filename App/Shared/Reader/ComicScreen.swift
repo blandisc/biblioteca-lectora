@@ -787,6 +787,10 @@ extension ComicReadingDirection: @retroactive Identifiable {
 enum ComicView: String, CaseIterable, Identifiable {
     case panels, page, scroll
     var id: Self { self }
+    /// Al pasar un PDF a cómic desde «Aa», empieza en «Cuadro por cuadro» (la clave es la de `ComicReader`).
+    static func startInPanels(for key: String) {
+        UserDefaults.standard.set(ComicView.panels.rawValue, forKey: "comicView." + key)
+    }
     var name: String {
         switch self {
         case .panels: "Cuadro por cuadro"

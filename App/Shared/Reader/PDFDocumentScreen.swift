@@ -673,6 +673,8 @@ struct PDFDocumentScreen: View {
 
     private func openAsComic() {
         PDFReadMode.choose(.comic, for: model.bookID.uuidString)
+        // Pediste el cómic: abre cuadro por cuadro, no la página entera con sus cuatro cuadros (6 dic 2026).
+        ComicView.startInPanels(for: model.bookID.uuidString)
         // Suelta este PDF antes de que el lector de cuadros abra el suyo: dos copias de un PDF grande no caben.
         model.view = nil
         model.document = nil

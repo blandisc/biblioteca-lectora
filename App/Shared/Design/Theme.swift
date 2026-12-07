@@ -202,7 +202,7 @@ enum Theme {
         static let peekSheetShare: CGFloat = 0.7
         /// En una ventana chica (el Duo cerrado, unos 680 pt) la mitad dejaba la tarjeta «Aa» en 340 pt: casi
         /// todo se desplazaba (Fernando, 5 dic 2026). Ahí sube hasta 0,8 y el libro aún se asoma arriba.
-        static let peekSheetShareSmall: CGFloat = 0.8
+        static let peekSheetShareSmall: CGFloat = 0.9
         /// Hasta este alto, una ventana cuenta como chica para la tarjeta.
         static let peekSheetSmallWindow: CGFloat = 760
     }
@@ -314,6 +314,8 @@ enum Theme {
         static let pdfCover = CGSize(width: 800, height: 1200)
         /// Área mínima de toque (HIG y SB-4).
         static let tapTarget: CGFloat = 44
+        /// Lo alto de una pestaña de hoja (Índice, Buscar, Marcas): más que `tapTarget`, para el pulgar.
+        static let toolTab: CGFloat = 52
         /// Lo menos que mide la barra de avance del lector en su renglón: más corta no se puede arrastrar
         /// (con la letra más grande quedaba en 40 pt, ronda 7, A9).
         static let scrubberMin: CGFloat = 120
