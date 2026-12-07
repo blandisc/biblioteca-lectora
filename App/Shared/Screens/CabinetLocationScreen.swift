@@ -73,7 +73,7 @@ struct CabinetLocationScreen: View {
         } message: {
             Text("Abro la carpeta de \(DeviceKind.current.thisOne). Lo que está en iCloud no lo borro y puedes volver cuando quieras.")
         }
-        .errorAlert("No pude cambiar dónde se guarda", message: $errorMessage, back: "Volver")
+        .errorAlert("No pude cambiar dónde se guarda", message: $errorMessage, back: StayWords.back(to: "Ajustes"))
     }
 
     private var blocked: Bool { model.library.moving || model.library.busyReason != nil || model.cabinetChangeBlocked != nil }

@@ -702,6 +702,51 @@ final class DesignRulesTests: XCTestCase {
         check(problems, "Medida de Theme.Space escrita como número: nómbrala con su paso (`= l`, `= xl`)")
     }
 
+    /// P3 (7 dic 2026), regla 8: lo que hay en el iPhone se alcanza en la Mac con la misma pantalla:
+    /// Por revisar, el Cuaderno, el Diario (desde la Mesa), Borrados recientemente (Ajustes) y el lector
+    /// compartido, con su «Intentar de nuevo» y la frase «Abriendo el libro…».
+    func testMacReachesTheSameScreens() {
+        let mac = Self.ui.filter { $0.path.hasPrefix("App/Shared/Mac/") }
+        let window = mac.first { $0.path.hasSuffix("MacLibraryWindow.swift") }?.text ?? ""
+        let reader = mac.first { $0.path.hasSuffix("MacReaderWindow.swift") }?.text ?? ""
+        let settings = Self.screens.first { $0.path.hasSuffix("SettingsScreen.swift") }?.text ?? ""
+        let mesa = Self.screens.first { $0.path.hasSuffix("MesaScreen.swift") }?.text ?? ""
+        var problems: [String] = []
+        if !window.contains("ReviewScreen()") { problems.append("Por revisar") }
+        if !window.contains("NotebookScreen()") { problems.append("el Cuaderno") }
+        if !window.contains("MesaScreen()") || !mesa.contains("DiaryRef()") { problems.append("el Diario desde la Mesa") }
+        let macSettings = settings.components(separatedBy: "#if os(macOS)").dropFirst().joined()
+        if !macSettings.contains("RecentlyDeletedScreen()") { problems.append("Borrados recientemente en Ajustes") }
+        if !reader.contains("BookReader(") || !reader.contains("OpeningWords.opening") { problems.append("el lector compartido y su frase al abrir") }
+        check(problems, "La Mac no llega a lo mismo que el iPhone")
+    }
+
+    /// P3 (7 dic 2026): el botón para quedarse de un aviso o pregunta (`role: .cancel`, `back:`) empieza
+    /// con un verbo de `StayWords` («Conservar…», «Dejar…», «Volver a…», «Seguir…»): había dos «Volver»
+    /// sueltos que no decían a dónde.
+    func testStayButtonsUseTheTable() {
+        let starts = ["Conservar ", "Dejar", "Volver a ", "Volver al ", "Seguir ", "Esperar ", "Ahora no", "Ver mis ", "Elegir otr", "Descartar "]
+        let literal = try! NSRegularExpression(pattern: #"(?:Button\("([^"]*)"[^)]*role: \.cancel|[,(]\s*back: "([^"]*)")"#)
+        var problems: [String] = []
+        for file in Self.ui {
+            for (index, line) in file.lines.enumerated() {
+                for match in literal.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+                    let range = Range(match.range(at: 1), in: line) ?? Range(match.range(at: 2), in: line)
+                    guard let range, !starts.contains(where: { line[range].hasPrefix($0) }) else { continue }
+                    problems.append("\(file.path):\(index + 1): «\(line[range])»")
+                }
+            }
+        }
+        if !Self.coreSource("Catalog/Wording.swift").contains("public static let starts = [\"Conservar \", \"Dejar\", \"Volver a \"") {
+            problems.append("StayWords.starts cambió: pon la misma lista aquí")
+        }
+        check(problems, "Botón para quedarse sin un verbo de StayWords (Conservar, Dejar, Volver a, Seguir)")
+    }
+
+    static func coreSource(_ path: String) -> String {
+        (try? String(contentsOf: root.appendingPathComponent("Packages/LectoraCore/Sources/LectoraCore/\(path)"), encoding: .utf8)) ?? ""
+    }
+
     /// 30 oct 2026: Cinzel solo para la marca y los rótulos (BrandMark, SectionLabel).
     func testRomanCapsOnlyForMarkAndLabels() {
         check(hits(#"\.brandMark|\.sectionLabel"#, in: Self.screens), "Cinzel solo a través de BrandMark y SectionLabel")

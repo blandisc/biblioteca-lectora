@@ -25,11 +25,11 @@ private struct DeleteBooksQuestion: ViewModifier {
                     failure = outcome.failureText(verb: "Borré")
                     if outcome.done > 0 { done() }
                 }
-                Button(ids.count == 1 ? "Conservar el libro" : "Conservar los libros", role: .cancel) {}
+                Button(StayWords.keep(ids.count == 1 ? "el libro" : "los libros"), role: .cancel) {}
             } message: { _ in
                 Text(RecentlyDeletedCopy.question)
             }
-            .errorAlert("No pude borrar todos los libros", message: $failure, back: "Volver")
+            .errorAlert("No pude borrar todos los libros", message: $failure, back: StayWords.back(to: "la ficha"))
     }
 
     private var title: String {

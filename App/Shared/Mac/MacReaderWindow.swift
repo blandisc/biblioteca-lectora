@@ -20,7 +20,9 @@ struct MacReaderWindow: View {
             if let file {
                 BookReader(bookFile: file, bookID: book.bookID, startCFI: book.startCFI)
             } else {
-                Color.clear
+                // Mientras decide qué archivo abrir, la misma frase que el lector (P3; antes, en blanco).
+                LoadingLine(text: OpeningWords.opening)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
             .frame(minWidth: Theme.Mac.readerMin.width, minHeight: Theme.Mac.readerMin.height)

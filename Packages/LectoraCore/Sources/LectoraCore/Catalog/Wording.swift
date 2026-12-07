@@ -293,6 +293,26 @@ public enum SheetWording {
     public static let leaveSymbol = "arrow.uturn.backward"
 }
 
+/// El botón para quedarse de un aviso o una pregunta (P3, 7 dic 2026): siempre en primera persona y
+/// diciendo lo que protege o a dónde vuelves, con uno de estos cinco verbos. Nunca «Cancelar» ni un
+/// «Volver» suelto (SB-1). Lo vigila `testStayButtonsUseTheTable`.
+public enum StayWords {
+    /// Lo que se va a borrar o tirar: «Conservar el libro», «Conservar la nota».
+    public static func keep(_ thing: String) -> String { "Conservar \(thing)" }
+    /// Un cambio que no haces: «Dejarlo como está», «Dejar el Gabinete donde está».
+    public static let leave = SheetWording.leave
+    /// Un aviso de error o de algo que pasó: a dónde regresas («Volver a la ficha»).
+    public static func back(to place: String) -> String { "Volver a \(place)" }
+    /// Lo que seguías haciendo: «Seguir leyendo», «Seguir editando».
+    public static func keepOn(_ doing: String) -> String { "Seguir \(doing)" }
+    /// Lo que escribiste y no guardas: «Descartar la nota».
+    public static func discard(_ thing: String) -> String { "Descartar \(thing)" }
+    /// Saltar algo que se ofrece (nunca es el botón oscuro).
+    public static let notNow = "Ahora no"
+    /// Cómo empieza cada uno: el botón para quedarse empieza con uno de estos.
+    public static let starts = ["Conservar ", "Dejar", "Volver a ", "Volver al ", "Seguir ", "Esperar ", "Ahora no", "Ver mis ", "Elegir otr", "Descartar "]
+}
+
 /// Lo que dice el lector mientras abre un libro: una sola frase en todos lados (el lector, la
 /// hendidura, la Mac). La hendidura decía «Abriendo…» y el lector «Abriendo el libro…» (P1, 7 dic 2026).
 public enum OpeningWords {

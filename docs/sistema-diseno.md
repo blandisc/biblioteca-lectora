@@ -32,9 +32,10 @@ Gabinete cumple el sistema base común a todas las apps de Fernando
 
 | Regla | Qué exige | La cuida |
 |---|---|---|
-| SB-1 | Botones y avisos que dicen qué hacen («Crear nota», no «Crear» u «OK») | `tools/sistema-base/revisar.py` |
+| SB-1 | Botones y avisos que dicen qué hacen («Crear nota», no «Crear» u «OK»). El botón para quedarse de un aviso o pregunta sale de `StayWords` (LectoraCore): «Conservar…», «Dejar…», «Volver a…», «Seguir…», «Descartar…» o «Ahora no»; nunca «Cancelar» ni un «Volver» suelto (P3) | `tools/sistema-base/revisar.py`, `testStayButtonsUseTheTable` |
+| SB-3 | Ninguna letra de menos de 12; `.caption2` (11) tampoco en íconos (P3) | `revisar.py` (cuenta lo que mide cada estilo), `testNoTextUnderTwelve` |
+| SB-5 | Esquinas en la escala 4 · 8 · 12 · 16 · 28 (P3) | `revisar.py`, `testRadiiKeepTheScale` |
 | SB-2 | Solo la escala 4 · 8 · 16 · 24 · 32 · 48 · 64. Desde el 26 nov 2026 Gabinete no arrastra nada heredado: se fueron el 12 y el 6 | `revisar.py`, `testSpacingKeepsTheHouseScale` |
-| SB-3 | Ninguna letra de menos de 12 | `revisar.py`, `testNoTextUnderTwelve` |
 | SB-4 | Todo lo que se toca responde en 44 × 44 | `revisar.py`, `testFitsLargeTextAndFingers` (regla 9) |
 | D2-B | La negrita solo en el título más grande y en cifras; lo demás en seminegrita | `testBoldOnlyForTitlesAndFigures` |
 | C4 · P2 | Ningún vacío de las pestañas te deja sin salida: trae su siguiente paso («Borrar la búsqueda», «Seguir leyendo»), o dice arriba con `vacío-sin-paso:` por qué no lo necesita (6 dic 2026) | `testScreensUseCatalogPieces` |
