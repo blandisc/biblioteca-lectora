@@ -31,4 +31,15 @@ final class SavedShelfTests: XCTestCase {
         let back = try JSONDecoder().decode([SavedShelf].self, from: JSONEncoder().encode([shelf]))
         XCTAssertEqual(back, [shelf])
     }
+
+    /// CO1 y CG1: un libro entra a mano a un estante con una etiqueta que Calibre también ve,
+    /// sin importar mayúsculas ni acentos, y el estante sin búsqueda solo tiene los que pusiste.
+    func testBooksGoInByHand() {
+        let trip = SavedShelf(name: "Para el viaje", query: "")
+        XCTAssertEqual(trip.handTag, "Estante: Para el viaje")
+        XCTAssertTrue(trip.contains(Book(title: "Rayuela", tags: ["Novela", "estante: para el VIAJE"])))
+        XCTAssertFalse(trip.contains(Book(title: "Ficciones", tags: ["Novela"])))
+        let mixed = SavedShelf(name: "Cortázar", query: "Cortázar")
+        XCTAssertTrue(mixed.contains(Book(title: "Ficciones", tags: ["Estante: Cortázar"])), "Búsqueda y a mano juntos")
+    }
 }

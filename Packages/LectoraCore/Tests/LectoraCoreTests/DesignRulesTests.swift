@@ -967,7 +967,7 @@ final class DesignRulesTests: XCTestCase {
         // Los de la barra del sistema (`BarButton`, `BarMenu`) los mide iOS: su cápsula ya es de 44; lo que sale al
         // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila. El aviso de «Deshacer»
         // (`FloatingUndo`) se desliza entero hacia abajo: es todo el ancho de la pantalla.
-        let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
+        let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "NewShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
                                 "BarButton", "BarMenu", "SwipeRowAction", "FloatingUndo"]
         let measure = #"tapTarget|sizeTarget|SettingsButton|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
         for piece in pieces where !bigByNature.contains(piece.name) {
@@ -2023,5 +2023,20 @@ final class DesignRulesTests: XCTestCase {
             problems.append("DeskHeader: la Mesa perdió su «+»")
         }
         check(problems, "Al agregar, que se vea lo nuevo y solo lo que cambia")
+    }
+
+    /// Ajustes se lee de un vistazo (AO2, AG2, AM2): lo que cuida tus libros va primero, toda llave
+    /// vive en Conexiones y cada tarjeta lleva una sola nota corta, sin «Más» escondido.
+    func testSettingsReadAtAGlance() {
+        let screen = Self.sources("App/Shared/Screens").first { $0.path.hasSuffix("SettingsScreen.swift") }?.text ?? ""
+        var problems: [String] = []
+        if let cabinet = screen.range(of: "                    cabinetSection"), let look = screen.range(of: "                    appearanceCard"),
+           cabinet.lowerBound > look.lowerBound { problems.append("Tu Gabinete ya no va primero") }
+        if screen.contains("more:") { problems.append("Una tarjeta volvió a esconder texto tras «Más»") }
+        if let connections = screen.range(of: "private var connectionsCard"),
+           !screen[connections.lowerBound...].prefix(1500).contains("SettingsPage.sources") {
+            problems.append("Google Books salió de Conexiones")
+        }
+        check(problems, "Ajustes: Gabinete primero, llaves juntas, una nota corta por tarjeta")
     }
 }

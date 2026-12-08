@@ -16,8 +16,8 @@ extension EnvironmentValues {
 /// con el dibujo de lo que controla arriba y sus filas abajo, y la ayuda debajo.
 struct SettingsCard<Art: View, Content: View>: View {
     let title: String
+    /// Una nota corta y nada más (AM2): lo largo vive dentro de su página.
     var help: String? = nil
-    var more: String? = nil
     @ViewBuilder var art: Art
     @ViewBuilder var content: Content
 
@@ -43,7 +43,7 @@ struct SettingsCard<Art: View, Content: View>: View {
             .clipShape(shape)
             .overlay { shape.strokeBorder(Theme.track, lineWidth: Theme.Size.hairline) }
             if let help {
-                HelpText(text: help, more: more)
+                HelpText(text: help)
             }
         }
         .padding(.top, Theme.Space.xl)
@@ -51,8 +51,8 @@ struct SettingsCard<Art: View, Content: View>: View {
 }
 
 extension SettingsCard where Art == EmptyView {
-    init(title: String, help: String? = nil, more: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, help: help, more: more, art: { EmptyView() }, content: content)
+    init(title: String, help: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, help: help, art: { EmptyView() }, content: content)
     }
 }
 
@@ -204,23 +204,35 @@ struct ConnectionsArt: View {
 
     var body: some View {
         SettingsArt {
-            HStack(spacing: 0) {
-                ForEach(Array(services.enumerated()), id: \.element.id) { index, service in
-                    if index == services.count / 2 { hub }
-                    if index >= services.count / 2 { wire(service.connected) }
-                    node(service)
-                    if index < services.count / 2 { wire(service.connected) }
+            // Tu Gabinete arriba y los servicios colgando de un riel: queda en medio con cualquier
+            // número de servicios (con tres, en fila, se veía chueco). Las letras son las filas de abajo.
+            VStack(spacing: 0) {
+                hub
+                wire(services.contains(where: \.connected))
+                HStack(spacing: Theme.Space.xl) {
+                    ForEach(services) { service in
+                        VStack(spacing: 0) {
+                            wire(service.connected)
+                            node(service)
+                        }
+                    }
                 }
-                if services.count < 2 { hub }
+                // El riel va del centro del primero al del último.
+                .overlay(alignment: .top) {
+                    Rectangle()
+                        .fill(Theme.secondaryInk.opacity(Theme.Emphasis.folioMuted))
+                        .frame(height: Theme.Size.hairline)
+                        .padding(.horizontal, Theme.Size.artNodeRadius)
+                }
             }
-            .padding(.bottom, Theme.Space.l)
         }
         .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: services.map(\.connected))
     }
 
+    /// Tu Gabinete al centro, con su dibujo y no una letra: con Google al lado, una «G» eran dos.
     private var hub: some View {
-        Text("G")
-            .font(.hubLetter)
+        Image(systemName: "archivebox")
+            .font(.icon)
             .frame(width: Theme.Size.artHub, height: Theme.Size.artHub)
             .background(Theme.paper, in: Circle())
             .overlay { Circle().strokeBorder(Theme.ink, lineWidth: Theme.Size.hairline) }
@@ -229,7 +241,7 @@ struct ConnectionsArt: View {
     private func wire(_ on: Bool) -> some View {
         Rectangle()
             .fill(on ? Theme.accent : Theme.secondaryInk.opacity(Theme.Emphasis.folioMuted))
-            .frame(width: Theme.Size.artWire, height: Theme.Size.hairline)
+            .frame(width: Theme.Size.hairline, height: Theme.Space.s)
     }
 
     private func node(_ service: Service) -> some View {
@@ -239,13 +251,6 @@ struct ConnectionsArt: View {
             .background(Theme.paper, in: Circle())
             .overlay { Circle().strokeBorder(Theme.track, lineWidth: Theme.Size.hairline) }
             .overlay(alignment: .topTrailing) { StatusDot(on: service.connected) }
-            .overlay(alignment: .bottom) {
-                Text(service.name)
-                    .font(.caption)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .fixedSize()
-                    .offset(y: Theme.Space.xl)
-            }
     }
 }
 

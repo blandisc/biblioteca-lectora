@@ -383,8 +383,8 @@ enum Theme {
         static let artSynopsis: CGFloat = 84
         static let artNode: CGFloat = 46
         static let artHub: CGFloat = 58
-        static let artHubLetter: CGFloat = 20
-        static let artWire: CGFloat = 44
+        /// La mitad de un círculo de servicio: el riel de Conexiones empieza y acaba en su centro.
+        static let artNodeRadius: CGFloat = 23
         /// El ícono de cada carpeta en el árbol de Tu Gabinete y dónde cuelga su guía.
         static let artTreeIcon: CGFloat = 18
         static let artTreeGuide: CGFloat = 9
@@ -1153,7 +1153,6 @@ extension Font {
     /// Las cifras de un rótulo romano («Nº 1»): en Cinzel el 1 se leía «I» (ronda 3, A50).
     static let sectionFigures = Font.caption.weight(.medium).monospacedDigit()
     /// La «G» de Gabinete al centro del dibujo de Conexiones: la marca, no un rótulo.
-    static let hubLetter = Font.custom("Cinzel", size: Theme.Size.artHubLetter, relativeTo: .title3)
     /// La franja de estado al pie de una ventana de la Mac («Buscando datos · 3 de 20»).
     static let statusLine = Font.subheadline
     /// La pista bajo un campo que no se entiende («Escribe un número, como 2 o 2.5»).

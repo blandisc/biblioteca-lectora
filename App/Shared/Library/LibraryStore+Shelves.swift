@@ -12,13 +12,49 @@ extension LibraryStore {
 
     /// Guarda un estante nuevo o los cambios de uno que ya existe.
     func saveShelf(_ shelf: SavedShelf) {
+        // Renombrar mueve también los libros puestos a mano (su etiqueta lleva el nombre).
+        if let old = self.shelf(id: shelf.id), old.name != shelf.name {
+            for book in books where old.hasByHand(book) {
+                var edited = book
+                edited.tags = edited.tags.filter { LibraryQuery.fold($0) != LibraryQuery.fold(old.handTag) } + [shelf.handTag]
+                _ = try? update(edited)
+            }
+        }
         var table = Self.shelfTable(shelves)
         table[shelf.id] = shelf
         shelves = Self.ordered(table)
         persistShelves([shelf.id])
     }
 
+    /// Pone o quita un libro de un estante a mano (CO1): una etiqueta en el libro (CG1).
+    func toggle(_ bookID: UUID, in shelf: SavedShelf) throws {
+        guard var book = book(id: bookID) else { return }
+        let tag = LibraryQuery.fold(shelf.handTag)
+        if shelf.hasByHand(book) {
+            book.tags.removeAll { LibraryQuery.fold($0) == tag }
+        } else {
+            book.tags.append(shelf.handTag)
+        }
+        _ = try update(book)
+    }
+
+    /// Un estante nuevo, sin búsqueda, con este libro adentro.
+    func newShelf(named name: String, with bookID: UUID) throws {
+        let shelf = SavedShelf(name: name, query: "")
+        guard !shelf.name.isEmpty else { return }
+        saveShelf(shelf)
+        try toggle(bookID, in: shelf)
+    }
+
     func removeShelf(id: UUID) {
+        // Sin estante no queda su etiqueta suelta en los libros que pusiste a mano.
+        if let gone = shelf(id: id) {
+            for book in books where gone.hasByHand(book) {
+                var edited = book
+                edited.tags.removeAll { LibraryQuery.fold($0) == LibraryQuery.fold(gone.handTag) }
+                _ = try? update(edited)
+            }
+        }
         var table = Self.shelfTable(shelves)
         table[id] = nil
         shelves = Self.ordered(table)

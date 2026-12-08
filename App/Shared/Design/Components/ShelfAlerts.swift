@@ -39,6 +39,28 @@ struct SaveShelfAlert: ViewModifier {
     }
 }
 
+/// «Estante nuevo»: solo el nombre; el libro desde donde lo creas entra a mano (CO1).
+struct NewShelfAlert: ViewModifier {
+    @Binding var isPresented: Bool
+    let save: (String) -> Void
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        content
+            .pageAlert("Ponle nombre al estante", isPresented: $isPresented) {
+                TextField("Para el viaje", text: $name)
+                Button("Crear estante") {
+                    let clean = name.trimmingCharacters(in: .whitespaces)
+                    if !clean.isEmpty { save(clean) }
+                    name = ""
+                }
+                Button("Dejar sin crear", role: .cancel) { name = "" }
+            } message: {
+                Text("Pongo este libro adentro. Luego agregas otros desde su ficha.")
+            }
+    }
+}
+
 /// «Renombrar estante»: el nombre de ahora como pista y el campo vacío, para que lo nuevo
 /// no se pegue a lo de antes (UX-7). Vacío, se queda como está.
 struct RenameShelfAlert: ViewModifier {
@@ -90,6 +112,10 @@ struct DeleteShelfConfirmation: ViewModifier {
 extension View {
     func saveShelfAlert(query: Binding<String?>, save: @escaping (SavedShelf) -> Void) -> some View {
         modifier(SaveShelfAlert(query: query, save: save))
+    }
+
+    func newShelfAlert(_ isPresented: Binding<Bool>, save: @escaping (String) -> Void) -> some View {
+        modifier(NewShelfAlert(isPresented: isPresented, save: save))
     }
 
     func renameShelfAlert(_ shelf: Binding<SavedShelf?>, save: @escaping (SavedShelf) -> Void) -> some View {

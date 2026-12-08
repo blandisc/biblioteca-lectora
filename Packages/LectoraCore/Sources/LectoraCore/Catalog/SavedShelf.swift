@@ -19,9 +19,27 @@ public struct SavedShelf: Codable, Hashable, Identifiable, Sendable {
         self.query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// La etiqueta que pone un libro en el estante a mano (CO1, CG1): vive en el libro, así
+    /// Calibre y tus otros aparatos también lo ven («Estante: Para el viaje»).
+    public static func handTag(_ name: String) -> String { "Estante: \(name)" }
+    public var handTag: String { Self.handTag(name) }
+
+    /// Qué dice vacío: cómo se llena. Sin búsqueda (CO1), a mano desde la ficha.
+    public var emptyHint: String {
+        query.isEmpty ? "Pon un libro aquí desde su ficha: Editar › Poner en estante."
+            : "Se llena solo con los libros \(Self.describe(query))."
+    }
+
+    /// Por su búsqueda o porque lo pusiste a mano.
     public func contains(_ book: Book) -> Bool {
+        if hasByHand(book) { return true }
         let parsed = LibraryQuery(query)
         return !parsed.isEmpty && parsed.matches(book)
+    }
+
+    public func hasByHand(_ book: Book) -> Bool {
+        let tag = LibraryQuery.fold(handTag)
+        return book.tags.contains { LibraryQuery.fold($0) == tag }
     }
 
     /// El estante que ya guarda esta búsqueda, si hay (auditoría 8: «Guardar estos libros como

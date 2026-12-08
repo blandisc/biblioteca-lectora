@@ -12,6 +12,8 @@ struct BookDetailScreen: View {
     @State private var searching = false
     @State private var formatError: String?
     @State private var deleting: [UUID]?
+    @State private var creatingShelf = false
+    @State private var shelfMessage: String?
     @Kept private var choosingCover: Bool
     @Environment(\.windowLayout) private var window
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -150,6 +152,21 @@ struct BookDetailScreen: View {
                         Button { editing = true } label: { Label("Escribir a mano", systemImage: "pencil") }
                         Button { searching = true } label: { Label(LibraryAction.findData.title, systemImage: LibraryAction.findData.symbol) }
                         Button { choosingCover = true } label: { Label("Elegir portada de internet", systemImage: "photo.on.rectangle") }
+                        // Estantes a mano (CO1), aparte de los datos: marcados los que ya lo tienen.
+                        Divider()
+                        if let id = record?.id {
+                            Menu {
+                                ForEach(model.library.shelves) { shelf in
+                                    let inside = record.map(shelf.hasByHand) ?? false
+                                    Button { shelfError { try model.library.toggle(id, in: shelf) } } label: {
+                                        Label(shelf.name, systemImage: inside ? "checkmark" : SavedShelf.symbol)
+                                    }
+                                    .disabled(!inside && record.map(shelf.contains) == true)
+                                }
+                                if !model.library.shelves.isEmpty { Divider() }
+                                Button { creatingShelf = true } label: { Label("Estante nuevo…", systemImage: "plus") }
+                            } label: { Label("Poner en estante", systemImage: SavedShelf.symbol) }
+                        }
                         // DT2: si un PDF se abrió como cómic y era documento (o al revés), se corrige aquí.
                         if let record, model.library.fileURL(for: record)?.pathExtension.lowercased() == "pdf" {
                             Picker("Abrir como", selection: Binding(
@@ -168,6 +185,10 @@ struct BookDetailScreen: View {
             }
         }
         .deleteBooksQuestion($deleting, in: model.library)
+        .errorAlert("No pude cambiar el estante", message: $shelfMessage, back: "Volver a la ficha")
+        .newShelfAlert($creatingShelf) { name in
+            if let id = record?.id { shelfError { try model.library.newShelf(named: name, with: id) } }
+        }
         .navigationDestination(isPresented: $searching) {
             // Un lugar más en la pila: sin él, en la página de un pliego «Elige los datos» se creía la
             // primera y no traía «atrás» (ronda 9, B4).
@@ -416,7 +437,9 @@ private struct BookFacts: View {
             rows.append(("Idioma", BookFields.languageName(language)))
         }
         if let isbn = book.identifiers["isbn"] { rows.append(("ISBN", isbn)) }
-        if !book.tags.isEmpty { rows.append(("Etiquetas", book.tags.joined(separator: ", "))) }
+        // Los estantes a mano no son géneros: se ven en su estante, no aquí.
+        let tags = book.tags.filter { !$0.hasPrefix(SavedShelf.handTag("")) }
+        if !tags.isEmpty { rows.append(("Etiquetas", tags.joined(separator: ", "))) }
         // Con varios formatos, «Formatos» dice cuáles y con cuál lees.
         if let path = book.filePath, book.extraFiles.isEmpty { rows.append(("Archivo", (path as NSString).pathExtension.uppercased())) }
         return rows
@@ -448,4 +471,11 @@ private struct BookFacts: View {
         }
     }
 
+}
+
+extension BookDetailScreen {
+    /// Poner o quitar de un estante; si falla, lo digo.
+    func shelfError(_ work: () throws -> Void) {
+        do { try work() } catch { shelfMessage = error.localizedDescription }
+    }
 }

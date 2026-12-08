@@ -69,3 +69,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: con letra grande, el renglón «Faltan… · A A · Oración anterior» se compacta a «21 min · A A · ↺» en vez de partirse en dos.
 - 8 dic 2026: Ajustes › Lectura: cada interruptor dice qué hace en una línea y el dibujo queda centrado.
 - 8 dic 2026: al agregar un libro se completa solo con aviso «Agregué… · Deshacer» y corrige acentos del título (AG2); la vista previa enseña solo lo que cambia (VP2); la clave de Google vive en «Fuentes de datos» (AJ2); «+» en la Mesa (EN2); la portada nueva se ve al momento.
+- 8 dic 2026: Ajustes con Tu Gabinete primero (AO2), Google Books en Conexiones con la forma de Readwise (AG2), sin «Más» (AM2) y dibujo de conexiones simétrico; estantes aceptan libros a mano desde la ficha, guardados como etiqueta «Estante: …» (CO1, CG1).

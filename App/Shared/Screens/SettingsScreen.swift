@@ -120,9 +120,9 @@ extension SettingsScreen {
     private var pages: some View {
         #if os(macOS)
         TabView(selection: $macTab) {
-            tab("Apariencia", "circle.lefthalf.filled") { appearanceCard }.tag(0)
-            tab("Lectura", "book") { readingCard }.tag(1)
             tab("Gabinete", "archivebox") { cabinetSection }.tag(2)
+            tab("Lectura", "book") { readingCard }.tag(1)
+            tab("Apariencia", "circle.lefthalf.filled") { appearanceCard }.tag(0)
             tab("Datos", "info.circle") { bookDataCard }.tag(3)
             tab("Conexiones", "point.3.connected.trianglepath.dotted") {
                 connectionsCard
@@ -170,9 +170,10 @@ extension SettingsScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenHeading(title: "Ajustes") { closesSettings }
-                    appearanceCard
-                    readingCard
+                    // Lo que cuida tus libros primero (AO2), luego cómo lees y cómo se ve.
                     cabinetSection
+                    readingCard
+                    appearanceCard
                     bookDataCard
                     connectionsCard
                     Colophon(version: Self.version)
@@ -234,8 +235,7 @@ extension SettingsScreen {
 
     private var readingCard: some View {
         SettingsCard(title: "Lectura",
-                     help: "Anoto cada sesión en tu carpeta. Nada sale de tus dispositivos.",
-                     more: "Gabinete anota el tiempo, las palabras y cuánto sostuviste la atención en cada sesión.") {
+                     help: "Anoto tu tiempo y tus palabras de cada sesión en tu carpeta. Nada sale de tus aparatos.") {
             ReadingArt(counter: showsCounter, summary: showsSummary)
         } content: {
             ToggleRow(title: "Contador de palabras", detail: "Las palabras que llevas, al pie.", isOn: $showsCounter)
@@ -245,19 +245,10 @@ extension SettingsScreen {
 
     private var bookDataCard: some View {
         SettingsCard(title: "Datos de los libros",
-                     help: "De dónde saco portadas y datos, y cómo los corrijo.") {
+                     help: "Busco portadas y datos en Open Library; con tus reglas los dejo como te gustan.") {
             BookDataArt(source: googleKey.isEmpty ? "Open Library" : "Open Library y Google")
                 .id(Self.bookData)
         } content: {
-            // Una fila que se abre (AJ2): la clave vive en su página, no a medias en la tarjeta.
-            let sources = LinkRow(title: "Fuentes de datos", value: googleKey.isEmpty ? "Open Library" : "Open Library y Google")
-            #if os(macOS)
-            Button { macPage = .sources } label: { sources }
-                .buttonStyle(.plain)
-            #else
-            NavigationLink(value: SettingsPage.sources) { sources }
-                .buttonStyle(.plain)
-            #endif
             let rules = LinkRow(title: "Reglas de autores y etiquetas",
                                 value: model.library.rules.isEmpty ? "Ninguna" : "\(model.library.rules.authors.count + model.library.rules.tags.count)")
             #if os(macOS)
@@ -273,11 +264,20 @@ extension SettingsScreen {
     private var connectionsCard: some View {
         SettingsCard(title: "Conexiones",
                      help: "Cada servicio con tu propia llave, en tu Llavero de iCloud. Gabinete no tiene servidor.") {
-            ConnectionsArt(services: Connector.allCases.map {
+            ConnectionsArt(services: [.init(letter: "G", name: "Google", connected: !googleKey.isEmpty)] + Connector.allCases.map {
                 .init(letter: String($0.title.prefix(1)), name: $0.title, connected: connectors.isConnected($0))
             })
             .id(Self.connections)
         } content: {
+            // Toda llave en un solo lugar (AG2): Google Books junto a Readwise y Hardcover.
+            let google = LinkRow(title: "Google Books", value: googleKey.isEmpty ? "Sin conectar" : "Conectado", status: !googleKey.isEmpty)
+            #if os(macOS)
+            Button { macPage = .sources } label: { google }
+                .buttonStyle(.plain)
+            #else
+            NavigationLink(value: SettingsPage.sources) { google }
+                .buttonStyle(.plain)
+            #endif
             ForEach(Connector.allCases) { connector in
                 let connected = connectors.isConnected(connector)
                 let row = LinkRow(title: connector.title, value: connected ? "Conectado" : "Sin conectar", status: connected)
@@ -295,9 +295,8 @@ extension SettingsScreen {
     /// «Tu Gabinete» (TG-1): el dibujo de la carpeta con dónde vive y sus cifras, y lo
     /// que se hace con ella.
     private var cabinetSection: some View {
-        SettingsCard(title: "Tu Gabinete",
-                     help: "Tus libros con la forma de Calibre y tus notas como texto que abre también Obsidian.",
-                     more: "Dentro hay dos carpetas: Biblioteca, con la misma forma que una de Calibre (puedes abrirla en Calibre y restaurar la base de datos), y Notas, en texto que abre también Obsidian. En iCloud Drive, tu iPhone y tu Mac usan la misma.") {
+        // Sin nota (AM2): el dibujo ya dice dónde vive y qué hay dentro.
+        SettingsCard(title: "Tu Gabinete") {
             CabinetArt(place: place,
                        folder: model.library.isLocal ? "Gabinete" : model.library.cabinet.lastPathComponent,
                        books: model.library.books.count,

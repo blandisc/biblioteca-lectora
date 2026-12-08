@@ -29,7 +29,7 @@ struct SavedShelfScreen: View {
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                 if books.isEmpty {
                     EmptyState(title: "Este estante está vacío",
-                               message: "Se llena solo con los libros \(SavedShelf.describe(shelf?.query ?? "")).")
+                               message: shelf?.emptyHint ?? "")
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(books) { book in

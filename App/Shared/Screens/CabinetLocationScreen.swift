@@ -44,6 +44,11 @@ struct CabinetLocationScreen: View {
                     ReasonLine(reason)
                         .padding(.vertical, Theme.Space.s)
                 }
+                // Lo que antes se escondía tras «Más» en Ajustes (AM2).
+                Text("Dentro hay dos carpetas: Biblioteca, con la misma forma que una de Calibre (puedes abrirla en Calibre), y Notas, en texto que abre también Obsidian.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .padding(.top, Theme.Space.l)
             }
             .buttonStyle(.plain)
             .screenContent()
