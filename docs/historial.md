@@ -41,4 +41,6 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
   (C4 · P2); pulido de las lecturas guiadas y del lector.
 - **7 dic:** nada se pierde, nada se cuelga (P1: «Borrados recientemente», `Deadline`); rápido con mil
   libros; lo que la app guarda se prueba de verdad (P3, `GabineteAppTests`); las reglas se consolidan en
-  catorce principios (RC1).
+  catorce principios (RC1). En el Duo abierto de pie, «Aa» deja la tarjeta propia de la mitad de
+  abajo (`HalfCard`) y vuelve a ser la hoja de iOS del iPhone; arrastrar la cinta del marcador ya no
+  selecciona el texto (Fernando, en el aparato).

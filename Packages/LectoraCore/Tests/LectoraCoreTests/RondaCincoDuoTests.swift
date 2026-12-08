@@ -324,8 +324,7 @@ final class RondaCincoDuoTests: XCTestCase {
     func testAppearancePanelEndsWithAir() {
         // Una sola tarjeta para libro, PDF y cómic (`readSheet`, 6 dic 2026).
         let sheet = source("ReadSheet.swift")
-        XCTAssertTrue(sheet.contains("value: panelHeight + Theme.Space.xxl"))
-        XCTAssertTrue(sheet.contains(".contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)"))
+        XCTAssertTrue(sheet.contains(".contentMargins(.top, ReadSheetClock.inset, for: .scrollContent)"))
     }
 
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
@@ -488,8 +487,7 @@ final class RondaCincoDuoTests: XCTestCase {
                       "El panel en su página no hereda la franja (C6)")
         XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, nil)\n            .environment(\\.panelHost, nil)"),
                       "El panel subido a la raíz tampoco (C6)")
-        XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, false)"), "La tarjeta de abajo nunca llega a la hora (7 dic 2026)")
-        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("(panel != nil && panelBelowClock)"),
+        XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("if panel != nil || window.clockInBar("),
                       "El panel de la mitad de abajo no resta la hora (C7)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("bridgeBelow != nil || (window.fold == nil"),
                       "«Empezar a leer» baja a la franja (C3)")
@@ -505,8 +503,8 @@ final class RondaCincoDuoTests: XCTestCase {
     /// se mueve al mostrar sus controles (ronda 7, B1, B3, B6, B7, B9).
     func testRoundSevenNothingOnTheFold() {
         let layout = source("Layout.swift")
-        // Empieza después del lomo, salvo que su contenido no quepa en la mitad: entonces sube (1 dic 2026).
-        XCTAssertTrue(layout.contains("let half = halves.bottom.height - window.spineHalf"), "B1")
+        // Lo que se escribe llega hasta el lomo, nunca encima (B1); «Aa» ya es hoja de iOS (7 dic 2026).
+        XCTAssertTrue(layout.contains("sheet.frame(height: halves.top.height - window.spineHalf)"), "B1")
         let spread = layout.components(separatedBy: "struct Spread<").dropFirst().first?
             .components(separatedBy: "\nextension Spread").first ?? ""
         XCTAssertTrue(spread.contains("if halves == true, let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {\n            return .halves(top: halves.top.height)"),

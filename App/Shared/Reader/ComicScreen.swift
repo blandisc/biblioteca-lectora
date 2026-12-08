@@ -468,7 +468,7 @@ struct ComicReaderView: View {
         .animation(Theme.Motion.standard, value: reader.chrome)
         .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .sidePanel(isPresented: $showsLook, lowerHalf: true,
-                   paper: PanelPaper(color: Theme.Reader.comicSheet, scheme: .dark), livePreview: true) {
+                   paper: PanelPaper(color: Theme.Reader.comicSheet, scheme: .dark)) {
             ReadLookSheet(tab: .comic, showsTabs: readAsPage != nil,
                           choose: { if $0 == .page { readAsPage?() } },
                           comicView: $reader.view,

@@ -789,9 +789,20 @@ const moveBookmarkTo = (from, doc, y) => {
     return true
 }
 let draggedBookmark = false
+// Mientras el dedo tiene la cinta, el texto no se selecciona (Fernando, 7 dic 2026: arrastrarla pintaba de
+// azul el libro). Al soltar, todo vuelve a como estaba; seleccionar en otra parte sigue igual.
+const holdSelection = (doc, on) => {
+    const root = doc.documentElement
+    for (const name of ['user-select', '-webkit-user-select', '-webkit-touch-callout'])
+        on ? root.style.setProperty(name, 'none', 'important') : root.style.removeProperty(name)
+    if (on) doc.getSelection()?.removeAllRanges()
+}
 const watchBookmarkDrag = doc => {
     let grab = null
+    const release = () => { if (grab) holdSelection(doc, false); grab = null }
+    doc.addEventListener('selectstart', event => { if (grab) event.preventDefault() })
     doc.addEventListener('touchstart', event => {
+        release()
         grab = null
         if (!view?.renderer?.scrolled || event.touches.length > 1) return
         const t = event.touches[0]
@@ -800,6 +811,7 @@ const watchBookmarkDrag = doc => {
             // El área de toque es más grande que la cinta: el dedo cubre más que 10 puntos.
             if (Math.abs(t.clientX - spot.x) <= 22 && t.clientY >= spot.y - 12 && t.clientY <= spot.y + spot.h + 12) {
                 grab = { value, spot, startY: t.clientY, moving: false }
+                holdSelection(doc, true)
                 break
             }
         }
@@ -810,19 +822,20 @@ const watchBookmarkDrag = doc => {
         if (!grab.moving && Math.abs(dy) < 6) return
         grab.moving = true
         event.preventDefault()
+        doc.getSelection()?.removeAllRanges()
         grab.dy = dy
         grab.spot.g.style.transform = `translateY(${dy}px)`
     }, { passive: false })
     const end = () => {
         if (!grab) return
         const { value, spot, moving, dy } = grab
-        grab = null
+        release()
         if (!moving) return
         draggedBookmark = true
         if (!moveBookmarkTo(value, doc, spot.y + (dy ?? 0))) spot.g.style.transform = ''
     }
     doc.addEventListener('touchend', end, { passive: true })
-    doc.addEventListener('touchcancel', () => { if (grab) grab.spot.g.style.transform = ''; grab = null }, { passive: true })
+    doc.addEventListener('touchcancel', () => { if (grab) grab.spot.g.style.transform = ''; release() }, { passive: true })
 }
 
 let pullOutside = false

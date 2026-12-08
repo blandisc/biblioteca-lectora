@@ -400,7 +400,7 @@ extension ReaderView {
         // cambia a la vista mientras eliges.
         // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
         .sidePanel(isPresented: $showsAppearance, lowerHalf: true,
-                   paper: PanelPaper(color: palette.background, scheme: palette.scheme), livePreview: true) {
+                   paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
             ReaderAppearanceSheet(spreadOnly: ReaderFlow.spreadOnly(in: window))
         }
         .overlay(alignment: .bottom) {

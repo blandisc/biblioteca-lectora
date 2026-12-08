@@ -10,17 +10,11 @@ final class PanelPlacementTests: XCTestCase {
     }
 
     func testUprightEverythingOpensAsANewScreen() {
-        // Abierto de pie: Ajustes, «Editar datos», las herramientas, «Aa», Buscar… una pantalla nueva,
+        // Abierto de pie: Ajustes, «Aa» del libro, PDF y cómic (7 dic 2026), «Editar datos», las herramientas, «Aa», Buscar… una pantalla nueva,
         // nunca la mitad de abajo (3 dic 2026).
         for typing in [false, true] { for lowerHalf in [false, true] { for beside in [false, true] {
             XCTAssertEqual(place(.horizontal, lowerHalf: lowerHalf, beside: beside, typing: typing), .sheet)
         } } }
-    }
-
-    func testOnlyAaStaysBelowTheBook() {
-        // BT2: «Aa» abajo con el libro a la vista; nada más.
-        XCTAssertEqual(PanelPlacement.choose(fold: .horizontal, sideBySide: false, lowerHalf: true, beside: false, typing: false,
-                                             toolsTallSheet: false, toolsAsSheets: false, livePreview: true), .lowerHalf)
     }
 
     func testOtherShapes() {

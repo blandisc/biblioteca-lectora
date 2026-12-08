@@ -40,6 +40,11 @@ final class GuiasCalmasTests: XCTestCase {
         XCTAssertTrue(js.contains("watchBookmarkDrag(doc)"), "Cada capítulo escucha el dedo sobre la cinta")
         XCTAssertTrue(js.contains("if (!grab.moving && Math.abs(dy) < 6) return"), "Sin arrastrar no mueve nada")
         XCTAssertTrue(js.contains("if (draggedBookmark) { draggedBookmark = false; return }"), "Soltar tras arrastrar no cuenta como toque")
+        XCTAssertTrue(js.contains("holdSelection(doc, true)") && js.contains("if (grab) event.preventDefault()"),
+                      "Arrastrar la cinta no selecciona el texto")
+        XCTAssertTrue(js.contains("'-webkit-touch-callout'") && js.contains("removeAllRanges()"))
+        XCTAssertTrue(js.contains("const release = () => { if (grab) holdSelection(doc, false); grab = null }"),
+                      "Al soltar, seleccionar vuelve a funcionar")
         XCTAssertTrue(js.contains("post('bookmarkMoved', { from, to: line.cfi, excerpt: line.excerpt })"), "Al soltar dice el renglón nuevo")
         let view = source("App/Shared/Reader/ReaderView.swift")
         XCTAssertTrue(view.contains("mark.cfi = to") && view.contains("library.addBookmark(mark)"), "Se guarda en el renglón nuevo")

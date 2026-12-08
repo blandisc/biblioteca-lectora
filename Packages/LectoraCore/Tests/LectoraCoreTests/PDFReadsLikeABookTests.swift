@@ -69,7 +69,6 @@ final class PDFReadsLikeABookTests: XCTestCase {
     func testReadSheetIsOneFamily() {
         let card = text("App/Shared/Reader/ReadSheet.swift")
         XCTAssertTrue(card.contains(".presentationContentInteraction(.scrolls)"))
-        XCTAssertTrue(card.contains("preference(key: PanelIdealHeight.self"), "En el Duo abierto mide lo que trae")
         XCTAssertTrue(card.contains("presentationBackground { Theme.paper"), "Un solo papel para libro, cómic y PDF (Fernando, 6 dic 2026)")
         let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift"), comic = text("App/Shared/Reader/ComicScreen.swift")
         XCTAssertTrue(pdf.contains("Button(action: openLook)") && comic.contains("Button(action: openLook)"), "«Aa» siempre abre")

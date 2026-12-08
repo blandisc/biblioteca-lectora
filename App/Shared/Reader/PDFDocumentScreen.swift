@@ -427,7 +427,7 @@ struct PDFDocumentScreen: View {
         .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil; noPanels = false } }
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
-                   paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light), livePreview: true) { lookSheet }
+                   paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light)) { lookSheet }
         .question("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed) {
             Button("Volver a intentarlo") { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic(false) } } }
             Button("Volver a la biblioteca", role: .cancel) { dismiss() }

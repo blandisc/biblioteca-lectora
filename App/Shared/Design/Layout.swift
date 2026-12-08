@@ -17,9 +17,6 @@ extension EnvironmentValues {
     /// El alto de la ventana que abrió la hoja (`sheetWindow`): una hoja que deja ver lo de atrás
     /// («Aa» sobre el libro) no pasa de una parte de ella.
     @Entry var openerHeight: CGFloat = 0
-    /// Un panel arriba, bajo la hora y el wifi: su barra deja ese lugar libre (`.sheetActions`). En la
-    /// mitad de abajo no hay hora (ronda 7, C7).
-    @Entry var panelBelowClock = true
 }
 
 /// Lo que cierra un `SidePanel`. Dos son iguales siempre: el panel solo cambia de visible a oculto,
@@ -526,8 +523,6 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// (`sideBySide`, ronda 5, A6); con `-duo.half sheet`, de pie como hoja alta (D4-A). Abierto y de pie
     /// todo panel va en una mitad, este también (D4-B).
     var lowerHalf = false
-    /// «Aa» (BT2): abierto de pie va en la mitad de abajo para ver el libro cambiar arriba.
-    var livePreview = false
     /// En una ventana baja sin pliegue, en la mitad derecha junto a lo que lo abrió (`sideBySide`): ahí
     /// iOS abre toda hoja casi a todo lo alto y el resumen de la sesión quedaba con 40 % vacío (ronda 5,
     /// A15). Lo que va en la mitad de abajo (`lowerHalf`) también.
@@ -569,8 +564,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
         PanelPlacement.choose(fold: window.fold?.axis,
                               sideBySide: window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil,
                               lowerHalf: lowerHalf, beside: beside, typing: typing,
-                              toolsTallSheet: Duo.toolsTallSheet, toolsAsSheets: Duo.toolsAsSheets,
-                              livePreview: livePreview)
+                              toolsTallSheet: Duo.toolsTallSheet, toolsAsSheets: Duo.toolsAsSheets)
         #else
         .sheet
         #endif
@@ -589,7 +583,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// la sesión): sube a la raíz para ir en su mitad. Si no, llenaba la de abajo bajo el teclado (ronda 9, C1, C2).
     private var outsideHalves: Bool {
         #if os(iOS)
-        (placement == .upperHalf || placement == .lowerHalf)
+        placement == .upperHalf
             && window.halves(of: frame, minHalf: Theme.Window.minPage) == nil
         #else
         false
@@ -810,13 +804,6 @@ struct PanelCloseBar: View {
     }
 }
 
-/// Lo que mide de alto el contenido de un panel, para que en la mitad de abajo del Duo abierto de pie suba
-/// lo necesario en vez de desplazarse (`PanelPage`).
-struct PanelIdealHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
 /// La página del panel y, si lo que lo abrió ocupa las dos, la otra atenuada (tocarla cierra).
 private struct PanelPage<Panel: View>: View {
     let frame: CGRect
@@ -830,14 +817,12 @@ private struct PanelPage<Panel: View>: View {
     let close: () -> Void
     @ViewBuilder let content: () -> Panel
     @Environment(\.windowLayout) private var window
-    /// Lo que dice medir el contenido (`PanelIdealHeight`); 0 si no lo dice.
-    @State private var idealHeight: CGFloat = 0
 
     var body: some View {
         if whole {
             sheet
         } else if let halves = window.halves(of: frame, minHalf: Theme.Window.minPage) {
-            // Abierto y de pie: arriba lo que lo abrió, atenuado; el panel en la mitad de abajo.
+            // Abierto y de pie: lo que se escribe, en la mitad de arriba; lo demás va como hoja de iOS.
             // El panel empieza donde acaba el pliegue: la mitad de arriba llega a la línea del pliegue y el
             // panel caía en medio del lomo, con «Volver al libro» sobre la arista (ronda 7, B1).
             if upperHalf {
@@ -847,28 +832,7 @@ private struct PanelPage<Panel: View>: View {
                     shade
                 }
             } else {
-                // Una tarjeta, como «Aa» en el iPhone (Fernando, 7 dic 2026: «todos los componentes así son
-                // tarjetas»): flota en la mitad de abajo, nunca cruza el pliegue, mide lo que trae
-                // (`PanelIdealHeight`) y solo se desplaza si no cabe. Arriba el libro sigue a la vista y vivo;
-                // se cierra deslizándola hacia abajo o tocando fuera de ella en la mitad de abajo.
-                let half = halves.bottom.height - window.spineHalf
-                let room = half - Theme.Window.halfCardInsets
-                let height = idealHeight > 0 ? min(idealHeight, room) : room
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: halves.top.height + window.spineHalf).allowsHitTesting(false)
-                    ZStack(alignment: .bottom) {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: close)
-                            .accessibilityLabel("Cerrar el panel")
-                            .accessibilityAddTraits(.isButton)
-                        HalfCard(height: height, scrolls: idealHeight > room, close: close) {
-                            sheet.environment(\.panelBelowClock, false)
-                        }
-                        .padding(Theme.Window.halfCardInset)
-                    }
-                }
-                .onPreferenceChange(PanelIdealHeight.self) { idealHeight = $0 }
+                sheet
             }
         } else if let pages = window.pages(of: frame, minPage: Theme.Window.minPage)
                     ?? window.sideBySide(of: frame, minPage: Theme.Window.minPage) {
@@ -916,49 +880,6 @@ private struct PanelPage<Panel: View>: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
-}
-
-/// La tarjeta de la mitad de abajo del Duo abierto de pie (`PanelPage`): esquinas redondas por los cuatro
-/// lados (`Radius.panel`), su asa arriba y se cierra deslizándola hacia abajo. Con Reducir movimiento no
-/// sigue al dedo: el deslizar solo la cierra.
-private struct HalfCard<Content: View>: View {
-    let height: CGFloat
-    /// No cabe y se desplaza: entonces solo el asa la arrastra, para no pelear con el desplazamiento.
-    let scrolls: Bool
-    let close: () -> Void
-    @ViewBuilder let content: () -> Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drag: CGFloat = 0
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
-        content()
-            .safeAreaPadding(.top, Theme.Window.halfCardHandleRoom)
-            .frame(height: height)
-            .overlay(alignment: .top) {
-                Capsule()
-                    .fill(.secondary)
-                    .frame(width: Theme.Window.halfCardHandle.width, height: Theme.Window.halfCardHandle.height)
-                    .padding(.top, Theme.Space.s)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, Theme.Space.l)
-                    .contentShape(Rectangle())
-                    .gesture(dismissDrag)
-                    .accessibilityHidden(true)
-            }
-            .clipShape(shape)
-            .offset(y: reduceMotion ? 0 : drag)
-            .simultaneousGesture(dismissDrag, isEnabled: !scrolls)
-    }
-
-    private var dismissDrag: some Gesture {
-        DragGesture(minimumDistance: Theme.Space.l)
-            .onChanged { value in if !reduceMotion { drag = max(0, value.translation.height) } }
-            .onEnded { value in
-                if value.translation.height > Theme.Window.halfCardDismiss { close() }
-                withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { drag = 0 }
-            }
-    }
 }
 
 /// Un panel abierto sobre algo que ignora los márgenes del sistema (el libro) los recupera en la orilla de
@@ -1049,11 +970,11 @@ extension View {
     /// borrador en el pliego, para lo que se abre desde una pantalla que se rehace al doblar (la ficha).
     func sidePanel(isPresented: Binding<Bool>, side: WindowLayout.Side = .trailing, closeLabel: String? = nil,
                    spansWindow: Bool = false, wholeWindow: Bool = false, lowerHalf: Bool = false,
-                   typing: Bool = false, paper: PanelPaper? = nil, keep: String? = nil, livePreview: Bool = false,
+                   typing: Bool = false, paper: PanelPaper? = nil, keep: String? = nil,
                    @ViewBuilder content: @escaping () -> some View) -> some View {
         modifier(SidePanelModifier(isPresented: isPresented, side: side, closeLabel: closeLabel,
                                    spansWindow: spansWindow, wholeWindow: wholeWindow, lowerHalf: lowerHalf,
-                                   livePreview: livePreview, typing: typing, paper: paper, keep: keep, panel: content))
+                                   typing: typing, paper: paper, keep: keep, panel: content))
     }
 
     func sidePanel<Item: Identifiable>(item: Binding<Item?>, side: WindowLayout.Side = .trailing, lowerHalf: Bool = false,

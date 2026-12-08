@@ -19,8 +19,6 @@ private struct ReadSheet: ViewModifier {
     /// El de la tarjeta (el cómic la pone de noche), no el de la app.
     @Environment(\.colorScheme) private var scheme
     @Environment(\.closePanel) private var inPanel
-    @Environment(\.panelBelowClock) private var panelBelowClock
-    @State private var panelHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var tall = false
     @State private var detent = PresentationDetent.height(Theme.Size.appearanceSheet)
@@ -29,23 +27,20 @@ private struct ReadSheet: ViewModifier {
 
     func body(content: Content) -> some View {
         if inPanel != nil {
-            // En una página o en la mitad de abajo del Duo (abierto de pie): la tarjeta mide lo que trae
-            // (`PanelIdealHeight`), baja lo que ocupa la hora y no se estira de orilla a orilla. Si cabe, es
+            // En una página (el Duo abierto acostado, una ventana baja): baja lo que ocupa la hora y no se estira de orilla a orilla. Si cabe, es
             // una pantalla fija, pegada arriba y sin desplazarse; solo si no cabe se desplaza (6 dic 2026:
             // el libro, el PDF y el cómic se portaban distinto).
             let sized = content
                 .frame(maxWidth: Theme.Size.readingPanel)
                 .frame(maxWidth: .infinity)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
             ViewThatFits(in: .vertical) {
                 sized
-                    .padding(.top, panelBelowClock ? ReadSheetClock.inset : 0)
+                    .padding(.top, ReadSheetClock.inset)
                     .frame(maxHeight: .infinity, alignment: .top)
                 ScrollView { sized }
                     .scrollBounceBehavior(.basedOnSize)
-                    .contentMargins(.top, panelBelowClock ? ReadSheetClock.inset : 0, for: .scrollContent)
+                    .contentMargins(.top, ReadSheetClock.inset, for: .scrollContent)
             }
-            .preference(key: PanelIdealHeight.self, value: panelHeight + Theme.Space.xxl)
             .background((panelPaper ?? Theme.paper).ignoresSafeArea())
         } else if typeSize.isAccessibilitySize {
             ScrollView { content }

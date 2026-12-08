@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import LectoraCore
 
 /// El pulido de la Mesa y el lector en el iPhone Duo usándolo a mano (1 dic 2026): lo que Fernando vio al
 /// abrir la app y las capturas fijas no mostraban. Cada prueba falla si la decisión se deshace.
@@ -260,22 +261,23 @@ final class DuoPulidoTests: XCTestCase {
         // El libro usa la tarjeta de PDF y cómic (`readSheet`, 6 dic 2026).
         let panel = source("ReadSheet.swift")
         XCTAssertTrue(panel.contains(".scrollBounceBehavior(.basedOnSize)"))
-        XCTAssertTrue(panel.contains(".preference(key: PanelIdealHeight.self"))
-        XCTAssertTrue(source("Layout.swift").contains("idealHeight > 0 ? min(idealHeight, room) : room"))
+        XCTAssertTrue(panel.contains("WindowLayout.peekSheet(content: height, opener: openerHeight, share: share)"),
+                      "Como hoja abre a lo que mide; solo si no cabe se desplaza")
     }
 
-    /// Abierto de pie, lo que va en la mitad de abajo es una tarjeta, como «Aa» en el iPhone: no cruza el
-    /// pliegue, esquinas redondas por los cuatro lados, asa, se cierra deslizando hacia abajo o tocando fuera,
-    /// y respeta Reducir movimiento (Fernando, 7 dic 2026). Una sola pieza para todos (`HalfCard`).
-    func testLowerHalfPanelsAreCards() {
+    /// Abierto de pie, «Aa» del libro, del PDF y del cómic es la hoja de iOS, como en el iPhone: de su alto,
+    /// con asa, y el libro a la vista arriba. La tarjeta en la mitad de abajo (`HalfCard`) se sentía «una
+    /// tarjeta en una partición rara» (Fernando, 7 dic 2026).
+    func testOpenStandingAaIsTheNativeSheet() {
+        XCTAssertEqual(PanelPlacement.choose(fold: .horizontal, sideBySide: false, lowerHalf: true, beside: false,
+                                             typing: false, toolsTallSheet: false, toolsAsSheets: false), .sheet)
         let layout = source("Layout.swift")
-        XCTAssertTrue(layout.contains("let room = half - Theme.Window.halfCardInsets"), "Nunca cruza el pliegue")
-        XCTAssertTrue(layout.contains("HalfCard(height: height, scrolls: idealHeight > room, close: close)"), "La mitad de abajo es tarjeta")
-        XCTAssertEqual(layout.components(separatedBy: "HalfCard(height:").count - 1, 1, "Una sola pieza, en el panel compartido")
-        XCTAssertTrue(layout.contains("RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)"), "Esquinas por los cuatro lados")
-        XCTAssertTrue(layout.contains("Capsule()") && layout.contains("Theme.Window.halfCardHandle"), "Con su asa")
-        XCTAssertTrue(layout.contains("value.translation.height > Theme.Window.halfCardDismiss { close() }"), "Se cierra deslizando hacia abajo")
-        XCTAssertTrue(layout.contains(".offset(y: reduceMotion ? 0 : drag)"), "Con Reducir movimiento no sigue al dedo")
-        XCTAssertTrue(layout.contains(".allowsHitTesting(false)"), "El libro arriba queda a la vista y vivo")
+        XCTAssertFalse(layout.contains("HalfCard") || layout.contains("livePreview"), "Sin tarjeta propia en la mitad de abajo")
+        for screen in ["ReaderView.swift", "PDFDocumentScreen.swift", "ComicScreen.swift"] {
+            XCTAssertFalse(source(screen).contains("livePreview"), screen)
+        }
+        let card = source("ReadSheet.swift")
+        XCTAssertTrue(card.contains(".presentationDetents(detents, selection: $detent)"), "De su alto")
+        XCTAssertTrue(card.contains(".presentationDragIndicator(.visible)"), "Con su asa")
     }
 }
