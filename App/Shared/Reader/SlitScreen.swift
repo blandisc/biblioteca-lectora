@@ -49,6 +49,8 @@ struct SlitScreen: View {
     /// Lo que dice cada seña ✦ del capítulo (NP1), y la que está abierta.
     @State private var notes: [String] = []
     @State private var openNote: SlitNote?
+    /// Lo ancho del texto de la hendidura: de ahí sale la guía de la frase para lo de antes y después.
+    @State private var textWidth: CGFloat = 0
     @State private var chunks: [Slit.Chunk] = []
     /// Las palabras del capítulo, una por renglón de la columna en pausa (TX1).
     @State private var words: [Slit.Chunk] = []
@@ -288,11 +290,22 @@ struct SlitScreen: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
             .frame(height: Theme.Reader.slitHeight)
             .padding(.vertical, Theme.Reader.slitPadding)
             .contentTransition(fades ? .opacity : .identity)
             .animation(Theme.Motion.unlessReduced(Theme.Motion.press, !fades), value: index)
             Hairline()
+        }
+        .overlay {
+            // Por palabra, la letra de enfoque cae siempre entre dos muescas: el ojo no busca.
+            if unit == .word, current.map({ $0.text != Slit.marker }) ?? false {
+                VStack(spacing: 0) {
+                    SlitNotch()
+                    Spacer(minLength: 0)
+                    SlitNotch()
+                }
+            }
         }
         .padding(.horizontal, Theme.Reader.textMargin)
         .accessibilityElement(children: .ignore)
@@ -307,7 +320,9 @@ struct SlitScreen: View {
             .font(.prose)
             .foregroundStyle(ink.opacity(Theme.Emphasis.slitContext))
             .lineLimit(1)
-            .frame(maxWidth: .infinity)
+            // Por frase, lo de antes y lo de después empiezan en la misma guía que la frase.
+            .padding(.leading, unit == .word ? 0 : textWidth * Theme.Reader.slitPhraseGuide)
+            .frame(maxWidth: .infinity, alignment: unit == .word ? .center : .leading)
             .padding(.horizontal, Theme.Reader.textMargin)
             .padding(.vertical, Theme.Space.s)
             .accessibilityHidden(true)
@@ -351,7 +366,7 @@ struct SlitScreen: View {
             .scrollDisabled(reduceMotion)
             .background {
                 SlitColumnMark(height: row)
-                    .padding(.horizontal, Theme.Reader.textMargin)
+                    .padding(.horizontal, Theme.Reader.slitColumnMarkMargin)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(current?.text ?? "")

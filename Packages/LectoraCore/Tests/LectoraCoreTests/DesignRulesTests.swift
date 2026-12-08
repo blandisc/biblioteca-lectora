@@ -1659,6 +1659,24 @@ final class DesignRulesTests: XCTestCase {
         check(problems, "Un verde escrito fuera de Theme.Green: apunta a Theme.accent, Theme.highlight o Theme.Green.css")
     }
 
+    /// 8 dic 2026: convivían dos acentos, el verde de la app y el azul del sistema. Todo color de
+    /// acento sale de `Theme` (`accent`, `action`, `highlight`) y la raíz pone `.tint(Theme.accent)`;
+    /// nadie escribe el acento del sistema ni un azul, ni un `Color(red:` suelto fuera de Theme.swift.
+    func testNoSystemBlueOrLooseColors() {
+        let banned = try! NSRegularExpression(pattern: #"Color\.accentColor|\.accentColor\b|\.blue\b|systemBlue|Color\(red:"#)
+        var problems: [String] = []
+        for file in Self.sources("App") where !file.path.hasSuffix("Design/Theme.swift") {
+            for (index, line) in file.lines.enumerated() {
+                let code = line.trimmingCharacters(in: .whitespaces)
+                if code.hasPrefix("//") { continue }
+                if banned.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
+                    problems.append("\(file.path):\(index + 1): \(code.prefix(100))")
+                }
+            }
+        }
+        check(problems, "Un acento que no sale de Theme (azul del sistema o Color(red:): usa Theme.accent, Theme.action o Theme.highlight")
+    }
+
     /// Los colores del catálogo de la app (`*.colorset`) que se ven verdes: solo vale
     /// `AccentColor`, y con los valores de `Theme.Green` (claro sin apariencia, oscuro con «dark»).
     static func catalogGreens(matching green: (light: UInt32, dark: UInt32)?) -> [String] {

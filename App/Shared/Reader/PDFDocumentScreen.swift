@@ -144,7 +144,7 @@ final class PDFDocumentModel {
             for box in boxes {
                 guard let page = document.page(at: box.page) else { continue }
                 let mark = PDFAnnotation(bounds: box.rect, forType: .highlight, withProperties: nil)
-                mark.color = PlatformColor(Theme.accent).withAlphaComponent(Theme.Reader.pdfHighlight)
+                mark.color = PlatformColor(Theme.highlight).withAlphaComponent(Theme.Reader.pdfHighlight)
                 mark.userName = PDFAnchor.owner
                 page.addAnnotation(mark)
                 highlighted.insert(box.page)
@@ -757,6 +757,10 @@ private struct PDFKitView: ViewRepresentable {
         // Transparente alrededor de las hojas: se ve el fondo elegido (papel, blanco o, en Noche, negro).
         // Antes era blanco, y en Noche lo de alrededor quedaba claro o volteado.
         view.backgroundColor = .clear
+        #if os(iOS)
+        // Asas y lupa de la selección en el verde de Gabinete, no en el azul del sistema.
+        view.tintColor = PlatformColor(Theme.highlight)
+        #endif
         view.document = document
         apply(layout, to: view)
         if let page = document.page(at: model.page) { view.go(to: page) }

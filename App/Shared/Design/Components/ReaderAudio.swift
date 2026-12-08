@@ -204,6 +204,16 @@ extension SlitText {
     }
 }
 
+/// Una muesca verde en el filo de la hendidura, encima o debajo de la letra de enfoque.
+struct SlitNotch: View {
+    var body: some View {
+        Capsule()
+            .fill(Theme.highlight)
+            .frame(width: Theme.Reader.slitNotch.width, height: Theme.Reader.slitNotch.height)
+            .accessibilityHidden(true)
+    }
+}
+
 /// La banda del centro de la columna de palabras en pausa (TX1): marca la palabra elegida con el
 /// verde tenue, sin subrayado (MK1).
 struct SlitColumnMark: View {

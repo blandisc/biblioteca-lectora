@@ -40,6 +40,7 @@ final class ReaderPagesController: UIViewController, UIGestureRecognizerDelegate
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        view.tintColor = UIColor(Theme.highlight)
         addChild(page)
         page.view.frame = view.bounds
         page.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

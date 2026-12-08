@@ -891,7 +891,7 @@ enum Theme {
         /// pedazos se asoman antes y después mientras corre (CX1: uno de cada lado).
         static let slitPadding: CGFloat = 16
         /// Alto de lo que se lee en la hendidura: un renglón de `.bookTitle` con aire, por frase o por palabra.
-        static let slitHeight: CGFloat = 56
+        static let slitHeight: CGFloat = 64
         static let slitContext = 1
         /// Lo que mide la ranura entera, filos incluidos: fijo para que la palabra nunca se mueva.
         static let slitBand: CGFloat = slitHeight + 2 * slitPadding + 2 * Size.hairline
@@ -905,8 +905,12 @@ enum Theme {
         static let slitPhraseShrink: CGFloat = 0.8
         static let slitLongShrink: CGFloat = 0.7
         /// La columna de palabras en pausa (TX1): el alto de un renglón y el aire entre dos oraciones.
-        static let slitColumnRow: CGFloat = 36
+        static let slitColumnRow: CGFloat = 44
         static let slitSentenceGap: CGFloat = 12
+        /// Por palabra, dos muescas en los filos marcan dónde cae la letra de enfoque (8 dic 2026).
+        static let slitNotch = CGSize(width: 2, height: 8)
+        /// La banda marcada de la columna en pausa llega casi a la orilla: más ancha que el texto.
+        static let slitColumnMarkMargin: CGFloat = 12
         /// Las palabras de la columna se achican hasta esto en sus orillas.
         static let slitColumnEdgeScale: CGFloat = 0.75
         /// Alrededor de − y +: tocar aquí cerca no pausa la lectura.
