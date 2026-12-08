@@ -758,6 +758,73 @@ const evenLines = doc => {
     }
 }
 
+// En continuo, la cinta del marcador se toma con el dedo y se arrastra arriba o abajo: al soltar, el
+// marcador pasa al renglón donde quedó (7 dic 2026). Un toque sin arrastrar hace lo de siempre.
+const lineAt = (doc, y) => {
+    const index = view?.renderer?.getContents?.().find(c => c.doc === doc)?.index
+    if (index == null || !doc.caretRangeFromPoint) return null
+    const body = doc.body.getBoundingClientRect()
+    const lineHeight = parseFloat(doc.defaultView.getComputedStyle(doc.body).lineHeight) || 24
+    for (let dy = 0; dy < lineHeight * 6; dy += lineHeight / 4) {
+        const caret = doc.caretRangeFromPoint(body.left + 2, y + dy)
+        const node = caret?.startContainer
+        if (!node || node.nodeType !== 3 || !node.length || !node.textContent.trim()) continue
+        const offset = Math.min(caret.startOffset, node.length - 1)
+        const range = doc.createRange()
+        range.setStart(node, offset)
+        range.setEnd(node, offset + 1)
+        const block = node.parentElement?.closest('p, li, blockquote, dd, div, h1, h2, h3, h4, h5, h6') ?? doc.body
+        const rest = doc.createRange()
+        rest.setStart(node, offset)
+        rest.setEndAfter(block.lastChild ?? block)
+        return { cfi: view.getCFI(index, range), excerpt: rest.toString().replace(/\s+/g, ' ').trim().slice(0, 160) }
+    }
+    return null
+}
+const moveBookmarkTo = (from, doc, y) => {
+    const line = lineAt(doc, y)
+    if (!line || line.cfi === from) return false
+    freshBookmark = line.cfi
+    post('bookmarkMoved', { from, to: line.cfi, excerpt: line.excerpt })
+    return true
+}
+let draggedBookmark = false
+const watchBookmarkDrag = doc => {
+    let grab = null
+    doc.addEventListener('touchstart', event => {
+        grab = null
+        if (!view?.renderer?.scrolled || event.touches.length > 1) return
+        const t = event.touches[0]
+        for (const [value, spot] of bookmarkSpots) {
+            if (spot.doc !== doc || !spot.g.isConnected) continue
+            // El área de toque es más grande que la cinta: el dedo cubre más que 10 puntos.
+            if (Math.abs(t.clientX - spot.x) <= 22 && t.clientY >= spot.y - 12 && t.clientY <= spot.y + spot.h + 12) {
+                grab = { value, spot, startY: t.clientY, moving: false }
+                break
+            }
+        }
+    }, { passive: true })
+    doc.addEventListener('touchmove', event => {
+        if (!grab) return
+        const dy = event.touches[0].clientY - grab.startY
+        if (!grab.moving && Math.abs(dy) < 6) return
+        grab.moving = true
+        event.preventDefault()
+        grab.dy = dy
+        grab.spot.g.style.transform = `translateY(${dy}px)`
+    }, { passive: false })
+    const end = () => {
+        if (!grab) return
+        const { value, spot, moving, dy } = grab
+        grab = null
+        if (!moving) return
+        draggedBookmark = true
+        if (!moveBookmarkTo(value, doc, spot.y + (dy ?? 0))) spot.g.style.transform = ''
+    }
+    doc.addEventListener('touchend', end, { passive: true })
+    doc.addEventListener('touchcancel', () => { if (grab) grab.spot.g.style.transform = ''; grab = null }, { passive: true })
+}
+
 let pullOutside = false
 const onLoad = ({ detail: { doc, index } }) => {
     // El idioma correcto activa la separación silábica en español o inglés.
@@ -766,6 +833,7 @@ const onLoad = ({ detail: { doc, index } }) => {
         doc.documentElement.lang = Array.isArray(lang) ? lang[0] : lang
     }
     watchPull(doc)
+    watchBookmarkDrag(doc)
     // Bajo un capítulo corto queda pantalla vacía fuera del capítulo: también ahí se jala.
     if (!pullOutside) { pullOutside = true; watchPull(document) }
     evenLines(doc)
@@ -784,6 +852,7 @@ const onLoad = ({ detail: { doc, index } }) => {
     // toque largo llegue al texto y se pueda seleccionar.
     doc.addEventListener('click', event => {
         if (annotationTapped) { annotationTapped = false; return }
+        if (draggedBookmark) { draggedBookmark = false; return }
         if (event.defaultPrevented || event.target.closest?.('a')) return
         const selection = doc.getSelection()
         if (selection && !selection.isCollapsed) return
@@ -821,6 +890,8 @@ let threadCount = 0
 const drawnBookmarks = new Set()
 // Lo dibujado de cada marcador, para que al quitarlo se recoja en vez de desaparecer.
 const bookmarkElements = new Map()
+// Dónde quedó la cinta de cada marcador (en puntos de su capítulo), para tomarla con el dedo.
+const bookmarkSpots = new Map()
 const threadAndTab = (doc, range) => (rects, { color, animated, value }) => {
     const g = document.createElementNS(SVG_NS, 'g')
     bookmarkElements.set(value, g)
@@ -833,6 +904,7 @@ const threadAndTab = (doc, range) => (rects, { color, animated, value }) => {
     const body = doc.body.getBoundingClientRect()
     const width = doc.documentElement.clientWidth
     const tab = 10, x = (body.right + width) / 2, h = lineHeight * 1.25
+    bookmarkSpots.set(value, { doc, g, x, y, h, tab, lineHeight })
     const id = `lectora-thread-${++threadCount}`
     const defs = document.createElementNS(SVG_NS, 'defs')
     const gradient = document.createElementNS(SVG_NS, 'linearGradient')
@@ -977,6 +1049,12 @@ const extract = async url => {
 window.lectora = {
     extract,
 
+    // VoiceOver: sube o baja el marcador `cfi` un renglón (`by`: -1 o 1).
+    nudgeBookmark(cfi, by) {
+        const spot = bookmarkSpots.get(cfi)
+        if (!spot?.g.isConnected) return false
+        return moveBookmarkTo(cfi, spot.doc, spot.y + by * spot.lineHeight + (by > 0 ? spot.lineHeight / 2 : -spot.lineHeight / 2))
+    },
     setBookmarks(cfis) {
         bookmarkCFIs = cfis ?? []
         postMarks()

@@ -14,7 +14,8 @@ extension Slit.Unit: @retroactive Identifiable {
 
 /// La hendidura (HE-A y HE-B): el texto pasa por una ranura a media pantalla,
 /// un pedazo a la vez, con lo de antes y lo de después en tenue. Tocar pausa;
-/// deslizar a la derecha regresa un pedazo y a la izquierda adelanta. Al cerrar,
+/// deslizar hacia arriba adelanta un pedazo y hacia abajo regresa, como al desplazar un texto
+/// (Fernando, 7 dic 2026; antes era a los lados). Las flechas del teclado, igual. Al cerrar,
 /// el libro queda donde ibas.
 struct SlitScreen: View {
     let controller: ReaderController
@@ -100,6 +101,11 @@ struct SlitScreen: View {
         .animation(Theme.Motion.standard, value: showsControls)
         .foregroundStyle(ink)
         .background(paper.ignoresSafeArea())
+        // Con teclado: ↑ y → adelantan, ↓ y ← regresan.
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.upArrow, .rightArrow]) { _ in step(1); return .handled }
+        .onKeyPress(keys: [.downArrow, .leftArrow]) { _ in step(-1); return .handled }
         .contentShape(Rectangle())
         .onTapGesture {
             guard !finished else { return }
@@ -109,8 +115,9 @@ struct SlitScreen: View {
         .gesture(
             DragGesture(minimumDistance: Theme.Reader.slitSwipe)
                 .onEnded { value in
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    step(value.translation.width > 0 ? -1 : 1)
+                    // Arriba adelanta, abajo regresa; de lado no hace nada.
+                    guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                    step(value.translation.height < 0 ? 1 : -1)
                 }
         )
         .accessibilityAction(named: playing ? "Pausar" : "Reanudar") {
@@ -191,7 +198,7 @@ struct SlitScreen: View {
         .padding(.horizontal, Theme.Reader.textMargin)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(finished ? "Fin del capítulo" : (current?.text ?? (loading ? OpeningWords.opening : "")))
-        .accessibilityHint("Desliza arriba o abajo con un dedo para moverte; toca dos veces con dos dedos para empezar o pausar")
+        .accessibilityHint("Desliza hacia arriba con un dedo para adelantar y hacia abajo para regresar; toca dos veces con dos dedos para empezar o pausar")
         // Con VoiceOver el toque y el deslizón de la pantalla no llegan: lo mismo, por sus gestos.
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -227,7 +234,7 @@ struct SlitScreen: View {
     /// − 260 palabras/min +: la cifra arriba y su unidad chica abajo, entre los dos botones.
     private var pacer: some View {
         HStack(spacing: Theme.Space.s) {
-            Button { pace = max(Slit.wordsPerMinuteRange.lowerBound, pace - Slit.wordsPerMinuteStep) } label: {
+            Button { pace = Slit.step(from: pace, up: false) } label: {
                 Image(systemName: "minus").roundInGlass()
             }
             .accessibilityLabel("Más despacio")
@@ -244,7 +251,7 @@ struct SlitScreen: View {
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
             .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: pace)
-            Button { pace = min(Slit.wordsPerMinuteRange.upperBound, pace + Slit.wordsPerMinuteStep) } label: {
+            Button { pace = Slit.step(from: pace, up: true) } label: {
                 Image(systemName: "plus").roundInGlass()
             }
             .accessibilityLabel("Más rápido")
@@ -252,7 +259,7 @@ struct SlitScreen: View {
     }
 
     private var hint: String {
-        index == 0 ? "Toca para empezar · desliza para mover" : "Toca para seguir · desliza para regresar"
+        index == 0 ? "Toca para empezar · desliza ↑ para adelantar" : "Toca para seguir · desliza ↓ para regresar"
     }
 
     private func context(before: Bool) -> String {

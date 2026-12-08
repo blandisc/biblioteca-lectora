@@ -26,8 +26,18 @@ public enum Slit {
 
     /// Ritmo al empezar, y de cuánto a cuánto se puede mover.
     public static let defaultWordsPerMinute = 260
-    public static let wordsPerMinuteRange = 200...400
+    public static let wordsPerMinuteRange = 200...1000
+    /// Hasta 400 de 20 en 20; arriba, de 50 en 50 (`step(from:up:)`).
     public static let wordsPerMinuteStep = 20
+    public static let wordsPerMinuteFastStep = 50
+    public static let wordsPerMinuteFastFrom = 400
+
+    /// El ritmo siguiente (o anterior) dentro del rango.
+    public static func step(from wpm: Int, up: Bool) -> Int {
+        let size = (up ? wpm >= wordsPerMinuteFastFrom : wpm > wordsPerMinuteFastFrom) ? wordsPerMinuteFastStep : wordsPerMinuteStep
+        let next = up ? wpm + size : wpm - size
+        return min(max(next, wordsPerMinuteRange.lowerBound), wordsPerMinuteRange.upperBound)
+    }
 
     /// Lo más largo que puede ser una frase, y desde cuántas palabras se corta
     /// antes de una palabra que abre otra idea.
@@ -35,8 +45,21 @@ public enum Slit {
     static let phraseMin = 3
     /// Respiros: al final de la oración y en una coma; y lo mínimo que una
     /// palabra suelta se queda en la ranura.
+    /// Crecen con el tiempo de una palabra (a más ritmo, más cortos: a 1000 una pausa fija se sentía como
+    /// un atorón, 7 dic 2026): nunca más que estos topes ni menos que su piso.
     static let sentencePause: TimeInterval = 0.45
     static let clausePause: TimeInterval = 0.15
+    static let sentencePauseWords = 1.5
+    static let clausePauseWords = 0.5
+    static let sentencePauseFloor: TimeInterval = 0.12
+    static let clausePauseFloor: TimeInterval = 0.05
+
+    /// El respiro de una oración y el de una coma a este ritmo.
+    public static func pauses(wordsPerMinute: Int) -> (sentence: TimeInterval, clause: TimeInterval) {
+        let perWord = 60 / Double(max(wordsPerMinute, 1))
+        return (min(sentencePause, max(sentencePauseFloor, perWord * sentencePauseWords)),
+                min(clausePause, max(clausePauseFloor, perWord * clausePauseWords)))
+    }
     static let wordFloor: TimeInterval = 0.16
     /// Palabras largas: un poco más de tiempo por cada letra arriba de esto.
     static let longWord = 8
@@ -86,7 +109,8 @@ public enum Slit {
         let letters = chunk.text.filter(\.isLetter).count
         let extraLetters = chunk.words == 1 ? max(0, letters - longWord) : 0
         var seconds = max(wordFloor, perWord * Double(chunk.words)) + Double(extraLetters) * longWordExtra
-        if chunk.endsSentence { seconds += sentencePause } else if chunk.endsClause { seconds += clausePause }
+        let pause = pauses(wordsPerMinute: wordsPerMinute)
+        if chunk.endsSentence { seconds += pause.sentence } else if chunk.endsClause { seconds += pause.clause }
         return seconds
     }
 

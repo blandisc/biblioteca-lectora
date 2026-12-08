@@ -162,6 +162,17 @@ enum Theme {
     /// El iPhone Duo cerrado mide 466 × 678 de pie (la hora y las pestañas en una franja al costado);
     /// abierto, 669 × 951 de pie o 951 × 669 acostado, con el pliegue a la mitad.
     enum Window {
+        /// Con el Duo abierto de pie, lo que se abre en la mitad de abajo es una tarjeta (7 dic 2026): a esto
+        /// de las orillas y del lomo, como la hoja de «Aa» en el iPhone.
+        static let halfCardInset: CGFloat = Space.s
+        /// El asa de esa tarjeta, como la de las hojas de iOS.
+        static let halfCardHandle = CGSize(width: 36, height: 4)
+        /// Lo que la tarjeta deja de su mitad: su orilla arriba y abajo.
+        static let halfCardInsets: CGFloat = halfCardInset * 2
+        /// Lo que el asa aparta del contenido de la tarjeta.
+        static let halfCardHandleRoom: CGFloat = halfCardHandle.height + Space.l
+        /// Deslizar la tarjeta hacia abajo más que esto la cierra; menos, regresa.
+        static let halfCardDismiss: CGFloat = 96
         /// Lo más ancho de pie de un iPhone de una pantalla (440, con aire): más ancha y sin pliegue es el
         /// Duo cerrado, con la hora en el renglón de la barra (`clockInBar`).
         static let phoneWidth: CGFloat = 450

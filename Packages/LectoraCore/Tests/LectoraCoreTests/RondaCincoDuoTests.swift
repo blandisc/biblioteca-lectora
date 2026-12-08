@@ -488,7 +488,7 @@ final class RondaCincoDuoTests: XCTestCase {
                       "El panel en su página no hereda la franja (C6)")
         XCTAssertTrue(layout.contains(".environment(\\.bridgeBelow, nil)\n            .environment(\\.panelHost, nil)"),
                       "El panel subido a la raíz tampoco (C6)")
-        XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, height >= frame.height)"))
+        XCTAssertTrue(layout.contains("sheet.environment(\\.panelBelowClock, false)"), "La tarjeta de abajo nunca llega a la hora (7 dic 2026)")
         XCTAssertTrue(DesignRulesTests.piece("SheetActions").contains("(panel != nil && panelBelowClock)"),
                       "El panel de la mitad de abajo no resta la hora (C7)")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("bridgeBelow != nil || (window.fold == nil"),

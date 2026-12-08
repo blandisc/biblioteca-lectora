@@ -62,6 +62,8 @@ struct ReaderView: View {
     /// El modo en que va el libro ahora: el que elegiste, salvo con el Duo abierto y acostado, donde el
     /// libro siempre va en dos páginas, como un libro abierto. Continuo ahí era una columna con la otra
     /// página vacía (Fernando, 1 dic 2026, decisión L-1). Lo que elegiste vuelve al doblar o girar.
+    /// Cuántas veces se ha movido el marcador (para su toque ligero).
+    @State private var bookmarkMoves = 0
     private var flow: ReaderFlow { ReaderFlow.shown(chosenFlow, in: window) }
     @AppStorage(ReaderKeys.footer) private var footer: ReaderFooter = .chapterTime
     @AppStorage(ReaderKeys.turn) private var turnStyle: ReaderTurnStyle = .matte
@@ -610,6 +612,11 @@ extension ReaderView {
             runBench()
         }
         .onChange(of: bookmarkCFIs, initial: true) { _, cfis in controller.setBookmarks(cfis) }
+        // En continuo la cinta se arrastra a otro renglón: al soltar se guarda ahí, con un toque ligero.
+        .onAppear { controller.onBookmarkMoved = { from, to, excerpt in moveBookmark(from: from, to: to, excerpt: excerpt) } }
+        .sensoryFeedback(.impact(weight: .light), trigger: bookmarkMoves)
+        .accessibilityAction(named: "Subir el marcador") { nudgeBookmark(by: -1) }
+        .accessibilityAction(named: "Bajar el marcador") { nudgeBookmark(by: 1) }
         .onChange(of: palette) { _, _ in applyStyle() }
         .onChange(of: font) { _, _ in applyStyle() }
         .onChange(of: scale) { _, _ in applyStyle() }
@@ -771,6 +778,21 @@ extension ReaderView {
     /// Los CFI de los marcadores del libro, para mandarlos a reader.js.
     private var bookmarkCFIs: [String] {
         bookID.map { library.bookmarks(for: $0).map(\.cfi).filter { Bookmark.approximateFraction($0) == nil } } ?? []
+    }
+
+    /// Guarda en su renglón nuevo el marcador que se arrastró (o se movió con VoiceOver).
+    private func moveBookmark(from: String, to: String, excerpt: String?) {
+        guard let bookID, var mark = library.bookmarks(for: bookID).first(where: { $0.cfi == from }) else { return }
+        mark.cfi = to
+        mark.excerpt = excerpt ?? mark.excerpt
+        library.addBookmark(mark)
+        bookmarkMoves += 1
+    }
+
+    /// Con VoiceOver, en continuo: el marcador a la vista sube o baja un renglón.
+    private func nudgeBookmark(by lines: Int) {
+        guard flow == .scrolled, let mark = currentBookmark else { return }
+        controller.nudgeBookmark(mark.cfi, by: lines)
     }
 
     private func toggleBookmark() {

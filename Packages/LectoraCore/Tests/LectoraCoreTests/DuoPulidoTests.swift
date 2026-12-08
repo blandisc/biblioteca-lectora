@@ -261,6 +261,21 @@ final class DuoPulidoTests: XCTestCase {
         let panel = source("ReadSheet.swift")
         XCTAssertTrue(panel.contains(".scrollBounceBehavior(.basedOnSize)"))
         XCTAssertTrue(panel.contains(".preference(key: PanelIdealHeight.self"))
-        XCTAssertTrue(source("Layout.swift").contains("min(max(half, idealHeight), frame.height)"))
+        XCTAssertTrue(source("Layout.swift").contains("idealHeight > 0 ? min(idealHeight, room) : room"))
+    }
+
+    /// Abierto de pie, lo que va en la mitad de abajo es una tarjeta, como «Aa» en el iPhone: no cruza el
+    /// pliegue, esquinas redondas por los cuatro lados, asa, se cierra deslizando hacia abajo o tocando fuera,
+    /// y respeta Reducir movimiento (Fernando, 7 dic 2026). Una sola pieza para todos (`HalfCard`).
+    func testLowerHalfPanelsAreCards() {
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("let room = half - Theme.Window.halfCardInsets"), "Nunca cruza el pliegue")
+        XCTAssertTrue(layout.contains("HalfCard(height: height, scrolls: idealHeight > room, close: close)"), "La mitad de abajo es tarjeta")
+        XCTAssertEqual(layout.components(separatedBy: "HalfCard(height:").count - 1, 1, "Una sola pieza, en el panel compartido")
+        XCTAssertTrue(layout.contains("RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)"), "Esquinas por los cuatro lados")
+        XCTAssertTrue(layout.contains("Capsule()") && layout.contains("Theme.Window.halfCardHandle"), "Con su asa")
+        XCTAssertTrue(layout.contains("value.translation.height > Theme.Window.halfCardDismiss { close() }"), "Se cierra deslizando hacia abajo")
+        XCTAssertTrue(layout.contains(".offset(y: reduceMotion ? 0 : drag)"), "Con Reducir movimiento no sigue al dedo")
+        XCTAssertTrue(layout.contains(".allowsHitTesting(false)"), "El libro arriba queda a la vista y vivo")
     }
 }

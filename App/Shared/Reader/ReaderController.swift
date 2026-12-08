@@ -436,6 +436,15 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     }
 
     /// Los marcadores del libro (sus CFI), para saber cuáles caen en la página.
+    /// El marcador de continuo pasó de un renglón a otro: de qué CFI, a cuál y el texto que sigue.
+    var onBookmarkMoved: ((_ from: String, _ to: String, _ excerpt: String?) -> Void)?
+
+    /// Con VoiceOver: sube (`by: -1`) o baja (`by: 1`) un renglón el marcador `cfi`.
+    func nudgeBookmark(_ cfi: String, by: Int) {
+        webView?.callAsyncJavaScript("return window.lectora.nudgeBookmark(cfi, by)",
+                                     arguments: ["cfi": cfi, "by": by], in: nil, in: .page) { _ in }
+    }
+
     func setBookmarks(_ cfis: [String]) {
         guard let data = try? JSONSerialization.data(withJSONObject: cfis),
               let json = String(data: data, encoding: .utf8) else { return }
@@ -672,6 +681,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             contents = zip(found, depths).map { ContentsEntry(id: $0.id, label: $0.label, href: $0.href, depth: $1) }
             restoreHighlights()
             anchorPending()
+        case "bookmarkMoved":
+            // La cinta de continuo arrastrada a otro renglón (o movida con VoiceOver).
+            if let from = body["from"] as? String, let to = body["to"] as? String {
+                onBookmarkMoved?(from, to, body["excerpt"] as? String)
+            }
         case "marks":
             bookmarksOnPage = Set(body["cfis"] as? [String] ?? [])
         case "relocate":

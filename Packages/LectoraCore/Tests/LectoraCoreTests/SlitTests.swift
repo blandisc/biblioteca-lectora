@@ -28,6 +28,19 @@ final class SlitTests: XCTestCase {
         XCTAssertEqual(chunks.first?.text, "las verdaderas razones")
     }
 
+    /// A más ritmo, respiros más cortos (a 1000 una pausa fija se sentía como atorón), sin desaparecer y
+    /// nunca más largos que antes.
+    func testPausesShrinkWithPaceButNeverVanish() {
+        let slow = Slit.pauses(wordsPerMinute: 200), mid = Slit.pauses(wordsPerMinute: 400), fast = Slit.pauses(wordsPerMinute: 1000)
+        XCTAssertGreaterThan(slow.sentence, mid.sentence)
+        XCTAssertGreaterThan(mid.sentence, fast.sentence)
+        XCTAssertGreaterThan(mid.clause, fast.clause)
+        XCTAssertLessThanOrEqual(slow.sentence, 0.45)
+        XCTAssertLessThanOrEqual(slow.clause, 0.15)
+        XCTAssertGreaterThanOrEqual(Slit.pauses(wordsPerMinute: 100_000).sentence, 0.12)
+        XCTAssertGreaterThanOrEqual(Slit.pauses(wordsPerMinute: 100_000).clause, 0.05)
+    }
+
     func testEverySentenceEndsWithARest() {
         let plain = Slit.Chunk(text: "la idea", offset: 0, words: 2, endsSentence: false, endsClause: false)
         var end = plain
@@ -36,7 +49,12 @@ final class SlitTests: XCTestCase {
     }
 
     func testPaceIsHeldWithinWhatResearchSupports() {
-        XCTAssertLessThanOrEqual(Slit.wordsPerMinuteRange.upperBound, 400)
+        XCTAssertEqual(Slit.wordsPerMinuteRange, 200...1000, "De 200 a 1000 (Fernando, 7 dic 2026)")
+        XCTAssertEqual(Slit.step(from: 380, up: true), 400)
+        XCTAssertEqual(Slit.step(from: 400, up: true), 450, "Arriba de 400, de 50 en 50")
+        XCTAssertEqual(Slit.step(from: 450, up: false), 400)
+        XCTAssertEqual(Slit.step(from: 1000, up: true), 1000)
+        XCTAssertEqual(Slit.step(from: 200, up: false), 200)
         XCTAssertTrue(Slit.wordsPerMinuteRange.contains(Slit.defaultWordsPerMinute))
         // A 260 ppm, diez palabras sin pausas tardan lo que dicen: ~2,3 s.
         let ten = Slit.Chunk(text: "", offset: 0, words: 10, endsSentence: false, endsClause: false)

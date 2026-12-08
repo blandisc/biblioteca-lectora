@@ -847,14 +847,26 @@ private struct PanelPage<Panel: View>: View {
                     shade
                 }
             } else {
-                // Lo que mide su contenido (`PanelIdealHeight`), si lo dice: sube sobre el pliegue en vez de
-                // desplazarse, hasta lo alto de la ventana. «Aa» medía ~650 pt en una mitad de ~430 y había
-                // que desplazarse (Fernando, 1 dic 2026: «hazlo más arriba»).
+                // Una tarjeta, como «Aa» en el iPhone (Fernando, 7 dic 2026: «todos los componentes así son
+                // tarjetas»): flota en la mitad de abajo, nunca cruza el pliegue, mide lo que trae
+                // (`PanelIdealHeight`) y solo se desplaza si no cabe. Arriba el libro sigue a la vista y vivo;
+                // se cierra deslizándola hacia abajo o tocando fuera de ella en la mitad de abajo.
                 let half = halves.bottom.height - window.spineHalf
-                let height = min(max(half, idealHeight), frame.height)
+                let room = half - Theme.Window.halfCardInsets
+                let height = idealHeight > 0 ? min(idealHeight, room) : room
                 VStack(spacing: 0) {
-                    shade
-                    sheet.environment(\.panelBelowClock, height >= frame.height).frame(height: height)
+                    Color.clear.frame(height: halves.top.height + window.spineHalf).allowsHitTesting(false)
+                    ZStack(alignment: .bottom) {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: close)
+                            .accessibilityLabel("Cerrar el panel")
+                            .accessibilityAddTraits(.isButton)
+                        HalfCard(height: height, scrolls: idealHeight > room, close: close) {
+                            sheet.environment(\.panelBelowClock, false)
+                        }
+                        .padding(Theme.Window.halfCardInset)
+                    }
                 }
                 .onPreferenceChange(PanelIdealHeight.self) { idealHeight = $0 }
             }
@@ -904,6 +916,49 @@ private struct PanelPage<Panel: View>: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
+}
+
+/// La tarjeta de la mitad de abajo del Duo abierto de pie (`PanelPage`): esquinas redondas por los cuatro
+/// lados (`Radius.panel`), su asa arriba y se cierra deslizándola hacia abajo. Con Reducir movimiento no
+/// sigue al dedo: el deslizar solo la cierra.
+private struct HalfCard<Content: View>: View {
+    let height: CGFloat
+    /// No cabe y se desplaza: entonces solo el asa la arrastra, para no pelear con el desplazamiento.
+    let scrolls: Bool
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drag: CGFloat = 0
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
+        content()
+            .safeAreaPadding(.top, Theme.Window.halfCardHandleRoom)
+            .frame(height: height)
+            .overlay(alignment: .top) {
+                Capsule()
+                    .fill(.secondary)
+                    .frame(width: Theme.Window.halfCardHandle.width, height: Theme.Window.halfCardHandle.height)
+                    .padding(.top, Theme.Space.s)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, Theme.Space.l)
+                    .contentShape(Rectangle())
+                    .gesture(dismissDrag)
+                    .accessibilityHidden(true)
+            }
+            .clipShape(shape)
+            .offset(y: reduceMotion ? 0 : drag)
+            .simultaneousGesture(dismissDrag, isEnabled: !scrolls)
+    }
+
+    private var dismissDrag: some Gesture {
+        DragGesture(minimumDistance: Theme.Space.l)
+            .onChanged { value in if !reduceMotion { drag = max(0, value.translation.height) } }
+            .onEnded { value in
+                if value.translation.height > Theme.Window.halfCardDismiss { close() }
+                withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { drag = 0 }
+            }
+    }
 }
 
 /// Un panel abierto sobre algo que ignora los márgenes del sistema (el libro) los recupera en la orilla de

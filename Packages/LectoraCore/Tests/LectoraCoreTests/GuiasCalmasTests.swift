@@ -21,4 +21,29 @@ final class GuiasCalmasTests: XCTestCase {
         XCTAssertTrue(slit.contains(".accessibilityAction(.magicTap)"), "Empezar y pausar sin tocar la pantalla")
         XCTAssertTrue(slit.contains(".accessibilityAdjustableAction"), "Moverse pedazo por pedazo con VoiceOver")
     }
+
+    /// La hendidura se mueve hacia arriba y hacia abajo, como un texto que se desplaza: arriba adelanta, abajo
+    /// regresa; de lado ya no (Fernando, 7 dic 2026). Las flechas ↑ ↓ también.
+    func testSlitStepsUpAndDown() {
+        let slit = source("App/Shared/Reader/SlitScreen.swift")
+        XCTAssertTrue(slit.contains("guard abs(value.translation.height) > abs(value.translation.width) else { return }"), "Solo cuenta lo vertical")
+        XCTAssertTrue(slit.contains("step(value.translation.height < 0 ? 1 : -1)"), "Arriba adelanta, abajo regresa")
+        XCTAssertFalse(slit.contains("value.translation.width > 0 ?"), "De lado ya no mueve")
+        XCTAssertTrue(slit.contains(".onKeyPress(keys: [.upArrow, .rightArrow])") && slit.contains(".onKeyPress(keys: [.downArrow, .leftArrow])"))
+    }
+
+    /// En continuo la cinta del marcador se arrastra arriba o abajo y al soltar se guarda en ese renglón, con
+    /// un toque ligero; un toque sin arrastrar hace lo de siempre; con VoiceOver, «Subir/Bajar el marcador»
+    /// (Fernando, 7 dic 2026).
+    func testContinuousBookmarkDrags() {
+        let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(js.contains("watchBookmarkDrag(doc)"), "Cada capítulo escucha el dedo sobre la cinta")
+        XCTAssertTrue(js.contains("if (!grab.moving && Math.abs(dy) < 6) return"), "Sin arrastrar no mueve nada")
+        XCTAssertTrue(js.contains("if (draggedBookmark) { draggedBookmark = false; return }"), "Soltar tras arrastrar no cuenta como toque")
+        XCTAssertTrue(js.contains("post('bookmarkMoved', { from, to: line.cfi, excerpt: line.excerpt })"), "Al soltar dice el renglón nuevo")
+        let view = source("App/Shared/Reader/ReaderView.swift")
+        XCTAssertTrue(view.contains("mark.cfi = to") && view.contains("library.addBookmark(mark)"), "Se guarda en el renglón nuevo")
+        XCTAssertTrue(view.contains(".sensoryFeedback(.impact(weight: .light), trigger: bookmarkMoves)"))
+        XCTAssertTrue(view.contains("\"Subir el marcador\"") && view.contains("\"Bajar el marcador\""))
+    }
 }
