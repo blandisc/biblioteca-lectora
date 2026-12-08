@@ -16,7 +16,7 @@ enum LibraryRequest: Equatable {
 }
 
 /// Sube como `BottomCard`: la portada, qué encontré y qué no, y un botón fuerte según haga falta
-/// (DA1): con sus datos, «Listo»; sin ellos, «Completar datos» y «Después» lo deja en «Por revisar».
+/// (DA1): con sus datos, «Leer ahora»; sin ellos, «Revisar» y «Después» lo deja en «Por revisar».
 /// Se lee del catálogo en vivo: mientras busco en internet dice «Buscando…» y cambia al encontrar.
 struct ArrivalCard: View {
     let arrival: Arrival
@@ -59,6 +59,8 @@ struct ArrivalCard: View {
         .presentationDragIndicator(.hidden)
         .presentationBackground(Theme.paper)
         .animation(Theme.Motion.standard, value: lacking.map(\.id))
+        // Lo borraste mientras la tarjeta estaba abierta: no hay nada que enseñar.
+        .onChange(of: books.isEmpty) { _, empty in if empty { dismiss() } }
     }
 
     #if os(iOS)
@@ -85,7 +87,8 @@ struct ArrivalCard: View {
             VStack(spacing: Theme.Space.s) {
                 fact("Autor", value: searching(book) ? nil : book.authors.isEmpty ? nil : book.authors.joined(separator: ", "),
                      searching: searching(book))
-                fact("Portada", value: library.coverURL(for: book) != nil ? "Encontrada" : nil, searching: searching(book))
+                fact("Portada", value: library.coverURL(for: book) != nil ? "Encontrada" : nil, missingText: "No la encontré",
+                     searching: searching(book))
                 // Lo que se ve completo pero dudo (otra edición posible): por eso pido revisar.
                 if doubtful(book) {
                     fact("Edición", value: nil, missingText: "Hay más de una, elige", searching: false)
@@ -152,18 +155,19 @@ struct ArrivalCard: View {
     @ViewBuilder
     private var buttons: some View {
         if lacking.isEmpty {
+            // Con todo en orden lo fuerte es leer; cerrar es no hacer nada, así que va callado.
             VStack(spacing: Theme.Space.s) {
-                ButtonPair {
-                    SecondaryButton(title: "Ver ficha") { go(books.count == 1 ? books.first.map { .book($0.id.uuidString) } : nil) }
-                    PrimaryButton(title: "Listo", fillsWidth: true) { dismiss() }
-                }
-                if books.count == 1, let book = books.first, let shelf = model.shelfBook(id: book.id.uuidString) {
-                    TextAction(title: "Leer ahora", systemImage: "book") {
-                        dismiss()
-                        _ = model.open(shelf)
+                if books.count == 1, let book = books.first {
+                    ButtonPair {
+                        SecondaryButton(title: "Ver ficha") { go(.book(book.id.uuidString)) }
+                        PrimaryButton(title: "Leer ahora", fillsWidth: true) {
+                            dismiss()
+                            if let shelf = model.shelfBook(id: book.id.uuidString) { _ = model.open(shelf) }
+                        }
                     }
-                    .frame(maxWidth: .infinity)
                 }
+                QuietButton(title: "Cerrar aviso") { dismiss() }
+                    .frame(maxWidth: .infinity)
             }
         } else {
             ButtonPair {
@@ -175,8 +179,8 @@ struct ArrivalCard: View {
         }
     }
 
-    private func go(_ request: LibraryRequest?) {
+    private func go(_ request: LibraryRequest) {
         dismiss()
-        model.libraryRequest = request ?? .review
+        model.libraryRequest = request
     }
 }

@@ -346,9 +346,11 @@ final class AuditoriaMediosTests: XCTestCase {
         XCTAssertTrue(model.contains("case .success(.added(let book)): added.append(book.id)")
                       && model.contains("arrival = Arrival(books: added)"), "Lo que entra bien sube en la tarjeta de llegada")
         XCTAssertTrue(app("App/Shared/RootView.swift").contains("ArrivalCard(arrival:"), "La tarjeta se presenta")
-        let card = app("App/Shared/Design/Components/ArrivalCard.swift")
-        XCTAssertTrue(card.contains("if lacking.isEmpty") && card.contains("PrimaryButton(title: \"Listo\"")
+        let card = app("App/Shared/Library/ArrivalCard.swift")
+        XCTAssertTrue(card.contains("if lacking.isEmpty") && card.contains("PrimaryButton(title: \"Leer ahora\"")
                       && card.contains("SecondaryButton(title: \"Después\")"), "DA1: el botón fuerte depende de lo que falta")
+        XCTAssertFalse(card.contains("LibraryRequest?"), "Cada botón de la tarjeta sabe adónde va: nunca «Por revisar» de rebote")
+        XCTAssertTrue(card.contains("onChange(of: books.isEmpty)"), "Si borras lo que llegó, la tarjeta se cierra")
         let library = app("App/Shared/Screens/LibraryScreen.swift")
         XCTAssertTrue(library.contains("LinkRow(title: \"Estante nuevo\"") && library.contains(".newShelfAlert($creatingShelf, empty: true)"),
                       "CO2: crear un estante se ve en la Biblioteca")

@@ -273,7 +273,7 @@ enum Theme {
         /// del texto del libro (`Reader.textMargin`).
         static let gutter: CGFloat = xl
         /// Lo que asoma cada portada detrás de otra en una pila (tarjeta de llegada, AL1).
-        static let stackPeek: CGFloat = 12
+        static let stackPeek: CGFloat = l
         /// Del área segura superior al título de la pantalla. En la Mac no hay título en el
         /// contenido (va en la barra de la ventana, regla 8) y la barra ya deja su aire (16): el
         /// contenido empieza ahí. Con 24 la Mesa, el Cuaderno y el Diario quedaban con un hueco de
