@@ -1005,9 +1005,6 @@ enum Theme {
         static let slitFaint = 0.45
         /// La banda elegida (VC1, 8 dic 2026): fondo apenas teñido y filo del verde pleno, para que se lea
         /// del mismo verde que la barra de avance y «Frase».
-        static let slitMark = 0.12
-        /// Filo de la marca de la columna: suave, la ranura ya lleva el verde fuerte (RP2).
-        static let slitMarkEdge = 0.5
         /// Palabras no elegidas de la columna en pausa.
         static let slitColumnWord = 0.6
         /// La ranura como tarjeta (HP2): un velo de la tinta del libro, sirve en cualquier papel.

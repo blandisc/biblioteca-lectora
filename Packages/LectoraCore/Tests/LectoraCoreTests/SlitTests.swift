@@ -282,6 +282,6 @@ final class SlitPausedPhraseTests: XCTestCase {
         XCTAssertTrue(screen.contains("column.padding(.top, Theme.Space.l)"), "La columna no va pegada a la ranura")
         XCTAssertTrue(screen.contains("position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord"), "La columna va más tenue que la ranura")
         XCTAssertTrue(screen.contains("if playing, unit == .word"), "Las muescas solo apuntan cuando la palabra va al centro, leyendo")
-        XCTAssertTrue(piece.contains(".opacity(Theme.Emphasis.slitMarkEdge)"), "El filo de la columna no compite con la ranura")
+        let mark = piece[piece.range(of: "struct SlitColumnMark")!.lowerBound...].prefix(700); XCTAssertFalse(mark.contains("highlight"), "CM2: la caja de la columna no lleva verde; el único verde en pausa es el de la ranura")
     }
 }

@@ -271,13 +271,15 @@ struct SlitNotch: View {
 /// verde: fondo apenas teñido y filo pleno, del mismo verde que la barra (VC1).
 struct SlitColumnMark: View {
     let height: CGFloat
-    /// En modo tinta, el filo va en la tinta del libro y sin fondo.
-    var ink: Color? = nil
+    /// La tinta del libro: la caja es un velo de ella, sin verde (CM2: el único verde en pausa vive en la ranura).
+    let tint: Color
+    /// En modo tinta, solo el filo de la tinta y sin fondo.
+    var inkMode = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.Radius.inset)
-            .fill(Theme.highlight.opacity(ink == nil ? Theme.Emphasis.slitMark : 0))
-            .strokeBorder((ink ?? Theme.highlight).opacity(Theme.Emphasis.slitMarkEdge), lineWidth: Theme.Reader.slitMarkEdge)
+            .fill(tint.opacity(inkMode ? 0 : Theme.Emphasis.slitCard))
+            .strokeBorder(tint.opacity(inkMode ? Theme.Emphasis.rest : 0), lineWidth: Theme.Reader.slitMarkEdge)
             .frame(height: height)
             .accessibilityHidden(true)
     }

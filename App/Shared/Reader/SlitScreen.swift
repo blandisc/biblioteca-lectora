@@ -399,7 +399,7 @@ struct SlitScreen: View {
             .scrollPosition(id: $columnWord, anchor: .top)
             .scrollDisabled(reduceMotion)
             .background {
-                SlitColumnMark(height: row, ink: inkMode ? ink : nil)
+                SlitColumnMark(height: row, tint: ink, inkMode: inkMode)
                     .padding(.horizontal, Theme.Reader.textMargin)
             }
             // Las palabras se desvanecen al llegar a la ranura y a los controles: nunca se cortan en seco.
