@@ -192,6 +192,7 @@ extension SettingsScreen {
                 if demo == "settingsCabinet" || demo == "settingsTidy" { scroller.scrollTo(Self.cabinet, anchor: .center) }
                 if demo == "settingsTidy" { confirmingTidy = true }
                 if demo == "settingsRules" { path.append(SettingsPage.rules) }
+                if demo == "settingsSources" { path.append(SettingsPage.sources) }
                 if demo == "settingsConnection", let first = Connector.allCases.first { path.append(SettingsPage.connector(first)) }
                 if demo == "settingsCalibre" { migratingCalibre = true }
             }
@@ -244,8 +245,7 @@ extension SettingsScreen {
 
     private var bookDataCard: some View {
         SettingsCard(title: "Datos de los libros",
-                     help: "Portadas, sinopsis y datos salen de Open Library.",
-                     more: "Google Books sin clave casi siempre está saturado; con una clave gratuita de Google Cloud también busco ahí.") {
+                     help: "De dónde saco portadas y datos, y cómo los corrijo.") {
             BookDataArt(source: googleKey.isEmpty ? "Open Library" : "Open Library y Google")
                 .id(Self.bookData)
         } content: {
