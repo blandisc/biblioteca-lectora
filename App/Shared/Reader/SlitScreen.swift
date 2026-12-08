@@ -261,7 +261,7 @@ struct SlitScreen: View {
                 VStack(spacing: 0) {
                     closeRow
                     Spacer(minLength: 0)
-                    if playing { context(before: true) }
+                    if playing { context(before: true) } else { pausedHint }
                 }
                 .frame(height: top)
                 band
@@ -412,7 +412,8 @@ struct SlitScreen: View {
     }
 
     private var controls: some View {
-        VStack(spacing: Theme.Space.l) {
+        // Tres grupos (avance, modo y ritmo) separados el doble de lo que hay dentro de cada uno (B2).
+        VStack(spacing: Theme.Space.xl) {
             if !chunks.isEmpty { progress }
             if playing {
                 // Corriendo, el ritmo sigue a la mano: cambia sin pausar (RI1).
@@ -423,16 +424,6 @@ struct SlitScreen: View {
                     FilterBar(items: Array(Slit.Unit.allCases.reversed()), selection: $unit) { $0.name }
                     pacer.layoutPriority(1)
                 }
-                HStack(spacing: Theme.Space.l) {
-                    Button { move(-1, sentence: true) } label: {
-                        Label("Oración", systemImage: "arrow.counterclockwise")
-                    }
-                    .accessibilityLabel("Regresar una oración")
-                    Text(hint)
-                        .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                .font(.footnote)
             }
         }
         .buttonStyle(.plain)
@@ -444,11 +435,23 @@ struct SlitScreen: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             ThinProgress(value: Slit.progress(at: index, in: chunks))
-            Text(minutesLeft)
-                .font(.caption)
-                .monospacedDigit()
+                .accessibilityHidden(true)
+            HStack(spacing: Theme.Space.l) {
+                Text(minutesLeft)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // En pausa, regresar una oración vive junto a dónde vas, no suelto en una fila de abajo.
+                if !playing {
+                    Button { move(-1, sentence: true) } label: {
+                        Label("Oración anterior", systemImage: "arrow.counterclockwise")
+                            .frame(minHeight: Theme.Size.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Regresar una oración")
+                }
+            }
+            .font(.footnote)
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var minutesLeft: String {
@@ -472,7 +475,7 @@ struct SlitScreen: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Text("palabras/min")
-                    .font(.caption)
+                    .font(.footnote)
             }
             .lineLimit(1)
             .layoutPriority(1)
@@ -485,6 +488,18 @@ struct SlitScreen: View {
             }
             .accessibilityLabel("Más rápido")
         }
+    }
+
+    /// En pausa, sobre la ranura y donde ya miras: cómo seguir (antes iba suelto en la esquina de abajo).
+    private var pausedHint: some View {
+        Text(hint)
+            .font(.footnote)
+            .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Theme.Reader.textMargin)
+            .padding(.bottom, Theme.Space.l)
+            .accessibilityHidden(true)
     }
 
     private var hint: String {

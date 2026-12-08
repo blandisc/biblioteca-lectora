@@ -255,3 +255,14 @@ final class SlitPolishTests: XCTestCase {
         XCTAssertTrue(pieces.contains("strokeBorder(color, lineWidth: Theme.Size.hairline)"), "En tinta la ranura lleva filo")
     }
 }
+
+/// Revisión con el sistema base (8 dic 2026): en pausa, cómo seguir se dice sobre la ranura, donde ya
+/// miras, y regresar una oración va junto al avance; los grupos de controles se separan el doble (B2).
+final class SlitControlsHierarchyTests: XCTestCase {
+    func testHintLivesWhereYouLookAndGroupsBreathe() {
+        let screen = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Reader/SlitScreen.swift"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(screen.contains("if playing { context(before: true) } else { pausedHint }"), "En pausa, la pista va sobre la ranura")
+        XCTAssertTrue(screen.contains("VStack(spacing: Theme.Space.xl) {\n            if !chunks.isEmpty { progress }"), "Los grupos de controles se separan el doble")
+        XCTAssertFalse(screen.contains("Label(\"Oración\", "), "«Oración» sola no dice qué hace")
+    }
+}
