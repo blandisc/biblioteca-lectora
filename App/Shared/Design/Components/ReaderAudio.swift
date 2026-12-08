@@ -182,12 +182,20 @@ struct SlitText: View {
             GeometryReader { geo in
                 ViewThatFits(in: .horizontal) {
                     phrase(guide: geo.size.width * Theme.Reader.slitPhraseGuide, shrinks: false)
+                        .preference(key: SlitGuideKey.self, value: Theme.Reader.slitPhraseGuide)
                     phrase(guide: geo.size.width * Theme.Reader.slitPhraseGuideShort, shrinks: true)
+                        .preference(key: SlitGuideKey.self, value: Theme.Reader.slitPhraseGuideShort)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
     }
+}
+
+/// La guía que de verdad usó la frase (larga o corta), para alinear con ella lo de antes y después.
+struct SlitGuideKey: PreferenceKey {
+    static let defaultValue = Theme.Reader.slitPhraseGuide
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 extension SlitText {

@@ -49,6 +49,12 @@ struct SlitScreen: View {
     /// Lo que dice cada seña ✦ del capítulo (NP1), y la que está abierta.
     @State private var notes: [String] = []
     @State private var openNote: SlitNote?
+    /// La guía que usa la frase de ahora (larga o corta): lo de antes y después la sigue.
+    /// Alto de la ranura: crece con la letra grande para no cortar la palabra.
+    @ScaledMetric(relativeTo: .title) private var slitHeight = Theme.Reader.slitHeight
+    /// Lo que mide la ranura de verdad (crece con la letra grande); la columna empieza bajo ella.
+    @State private var bandHeight = Theme.Reader.slitBand
+    @State private var phraseGuide = Theme.Reader.slitPhraseGuide
     /// Lo ancho del texto de la hendidura: de ahí sale la guía de la frase para lo de antes y después.
     @State private var textWidth: CGFloat = 0
     @State private var chunks: [Slit.Chunk] = []
@@ -271,7 +277,7 @@ struct SlitScreen: View {
                         Color.clear
                     }
                 }
-                .frame(height: max(Theme.Size.collapsed, geo.size.height - top - Theme.Reader.slitBand - bottomInset))
+                .frame(height: max(Theme.Size.collapsed, geo.size.height - top - bandHeight - bottomInset))
                 Spacer(minLength: 0)
             }
         }
@@ -291,8 +297,9 @@ struct SlitScreen: View {
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+            .onPreferenceChange(SlitGuideKey.self) { phraseGuide = $0 }
             .padding(.horizontal, Theme.Space.s)
-            .frame(height: Theme.Reader.slitHeight)
+            .frame(height: slitHeight)
             .padding(.vertical, Theme.Reader.slitPadding)
             .contentTransition(fades ? .opacity : .identity)
             .animation(Theme.Motion.unlessReduced(Theme.Motion.press, !fades), value: index)
@@ -300,6 +307,7 @@ struct SlitScreen: View {
         }
         // La ranura es una tarjeta del papel con un velo de su tinta, sin rayas (HP2, 8 dic 2026).
         .slitCard(ink, ink: inkMode)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bandHeight = $0 }
         .contentShape(Rectangle())
         // En pausa, tocar la ranura sobre una ✦ abre la nota que se brincó (NP1).
         .onTapGesture { if playing || !showNote() { togglePlaying() } }
@@ -312,6 +320,8 @@ struct SlitScreen: View {
                     Spacer(minLength: 0)
                     SlitNotch()
                 }
+                // Dentro de la tarjeta, no montadas en su orilla.
+                .padding(.vertical, Theme.Space.s)
             }
         }
         .padding(.horizontal, Theme.Reader.textMargin)
@@ -328,7 +338,7 @@ struct SlitScreen: View {
             .foregroundStyle(ink.opacity(Theme.Emphasis.slitContext))
             .lineLimit(1)
             // Por frase, lo de antes y lo de después empiezan en la misma guía que la frase.
-            .padding(.leading, unit == .word ? 0 : textWidth * Theme.Reader.slitPhraseGuide)
+            .padding(.leading, unit == .word ? 0 : textWidth * phraseGuide)
             .frame(maxWidth: .infinity, alignment: unit == .word ? .center : .leading)
             .padding(.horizontal, Theme.Reader.textMargin)
             .padding(.vertical, Theme.Space.s)
@@ -379,6 +389,9 @@ struct SlitScreen: View {
                 SlitColumnMark(height: row, ink: inkMode ? ink : nil)
                     .padding(.horizontal, Theme.Reader.textMargin)
             }
+            // Las palabras se desvanecen al llegar a la ranura y a los controles: nunca se cortan en seco.
+            .mask(LinearGradient(stops: Theme.Reader.slitColumnMask.map { .init(color: ink.opacity($0.opacity), location: $0.at) },
+                                 startPoint: .top, endPoint: .bottom))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(current?.text ?? "")
             .accessibilityHint("Desliza hacia arriba o abajo con un dedo para elegir otra palabra")
@@ -569,7 +582,9 @@ struct SlitScreen: View {
 
     /// Cambiar de frase a palabra (o al revés) sigue en el mismo lugar del texto.
     private func rechunk() {
-        let offset = current?.offset ?? 0
+        // En pausa manda la palabra elegida en la columna, no el inicio de su frase.
+        let offset = (!playing ? columnWord.flatMap { words.indices.contains($0) ? words[$0].offset : nil } : nil)
+            ?? current?.offset ?? 0
         chunks = Slit.chunks(text, unit: unit)
         scale = Slit.pacing(chunks, wordsPerMinute: pace)
         index = Slit.index(atOffset: offset, in: chunks)

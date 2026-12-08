@@ -390,6 +390,9 @@ struct ReaderView: View {
                     withAnimation(Theme.Motion.standard) { slitting = false }
                     slitOpening = nil
                 }
+                // El verde y los controles siguen al papel del libro, no al modo del iPhone: en papel
+                // oscuro con el iPhone en claro, el verde hondo casi no se veía (8 dic 2026).
+                .environment(\.colorScheme, palette.scheme)
                 .transition(.opacity)
             }
         }
@@ -642,6 +645,9 @@ extension ReaderView {
             case "contents": tools = .contents
             case "marks": tools = .highlights
             case "appearance": showsAppearance = true
+            // `-screenshot.screen slitWord` o `slitPhrase`: la lectura rápida ya abierta, en pausa.
+            case "slitWord": Task { await openSlit(unit: .word) }
+            case "slitPhrase": Task { await openSlit(unit: .phrase) }
             case "booksearch":
                 controller.search(UserDefaults.standard.string(forKey: "screenshot.query") ?? "Mancha")
                 tools = .search

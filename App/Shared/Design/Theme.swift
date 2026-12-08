@@ -909,6 +909,8 @@ enum Theme {
         static let slitSentenceGap: CGFloat = 12
         /// Por palabra, dos muescas en los filos marcan dónde cae la letra de enfoque (8 dic 2026).
         static let slitNotch = CGSize(width: 2, height: 8)
+        /// La columna se desvanece en el 15 % de arriba y de abajo: nunca se corta en seco.
+        static let slitColumnMask: [(at: CGFloat, opacity: Double)] = [(0, 0), (0.15, 1), (0.85, 1), (1, 0)]
         /// El filo verde pleno de la banda elegida (VC1).
         static let slitMarkEdge: CGFloat = 1.5
         /// Las palabras de la columna se achican hasta esto en sus orillas.
@@ -1004,7 +1006,7 @@ enum Theme {
         /// La ranura como tarjeta (HP2): un velo de la tinta del libro, sirve en cualquier papel.
         static let slitCard = 0.06
         /// Las palabras de la columna en pausa, en sus orillas: casi se van (TX1).
-        static let slitColumnEdgeFade = 0.15
+        static let slitColumnEdgeFade = 0.35
         /// La perilla de la barra de avance crece así al arrastrarla.
         static let knobGrow = 1.4
         /// Lo más bajo que llega una barra del ecualizador al moverse.
