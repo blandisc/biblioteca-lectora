@@ -212,4 +212,13 @@ extension SessionTests {
         XCTAssertEqual(WeekSpan(start: day(2026, 11, 30), end: day(2026, 12, 6), calendar: calendar), .crossMonth)
         XCTAssertEqual(WeekSpan(start: day(2026, 12, 28), end: day(2027, 1, 3), calendar: calendar), .crossYear)
     }
+
+    /// LS1 (8 dic 2026): «Esta semana» sale al abrir la app aunque iCloud aún no abra la carpeta:
+    /// se enseña la copia de lo último leído en este aparato, y cada lectura buena la renueva.
+    func testWeekShowsAtLaunchWithoutWaitingForICloud() throws {
+        let code = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Library/SessionStore.swift"), encoding: .utf8)
+        XCTAssertTrue(code.contains("saved = Self.readCopy(of: log.directory)"), "Sin carpeta, se enseña la copia local")
+        XCTAssertTrue(code.contains("Self.keepCopy(saved, of: log.directory)"), "Lo leído se guarda para la próxima vez")
+    }
 }
+

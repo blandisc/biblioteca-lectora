@@ -58,10 +58,34 @@ final class SessionStore: ObservableObject {
     func reload() {
         adoptLegacyUnsaved()
         writeUnsaved()
-        let saved = log.readAll()
+        var saved = log.readAll()
+        // Al abrir la app, iCloud a veces aún no abre la carpeta: «Esta semana» salía vacía y aparecía
+        // segundos después. Como los libros, se enseña lo último leído en este aparato (LS1, 8 dic 2026).
+        if saved.isEmpty {
+            saved = Self.readCopy(of: log.directory)
+        } else {
+            Self.keepCopy(saved, of: log.directory)
+        }
         let ids = Set(saved.map(\.id))
         // Lo que aún no se escribe también se ve en el diario.
         sessions = (saved + unsaved.filter { !ids.contains($0.id) }).sorted { $0.start < $1.start }
+    }
+
+    /// La copia local de las sesiones de una carpeta, en Caches (se rehace sola si iOS la borra).
+    nonisolated static func copyURL(of folder: URL) -> URL {
+        let name = folder.path.replacingOccurrences(of: "/", with: "_")
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("sesiones\(name).json")
+    }
+
+    private static func readCopy(of folder: URL) -> [ReadingSession] {
+        guard let data = try? Data(contentsOf: copyURL(of: folder)) else { return [] }
+        return (try? JSONDecoder().decode([ReadingSession].self, from: data)) ?? []
+    }
+
+    private static func keepCopy(_ sessions: [ReadingSession], of folder: URL) {
+        guard let sessionCopy = try? JSONEncoder().encode(sessions) else { return }
+        try? sessionCopy.write(to: copyURL(of: folder), options: .atomic)
     }
 
     /// Sesiones que esperan a que iCloud baje tu registro (auditoría 1): se guardan en el

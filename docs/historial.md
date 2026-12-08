@@ -73,3 +73,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: lectura rápida más abajo (38 % de la altura) y, por frase, la columna en pausa elige frases; regla 11 con `testPhraseModeChoosesPhrases`.
 - 8 dic 2026: estantes se llenan de una lista (Editar › Agregar libros…, VL1) y en la Mac con clic derecho › Poner en estante, varios a la vez; regla 7 con `testShelfFillsFromAListAndManyAtOnce`.
 - 8 dic 2026: las preguntas de un estante (nuevo, renombrar, borrar, guardar búsqueda) suben como tarjeta de Gabinete desde abajo en vez del aviso del sistema (TA1), con botones cortos de un renglón; regla 7 con `testShelfQuestionsAreBottomCardsWithShortButtons`.
+- 8 dic 2026: «Esta semana» en la Mesa sale al abrir la app con la copia de lo último leído, sin esperar a iCloud (LS1); regla 14 con `testWeekShowsAtLaunchWithoutWaitingForICloud`.
