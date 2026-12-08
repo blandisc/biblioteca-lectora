@@ -395,14 +395,16 @@ struct UndoNotice: View {
 
 extension View {
     /// «Deshacer» flotando abajo mientras `item` exista; se va solo pasado `Theme.Motion.undoWindow`.
-    func undoNotice<Item: Equatable>(_ item: Binding<Item?>, text: @escaping (Item) -> String,
+    func undoNotice<Item: Equatable>(_ item: Binding<Item?>, lasts: Duration = Theme.Motion.undoWindow,
+                                     text: @escaping (Item) -> String,
                                      undo: @escaping (Item) -> Void) -> some View {
-        modifier(FloatingUndo(item: item, text: text, undo: undo))
+        modifier(FloatingUndo(item: item, lasts: lasts, text: text, undo: undo))
     }
 }
 
 private struct FloatingUndo<Item: Equatable>: ViewModifier {
     @Binding var item: Item?
+    let lasts: Duration
     let text: (Item) -> String
     let undo: (Item) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -417,7 +419,7 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
                     }
                     .transition(Theme.Motion.slide(.move(edge: .bottom)))
                     .task(id: value) {
-                        try? await Task.sleep(for: Theme.Motion.undoWindow)
+                        try? await Task.sleep(for: lasts)
                         if !Task.isCancelled, item == value { item = nil }
                     }
                 }

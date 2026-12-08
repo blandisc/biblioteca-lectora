@@ -558,8 +558,8 @@ extension ReaderView {
                     retry: controller.canRetry ? ReaderOpening.retry : nil, onRetry: { controller.retryOpen() },
                     onBack: { dismiss() })
         .errorAlert("No pude guardar el subrayado", message: $controller.saveError, back: "Seguir leyendo")
-        .undoNotice($removedBookmark, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
-        .undoNotice($controller.removedHighlight, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
+        .undoNotice($removedBookmark, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
+        .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
         .noticeAlert("Llevé el pasaje a tu nota", message: $controller.notice, back: "Seguir leyendo")
     }
 

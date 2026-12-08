@@ -759,6 +759,9 @@ const slitFrom = (range, chosen) => {
 
 const onRelocate = ({ detail }) => {
     const { fraction, cfi, tocItem, location, range } = detail
+    // Lo que leías antes de este cambio: si la letra se reacomodó, se vuelve a eso, no a lo que quedó
+    // a la vista después (el libro abría cada vez un poco antes de donde lo dejaste, 8 dic 2026).
+    const reading = lastRange?.startContainer?.ownerDocument === range?.startContainer?.ownerDocument ? lastRange : range
     lastRange = range
     // En páginas, al dar vuelta la hoja la guía empieza arriba (o abajo si regresaste).
     if (guide && style.flow !== 'scrolled') {
@@ -771,8 +774,9 @@ const onRelocate = ({ detail }) => {
     const index = contents?.index ?? 0
     // En continuo, si cambió la letra o el tamaño, las marcas de pantalla se rehacen y el texto
     // vuelve a donde ibas; el pie se manda con la vuelta.
-    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && range) {
-        renderer.scrollToAnchor?.(range)
+    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && reading) {
+        lastRange = reading
+        renderer.scrollToAnchor?.(reading)
         return
     }
     measureScreens()

@@ -221,3 +221,16 @@ final class BookmarkReachTests: XCTestCase {
         XCTAssertEqual(Bookmark.next(after: 0.1, in: marks, forward: false)?.fraction, 0.7)
     }
 }
+
+/// El libro abre donde lo dejaste: si la letra se reacomoda, vuelve a lo que leías, no a lo que quedó
+/// a la vista después. Y «Deshacer» mientras lees dura poco.
+final class ResumeWhereYouLeftTests: XCTestCase {
+    func testReflowReturnsToWhatYouWereReading() throws {
+        let root = DesignRulesTests.root
+        let reader = try String(contentsOf: root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
+        XCTAssertTrue(reader.contains("renderer.scrollToAnchor?.(reading)"), "Al reacomodar la letra, el libro vuelve a lo que leías")
+        let view = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderView.swift"), encoding: .utf8)
+        XCTAssertEqual(view.components(separatedBy: "lasts: Theme.Motion.readingUndoWindow").count - 1, 2,
+                       "«Deshacer» del marcador y del subrayado duran lo corto")
+    }
+}
