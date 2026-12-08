@@ -444,6 +444,20 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// El marcador de continuo pasó de un renglón a otro: de qué CFI, a cuál y el texto que sigue.
     var onBookmarkMoved: ((_ from: String, _ to: String, _ excerpt: String?) -> Void)?
 
+    /// Mantener el dedo sobre la cinta de continuo sin moverla: quitar ese marcador (QT1).
+    var onBookmarkLongPressed: ((_ cfi: String) -> Void)?
+
+    /// «Marcar aquí»: el renglón donde empieza lo seleccionado, su CFI y el texto que sigue.
+    func selectionLine(_ done: @escaping (_ cfi: String, _ excerpt: String?) -> Void) {
+        webView?.callAsyncJavaScript("return window.lectora.selectionLine()", arguments: [:], in: nil, in: .page) { result in
+            MainActor.assumeIsolated {
+                guard case .success(let value) = result, let line = value as? [String: Any],
+                      let cfi = line["cfi"] as? String else { return }
+                done(cfi, line["excerpt"] as? String)
+            }
+        }
+    }
+
     /// Con VoiceOver: sube (`by: -1`) o baja (`by: 1`) un renglón el marcador `cfi`.
     func nudgeBookmark(_ cfi: String, by: Int) {
         webView?.callAsyncJavaScript("return window.lectora.nudgeBookmark(cfi, by)",
@@ -695,6 +709,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             if let from = body["from"] as? String, let to = body["to"] as? String {
                 onBookmarkMoved?(from, to, body["excerpt"] as? String)
             }
+        case "bookmarkLongPress":
+            if let cfi = body["cfi"] as? String { onBookmarkLongPressed?(cfi) }
         case "marks":
             bookmarksOnPage = Set(body["cfis"] as? [String] ?? [])
         case "relocate":

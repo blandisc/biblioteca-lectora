@@ -846,6 +846,8 @@ const moveBookmarkTo = (from, doc, y) => {
     return true
 }
 let draggedBookmark = false
+// El marcador que se quitó manteniendo el dedo: en vez de recogerse hacia arriba, la cinta cae.
+let droppedBookmark = null
 // Mientras el dedo tiene la cinta, el texto no se selecciona (Fernando, 7 dic 2026: arrastrarla pintaba de
 // azul el libro). Al soltar, todo vuelve a como estaba; seleccionar en otra parte sigue igual.
 const holdSelection = (doc, on) => {
@@ -856,7 +858,8 @@ const holdSelection = (doc, on) => {
 }
 const watchBookmarkDrag = doc => {
     let grab = null
-    const release = () => { if (grab) holdSelection(doc, false); grab = null }
+    // Dedo quieto sobre la cinta medio segundo: se quita (QT1). Si se mueve antes, es arrastre.
+    const release = () => { if (grab) { clearTimeout(grab.timer); holdSelection(doc, false) } grab = null }
     doc.addEventListener('selectstart', event => { if (grab) event.preventDefault() })
     doc.addEventListener('touchstart', event => {
         release()
@@ -868,6 +871,13 @@ const watchBookmarkDrag = doc => {
             // El área de toque es más grande que la cinta: el dedo cubre más que 10 puntos.
             if (Math.abs(t.clientX - spot.x) <= 22 && t.clientY >= spot.y - 12 && t.clientY <= spot.y + spot.h + 12) {
                 grab = { value, spot, startY: t.clientY, moving: false }
+                grab.timer = setTimeout(() => {
+                    if (!grab || grab.moving || grab.value !== value) return
+                    grab.pressed = true
+                    droppedBookmark = value
+                    draggedBookmark = true
+                    post('bookmarkLongPress', { cfi: value })
+                }, 500)
                 holdSelection(doc, true)
                 break
             }
@@ -875,9 +885,11 @@ const watchBookmarkDrag = doc => {
     }, { passive: true })
     doc.addEventListener('touchmove', event => {
         if (!grab) return
+        if (grab.pressed) { event.preventDefault(); return }
         const dy = event.touches[0].clientY - grab.startY
         if (!grab.moving && Math.abs(dy) < 6) return
         grab.moving = true
+        clearTimeout(grab.timer)
         event.preventDefault()
         doc.getSelection()?.removeAllRanges()
         grab.dy = dy
@@ -885,9 +897,9 @@ const watchBookmarkDrag = doc => {
     }, { passive: false })
     const end = () => {
         if (!grab) return
-        const { value, spot, moving, dy } = grab
+        const { value, spot, moving, dy, pressed } = grab
         release()
-        if (!moving) return
+        if (pressed || !moving) return
         draggedBookmark = true
         if (!moveBookmarkTo(value, doc, spot.y + (dy ?? 0))) spot.g.style.transform = ''
     }
@@ -1019,7 +1031,17 @@ const syncBookmarkMarks = () => {
         bookmarkElements.delete(value)
         const remove = () => { if (!drawnBookmarks.has(value)) view?.deleteAnnotation({ value }).catch?.(() => {}) }
         const [, thread, ribbon] = g?.isConnected ? g.children : []
-        if (!thread || !ribbon || reducedMotion?.matches) { remove(); continue }
+        // Sin movimiento (Reducir movimiento o modo tinta): se va al instante.
+        if (!thread || !ribbon || reducedMotion?.matches || style.ink) { if (droppedBookmark === value) droppedBookmark = null; remove(); continue }
+        if (droppedBookmark === value) {
+            // Quitado con el dedo: la cinta se suelta y cae, el hilo se apaga.
+            droppedBookmark = null
+            thread.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'both' })
+            ribbon.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(48px)', opacity: 0 }],
+                { duration: 320, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'both' })
+                .finished.then(remove, remove)
+            continue
+        }
         // Al quitarlo, al revés: el hilo se recoge hacia la cinta y la cinta sube.
         thread.animate([{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(0)', opacity: 0 }],
             { duration: 280, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'both' })
@@ -1120,6 +1142,15 @@ window.lectora = {
     extract,
 
     // VoiceOver: sube o baja el marcador `cfi` un renglón (`by`: -1 o 1).
+    selectionLine() {
+        const selection = lastSelection
+        if (!selection?.range) return null
+        const rect = selection.range.getClientRects()[0] ?? selection.range.getBoundingClientRect()
+        const line = lineAt(selection.doc, rect.top + rect.height / 2)
+        selection.doc.getSelection()?.removeAllRanges()
+        if (line) freshBookmark = line.cfi
+        return line
+    },
     nudgeBookmark(cfi, by) {
         const spot = bookmarkSpots.get(cfi)
         if (!spot?.g.isConnected) return false

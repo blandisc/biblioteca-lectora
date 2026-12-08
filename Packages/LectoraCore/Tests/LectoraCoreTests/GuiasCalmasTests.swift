@@ -61,12 +61,34 @@ final class GuiasCalmasTests: XCTestCase {
         XCTAssertTrue(js.contains("holdSelection(doc, true)") && js.contains("if (grab) event.preventDefault()"),
                       "Arrastrar la cinta no selecciona el texto")
         XCTAssertTrue(js.contains("'-webkit-touch-callout'") && js.contains("removeAllRanges()"))
-        XCTAssertTrue(js.contains("const release = () => { if (grab) holdSelection(doc, false); grab = null }"),
+        XCTAssertTrue(js.contains("const release = () => { if (grab) { clearTimeout(grab.timer); holdSelection(doc, false) } grab = null }"),
                       "Al soltar, seleccionar vuelve a funcionar")
         XCTAssertTrue(js.contains("post('bookmarkMoved', { from, to: line.cfi, excerpt: line.excerpt })"), "Al soltar dice el renglón nuevo")
         let view = source("App/Shared/Reader/ReaderView.swift")
         XCTAssertTrue(view.contains("mark.cfi = to") && view.contains("library.addBookmark(mark)"), "Se guarda en el renglón nuevo")
         XCTAssertTrue(view.contains(".sensoryFeedback(.impact(weight: .light), trigger: bookmarkMoves)"))
         XCTAssertTrue(view.contains("\"Subir el marcador\"") && view.contains("\"Bajar el marcador\""))
+    }
+
+    /// Muchos marcadores (MC1, QT1, BA1, PA1; 8 dic 2026): el botón suma uno en el renglón que lees,
+    /// «Marcar aquí» lo pone donde seleccionaste, mantener el dedo sobre una cinta la quita con
+    /// «Deshacer» (sin confundirse con arrastrar) y cada marcador deja su rayita en la barra.
+    func testManyBookmarksComeBackWithUndo() {
+        let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(js.contains("post('bookmarkLongPress', { cfi: value })"), "Dedo quieto sobre la cinta: quitarla")
+        XCTAssertTrue(js.contains("clearTimeout(grab.timer)") && js.contains("if (pressed || !moving) return"),
+                      "Moverse antes de tiempo es arrastrar; quitar no la mueve")
+        XCTAssertTrue(js.contains("reducedMotion?.matches || style.ink"), "Sin movimiento, la cinta se va al instante")
+        XCTAssertTrue(js.contains("selectionLine()"), "«Marcar aquí» busca el renglón de lo seleccionado")
+        let view = source("App/Shared/Reader/ReaderView.swift")
+        XCTAssertTrue(view.contains(".undoNotice($removedBookmark") && view.contains("library.restoreBookmark($0)"),
+                      "Quitar un marcador deja «Deshacer»")
+        XCTAssertTrue(view.contains("\"Marcar aquí\"") && view.contains("case .bookmark: bookmarkSelection()"))
+        XCTAssertTrue(view.contains(".onLongPressGesture { if let mark = currentBookmark { removeBookmark(mark) } }"),
+                      "En páginas, mantener el dedo sobre la cinta de la esquina la quita")
+        XCTAssertTrue(view.contains("accessibilityAction(named: \"Quitar marcador\")"))
+        XCTAssertTrue(view.contains("marks: bookmarkFractions") && ((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/ReaderAudio.swift"), encoding: .utf8)) ?? "").contains("var marks: [Double]"),
+                      "Cada marcador tiene su rayita en la barra")
+        XCTAssertFalse(view.contains("library.removeBookmark(id: mark.id)\n        } else"), "El botón quita con «Deshacer»")
     }
 }

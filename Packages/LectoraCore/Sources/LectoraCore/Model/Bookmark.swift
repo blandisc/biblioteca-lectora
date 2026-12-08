@@ -51,6 +51,13 @@ public struct Bookmark: Identifiable, Hashable, Sendable {
         Change(hlc: clock.tick(), entity: .bookmark, entityID: id, field: Change.deletedField, value: .bool(true))
     }
 
+    /// «Deshacer» tras quitar un marcador: la lápida se levanta con un cambio más nuevo y los campos
+    /// se escriben otra vez, así vuelve el mismo marcador, en su renglón, en todos tus aparatos.
+    public func restoration(clock: HybridLogicalClock) -> [Change] {
+        changes(clock: clock)
+            + [Change(hlc: clock.tick(), entity: .bookmark, entityID: id, field: Change.deletedField, value: .bool(false))]
+    }
+
     /// Un marcador que llega de otro archivo al juntar duplicados: su CFI apunta a otro libro,
     /// así que solo conserva su avance («avance:0.42») y el lector abre a esa altura.
     static let approximatePrefix = "avance:"

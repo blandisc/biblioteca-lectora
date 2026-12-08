@@ -15,12 +15,17 @@ comentario. Cuándo y por qué se decidió cada cosa, en [historial.md](historia
   la tarjeta (el capítulo, que abre el índice; buscar, «Aa» y «Guiada»; la barra de avance; la página y
   las palabras). Tras saltar con la barra, «Volver a la pág. N». Qué dice el pie se elige tocándolo
   (`FooterPreview`). Tocando el contador sale la tarjeta «Esta sesión», nunca dos tarjetas encimadas.
-- **El marcador:** en páginas, la cinta de la esquina; en continuo, un hilo entre renglones que se
-  dobla en una cinta chica en el margen y viaja con el texto. En continuo la cinta se toma con el dedo y
-  se arrastra arriba o abajo: al soltar, el marcador pasa al renglón donde quedó, con un toque ligero; un
-  toque sin arrastrar hace lo de siempre, y con VoiceOver están «Subir el marcador» y «Bajar el marcador»
-  (7 dic 2026).
-- **Al seleccionar texto:** barra de vidrio abajo (Subrayar, Nota, A una nota, Copiar), sin el menú
+- **Los marcadores:** caben muchos en un libro, compartidos entre páginas y continuo y en todos tus
+  aparatos. En páginas, la cinta de la esquina; en continuo, un hilo entre renglones que se dobla en una
+  cinta chica en el margen y viaja con el texto, una por marcador. El botón de arriba suma uno en el
+  renglón que lees; si ya hay uno a la vista se ve relleno y lo quita. En continuo cada cinta se toma con
+  el dedo y se arrastra arriba o abajo: al soltar, el marcador pasa al renglón donde quedó, con un toque
+  ligero. Mantener el dedo quieto sobre una cinta (o sobre la de la esquina, en páginas) la quita: vibra,
+  la cinta cae (sin caer con Reducir movimiento o modo tinta) y abajo queda «Marcador quitado · Deshacer»
+  unos segundos, que lo devuelve igual. Cada marcador deja una rayita verde en la barra de avance, y el
+  índice los lista en «Marcadores» con su texto y su avance. Con VoiceOver: «Quitar marcador», «Subir el
+  marcador» y «Bajar el marcador» (7 y 8 dic 2026).
+- **Al seleccionar texto:** barra de vidrio abajo (Subrayar, Nota, A una nota, Copiar, Marcar aquí), sin el menú
   negro del sistema. **Al tocar un subrayado:** tarjeta de vidrio con la cita y cuatro acciones.
 - **Buscar en el libro:** empieza sola al dejar de escribir; los resultados llegan por capítulo
   (`SearchChapterHeading`), «Aquí vas» (`HereMark`) marca dónde lees y, al ir a uno, `SearchStepper`

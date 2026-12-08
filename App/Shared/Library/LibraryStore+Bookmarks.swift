@@ -18,6 +18,12 @@ extension LibraryStore {
         objectWillChange.send()
     }
 
+    /// «Deshacer» tras quitar un marcador: vuelve el mismo, en su lugar, en todos tus aparatos.
+    func restoreBookmark(_ bookmark: Bookmark) {
+        record(bookmark.restoration(clock: clock))
+        objectWillChange.send()
+    }
+
     // Los marcadores por página de PDF y cómic: el mismo formato en los dos lectores (`PageBookmarks`).
 
     /// El marcador de una página de un PDF o un cómic, si tiene.

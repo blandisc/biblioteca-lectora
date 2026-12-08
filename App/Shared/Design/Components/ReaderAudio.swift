@@ -232,6 +232,8 @@ struct ScrubberBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: Double
     var enabled = true
+    /// Dónde hay marcadores (0 a 1): una rayita verde por cada uno (BA1, 8 dic 2026).
+    var marks: [Double] = []
     let onChange: (Double) -> Void
     let onEnd: () -> Void
     @State private var dragging = false
@@ -247,6 +249,11 @@ struct ScrubberBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.ink.opacity(Theme.Emphasis.scrubberTrack)).frame(height: Theme.Size.stageBarThin)
                 Capsule().fill(Theme.ink).frame(width: max(width * clamped, Theme.Size.stageBarThin), height: Theme.Size.stageBarThin)
+                ForEach(marks.indices, id: \.self) { index in
+                    Capsule().fill(Theme.highlight)
+                        .frame(width: Theme.Size.scrubberTick.width, height: Theme.Size.scrubberTick.height)
+                        .offset(x: (width - Theme.Size.scrubberTick.width) * min(max(marks[index], 0), 1))
+                }
                 Circle().fill(Theme.ink)
                     .frame(width: Theme.Size.scrubberKnob, height: Theme.Size.scrubberKnob)
                     .scaleEffect(dragging ? Theme.Emphasis.knobGrow : Theme.Emphasis.rest)

@@ -66,6 +66,10 @@ struct ReaderView: View {
     /// página vacía (Fernando, 1 dic 2026, decisión L-1). Lo que elegiste vuelve al doblar o girar.
     /// Cuántas veces se ha movido el marcador (para su toque ligero).
     @State private var bookmarkMoves = 0
+    /// El marcador que acabas de quitar, mientras «Deshacer» sigue a la vista (QT1).
+    @State private var removedBookmark: Bookmark?
+    /// Cuántos marcadores se han quitado (para su toque).
+    @State private var bookmarkRemovals = 0
     private var flow: ReaderFlow { ReaderFlow.shown(chosenFlow, in: window) }
     @AppStorage(ReaderKeys.footer) private var footer: ReaderFooter = .chapterTime
     @AppStorage(ReaderKeys.turn) private var turnStyle: ReaderTurnStyle = .matte
@@ -277,6 +281,9 @@ struct ReaderView: View {
             if currentBookmark != nil && !showsChrome && controller.isSettled && flow != .scrolled {
                 BookmarkRibbon()
                     .padding(.trailing, Theme.Space.gutter)
+                    // Mantener el dedo sobre la cinta de la esquina la quita, con «Deshacer» (PA1).
+                    .contentShape(Rectangle())
+                    .onLongPressGesture { if let mark = currentBookmark { removeBookmark(mark) } }
                     .ignoresSafeArea(edges: .top)
                     .transition(Theme.Motion.slide(.move(edge: .top)))
                     .accessibilityHidden(true)
@@ -493,6 +500,7 @@ extension ReaderView {
                     case .note: controller.highlightSelection(withNote: true)
                     case .toNote: controller.highlightSelection(toNote: true)
                     case .copy: controller.copySelection()
+                    case .bookmark: bookmarkSelection()
                     }
                 }
                 .onToolsPage(toolsPage)
@@ -550,6 +558,7 @@ extension ReaderView {
                     retry: controller.canRetry ? ReaderOpening.retry : nil, onRetry: { controller.retryOpen() },
                     onBack: { dismiss() })
         .errorAlert("No pude guardar el subrayado", message: $controller.saveError, back: "Seguir leyendo")
+        .undoNotice($removedBookmark, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
         .undoNotice($controller.removedHighlight, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
         .noticeAlert("Llevé el pasaje a tu nota", message: $controller.notice, back: "Seguir leyendo")
     }
@@ -645,8 +654,17 @@ extension ReaderView {
         }
         .onChange(of: bookmarkCFIs, initial: true) { _, cfis in controller.setBookmarks(cfis) }
         // En continuo la cinta se arrastra a otro renglón: al soltar se guarda ahí, con un toque ligero.
-        .onAppear { controller.onBookmarkMoved = { from, to, excerpt in moveBookmark(from: from, to: to, excerpt: excerpt) } }
+        .onAppear {
+            controller.onBookmarkMoved = { from, to, excerpt in moveBookmark(from: from, to: to, excerpt: excerpt) }
+            // Mantener el dedo sobre una cinta sin moverla la quita, con «Deshacer» (QT1).
+            controller.onBookmarkLongPressed = { cfi in
+                guard let bookID, let mark = library.bookmarks(for: bookID).first(where: { $0.cfi == cfi }) else { return }
+                removeBookmark(mark)
+            }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: bookmarkMoves)
+        .sensoryFeedback(.impact(weight: .medium), trigger: bookmarkRemovals)
+        .accessibilityAction(named: "Quitar marcador") { if let mark = currentBookmark { removeBookmark(mark) } }
         .accessibilityAction(named: "Subir el marcador") { nudgeBookmark(by: -1) }
         .accessibilityAction(named: "Bajar el marcador") { nudgeBookmark(by: 1) }
         .onChange(of: palette) { _, _ in applyStyle() }
@@ -727,6 +745,7 @@ extension ReaderView {
                                 onSearch: { tools = .search },
                                 onAppearance: { showsAppearance = true },
                                 onGuide: { guide($0) },
+                                marks: bookmarkFractions,
                                 onSeek: { controller.goTo(fraction: $0) },
                                 onReturn: { origin in
                                     if let cfi = origin.cfi { controller.goTo(target: cfi) } else { controller.goTo(fraction: origin.fraction) }
@@ -832,10 +851,39 @@ extension ReaderView {
         controller.nudgeBookmark(mark.cfi, by: lines)
     }
 
+    /// Quita un marcador y deja «Deshacer» unos segundos: vuelve el mismo, en su renglón.
+    private func removeBookmark(_ mark: Bookmark) {
+        library.removeBookmark(id: mark.id)
+        bookmarkRemovals += 1
+        withAnimation(Theme.Motion.standard) { removedBookmark = mark }
+    }
+
+    /// «Marcar aquí» en la barra de selección: el marcador va al renglón donde empieza lo seleccionado.
+    /// En páginas marca la hoja, como la cinta de arriba.
+    private func bookmarkSelection() {
+        guard let bookID, let location = controller.location else { return }
+        guard flow == .scrolled else {
+            controller.clearSelection()
+            if currentBookmark == nil { toggleBookmark() }
+            return
+        }
+        controller.selectionLine { cfi, excerpt in
+            guard !library.bookmarks(for: bookID).contains(where: { $0.cfi == cfi }) else { return }
+            library.addBookmark(Bookmark(bookID: bookID, cfi: cfi, fraction: location.fraction, excerpt: excerpt ?? location.excerpt))
+        }
+    }
+
+    /// Dónde están los marcadores del libro (0 a 1), para sus rayitas en la barra de avance (BA1).
+    private var bookmarkFractions: [Double] {
+        bookID.map { library.bookmarks(for: $0).map(\.fraction) } ?? []
+    }
+
+    /// El botón de arriba: en continuo suma un marcador en el renglón que lees; si ya hay uno a la
+    /// vista, lo quita (con «Deshacer»). Así caben muchos en un libro (MC1, 8 dic 2026).
     private func toggleBookmark() {
         guard let bookID, let location = controller.location else { return }
         if let mark = currentBookmark {
-            library.removeBookmark(id: mark.id)
+            removeBookmark(mark)
         } else if flow == .scrolled {
             // En continuo se marca el renglón que lees arriba: ahí cuelgan el hilo y la cinta.
             controller.readingLine { cfi, excerpt in
@@ -1065,6 +1113,8 @@ private struct BottomPanel: View {
     let onSearch: () -> Void
     let onAppearance: () -> Void
     let onGuide: (GuideChoice) -> Void
+    /// Dónde hay marcadores, para sus rayitas en la barra.
+    let marks: [Double]
     let onSeek: (Double) -> Void
     let onReturn: (ReaderController.Location) -> Void
     @State private var dragValue: Double?
@@ -1239,7 +1289,7 @@ private struct BottomPanel: View {
 
     /// Barra propia, fina y editorial: lo leído en tinta, una perilla chica.
     private var scrubber: some View {
-            ScrubberBar(value: fraction, enabled: location != nil,
+            ScrubberBar(value: fraction, enabled: location != nil, marks: marks,
                         onChange: { dragValue = $0 },
                         onEnd: {
                             if let value = dragValue {
@@ -1332,7 +1382,7 @@ private struct HighlightCard: View {
 /// Al seleccionar texto: una barra de vidrio abajo, en lugar del menú negro
 /// del sistema. «Subrayar», lo que más se usa, va primero y en tinta.
 private struct SelectionBar: View {
-    enum Action { case underline, lookUp, note, toNote, copy }
+    enum Action { case underline, lookUp, note, toNote, copy, bookmark }
     let perform: (Action) -> Void
 
     var body: some View {
@@ -1346,6 +1396,8 @@ private struct SelectionBar: View {
             item(.note, .note)
             item(.toNote, .toNote)
             item(.copy, .copy)
+            Button { perform(.bookmark) } label: { IconTile(symbol: "bookmark", title: "Marcar aquí") }
+                .buttonStyle(PressableStyle())
         }
         .padding(Theme.Space.s)
         .glassPanel(cornerRadius: Theme.Radius.panel)

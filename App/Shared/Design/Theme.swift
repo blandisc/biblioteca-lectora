@@ -488,6 +488,8 @@ enum Theme {
         static let scrubberHeight: CGFloat = 32
         /// Lo que el área de toque de la barra sobresale de su alto (32 + 2 × 6 = 44).
         static let scrubberReach: CGFloat = 6
+        /// La rayita de cada marcador sobre la barra de avance (BA1): fina y un poco más alta que el riel.
+        static let scrubberTick = CGSize(width: 2, height: 10)
         /// Al buscar en notas: letras de contexto antes y después de lo encontrado.
         static let excerptReach = 60
         /// Lo que se mueve el dedo antes de saber si arrastra la barra (de lado) o sube el panel.
