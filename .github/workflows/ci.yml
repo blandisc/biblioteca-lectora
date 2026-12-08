@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Sin advertencias (26 nov 2026): una advertencia nueva hace fallar la prueba.
-      - name: Pruebas de LectoraCore
-        run: swift test --package-path Packages/LectoraCore -Xswiftc -warnings-as-errors
-      - name: Pruebas de LectoraCore en hora de México (fechas que no dependen de UTC)
-        run: TZ=America/Mexico_City swift test --package-path Packages/LectoraCore
+      # Una sola corrida, en hora de México: así también se ve que las fechas no dependen de UTC
+      # (antes eran dos corridas completas de lo mismo, 8 dic 2026).
+      - name: Pruebas de LectoraCore (en hora de México)
+        run: TZ=America/Mexico_City swift test --package-path Packages/LectoraCore -Xswiftc -warnings-as-errors
       - name: Sistema de diseño (sin valores sueltos en pantallas)
         run: ./scripts/lint-design.sh
       - name: Sistema base de la casa (botones que dicen qué hacen, espacios, letra y toque mínimos)
