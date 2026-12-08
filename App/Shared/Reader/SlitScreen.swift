@@ -449,33 +449,54 @@ struct SlitScreen: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             ThinProgress(value: Slit.progress(at: index, in: chunks))
                 .accessibilityHidden(true)
-            HStack(spacing: Theme.Space.l) {
-                Text(minutesLeft)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                // En pausa, regresar una oración vive junto a dónde vas, no suelto en una fila de abajo.
-                if !playing {
-                    // Letra mediana (más contexto) o grande (como al leer): TT2 / TT1.
-                    Button { pausedLarge.toggle() } label: {
-                        // Dos «A», chica y grande: la que está puesta va encendida.
-                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-                            Text("A").font(.footnote).foregroundStyle(pausedLarge ? ink.opacity(Theme.Emphasis.slitFaint) : Theme.highlight)
-                            Text("A").font(.icon).foregroundStyle(pausedLarge ? Theme.highlight : ink.opacity(Theme.Emphasis.slitFaint))
-                        }
-                        .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(pausedLarge ? "Letra mediana" : "Letra grande")
-                    Button { move(-1, sentence: true) } label: {
-                        Label("Oración anterior", systemImage: "arrow.counterclockwise")
-                            .frame(minHeight: Theme.Size.tapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Regresar una oración")
-                }
+            // Si no cabe en un renglón (letra grande), se compacta: «21 min» y la flecha sola; nunca dos renglones.
+            ViewThatFits(in: .horizontal) {
+                progressRow(compact: false)
+                progressRow(compact: true)
             }
             .font(.footnote)
         }
+    }
+
+    private func progressRow(compact: Bool) -> some View {
+        HStack(spacing: Theme.Space.l) {
+            Text(compact ? shortMinutesLeft : minutesLeft)
+                .monospacedDigit()
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // En pausa, regresar una oración vive junto a dónde vas, no suelto en una fila de abajo.
+            if !playing {
+                // Letra mediana (más contexto) o grande (como al leer): TT2 / TT1.
+                Button { pausedLarge.toggle() } label: {
+                    // Dos «A», chica y grande: la que está puesta va encendida.
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                        Text("A").font(.footnote).foregroundStyle(pausedLarge ? ink.opacity(Theme.Emphasis.slitFaint) : Theme.highlight)
+                        Text("A").font(.icon).foregroundStyle(pausedLarge ? Theme.highlight : ink.opacity(Theme.Emphasis.slitFaint))
+                    }
+                    .fixedSize()
+                    .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(pausedLarge ? "Letra mediana" : "Letra grande")
+                Button { move(-1, sentence: true) } label: {
+                    Group {
+                        if compact {
+                            Image(systemName: "arrow.counterclockwise")
+                        } else {
+                            Label("Oración anterior", systemImage: "arrow.counterclockwise").fixedSize()
+                        }
+                    }
+                    .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Regresar una oración")
+            }
+        }
+    }
+
+    private var shortMinutesLeft: String {
+        let minutes = Slit.minutesLeft(after: index, in: chunks, wordsPerMinute: pace)
+        return minutes <= 1 ? "< 1 min" : "\(minutes) min"
     }
 
     private var minutesLeft: String {

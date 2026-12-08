@@ -280,6 +280,7 @@ final class SlitPausedPhraseTests: XCTestCase {
         XCTAssertTrue(paused.prefix(1500).contains(".font(large ? .bookTitle : .bookTitleShort)"), "En pausa la letra es mediana o grande, nunca chica (TT2/TT1)"); XCTAssertTrue(screen.contains("pausedLarge.toggle()"), "Hay selector entre letra mediana y grande")
         XCTAssertTrue(screen.contains("Text(\"\\(pace)\")\n                    .font(.bodyStrong)"), "La cifra de velocidad manda sobre su unidad")
         XCTAssertTrue(screen.contains("column.padding(.top, Theme.Space.l)"), "La columna no va pegada a la ranura")
+        XCTAssertTrue(screen.contains("progressRow(compact: true)"), "Con letra grande el renglón de abajo se compacta, nunca se parte en dos")
         XCTAssertTrue(screen.contains("position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord"), "La columna va más tenue que la ranura")
         XCTAssertTrue(screen.contains("if playing, unit == .word"), "Las muescas solo apuntan cuando la palabra va al centro, leyendo")
         let mark = piece[piece.range(of: "struct SlitColumnMark")!.lowerBound...].prefix(700); XCTAssertFalse(mark.contains("highlight"), "CM2: la caja de la columna no lleva verde; el único verde en pausa es el de la ranura")
