@@ -29,6 +29,8 @@ struct SlitScreen: View {
     @Environment(\.windowLayout) private var window
     /// Con Reducir movimiento el pedazo cambia sin fundido y la cifra de la velocidad sin rodar.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Modo tinta (ET1): la palabra cambia sin fundido y la línea de avance va sólida.
+    @AppStorage(InkMode.storageKey) private var inkMode = false
     /// Dónde va su ✕, a la misma altura que la del libro (`ReaderView.chromeTop`): sin isla ni hora
     /// arriba (el Duo cerrado) tocaba la orilla (ronda 3, A21).
     var chromeTop: CGFloat = 0
@@ -250,8 +252,8 @@ struct SlitScreen: View {
                 // El mismo alto por frase o por palabra: los filos no brincan al cambiar.
                 .frame(maxWidth: .infinity, minHeight: Theme.Reader.slitHeight)
                 .padding(.vertical, Theme.Reader.slitPadding)
-                .contentTransition(.opacity)
-                .animation(Theme.Motion.unlessReduced(Theme.Motion.press, reduceMotion), value: index)
+                .contentTransition(inkMode ? .identity : .opacity)
+                .animation(Theme.Motion.unlessReduced(Theme.Motion.press, reduceMotion || inkMode), value: index)
                 Hairline()
             }
             Text(context(before: false))
@@ -319,7 +321,7 @@ struct SlitScreen: View {
                 .monospacedDigit()
                 .foregroundStyle(ink.opacity(Theme.Emphasis.folioMuted))
         }
-        .opacity(playing ? Theme.Emphasis.folioMuted : Theme.Emphasis.rest)
+        .opacity(playing && !inkMode ? Theme.Emphasis.folioMuted : Theme.Emphasis.rest)
         .accessibilityElement(children: .combine)
     }
 

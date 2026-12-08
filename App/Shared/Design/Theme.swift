@@ -1230,8 +1230,12 @@ extension View {
         dynamicTypeSize(...Theme.Letter.fixedShapeLargest).glassCircleSurface()
     }
 
-    @ViewBuilder
     private func glassCircleSurface() -> some View {
+        modifier(PlainOrGlass(shape: AnyShape(Circle())) { $0.glassCircleMaterial() })
+    }
+
+    @ViewBuilder
+    fileprivate func glassCircleMaterial() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *) {
             self.glassEffect(.regular.interactive(), in: .circle)
@@ -1261,8 +1265,14 @@ extension View {
     }
 
     /// Superficie de vidrio con esquinas redondeadas para barras flotantes.
-    @ViewBuilder
     func glassPanel(cornerRadius: CGFloat) -> some View {
+        modifier(PlainOrGlass(shape: AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))) {
+            $0.glassPanelMaterial(cornerRadius: cornerRadius)
+        })
+    }
+
+    @ViewBuilder
+    fileprivate func glassPanelMaterial(cornerRadius: CGFloat) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *) {
             self.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
@@ -1275,4 +1285,25 @@ extension View {
     }
 }
 
+/// Con el modo tinta (ET1) las superficies de vidrio son papel liso con un filo fino: nada
+/// translúcido ni con brillo, que en una pantalla de tinta se ve sucio.
+private struct PlainOrGlass: ViewModifier {
+    let shape: AnyShape
+    let glass: (AnyView) -> AnyView
+    @Environment(\.plainSurfaces) private var plain
 
+    init<G: View>(shape: AnyShape, glass: @escaping (AnyView) -> G) {
+        self.shape = shape
+        self.glass = { AnyView(glass($0)) }
+    }
+
+    func body(content: Content) -> some View {
+        if plain {
+            content
+                .background(Theme.paper, in: shape)
+                .overlay { shape.stroke(Theme.ink, lineWidth: Theme.Size.hairline) }
+        } else {
+            glass(AnyView(content))
+        }
+    }
+}

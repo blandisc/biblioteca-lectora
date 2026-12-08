@@ -69,12 +69,22 @@ struct ReaderView: View {
     private var flow: ReaderFlow { ReaderFlow.shown(chosenFlow, in: window) }
     @AppStorage(ReaderKeys.footer) private var footer: ReaderFooter = .chapterTime
     @AppStorage(ReaderKeys.turn) private var turnStyle: ReaderTurnStyle = .matte
+    /// «Aa» y «Más ajustes» (8 dic 2026): interlineado, justificar, ancho, diseño del libro y tinta.
+    @AppStorage(ReaderKeys.lineSpacing) private var lineSpacing: ReaderLineSpacing = .normal
+    @AppStorage(ReaderKeys.justify) private var justifyMode: ReaderJustify = .automatic
+    @AppStorage(ReaderKeys.width) private var textWidth: ReaderTextWidth = .normal
+    @AppStorage(ReaderKeys.bookDesign) private var bookDesign = false
+    @AppStorage(InkMode.storageKey) private var inkOn = false
+    @AppStorage(InkMode.invertKey) private var inkInvert = false
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var ink: InkMode { InkMode(enabled: inkOn, invertAtNight: inkInvert) }
     @ObservedObject private var sessions = SessionStore.shared
     /// Ajustes: mostrar las palabras de la sesión en el panel del lector.
     @AppStorage(SessionKeys.counter) private var showsCounter = true
 
     private var palette: ReaderPalette {
         ReaderPalette.resolve(theme, autoNight: autoNight, appIsDark: system.isDark(mode: mode))
+            .overlaid(ink: ink, increasedContrast: contrast == .increased)
     }
 
     /// Título del catálogo (el de `[[ ]]` en las notas); si no, el del archivo.
@@ -295,6 +305,7 @@ struct ReaderView: View {
         // Siempre un modo, nunca `nil`: con `nil` iOS deja puesto el último y el lector se
         // quedaba en claro (o en oscuro) aunque cambiara el sistema (UX-1b).
         .preferredColorScheme(palette.scheme)
+        .environment(\.plainSurfaces, ink.plainSurfaces)
         // Índice, buscar y marcas: en un pliego, en la página derecha con el libro a la vista; abierto
         // y de pie, en la mitad de abajo con el libro arriba (D4-B). Buscar no: ahí el teclado tapaba la
         // mitad de abajo entera y no se veía ni un resultado (ronda 1); va en la de arriba y el teclado
@@ -647,6 +658,11 @@ extension ReaderView {
             applyStyle()
         }
         .onChange(of: turnStyle) { _, _ in applyStyle() }
+        .onChange(of: lineSpacing) { _, _ in applyStyle() }
+        .onChange(of: justifyMode) { _, _ in applyStyle() }
+        .onChange(of: textWidth) { _, _ in applyStyle() }
+        .onChange(of: bookDesign) { _, _ in applyStyle() }
+        .onChange(of: inkOn) { _, _ in applyStyle() }
         // Otra forma de ventana (abrir o cerrar el Duo, girar): el pliego se rehace.
         // El aire de los lados es el de ahora: el libro guardaba lo más que había ocupado la franja de
         // la hora, y con el Duo cerrado se quedaba con 76 pt de una franja que ya no está (ronda 4, A10:
@@ -978,11 +994,24 @@ extension ReaderView {
         // palabras en un renglón de tres o cuatro (auditoría 8). Y en una columna angosta, también
         // (el Duo cerrado de pie, ronda 3, A16).
         controller.setFont(family: font.css, scale: scale * systemScale,
-                           justify: !dynamicTypeSize.isAccessibilitySize && justifies)
+                           justify: justifyMode.justifies(wideColumn: justifies, largeText: dynamicTypeSize.isAccessibilitySize),
+                           lineHeight: lineSpacing.lineHeight,
+                           measureShare: ReaderTextWidth.isShown(wideLayout: wideLayout) ? textWidth.share : 1,
+                           bookDesign: bookDesign, ink: ink.enabled)
         controller.setScrolled(flow == .scrolled)
         #if os(iOS)
         controller.pageBackground = UIColor(palette.background)
-        controller.turnStyle = turnStyle
+        // El modo tinta cambia la página al instante sin tocar lo que elegiste (ET1).
+        controller.turnStyle = ink.turnIsInstant(chosenIsInstant: turnStyle == .none) ? .none : turnStyle
+        #endif
+    }
+
+    /// Sobra ancho para elegir el ancho del renglón: la Mac y el Duo abierto (AN1).
+    private var wideLayout: Bool {
+        #if os(iOS)
+        window.fold != nil
+        #else
+        true
         #endif
     }
 }

@@ -48,3 +48,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
   oración completa de la página, marcada antes de taparla; brinca oraciones, dice cuánto falta, cambia
   de ritmo sin pausar, en pausa enseña el párrafo y deja ✦ donde había una nota o una imagen (LR1, SA1,
   AV1, RI1, LR3, NP1).
+- 8 dic 2026: «Aa» con interlineado (IL1) y «Más ajustes ›» (AJ-B): justificar (JU1), ancho del texto (AN1), respetar el diseño del libro (ES1), noche cálida, vibrar y modo tinta (ET1) encima de lo tuyo; Aumentar contraste pone la letra pura.

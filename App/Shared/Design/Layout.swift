@@ -17,6 +17,8 @@ extension EnvironmentValues {
     /// El alto de la ventana que abrió la hoja (`sheetWindow`): una hoja que deja ver lo de atrás
     /// («Aa» sobre el libro) no pasa de una parte de ella.
     @Entry var openerHeight: CGFloat = 0
+    /// El modo tinta (ET1) en el lector: el vidrio se vuelve papel liso.
+    @Entry var plainSurfaces = false
 }
 
 /// Lo que cierra un `SidePanel`. Dos son iguales siempre: el panel solo cambia de visible a oculto,

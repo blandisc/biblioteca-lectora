@@ -100,7 +100,7 @@ extension RondaTresLectorTests {
     func testReaderJustifiesOnlyWideColumns() {
         let reader = source("Reader/ReaderView.swift")
         XCTAssertTrue(reader.contains("ReaderSpread.justifies("), "El lector debe preguntar si su columna es ancha antes de justificar")
-        XCTAssertTrue(reader.contains("isAccessibilitySize && justifies"), "Justificar sin mirar el ancho de la columna")
+        XCTAssertTrue(reader.contains("justifyMode.justifies(wideColumn: justifies, largeText: dynamicTypeSize.isAccessibilitySize)"), "Justificar sin mirar el ancho de la columna")
     }
 
     /// «Ir a» y «Renglón guía» no comparten ícono: con el mismo cuadro con flecha, el menú tenía dos

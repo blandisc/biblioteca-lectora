@@ -473,9 +473,13 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         }
     }
 
-    /// Tipografía (pila CSS), tamaño relativo de la letra y si el texto va justificado.
-    func setFont(family: String, scale: Double, justify: Bool) {
-        let script = "window.lectora.setStyle({ fontFamily: \(Self.js(family)), fontScale: \(scale), justify: \(justify) })"
+    /// Tipografía (pila CSS), tamaño relativo de la letra, si el texto va justificado y lo demás de
+    /// «Aa»: el aire entre renglones, el ancho del renglón, si se respeta el diseño del libro y la
+    /// letra más gruesa del modo tinta.
+    func setFont(family: String, scale: Double, justify: Bool, lineHeight: Double, measureShare: Double,
+                 bookDesign: Bool, ink: Bool) {
+        let script = "window.lectora.setStyle({ fontFamily: \(Self.js(family)), fontScale: \(scale), justify: \(justify), "
+            + "lineHeight: \(lineHeight), measureShare: \(measureShare), bookDesign: \(bookDesign), ink: \(ink) })"
         fontScript = script
         if isReady { evaluate(script) }
     }

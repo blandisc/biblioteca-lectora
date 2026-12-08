@@ -114,7 +114,7 @@ const markScreens = (doc, index) => {
     return shifted
 }
 
-const getCSS = ({ lineHeight, justify, hyphenate, fontFamily, fontScale, flow, scrollTop, ...colors }) => `
+const getCSS = ({ lineHeight, justify, hyphenate, fontFamily, fontScale, flow, scrollTop, bookDesign, ink, ...colors }) => `
     html {
         color-scheme: light dark; font-size: ${Math.round(fontScale * 100)}% !important;
         /* Sin esto, WebKit en el iPhone agranda la letra en continuo (la página es
@@ -124,16 +124,18 @@ const getCSS = ({ lineHeight, justify, hyphenate, fontFamily, fontScale, flow, s
     ${getColorCSS(colors)}
     ${pageMarkCSS({ flow, textColor: colors.textColor })}
     ${chapterCSS(colors)}
-    body { font-family: ${fontFamily} !important; }
+    ${bookDesign ? '' : `body { font-family: ${fontFamily} !important; }`}
+    ${ink ? 'body { -webkit-text-stroke: 0.25px currentColor; }' : ''}
     /* Lo que eliges es del mismo color que el subrayado que deja (antes azul y luego verde, 3 dic 2026). */
     ::selection { background-color: color-mix(in srgb, ${colors.linkColor ?? 'currentColor'} 26%, transparent); }
     ${flow === 'scrolled' && scrollTop ? `body { padding-top: ${scrollTop}px !important; }` : ''}
-    body *:not(code):not(pre):not(kbd):not(samp) { font-family: inherit !important; }
+    /* «Respetar el diseño del libro» (ES1): su letra y su aire se quedan; los colores, los nuestros. */
+    ${bookDesign ? '' : `body *:not(code):not(pre):not(kbd):not(samp) { font-family: inherit !important; }
     /* El aire entre renglones es el nuestro aunque el libro ponga el suyo con
        «!important» en sus clases (p.normal…): el #id de mentira le gana a cualquier clase. */
     :root :is(p, li, blockquote, dd):not(#lectora-even) {
         line-height: ${lineHeight} !important;
-    }
+    }`}
     p, li, blockquote, dd {
         text-align: ${justify ? 'justify' : 'start'};
         -webkit-hyphens: ${hyphenate ? 'auto' : 'manual'};
@@ -208,13 +210,15 @@ const applyStyle = () => {
     // (`measureEms`) y cada página deja medio lomo a cada lado: margen igual en todo iPhone.
     if (style.pageGap) {
         const em = 16 * (style.fontScale ?? 1)
-        style.maxInlineSize = Math.round(style.measureEms * em) + (style.flow === 'scrolled' ? 0 : style.pageGap)
+        style.maxInlineSize = Math.round(style.measureEms * (style.measureShare ?? 1) * em) + (style.flow === 'scrolled' ? 0 : style.pageGap)
         document.body.style.boxSizing = 'border-box'
         document.body.style.padding = `${style.sideTop ?? 0}px ${style.sideTrailing ?? 0}px ${style.sideBottom ?? 0}px ${style.sideLeading ?? 0}px`
         if (renderer.getAttribute('gap') !== '0%') renderer.setAttribute('gap', '0%')
         if (renderer.getAttribute('page-gap') !== String(style.pageGap)) renderer.setAttribute('page-gap', String(style.pageGap))
     }
-    renderer.setAttribute('max-inline-size', `${style.maxInlineSize}px`)
+    // «Ancho del texto: Angosto» (AN1) acorta el renglón; en el pliego ya va en `measureEms`.
+    const inline = style.pageGap ? style.maxInlineSize : Math.round(style.maxInlineSize * (style.measureShare ?? 1))
+    renderer.setAttribute('max-inline-size', `${inline}px`)
     // Margen del texto fijo en puntos (no un porcentaje del ancho), igual en páginas y
     // en continuo y en cualquier iPhone. foliate lo pide como fracción: en páginas el
     // margen es la fracción del ancho; en continuo, fracción ÷ (1 − fracción).
@@ -227,7 +231,7 @@ const applyStyle = () => {
             renderer.render?.()
         }
     }
-    renderer.toggleAttribute('animated', !reducedMotion?.matches)
+    renderer.toggleAttribute('animated', !reducedMotion?.matches && !style.ink)
     renderer.toggleAttribute('no-drag', !!style.curl)
     // Arriba poco (el capítulo es chico), abajo más (el pie y el contador).
     const margin = `${style.margin}px`
@@ -902,7 +906,7 @@ const onLoad = ({ detail: { doc, index } }) => {
     watchBookmarkDrag(doc)
     // Bajo un capítulo corto queda pantalla vacía fuera del capítulo: también ahí se jala.
     if (!pullOutside) { pullOutside = true; watchPull(document) }
-    evenLines(doc)
+    if (!style.bookDesign) evenLines(doc)
     // Ya acomodado el capítulo (foliate lo pinta justo después de avisar) y antes de ir a
     // donde ibas: las marcas no mueven el texto que estás leyendo.
     queueMicrotask(() => markScreens(doc, index))

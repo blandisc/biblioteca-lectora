@@ -1,3 +1,4 @@
+import LectoraCore
 import SwiftUI
 
 /// Portada de respaldo para libros sin imagen: color, tipografía y, a veces,
@@ -28,6 +29,8 @@ struct CoverView: View {
     var image: URL? = nil
     /// Portada nítida (la Mesa la pide para todo lo que muestra).
     @Environment(\.crispCovers) private var crisp
+    /// Con el modo tinta (ET1), las portadas en gris y sin sombra, también en la biblioteca.
+    @AppStorage(InkMode.storageKey) private var ink = false
     /// La portada descifrada fuera de la pantalla: al bajar por la biblioteca, cada portada nueva
     /// se descifraba al dibujarse y el scroll se trababa (4 dic 2026).
     /// Solo mientras se ve: al salir de la pantalla se suelta (la caché la guarda si cabe), para que
@@ -113,7 +116,8 @@ struct CoverView: View {
             }
         }
         .aspectRatio(Theme.Size.coverAspect, contentMode: .fit)
-        .shadow(color: crisp ? Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark)
+        .grayscale(ink ? 1 : 0)
+        .shadow(color: ink ? .clear : crisp ? Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark)
                                   : Theme.shade(Theme.CoverArt.shadow, dark: Theme.CoverArt.shadowDark),
                 radius: crisp ? Theme.CoverArt.crispShadowRadius : Theme.CoverArt.shadowRadius,
                 x: 0, y: crisp ? Theme.CoverArt.crispShadowY : Theme.CoverArt.shadowY)

@@ -17,6 +17,12 @@ enum ReaderKeys {
     /// La hendidura: por frase o palabra por palabra, y a cuántas palabras por minuto.
     static let slitUnit = "reader.slitUnit"
     static let slitPace = "reader.slitPace"
+    /// Aire entre renglones (IL1), en la página principal de «Aa».
+    static let lineSpacing = "reader.lineSpacing"
+    /// «Más ajustes»: justificar (JU1), ancho del texto (AN1) y respetar el diseño del libro (ES1).
+    static let justify = "reader.justify"
+    static let width = "reader.width"
+    static let bookDesign = "reader.bookDesign"
 }
 
 /// Cómo se pasa la hoja en páginas (se elige en «Aa»).
@@ -210,6 +216,20 @@ struct ReaderPalette: Equatable {
             return appIsDark ? .darkPaper : .paper
         }
     }
+
+    /// Lo que va encima del tema elegido sin cambiarlo: el modo tinta (ET1), blanco y negro puros, y
+    /// Aumentar contraste de iOS, letra pura sobre el mismo fondo.
+    func overlaid(ink: InkMode, increasedContrast: Bool) -> ReaderPalette {
+        let dark = scheme == .dark
+        if let pure = ink.colors(isNight: dark) {
+            let text = String(format: "#%06X", pure.text)
+            return ReaderPalette(background: Color(hex: pure.background), text: text, link: text, // ds-exception: paleta del lector
+                                 scheme: pure.background == 0 ? .dark : .light)
+        }
+        return ReaderPalette(background: background,
+                             text: ReaderContrast.text(original: text, increased: increasedContrast, darkBackground: dark),
+                             link: link, scheme: scheme)
+    }
 }
 
 /// El claro u oscuro que manda en el lector: el de Ajustes › Apariencia o, con «Sistema», el
@@ -279,6 +299,17 @@ struct ReaderAppearanceSheet: View {
     @AppStorage(ReaderKeys.flow) private var flow: ReaderFlow = .paged
     @AppStorage(ReaderKeys.haptics) private var haptics = true
     @AppStorage(ReaderKeys.turn) private var turnStyle: ReaderTurnStyle = .matte
+    @AppStorage(ReaderKeys.lineSpacing) private var lineSpacing: ReaderLineSpacing = .normal
+    @AppStorage(ReaderKeys.justify) private var justifyMode: ReaderJustify = .automatic
+    @AppStorage(ReaderKeys.width) private var textWidth: ReaderTextWidth = .normal
+    @AppStorage(ReaderKeys.bookDesign) private var bookDesign = false
+    @AppStorage(InkMode.storageKey) private var inkOn = false
+    @AppStorage(InkMode.invertKey) private var inkInvert = false
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.windowLayout) private var window
+    /// «Más ajustes» (AJ-B): una segunda página dentro de la misma hoja, con su flecha para volver.
+    @State private var showsMore = false
     /// El modo de la app: con «Automático», el tema sigue al claro u oscuro de iOS.
     @AppStorage(AppearanceKeys.mode) private var mode: AppearanceMode = .system
     @ObservedObject private var system = SystemAppearance.shared
@@ -295,6 +326,16 @@ struct ReaderAppearanceSheet: View {
 
     private var palette: ReaderPalette {
         ReaderPalette.resolve(theme, autoNight: autoNight, appIsDark: system.isDark(mode: mode))
+            .overlaid(ink: InkMode(enabled: inkOn, invertAtNight: inkInvert), increasedContrast: contrast == .increased)
+    }
+
+    /// Sobra ancho para elegir el ancho del renglón: la Mac y el Duo abierto (AN1).
+    private var wideLayout: Bool {
+        #if os(iOS)
+        window.fold != nil
+        #else
+        true
+        #endif
     }
 
     var body: some View {
@@ -308,6 +349,9 @@ struct ReaderAppearanceSheet: View {
             .sensoryFeedback(.selection, trigger: theme)
             .sensoryFeedback(.selection, trigger: font)
             .sensoryFeedback(.selection, trigger: turnStyle)
+            .sensoryFeedback(.selection, trigger: lineSpacing)
+            // Con tinta la hoja tampoco se anima (ET1).
+            .transaction { if inkOn { $0.animation = nil } }
             .onAppear { opened = true }
             .presentationDragIndicator(.visible)
     }
@@ -425,8 +469,14 @@ struct ReaderAppearanceSheet: View {
     private var content: some View {
         // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            letterSection; pageSection; backgroundSection; togglesSection
+            if showsMore {
+                moreHeader; alignSection; bookSection; inkSection
+            } else {
+                letterSection; pageSection; backgroundSection; moreRow
+            }
         }
+        .transition(.opacity)
+        .id(showsMore)
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.Space.xl)
         .padding(.top, Theme.Space.xl)
@@ -445,6 +495,11 @@ struct ReaderAppearanceSheet: View {
                 // un mosaico por renglón.
                 fontGrid
                 sizeRow
+                // Interlineado (IL1): tres palabras, la página de atrás cambia en vivo.
+                SegmentedChoice(options: ReaderLineSpacing.allCases, selection: $lineSpacing) { item in
+                    Text(item.name)
+                }
+                .accessibilityLabel("Interlineado")
             }
     }
 
@@ -511,8 +566,57 @@ struct ReaderAppearanceSheet: View {
             }
     }
 
-    private var togglesSection: some View {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
+    private func page(more: Bool) {
+        withAnimation(Theme.Motion.unlessReduced(Theme.Motion.sheet, inkOn || reduceMotion)) { showsMore = more }
+    }
+
+    /// «Más ajustes ›» al final de la página principal (AJ-B).
+    private var moreRow: some View {
+        Button { page(more: true) } label: {
+            HStack {
+                Text("Más ajustes").font(.subheadline)
+                Spacer(minLength: Theme.Space.s)
+                Image(systemName: "chevron.right").font(.captionMedium).foregroundStyle(Theme.secondaryInk)
+            }
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Un solo título y la flecha para volver a «Aa».
+    private var moreHeader: some View {
+        HStack(spacing: Theme.Space.s) {
+            Button { page(more: false) } label: {
+                Image(systemName: "chevron.backward").font(.subheadlineMedium).sizeTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Volver a Aa")
+            Text("Más ajustes").font(.rowTitleMedium)
+        }
+    }
+
+    private var alignSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionHeader("Justificar")
+            // JU1: «Automático» justifica solo donde el renglón es ancho; nunca una columna angosta.
+            SegmentedChoice(options: ReaderJustify.allCases, selection: $justifyMode) { item in Text(item.name) }
+            if ReaderTextWidth.isShown(wideLayout: wideLayout) {
+                SectionHeader("Ancho del texto")
+                SegmentedChoice(options: ReaderTextWidth.allCases, selection: $textWidth) { item in Text(item.name) }
+            }
+        }
+    }
+
+    private var bookSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Toggle("Respetar el diseño del libro", isOn: $bookDesign)
+                .font(.subheadline)
+                .tint(Theme.accent)
+            Text("Su letra y su espacio; el fondo y el color de la letra siguen siendo los tuyos.")
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
             Toggle("Noche cálida al atardecer", isOn: $autoNight)
                 .disabled(theme != .auto)
                 .font(.subheadline)
@@ -522,7 +626,25 @@ struct ReaderAppearanceSheet: View {
                 .font(.subheadline)
                 .tint(Theme.accent)
             #endif
+        }
+    }
+
+    /// Modo tinta (ET1): una capa encima; al apagarlo vuelve lo que tenías.
+    private var inkSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Toggle("Modo tinta", isOn: $inkOn)
+                .font(.subheadline)
+                .tint(Theme.accent)
+            Text(InkMode.caption)
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+            if inkOn {
+                Toggle("De noche, invertir", isOn: $inkInvert)
+                    .font(.subheadline)
+                    .tint(Theme.accent)
             }
+        }
     }
 
 

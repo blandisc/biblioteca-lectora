@@ -261,6 +261,8 @@ struct ReadLookSheet: View {
     var comicView: Binding<ComicView>?
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
+    /// Modo tinta (ET1): la tarjeta del PDF y el cómic tampoco se anima.
+    @AppStorage(InkMode.storageKey) private var ink = false
 
     var body: some View {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
@@ -286,6 +288,7 @@ struct ReadLookSheet: View {
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
             .tint(Theme.ink)
+            .transaction { if ink { $0.animation = nil } }
             .readSheet()
         .sensoryFeedback(.selection, trigger: tab)
     }

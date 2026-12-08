@@ -30,6 +30,19 @@ comentario. Cuándo y por qué se decidió cada cosa, en [historial.md](historia
   en verde (`Found`). Vacía, tus búsquedas recientes y los libros que abriste hace poco.
 - **«Aa»:** sin muestra; la página de atrás cambia en vivo y la hoja toma el tema elegido. El tamaño
   tiene nueve niveles con su marca.
+  Bajo el tamaño, el interlineado: Junto · Normal · Amplio (IL1). Al final, «Más ajustes ›» abre una
+  segunda página dentro de la misma hoja, con flecha para volver (AJ-B): Justificar Automático · A la
+  izquierda (JU1; ninguna justifica una columna angosta ni la letra de accesibilidad), Ancho del texto
+  Angosto · Normal (AN1, solo en la Mac y el Duo abierto), «Respetar el diseño del libro» (ES1: su letra
+  y su aire; el fondo y el color de la letra, los de Gabinete), «Noche cálida al atardecer», «Vibrar al
+  pasar de página» y Modo tinta (ET1). El modo tinta es una capa encima de lo tuyo: blanco y negro puros
+  (con «De noche, invertir», negro con letra blanca), la página cambia al instante, sin vidrio ni
+  sombras en los controles del lector, portadas en gris (también en la biblioteca), letra un poco más
+  gruesa y, en lectura rápida, palabras sin fundido y línea de avance sólida; al apagarlo vuelve tu
+  tema y tu forma de pasar la hoja. En la tarjeta del PDF y el cómic solo quita las animaciones de la
+  tarjeta (el papel del PDF sigue siendo el que eliges). Aumentar contraste de iOS pone la letra del
+  libro en negro o blanco puro; Reducir movimiento funde la hoja en vez de doblarla. Lógica en
+  `ReaderLook.swift` (LectoraCore).
 - Una parte del libro («PRIMERA PARTE…») nunca se presenta como capítulo (`ChapterHeading.split`,
   `isPart`). La tarjeta «Aa» es una sola para libro, PDF y cómic (`readSheet`). El paso de capítulo es una
   línea que se llena sobre el papel. Un libro nunca se queda en «Abriendo…»: si no llega la primera

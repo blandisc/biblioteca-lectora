@@ -98,7 +98,7 @@ final class AuditoriaOchoPantallasTests: XCTestCase {
         let notebook = source("NotebookScreen.swift", in: "App/Shared/Screens")
         XCTAssertTrue(notebook.contains("case .notes where notes.isEmpty, .highlights where highlights.isEmpty:"), "Sin «0 notas»")
         let reader = source("ReaderView.swift", in: "App/Shared/Reader")
-        XCTAssertTrue(reader.contains("justify: !dynamicTypeSize.isAccessibilitySize"), "Con la letra de accesibilidad, a la izquierda")
+        XCTAssertTrue(reader.contains("justifyMode.justifies(wideColumn: justifies, largeText: dynamicTypeSize.isAccessibilitySize)"), "Con la letra de accesibilidad, a la izquierda")
         let calibre = DesignRulesTests.sources("Packages/LectoraCore/Sources").first { $0.path.hasSuffix("CalibreLibrary.swift") }?.text ?? ""
         XCTAssertFalse(calibre.contains("no tiene metadata.db"))
     }
