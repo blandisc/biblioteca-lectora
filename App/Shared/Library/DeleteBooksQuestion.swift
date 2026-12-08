@@ -60,6 +60,16 @@ extension View {
     }
 }
 
+extension View {
+    /// «Agregué «X» con portada y datos. Deshacer» al agregar un libro que se completó solo (AG2).
+    func undoFilledOnAdd(_ library: LibraryStore) -> some View {
+        undoNotice(Binding(get: { library.justFilled }, set: { library.justFilled = $0 }),
+                   text: { id in "Agregué «\(library.book(id: id)?.title ?? "el libro")» con portada y datos." }) { id in
+            try? library.undoAllFilled(for: id)
+        }
+    }
+}
+
 extension LibraryStore {
     /// Borra y deja a la vista «Deshacer» con los que sí se fueron (B2).
     func deleteOfferingUndo(_ ids: [UUID]) -> BatchOutcome {

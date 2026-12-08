@@ -25,7 +25,7 @@ struct MesaScreen: View {
                     // El libro que lees y, de acompañante, tu semana y la mesa: una bajo otra en un
                     // iPhone; lado a lado acostado; en el Duo abierto, cada una en su página.
                     Spread(measured: false, gap: Theme.Space.deskGap) {
-                        DeskHeader()
+                        DeskHeader(add: addBooks)
                             .padding(.bottom, window.isShort ? Theme.Space.l : Theme.Space.xl)
                         reading(book)
                     } trailing: {
@@ -39,7 +39,7 @@ struct MesaScreen: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            DeskHeader()
+                            DeskHeader(add: addBooks)
                                 .padding(.bottom, Theme.Space.xl)
                             // Con tu biblioteca todavía en iCloud no ofrezco añadir: la Biblioteca dice
                             // «Bajando tu biblioteca» y aquí también (auditoría 4).
@@ -68,6 +68,11 @@ struct MesaScreen: View {
             }
             #endif
         }
+    }
+
+    /// El «+» de la Mesa (EN2): el mismo de la Biblioteca, apagado mientras no se puede.
+    private var addBooks: (() -> Void)? {
+        model.addBooksBlocked == nil ? { model.addBooks() } : nil
     }
 
     /// Tu semana y lo que espera en la mesa, con su aire entre las dos solo si van las dos.

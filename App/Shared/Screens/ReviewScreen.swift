@@ -564,17 +564,18 @@ struct CandidatePreview: View {
                         .foregroundStyle(Theme.secondaryInk)
                         .padding(.top, Theme.Space.xl)
                     if let preview {
-                        CompareRow(label: "Título", new: preview.title, old: book?.title)
-                        CompareRow(label: "Autor", new: preview.authors.first, old: book?.authors.first)
-                        CompareRow(label: "Publicado", new: preview.published, old: book?.published)
-                        CompareRow(label: "Editorial", new: preview.publisher, old: book?.publisher)
-                        CompareRow(label: "Idioma", new: preview.language.map(BookFields.languageName),
-                                   old: book?.language.map(BookFields.languageName))
-                        CompareRow(label: "ISBN", new: preview.identifiers["isbn"], old: book?.identifiers["isbn"])
-                        CompareRow(label: "Serie", new: preview.series.map { name in
-                            preview.seriesIndex.flatMap(ShelfBook.number).map { "\(name.isolated) · \($0)" } ?? name
-                        }, old: book?.series)
-                        CompareRow(label: "Géneros", new: preview.tags.joined(separator: ", "), old: book?.tags.joined(separator: ", "))
+                        // Solo lo que cambia, antes → después (VP2); lo igual cabe en una línea.
+                        let rows = Self.comparison(preview, book)
+                        ForEach(rows.filter(\.changes), id: \.label) { row in
+                            CompareRow(label: row.label, new: row.new, old: row.old)
+                        }
+                        let same = rows.filter { !$0.changes }.map(\.label)
+                        if !same.isEmpty {
+                            Text("Sin cambios: \(same.joined(separator: ", ").lowercased())")
+                                .font(.caption)
+                                .foregroundStyle(Theme.tertiaryInk)
+                                .padding(.top, Theme.Space.s)
+                        }
                     }
 
                     if let summary = candidate.summary {
@@ -610,6 +611,25 @@ struct CandidatePreview: View {
             loadingCovers = false
         }
         .errorAlert("No pude aplicar los datos", message: $errorMessage, back: "Volver a la vista previa")
+    }
+
+    struct Comparison { let label: String; let new: String?; let old: String?
+        /// Cambia si trae algo distinto a lo tuyo (un acento cuenta).
+        var changes: Bool { !(new ?? "").isEmpty && new != old }
+    }
+
+    static func comparison(_ preview: Book, _ book: Book?) -> [Comparison] {
+        [Comparison(label: "Título", new: preview.title, old: book?.title),
+         Comparison(label: "Autor", new: preview.authors.first, old: book?.authors.first),
+         Comparison(label: "Publicado", new: preview.published, old: book?.published),
+         Comparison(label: "Editorial", new: preview.publisher, old: book?.publisher),
+         Comparison(label: "Idioma", new: preview.language.map(BookFields.languageName),
+                    old: book?.language.map(BookFields.languageName)),
+         Comparison(label: "ISBN", new: preview.identifiers["isbn"], old: book?.identifiers["isbn"]),
+         Comparison(label: "Serie", new: preview.series.map { name in
+             preview.seriesIndex.flatMap(ShelfBook.number).map { "\(name.isolated) · \($0)" } ?? name
+         }, old: book?.series),
+         Comparison(label: "Géneros", new: preview.tags.joined(separator: ", "), old: book?.tags.joined(separator: ", "))]
     }
 
     /// El libro como quedaría (mismas reglas que al aplicar).

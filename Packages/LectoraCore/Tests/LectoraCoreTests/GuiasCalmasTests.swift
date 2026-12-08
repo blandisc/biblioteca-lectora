@@ -40,7 +40,7 @@ final class GuiasCalmasTests: XCTestCase {
         // PU1: la palabra se mide contra todo el alto, siempre a 40 %, corriendo y en pausa.
         XCTAssertTrue(slit.contains("Theme.Reader.slitTop(in: geo.size.height)"), "La palabra no se mueve")
         // TX1: en pausa, la columna de palabras con su selector; el párrafo ya no.
-        XCTAssertTrue(slit.contains(".scrollTargetBehavior(.viewAligned)") && slit.contains("} else if !words.isEmpty {\n                        column"), "En pausa, la columna")
+        XCTAssertTrue(slit.contains(".scrollTargetBehavior(.viewAligned)") && slit.contains("} else if !words.isEmpty {") && slit.contains("column.padding(.top"), "En pausa, la columna")
         // VB1: sostener sin moverse no pausa.
         XCTAssertTrue(slit.contains("Date().timeIntervalSince(lastDown) >= Theme.Reader.slitHold { return }"), "Sostener no pausa")
         XCTAssertTrue(slit.contains("Slit.startIndex(atOffset: fresh.start"), "Empieza donde ibas, con el capítulo entero")

@@ -118,6 +118,7 @@ extension LibraryStore {
             let url = root.appendingPathComponent(folder).appendingPathComponent(CalibreLayout.coverFileName)
             try jpeg.write(to: url, options: .atomic)
             CoverImaging.forget(url)
+            coverWrites[book.id, default: 0] += 1
             // Ya tiene portada: «le faltan datos» se vuelve a calcular (no cambian los libros).
             incompleteCache = nil
         }

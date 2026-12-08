@@ -48,7 +48,11 @@ extension LibraryStore {
             guard stillHere(bookID, in: cabinet) else { return nil }
             // Pudo cambiar mientras se buscaba (lo editaste): se completa lo más reciente.
             let current = self.book(id: bookID) ?? book
-            let completed = rules.apply(to: MetadataMatcher.fillMissing(current, from: best))
+            var completed = rules.apply(to: MetadataMatcher.fillMissing(current, from: best))
+            // Solo acentos (AG2): «Pedro Paramo» → «Pedro Páramo»; un título distinto no se toca.
+            if best.title != current.title, LibraryQuery.fold(best.title) == LibraryQuery.fold(current.title) {
+                completed.title = best.title
+            }
             do {
                 try update(completed, cover: cover)
                 recordFilled(before: current, after: completed, from: best, addedCover: cover != nil)

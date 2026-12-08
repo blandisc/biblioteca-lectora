@@ -245,6 +245,7 @@ private struct LibraryNotice: ViewModifier {
     func body(content: Content) -> some View {
         content
             .undoDeletedBooks(library)
+            .undoFilledOnAdd(library)
             .noticeAlert(library.noticeTitle, message: $library.notice, back: "Volver a mi biblioteca")
     }
 }

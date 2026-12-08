@@ -228,7 +228,9 @@ final class AppModel: ObservableObject {
         let wanted = library.books.map { (id: $0.id, file: library.fileURL(for: $0), cover: library.coverFile(for: $0)) }
         // Releer el disco de mil libros solo si cambió qué libros hay o dónde están: antes se releía con
         // cualquier cambio (una nota, un dato editado), miles de lecturas en iCloud (revisión 4 dic 2026).
-        let key = wanted.map { "\($0.id)\($0.file?.path ?? "")\($0.cover?.path ?? "")" }
+        // Y si se escribió una portada nueva en la misma ruta (`coverWrites`): si no, se quedaba la tapa dibujada.
+        let writes = library.coverWrites
+        let key = wanted.map { "\($0.id)\($0.file?.path ?? "")\($0.cover?.path ?? "")\(writes[$0.id] ?? 0)" }
         if key == factsKey, factsTask != nil { return }
         factsKey = key
         factsTask?.cancel()

@@ -96,6 +96,8 @@ struct SettingsScreen: View {
 
     var body: some View {
         pages
+        // La clave se cambia en «Fuentes de datos»: al volver, la tarjeta dice la de ahora.
+        .onAppear { googleKey = MetadataKeys.google ?? "" }
         .sidePanel(isPresented: $migratingCalibre) {
             CalibreMigrationScreen().environmentObject(model)
         }
@@ -129,11 +131,12 @@ extension SettingsScreen {
             }
             .tag(4)
         }
-        .sheet(item: $macPage) { page in
+        .sheet(item: $macPage, onDismiss: { googleKey = MetadataKeys.google ?? "" }) { page in
             NavigationStack {
                 Group {
                     switch page {
                     case .rules: RulesScreen()
+                    case .sources: DataSourcesScreen()
                     case .connector(let connector): ConnectorScreen(connector: connector)
                     case .location: CabinetLocationScreen()
                     case .recentlyDeleted: RecentlyDeletedScreen()
@@ -246,9 +249,15 @@ extension SettingsScreen {
             BookDataArt(source: googleKey.isEmpty ? "Open Library" : "Open Library y Google")
                 .id(Self.bookData)
         } content: {
-            LinkRow(title: "Fuente", value: googleKey.isEmpty ? "Open Library" : "Open Library y Google Books", chevron: false)
-            FieldRow(title: "Clave de Google Books", prompt: "Pega tu clave", text: $googleKey)
-                .onChange(of: googleKey) { _, key in MetadataKeys.google = key.trimmingCharacters(in: .whitespacesAndNewlines) }
+            // Una fila que se abre (AJ2): la clave vive en su página, no a medias en la tarjeta.
+            let sources = LinkRow(title: "Fuentes de datos", value: googleKey.isEmpty ? "Open Library" : "Open Library y Google")
+            #if os(macOS)
+            Button { macPage = .sources } label: { sources }
+                .buttonStyle(.plain)
+            #else
+            NavigationLink(value: SettingsPage.sources) { sources }
+                .buttonStyle(.plain)
+            #endif
             let rules = LinkRow(title: "Reglas de autores y etiquetas",
                                 value: model.library.rules.isEmpty ? "Ninguna" : "\(model.library.rules.authors.count + model.library.rules.tags.count)")
             #if os(macOS)
@@ -462,6 +471,7 @@ extension SettingsScreen {
 /// Lo que se abre en una hoja sobre los Ajustes de la Mac.
 enum MacSettingsPage: Identifiable {
     case rules
+    case sources
     case connector(Connector)
     case location
     case recentlyDeleted
@@ -469,6 +479,7 @@ enum MacSettingsPage: Identifiable {
     var id: String {
         switch self {
         case .rules: "reglas"
+        case .sources: "fuentes"
         case .location: "ubicacion"
         case .recentlyDeleted: "borrados"
         case .connector(let connector): connector.rawValue
@@ -483,6 +494,7 @@ enum MacSettingsPage: Identifiable {
 /// derecha se quedaba en blanco (ronda 3 del Duo, B3 y B4).
 enum SettingsPage: Hashable {
     case rules
+    case sources
     case connector(Connector)
     case location
     case recentlyDeleted
@@ -496,6 +508,7 @@ extension View {
             Group {
                 switch page {
                 case .rules: RulesScreen()
+                case .sources: DataSourcesScreen()
                 case .connector(let connector): ConnectorScreen(connector: connector)
                 case .location: CabinetLocationScreen()
                 case .recentlyDeleted: RecentlyDeletedScreen()

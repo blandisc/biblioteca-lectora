@@ -127,6 +127,8 @@ final class LibraryStore: ObservableObject {
     @Published var noticeTitle = LibraryStore.damagedNoticeTitle
     /// Los libros que acabas de borrar, mientras «Deshacer» sigue a la vista (B2).
     @Published var justDeleted: [UUID] = []
+    /// El libro que acabas de agregar y se completó solo (AG2): «Agregué … · Deshacer».
+    @Published var justFilled: UUID?
     static let damagedNoticeTitle = "No pude leer un archivo de tu Gabinete"
     /// Dice lo mismo que el aviso: algo sí llegó, falta lo demás (auditoría 6: «no ha bajado» y
     /// luego «ya llegaron 12»).
@@ -857,6 +859,10 @@ final class LibraryStore: ObservableObject {
     }
 
     // Propiedades de las partes en LibraryStore+*.swift (las extensiones no guardan nada).
+
+    /// Cuántas veces se escribió la portada de cada libro: la estantería relee el disco cuando cambia.
+    /// Una portada que llega después (al completar datos) cae en la misma ruta y no se notaba (8 dic 2026).
+    var coverWrites: [UUID: Int] = [:]
 
     /// Cómo fue el último «Ordenar» (auditoría 4): vive aquí, no en Ajustes, así no se pierde si
     /// sales de Ajustes antes de que termine. Ajustes lo enseña al volver y lo quita al cerrarlo.

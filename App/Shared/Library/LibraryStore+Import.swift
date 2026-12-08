@@ -94,7 +94,9 @@ extension LibraryStore {
         // Después de importar, se buscan en internet sin detener la fila (las pruebas no salen a internet).
         guard identifiesAfterImport else { return results }
         Task { [added] in
-            for book in added { await self.identify(book.id) }
+            for book in added where await self.identify(book.id) == .apply && self.filled[book.id] != nil {
+                self.justFilled = book.id
+            }
         }
         return results
     }

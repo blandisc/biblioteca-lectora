@@ -30,6 +30,8 @@ struct BrandMark: View {
 /// de una libreta fina, vuelto pantalla.
 struct DeskHeader: View {
     var date = Date()
+    /// El «+» de agregar libros (EN2); sin él, apagado (bajando tu biblioteca de iCloud).
+    var add: (() -> Void)? = nil
 
     /// «MIÉ · 25 NOV».
     private var dateLine: String {
@@ -61,6 +63,9 @@ struct DeskHeader: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
+                // Agregar también desde la Mesa (EN2), sin acento: el verde es de la Biblioteca.
+                IconButton(systemImage: "plus", label: "Agregar libros") { add?() }
+                    .disabled(add == nil)
                 // El engrane de Ajustes, como en las otras pestañas (AJ1).
                 SettingsButton()
             }

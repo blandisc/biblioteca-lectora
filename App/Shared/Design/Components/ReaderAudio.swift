@@ -181,7 +181,7 @@ struct SlitPausedPhrase: View {
             Text(after.prefix(reach).joined(separator: " "))
                 .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
         }
-        .fixedSize()
+        .fixedSize(horizontal: true, vertical: false) // dentro de ViewThatFits: si no cabe, entra la versión corta
     }
 }
 

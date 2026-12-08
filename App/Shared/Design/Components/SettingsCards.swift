@@ -570,8 +570,7 @@ struct CompareRow: View {
 
     private var changes: Bool {
         guard let new, !new.isEmpty else { return false }
-        return new.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            != (old ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return new != (old ?? "")
     }
 
     var body: some View {

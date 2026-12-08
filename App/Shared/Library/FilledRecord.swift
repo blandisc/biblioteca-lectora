@@ -23,9 +23,9 @@ struct FilledRecord: Codable, Hashable {
     var coverHash: String? = nil
 }
 
-/// Los campos que se completan solos (nunca el título: ese no se toca).
+/// Los campos que se completan solos. Del título solo se corrigen acentos (AG2).
 enum FilledField: String, Codable, CaseIterable, Hashable {
-    case authors, published, publisher, language, series, tags, isbn, summary, cover
+    case authors, published, publisher, language, series, tags, isbn, summary, cover, title
 
     var label: String {
         switch self {
@@ -38,6 +38,7 @@ enum FilledField: String, Codable, CaseIterable, Hashable {
         case .isbn: "ISBN"
         case .summary: "Sinopsis"
         case .cover: "Portada"
+        case .title: "Título"
         }
     }
 
@@ -54,6 +55,7 @@ enum FilledField: String, Codable, CaseIterable, Hashable {
         case .isbn: text = book.identifiers["isbn"]
         case .summary: text = book.summary
         case .cover: text = nil
+        case .title: text = book.title
         }
         return text.flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -79,6 +81,7 @@ enum FilledField: String, Codable, CaseIterable, Hashable {
         case .isbn: book.identifiers["isbn"] = old
         case .summary: book.summary = old
         case .cover: break
+        case .title: if let old { book.title = old }
         }
     }
 

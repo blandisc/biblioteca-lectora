@@ -462,7 +462,7 @@ struct SlitScreen: View {
         HStack(spacing: Theme.Space.l) {
             Text(compact ? shortMinutesLeft : minutesLeft)
                 .monospacedDigit()
-                .fixedSize()
+                .fixedSize(horizontal: true, vertical: false) // dentro de ViewThatFits: si no cabe, entra la versión corta
                 .frame(maxWidth: .infinity, alignment: .leading)
             // En pausa, regresar una oración vive junto a dónde vas, no suelto en una fila de abajo.
             if !playing {
@@ -473,7 +473,7 @@ struct SlitScreen: View {
                         Text("A").font(.footnote).foregroundStyle(pausedLarge ? ink.opacity(Theme.Emphasis.slitFaint) : Theme.highlight)
                         Text("A").font(.icon).foregroundStyle(pausedLarge ? Theme.highlight : ink.opacity(Theme.Emphasis.slitFaint))
                     }
-                    .fixedSize()
+                    .fixedSize(horizontal: true, vertical: false) // dentro de ViewThatFits: si no cabe, entra la versión corta
                     .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
                     .contentShape(Rectangle())
                 }
@@ -483,7 +483,7 @@ struct SlitScreen: View {
                         if compact {
                             Image(systemName: "arrow.counterclockwise")
                         } else {
-                            Label("Oración anterior", systemImage: "arrow.counterclockwise").fixedSize()
+                            Label("Oración anterior", systemImage: "arrow.counterclockwise").fixedSize(horizontal: true, vertical: false) // dentro de ViewThatFits: si no cabe, entra la versión corta
                         }
                     }
                     .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)

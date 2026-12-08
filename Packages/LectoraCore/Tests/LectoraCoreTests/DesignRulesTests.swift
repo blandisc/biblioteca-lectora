@@ -2002,4 +2002,26 @@ final class DesignRulesTests: XCTestCase {
         check(hits(#"\.day\(\)\.month\(\.abbreviated\)"#, in: Self.ui.filter { !$0.path.hasSuffix("Design/Components.swift") }),
               "Fecha corta armada a mano: usa fecha.esShort («3 oct 2024») o fecha.esDayMonth")
     }
+    /// Agregar un libro se ve al momento y se entiende (AG2, VP2, EN2): la portada nueva se vuelve a
+    /// leer aunque caiga en el mismo archivo, la vista previa enseña solo lo que cambia y el «+» está
+    /// también en la Mesa.
+    func testAddingABookShowsWhatChanged() {
+        func text(_ folder: String, _ file: String) -> String {
+            Self.sources(folder).first { $0.path.hasSuffix(file) }?.text ?? ""
+        }
+        var problems: [String] = []
+        if !text("App/Shared", "AppModel.swift").contains("writes[$0.id]") {
+            problems.append("AppModel: la llave de portadas no cuenta las escrituras (coverWrites): la nueva no se ve")
+        }
+        if !text("App/Shared/Library", "LibraryStore.swift").contains("coverWrites[book.id, default: 0] += 1") {
+            problems.append("LibraryStore+Edit: guardar portada ya no avisa que cambió")
+        }
+        if !text("App/Shared/Screens", "ReviewScreen.swift").contains("rows.filter(\\.changes)") {
+            problems.append("ReviewScreen: la vista previa volvió a enseñar todo, no solo lo que cambia")
+        }
+        if !text("App/Shared/Screens", "MesaScreen.swift").contains("DeskHeader(add: addBooks)") {
+            problems.append("DeskHeader: la Mesa perdió su «+»")
+        }
+        check(problems, "Al agregar, que se vea lo nuevo y solo lo que cambia")
+    }
 }
