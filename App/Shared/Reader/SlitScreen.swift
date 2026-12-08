@@ -42,6 +42,7 @@ struct SlitScreen: View {
     let close: () -> Void
 
     @AppStorage(ReaderKeys.slitUnit) private var unit: Slit.Unit = .phrase
+    @AppStorage(ReaderKeys.slitPausedLarge) private var pausedLarge = false
     @AppStorage(ReaderKeys.slitPace) private var pace = Slit.defaultWordsPerMinute
     /// La primera vez el aviso explica los dos sentidos del dedo; después solo «Toca para seguir».
     @AppStorage(ReaderKeys.slitHintSeen) private var hintSeen = false
@@ -295,7 +296,8 @@ struct SlitScreen: View {
                         before: words[max(0, w - reach)..<w].map(\.text),
                         word: words[w].text,
                         after: words[(w + 1)..<min(words.count, w + 1 + reach)].map(\.text),
-                        ink: ink)
+                        ink: ink,
+                        large: pausedLarge)
                 } else if let current {
                     SlitText(text: current.text, focus: unit == .word ? Slit.focusIndex(of: current.text) : nil, ink: ink, paused: !playing)
                 } else {
@@ -365,7 +367,7 @@ struct SlitScreen: View {
                 LazyVStack(spacing: 0) {
                     ForEach(words.indices, id: \.self) { position in
                         Text(words[position].text)
-                            .font(.prose)
+                            .font(.rowTitle)
                             // La frase ya se lee en la ranura: la columna solo sirve para elegir, va más tenue (RP2).
                             .opacity(position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord)
                             .lineLimit(1)
@@ -452,6 +454,17 @@ struct SlitScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // En pausa, regresar una oración vive junto a dónde vas, no suelto en una fila de abajo.
                 if !playing {
+                    // Letra mediana (más contexto) o grande (como al leer): TT2 / TT1.
+                    Button { pausedLarge.toggle() } label: {
+                        // Dos «A», chica y grande: la que está puesta va encendida.
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                            Text("A").font(.footnote).opacity(pausedLarge ? Theme.Emphasis.aside : Theme.Emphasis.rest)
+                            Text("A").font(.icon).opacity(pausedLarge ? Theme.Emphasis.rest : Theme.Emphasis.aside)
+                        }
+                        .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(pausedLarge ? "Letra mediana" : "Letra grande")
                     Button { move(-1, sentence: true) } label: {
                         Label("Oración anterior", systemImage: "arrow.counterclockwise")
                             .frame(minHeight: Theme.Size.tapTarget)

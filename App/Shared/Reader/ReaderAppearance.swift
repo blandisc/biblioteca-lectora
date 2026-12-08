@@ -16,6 +16,8 @@ enum ReaderKeys {
     static let turn = "reader.turn"
     /// La hendidura: por frase o palabra por palabra, y a cuántas palabras por minuto.
     static let slitUnit = "reader.slitUnit"
+    /// En pausa, la frase de la ranura en letra grande (TT1) en vez de mediana (TT2, la de siempre).
+    static let slitPausedLarge = "reader.slitPausedLarge"
     static let slitPace = "reader.slitPace"
     static let slitHintSeen = "reader.slitHintSeen"
     /// Aire entre renglones (IL1), en la página principal de «Aa».

@@ -160,6 +160,8 @@ struct SlitPausedPhrase: View {
     let word: String
     let after: [String]
     let ink: Color
+    /// Grande como al leer (TT1) o mediana (TT2, la de siempre): más contexto a cada lado.
+    var large = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -167,7 +169,7 @@ struct SlitPausedPhrase: View {
                 line(reach)
             }
         }
-        .font(.prose)
+        .font(large ? .bookTitle : .bookTitleShort)
         .accessibilityElement(children: .combine)
     }
 

@@ -63,3 +63,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: RP2 — en pausa la ranura muestra la frase alrededor de la palabra elegida, en verde y con palabras enteras (nunca partidas).
 - 8 dic 2026: en pausa la columna va más tenue y su marca con filo suave; el verde fuerte queda solo en la ranura.
 - 8 dic 2026: las muescas de «Palabra» solo aparecen leyendo; en pausa la palabra no va al centro.
+- 8 dic 2026: TT2/TT1 — en pausa la ranura usa letra mediana; un selector «A A» junto a «Oración anterior» la cambia a grande (como al leer) y se recuerda. La columna sube a rowTitle.
