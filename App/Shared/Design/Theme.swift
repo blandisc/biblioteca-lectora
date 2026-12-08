@@ -901,6 +901,8 @@ enum Theme {
         /// Por frase, la frase empieza en esta guía (OR1; 20 % desde el 8 dic 2026, a 30 % las frases llegaban a la orilla). Una frase que ahí no cabe entera
         /// empieza en la guía corta, para no achicarse ni cortarse (8 dic 2026).
         static let slitPhraseGuide: CGFloat = 0.20
+        /// Palabras a cada lado de la elegida en la ranura en pausa (RP2).
+        static let slitPausedReach = 4
         static let slitPhraseGuideShort: CGFloat = 0.12
         /// Lo más que se achica una frase o una palabra larga antes de cortarse (OR1; con letra grande, 70 %).
         static let slitPhraseShrink: CGFloat = 0.8

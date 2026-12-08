@@ -60,3 +60,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026 · Hendidura: el verde sigue al papel del libro, la ranura crece con letra grande, lo de antes y después sigue la guía real de la frase, al cambiar a Palabra en pausa no se pierde la palabra elegida; la columna se lee mejor, se desvanece en sus orillas y las muescas van dentro de la tarjeta. Capturas: `-screenshot.screen slitWord` y `-reader.slitUnit`.
 - 8 dic 2026 · Hendidura revisada con el sistema base: ranura más arriba (32 %), frase desde 20 %, «Toca para seguir» sobre la ranura, «Oración anterior» junto al avance, grupos de controles a 24 y letra chica en un solo tamaño.
 - 8 dic 2026: la tarjeta de la hendidura deja margen por dentro (Space.l), mayor que su separación (B2); las frases largas ya no tocan el borde.
+- 8 dic 2026: RP2 — en pausa la ranura muestra la frase alrededor de la palabra elegida, en verde y con palabras enteras (nunca partidas).

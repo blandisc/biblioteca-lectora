@@ -266,3 +266,15 @@ final class SlitControlsHierarchyTests: XCTestCase {
         XCTAssertFalse(screen.contains("Label(\"Oración\", "), "«Oración» sola no dice qué hace")
     }
 }
+
+/// RP2: en pausa la palabra elegida no sale sola dos veces; la ranura enseña su frase alrededor.
+final class SlitPausedPhraseTests: XCTestCase {
+    func testPausedSlitShowsThePhraseAroundTheChosenWord() throws {
+        let screen = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Reader/SlitScreen.swift"), encoding: .utf8)
+        XCTAssertTrue(screen.contains("if !playing, let w = columnWord"), "En pausa la ranura debe mostrar la frase de la palabra elegida")
+        XCTAssertTrue(screen.contains("SlitPausedPhrase("))
+        let piece = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/ReaderAudio.swift"), encoding: .utf8)
+        XCTAssertTrue(piece.contains("Text(word).foregroundStyle(Theme.highlight)"), "La palabra elegida va en el color de resalte")
+        XCTAssertFalse(piece.contains("truncationMode(.head)"), "Nunca una palabra partida: se quitan palabras enteras de las orillas")
+    }
+}

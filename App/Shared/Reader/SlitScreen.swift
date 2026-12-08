@@ -289,7 +289,14 @@ struct SlitScreen: View {
         return VStack(spacing: 0) {
             Color.clear.frame(height: Theme.Size.hairline)
             Group {
-                if let current {
+                if !playing, let w = columnWord, words.indices.contains(w), current?.text != Slit.marker {
+                    let reach = Theme.Reader.slitPausedReach
+                    SlitPausedPhrase(
+                        before: words[max(0, w - reach)..<w].map(\.text),
+                        word: words[w].text,
+                        after: words[(w + 1)..<min(words.count, w + 1 + reach)].map(\.text),
+                        ink: ink)
+                } else if let current {
                     SlitText(text: current.text, focus: unit == .word ? Slit.focusIndex(of: current.text) : nil, ink: ink, paused: !playing)
                 } else {
                     Text(loading ? OpeningWords.opening : "").font(.bookTitle)

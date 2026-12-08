@@ -151,6 +151,38 @@ struct GuideShade: View {
 /// por palabra (HE-A) lleva su letra de enfoque en verde, siempre en el mismo lugar de la ranura para
 /// que el ojo no se mueva; por frase (HE-B), empieza siempre en la misma guía (OR1). La seña ✦ de una
 /// nota omitida va en verde tenue; en pausa dice qué es.
+/// En pausa, la ranura enseña la frase alrededor de la palabra elegida, con esa palabra en el color
+/// de resalte y al centro (RP2, 8 dic 2026): la palabra no se repite sola en la ranura y en la columna.
+struct SlitPausedPhrase: View {
+    /// Palabras de antes (la más cercana al final) y de después; se quitan de las orillas hasta que
+    /// quepan enteras: nunca una palabra partida a la mitad.
+    let before: [String]
+    let word: String
+    let after: [String]
+    let ink: Color
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach((0...max(before.count, after.count)).reversed(), id: \.self) { reach in
+                line(reach)
+            }
+        }
+        .font(.prose)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func line(_ reach: Int) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text(before.suffix(reach).joined(separator: " "))
+                .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
+            Text(word).foregroundStyle(Theme.highlight)
+            Text(after.prefix(reach).joined(separator: " "))
+                .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
+        }
+        .fixedSize()
+    }
+}
+
 struct SlitText: View {
     let text: String
     let focus: Int?
