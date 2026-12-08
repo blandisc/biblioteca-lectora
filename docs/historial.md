@@ -64,3 +64,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: en pausa la columna va más tenue y su marca con filo suave; el verde fuerte queda solo en la ranura.
 - 8 dic 2026: las muescas de «Palabra» solo aparecen leyendo; en pausa la palabra no va al centro.
 - 8 dic 2026: TT2/TT1 — en pausa la ranura usa letra mediana; un selector «A A» junto a «Oración anterior» la cambia a grande (como al leer) y se recuerda. La columna sube a rowTitle.
+- 8 dic 2026: pulido de pausa — cifra de velocidad más grande que su unidad, columna con aire bajo la ranura y menos desvanecida, selector A A con la elegida en verde.

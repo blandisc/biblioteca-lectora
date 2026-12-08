@@ -273,7 +273,8 @@ struct SlitScreen: View {
                             Spacer(minLength: 0)
                         }
                     } else if !words.isEmpty {
-                        column
+                        // Aire entre la ranura y la columna: dos cosas distintas, no una pegada a la otra.
+                        column.padding(.top, Theme.Space.l)
                     } else {
                         Color.clear
                     }
@@ -458,8 +459,8 @@ struct SlitScreen: View {
                     Button { pausedLarge.toggle() } label: {
                         // Dos «A», chica y grande: la que está puesta va encendida.
                         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-                            Text("A").font(.footnote).opacity(pausedLarge ? Theme.Emphasis.aside : Theme.Emphasis.rest)
-                            Text("A").font(.icon).opacity(pausedLarge ? Theme.Emphasis.rest : Theme.Emphasis.aside)
+                            Text("A").font(.footnote).foregroundStyle(pausedLarge ? ink.opacity(Theme.Emphasis.slitFaint) : Theme.highlight)
+                            Text("A").font(.icon).foregroundStyle(pausedLarge ? Theme.highlight : ink.opacity(Theme.Emphasis.slitFaint))
                         }
                         .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
                         .contentShape(Rectangle())
@@ -493,12 +494,14 @@ struct SlitScreen: View {
             }
             .accessibilityLabel("Más despacio")
             VStack(spacing: 0) {
+                // La cifra manda y la unidad va chica y tenue (B4: un salto de tamaño que se note).
                 Text("\(pace)")
-                    .font(.subheadlineMedium)
+                    .font(.bodyStrong)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Text("palabras/min")
-                    .font(.footnote)
+                    .font(.caption)
+                    .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
             }
             .lineLimit(1)
             .layoutPriority(1)
