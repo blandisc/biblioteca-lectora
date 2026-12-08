@@ -46,6 +46,9 @@ struct SlitScreen: View {
     /// La primera vez el aviso explica los dos sentidos del dedo; después solo «Toca para seguir».
     @AppStorage(ReaderKeys.slitHintSeen) private var hintSeen = false
     @State private var text = ""
+    /// Lo que dice cada seña ✦ del capítulo (NP1), y la que está abierta.
+    @State private var notes: [String] = []
+    @State private var openNote: SlitNote?
     @State private var chunks: [Slit.Chunk] = []
     /// Las palabras del capítulo, una por renglón de la columna en pausa (TX1).
     @State private var words: [Slit.Chunk] = []
@@ -147,13 +150,17 @@ struct SlitScreen: View {
         .onTapGesture {
             // Sostener sin moverse no pausa (VB1): solo un toque corto.
             if let lastDown, Date().timeIntervalSince(lastDown) >= Theme.Reader.slitHold { return }
+            // En pausa, tocar la seña ✦ abre la nota que se brincó (NP1); corriendo, pausa.
+            if !playing, showNote() { return }
             togglePlaying()
         }
+        .accessibilityAction(named: "Abrir la nota") { _ = showNote() }
         .accessibilityAction(named: playing ? "Pausar" : "Reanudar") { togglePlaying() }
         .accessibilityAction(named: "Oración siguiente") { move(1, sentence: true) }
         .accessibilityAction(named: "Oración anterior") { move(-1, sentence: true) }
         .accessibilityAction(named: "Más rápido") { pace = Slit.step(from: pace, up: true) }
         .accessibilityAction(named: "Más despacio") { pace = Slit.step(from: pace, up: false) }
+        .sidePanel(item: $openNote, beside: true) { SlitNoteSheet(note: $0) }
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
@@ -496,6 +503,7 @@ struct SlitScreen: View {
             return
         }
         text = fresh.text
+        notes = fresh.notes
         chunks = Slit.chunks(fresh.text, unit: unit)
         words = Slit.chunks(fresh.text, unit: .word)
         scale = Slit.pacing(chunks, wordsPerMinute: pace)
@@ -505,6 +513,13 @@ struct SlitScreen: View {
         elapsed = 0
         finished = chunks.isEmpty
         playing = nextChapter
+    }
+
+    /// Si el pedazo de ahora es una seña ✦, abre su nota y dice que sí.
+    private func showNote() -> Bool {
+        guard let note = Slit.noteIndex(at: index, in: chunks) else { return false }
+        openNote = SlitNote(id: note, text: notes.indices.contains(note) ? notes[note] : "")
+        return true
     }
 
     private func togglePlaying() {
@@ -551,5 +566,37 @@ struct SlitScreen: View {
         playing = false
         controller.slitGoTo(offset: current?.offset ?? 0)
         close()
+    }
+}
+
+/// Una nota que la hendidura brincó, abierta al tocar su seña ✦ (NP1).
+struct SlitNote: Identifiable {
+    let id: Int
+    let text: String
+}
+
+/// La nota que se brincó, en una hoja a su medida; al cerrarla sigues en pausa donde ibas.
+struct SlitNoteSheet: View {
+    let note: SlitNote
+    private let dismiss = SheetDismiss()
+    @State private var contentHeight: CGFloat = Theme.Size.collapsed
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(note.text.isEmpty ? "Esta nota no trae texto: es una imagen o un recuadro." : note.text)
+                    .font(.prose)
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .screenContent()
+                    .measuresSheet($contentHeight)
+            }
+            .fitsSheet(content: contentHeight)
+            .pushedScreen("Nota")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { CloseButton(label: "Volver a la lectura", style: .bar) { dismiss() } }
+            }
+        }
     }
 }

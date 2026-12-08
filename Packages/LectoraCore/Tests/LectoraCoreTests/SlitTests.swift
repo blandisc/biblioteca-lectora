@@ -198,3 +198,26 @@ final class SlitTests: XCTestCase {
         XCTAssertTrue(phrases[phrase].text.hasPrefix(words[first].text))
     }
 }
+
+/// Tocar la seña ✦ en pausa abre su nota: cada seña sabe cuál nota es (NP1).
+final class SlitNoteTests: XCTestCase {
+    func testEachMarkerKnowsItsNote() {
+        let chunks = Slit.chunks("Uno dos.\n✦\nTres cuatro.\n✦\nCinco.", unit: .word)
+        let markers = chunks.indices.filter { chunks[$0].isMarker }
+        XCTAssertEqual(markers.count, 2)
+        XCTAssertEqual(markers.map { Slit.noteIndex(at: $0, in: chunks) }, [0, 1])
+        XCTAssertNil(Slit.noteIndex(at: 0, in: chunks))
+    }
+}
+
+/// Con VoiceOver se llega a cualquier marcador, adelante o atrás, y se da la vuelta.
+final class BookmarkReachTests: XCTestCase {
+    func testEveryBookmarkIsReachable() {
+        let book = UUID()
+        let marks = [0.7, 0.2, 0.5].map { Bookmark(bookID: book, cfi: "\($0)", fraction: $0, excerpt: nil) }
+        XCTAssertEqual(Bookmark.next(after: 0.3, in: marks, forward: true)?.fraction, 0.5)
+        XCTAssertEqual(Bookmark.next(after: 0.3, in: marks, forward: false)?.fraction, 0.2)
+        XCTAssertEqual(Bookmark.next(after: 0.9, in: marks, forward: true)?.fraction, 0.2)
+        XCTAssertEqual(Bookmark.next(after: 0.1, in: marks, forward: false)?.fraction, 0.7)
+    }
+}

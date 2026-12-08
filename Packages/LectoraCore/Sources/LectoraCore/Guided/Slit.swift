@@ -33,6 +33,12 @@ public enum Slit {
     /// contar como palabra (NP1). `reader.js` la pone en su propio bloque.
     public static let marker = "✦"
 
+    /// Qué nota es la seña ✦ del pedazo `index` (la primera es 0), o `nil` si ese pedazo no es una seña.
+    public static func noteIndex(at index: Int, in chunks: [Chunk]) -> Int? {
+        guard chunks.indices.contains(index), chunks[index].isMarker else { return nil }
+        return chunks[..<index].filter(\.isMarker).count
+    }
+
     /// Ritmo al empezar, y de cuánto a cuánto se puede mover.
     public static let defaultWordsPerMinute = 260
     public static let wordsPerMinuteRange = 200...1000

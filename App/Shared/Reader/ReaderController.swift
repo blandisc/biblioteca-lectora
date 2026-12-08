@@ -325,7 +325,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             let value = try await webView.callAsyncJavaScript(script, contentWorld: .page) as? [String: Any]
             guard let text = value?["text"] as? String else { return nil }
             return SlitOpening(text: text, start: (value?["start"] as? NSNumber)?.intValue ?? 0,
-                               chosen: (value?["chosen"] as? Bool) ?? false)
+                               chosen: (value?["chosen"] as? Bool) ?? false,
+                               notes: (value?["notes"] as? [String]) ?? [])
         }
     }
     /// Marca en la página la oración donde empieza la hendidura (AR2), y la quita.
@@ -885,4 +886,6 @@ struct SlitOpening: Equatable, Sendable {
     var text: String
     var start: Int
     var chosen: Bool
+    /// Lo que dice cada seña ✦ del texto, en orden (NP1): se abre al tocarla en pausa.
+    var notes: [String] = []
 }

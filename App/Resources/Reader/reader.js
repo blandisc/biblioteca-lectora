@@ -675,11 +675,15 @@ const slitSkipped = el => {
     return null
 }
 const slitMarker = '\u2726'
+// Lo que dice cada seña ✦, en orden, para abrirla al tocarla en pausa.
+// Dos señas seguidas son una sola: la nota de la segunda se junta a la de la primera.
+const addNote = (notes, el) => { if (notes.length) notes[notes.length - 1] = [notes.at(-1), noteOf(el)].filter(Boolean).join('\n\n') }
+const noteOf = el => (el.textContent?.replace(/\s+/g, ' ').trim() || el.getAttribute?.('alt')?.trim() || '')
 const slitTextOf = rest => {
     const doc = rest.startContainer.ownerDocument
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
     let text = '', block, started = false, skipping = null
-    const pieces = []
+    const pieces = [], notes = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (skipping?.contains(node)) continue
         skipping = null
@@ -692,7 +696,8 @@ const slitTextOf = rest => {
                 if (skip === 'marker' && started && !text.endsWith(slitMarker + '\n')) {
                     text += (text.endsWith('\n') ? '' : '\n') + slitMarker + '\n'
                     block = null
-                }
+                    notes.push(noteOf(node))
+                } else if (skip === 'marker' && started) addNote(notes, node)
                 continue
             }
             if (started && node.tagName.toUpperCase() === 'BR' && !text.endsWith('\n')) text += '\n'
@@ -708,7 +713,7 @@ const slitTextOf = rest => {
         pieces.push({ node, from, start: text.length, length: to - from })
         text += node.data.slice(from, to).replace(/[\n\r\u2028\u2029]/g, ' ')
     }
-    return { text, pieces }
+    return { text, pieces, notes }
 }
 // Dónde cae un punto del capítulo (nodo y posición) en el texto que se mandó.
 const slitOffsetOf = (pieces, node, offset) => {
@@ -746,10 +751,10 @@ const slitFrom = (range, chosen) => {
     const whole = doc.createRange()
     whole.setStart(doc.body, 0)
     whole.setEnd(doc.body, doc.body.childNodes.length)
-    const { text, pieces } = slitTextOf(whole)
+    const { text, pieces, notes } = slitTextOf(whole)
     slitStart = { doc, index: contents?.index ?? 0, pieces }
     const point = chosen ?? range
-    return { text, start: slitOffsetOf(pieces, point.startContainer, point.startOffset), chosen: !!chosen }
+    return { text, notes, start: slitOffsetOf(pieces, point.startContainer, point.startOffset), chosen: !!chosen }
 }
 
 const onRelocate = ({ detail }) => {

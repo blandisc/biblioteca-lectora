@@ -893,9 +893,10 @@ enum Theme {
         static let slitBand: CGFloat = slitHeight + 2 * slitPadding + 2 * Size.hairline
         /// Desde dónde empieza la ranura en un alto dado, para que su centro quede a 40 % (PU1).
         static func slitTop(in height: CGFloat) -> CGFloat { max(Size.collapsed, height * 0.4 - slitBand / 2) }
-        /// Por frase, la frase empieza siempre en esta guía (OR1). Se pidió ~30 %, pero ahí una frase de
-        /// tres palabras largas ya no cabía en el iPhone y se cortaba: 12 % deja caber cuatro.
-        static let slitPhraseGuide: CGFloat = 0.12
+        /// Por frase, la frase empieza en esta guía (OR1, ~30 %). Una frase que ahí no cabe entera
+        /// empieza en la guía corta, para no achicarse ni cortarse (8 dic 2026).
+        static let slitPhraseGuide: CGFloat = 0.30
+        static let slitPhraseGuideShort: CGFloat = 0.12
         /// Lo más que se achica una frase o una palabra larga antes de cortarse (OR1; con letra grande, 70 %).
         static let slitPhraseShrink: CGFloat = 0.8
         static let slitLongShrink: CGFloat = 0.7

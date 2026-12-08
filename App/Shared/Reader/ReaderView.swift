@@ -667,6 +667,10 @@ extension ReaderView {
         .accessibilityAction(named: "Quitar marcador") { if let mark = currentBookmark { removeBookmark(mark) } }
         .accessibilityAction(named: "Subir el marcador") { nudgeBookmark(by: -1) }
         .accessibilityAction(named: "Bajar el marcador") { nudgeBookmark(by: 1) }
+        // Con VoiceOver se llega a cualquier marcador: ir a él lo deja a la vista y las acciones de arriba
+        // lo quitan o lo mueven (antes solo servían con el que ya estaba en pantalla).
+        .accessibilityAction(named: "Ir al marcador siguiente") { goToBookmark(forward: true) }
+        .accessibilityAction(named: "Ir al marcador anterior") { goToBookmark(forward: false) }
         .onChange(of: palette) { _, _ in applyStyle() }
         .onChange(of: font) { _, _ in applyStyle() }
         .onChange(of: scale) { _, _ in applyStyle() }
@@ -846,6 +850,13 @@ extension ReaderView {
     }
 
     /// Con VoiceOver, en continuo: el marcador a la vista sube o baja un renglón.
+    private func goToBookmark(forward: Bool) {
+        guard let bookID, let here = controller.location?.fraction else { return }
+        let marks = library.bookmarks(for: bookID).filter { $0.id != currentBookmark?.id }
+        guard let mark = Bookmark.next(after: here, in: marks, forward: forward) else { return }
+        controller.goTo(target: mark.cfi)
+    }
+
     private func nudgeBookmark(by lines: Int) {
         guard flow == .scrolled, let mark = currentBookmark else { return }
         controller.nudgeBookmark(mark.cfi, by: lines)

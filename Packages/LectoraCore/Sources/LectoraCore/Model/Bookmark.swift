@@ -91,3 +91,12 @@ extension LibraryState {
             .sorted { $0.fraction < $1.fraction }
     }
 }
+
+extension Bookmark {
+    /// El marcador más cercano después (o antes) de `fraction`; al llegar al final da la vuelta.
+    public static func next(after fraction: Double, in marks: [Bookmark], forward: Bool) -> Bookmark? {
+        let sorted = marks.sorted { $0.fraction < $1.fraction }
+        if forward { return sorted.first { $0.fraction > fraction } ?? sorted.first }
+        return sorted.last { $0.fraction < fraction } ?? sorted.last
+    }
+}

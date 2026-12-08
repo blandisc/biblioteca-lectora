@@ -160,7 +160,7 @@ struct SlitText: View {
 
     var body: some View {
         if text == Slit.marker {
-            Text(paused ? Slit.marker + " nota omitida" : Slit.marker)
+            Text(paused ? Slit.marker + " nota · toca para abrirla" : Slit.marker)
                 .font(paused ? .prose : .bookTitle)
                 .foregroundStyle(Theme.accent.opacity(paused ? Theme.Emphasis.rest : Theme.Emphasis.aside))
                 .frame(maxWidth: .infinity)
@@ -180,15 +180,27 @@ struct SlitText: View {
             .minimumScaleFactor(Theme.Reader.slitLongShrink)
         } else {
             GeometryReader { geo in
-                Text(text)
-                    .font(.bookTitle)
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(typeSize.isAccessibilitySize ? Theme.Reader.slitLongShrink : Theme.Reader.slitPhraseShrink)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .padding(.leading, geo.size.width * Theme.Reader.slitPhraseGuide)
+                ViewThatFits(in: .horizontal) {
+                    phrase(guide: geo.size.width * Theme.Reader.slitPhraseGuide, shrinks: false)
+                    phrase(guide: geo.size.width * Theme.Reader.slitPhraseGuideShort, shrinks: true)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+extension SlitText {
+    /// La frase desde su guía; solo en la guía corta se achica si hace falta.
+    fileprivate func phrase(guide: CGFloat, shrinks: Bool) -> some View {
+        Text(text)
+            .font(.bookTitle)
+            .foregroundStyle(ink)
+            .lineLimit(1)
+            .fixedSize(horizontal: !shrinks, vertical: false)
+            .minimumScaleFactor(shrinks ? (typeSize.isAccessibilitySize ? Theme.Reader.slitLongShrink : Theme.Reader.slitPhraseShrink) : 1)
+            .padding(.leading, guide)
+            .frame(maxWidth: shrinks ? .infinity : nil, alignment: .leading)
     }
 }
 
