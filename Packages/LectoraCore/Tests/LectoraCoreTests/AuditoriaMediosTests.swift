@@ -361,4 +361,21 @@ final class AuditoriaMediosTests: XCTestCase {
         let shelf = app("App/Shared/Screens/SavedShelfScreen.swift")
         XCTAssertTrue(shelf.contains("if !books.isEmpty {\n                    CountLine("), "Un estante vacío no dice «0 libros»")
     }
+
+    /// La opción elegida de un selector va dentro de su riel con esquinas paralelas y un margen de un paso,
+    /// y es más clara que el riel; los mosaicos de una fila caben en un renglón (8 dic 2026).
+    func testChosenOptionSitsInsideItsRail() {
+        func app(_ path: String) -> String {
+            (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent(path), encoding: .utf8)) ?? ""
+        }
+        let theme = app("App/Shared/Design/Theme.swift")
+        XCTAssertTrue(theme.contains("static let tile: CGFloat = 16") && theme.contains("static let chosen: CGFloat = inset") && theme.contains("static let inset: CGFloat = 12")
+                      && theme.contains("static let xs: CGFloat = 4"), "Radio de la opción = radio del riel − su margen")
+        let buttons = app("App/Shared/Design/Components/Buttons.swift")
+        XCTAssertTrue(buttons.contains("RoundedRectangle(cornerRadius: Theme.Radius.chosen, style: .continuous)\n                                    .fill(Theme.chosen)")
+                      && buttons.contains(".padding(Theme.Space.xs)\n        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile"),
+                      "La opción elegida no roza las esquinas del riel y es más clara que él")
+        let look = app("App/Shared/Reader/ReaderAppearance.swift")
+        XCTAssertFalse(look.contains("\"Sin animación\""), "Los modos de pasar página caben en un renglón")
+    }
 }

@@ -45,7 +45,8 @@ enum ReaderTurnStyle: String, CaseIterable, Identifiable {
         case .matte: "Hoja"
         case .slide: "Deslizar"
         case .fade: "Fundido"
-        case .none: "Sin animación"
+        // Una palabra: en dos renglones dejaba aire muerto en los otros tres mosaicos (8 dic 2026).
+        case .none: "Directo"
         }
     }
 
@@ -470,12 +471,15 @@ struct ReaderAppearanceSheet: View {
     @State private var panelWidth: CGFloat = 0
 
     private var content: some View {
-        // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
+        // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una: 16 entre, 8 dentro.
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             if showsMore {
                 moreHeader; textSection; screenSection
             } else {
-                letterSection; pageSection; backgroundSection; moreRow
+                letterSection; pageSection
+                // «Más ajustes» pegado a lo último: con el aire de una sección más su alto de toque quedaba
+                // a 35 puntos, el doble que todo lo demás (8 dic 2026).
+                VStack(alignment: .leading, spacing: Theme.Space.xs) { backgroundSection; moreRow }
             }
         }
         .transition(.opacity)
@@ -658,7 +662,6 @@ struct ReaderAppearanceSheet: View {
             choice()
             if let caption { note(caption) }
         }
-        .padding(.bottom, Theme.Space.s)
     }
 
     private func switchRow(_ title: String, isOn: Binding<Bool>, caption: String?) -> some View {

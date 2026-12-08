@@ -233,7 +233,7 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
                         .background {
                             if option == selection {
-                                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                                RoundedRectangle(cornerRadius: Theme.Radius.chosen, style: .continuous)
                                     .fill(Theme.chosen)
                                     .matchedGeometryEffect(id: "marca", in: mark)
                             }
@@ -244,7 +244,8 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
                 .accessibilityAddTraits(option == selection ? .isSelected : [])
             }
         }
-        .padding(Theme.Space.xxs)
+        // Margen de un paso y radio concéntrico: la opción elegida nunca roza las esquinas del riel.
+        .padding(Theme.Space.xs)
         .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
         .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: selection)
     }

@@ -309,6 +309,10 @@ enum Theme {
         static let inset: CGFloat = 12
         /// Tarjetas pequeñas (opciones de la hoja «Aa»).
         static let tile: CGFloat = 16
+        /// La opción elegida dentro de un selector: el radio del riel menos su margen (`tile` − `Space.xs`),
+        /// así las dos esquinas corren paralelas. Con 8 dentro de 16 y 2 de margen, la opción parecía
+        /// tocar las esquinas del riel (Fernando, 8 dic 2026).
+        static let chosen: CGFloat = inset
         /// Paneles de vidrio del lector.
         static let panel: CGFloat = 28
         /// Muestra de color de una leyenda: la esquina más chica, la de una portada.

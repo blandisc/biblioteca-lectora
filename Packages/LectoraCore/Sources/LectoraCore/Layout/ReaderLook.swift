@@ -56,7 +56,7 @@ public enum ReaderJustify: String, CaseIterable, Identifiable, Sendable {
     /// Su dibujito: renglones parejos a los dos lados, o solo a la izquierda.
     public var symbol: String {
         switch self {
-        case .automatic: "text.justify.left"
+        case .automatic: "text.justify"
         case .left: "text.alignleft"
         }
     }
