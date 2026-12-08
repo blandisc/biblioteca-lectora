@@ -7,6 +7,8 @@ import SwiftUI
 struct Arrival: Identifiable, Equatable {
     let id = UUID()
     let books: [UUID]
+    /// Lo que no entró o ya estaba, dicho en la misma tarjeta.
+    var notes: [String] = []
 }
 
 /// Adónde lleva la tarjeta de llegada dentro de la Biblioteca.
@@ -41,6 +43,12 @@ struct ArrivalCard: View {
                 single(book)
             } else {
                 many
+            }
+            if !arrival.notes.isEmpty {
+                Text(arrival.notes.joined(separator: " "))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             buttons
         }

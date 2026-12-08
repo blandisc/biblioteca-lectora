@@ -435,12 +435,11 @@ final class AppModel: ObservableObject {
         if cancelled > 0 {
             lines.append("Dejé de añadir: \(cancelled.counted("libro", "libros")) no entraron.")
         }
-        if !lines.isEmpty {
-            // Lo que sí entró también se dice, en el mismo aviso: una sola pregunta a la vez.
-            if !added.isEmpty { lines.insert("Añadí \(added.count.counted("libro", "libros")).", at: 0) }
+        // Si algo entró, sube la tarjeta y lo que no entró va dentro de ella: una sola hoja a la vez.
+        if !added.isEmpty {
+            arrival = Arrival(books: added, notes: lines)
+        } else if !lines.isEmpty {
             importReport = lines.joined(separator: " ")
-        } else if !added.isEmpty {
-            arrival = Arrival(books: added)
         }
     }
 

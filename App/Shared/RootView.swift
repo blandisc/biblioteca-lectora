@@ -45,7 +45,8 @@ struct RootView: View {
                     let deadline = ContinuousClock.now + Theme.Reader.benchWait
                     while model.library.books.isEmpty, ContinuousClock.now < deadline { try? await Task.sleep(for: Theme.Reader.benchStep) }
                     let wanted = LaunchOptions.book.map { title in model.library.books.filter { $0.title.contains(title) } } ?? model.library.books
-                    model.arrival = Arrival(books: wanted.prefix(LaunchOptions.arrival).map(\.id))
+                    model.arrival = Arrival(books: wanted.prefix(LaunchOptions.arrival).map(\.id),
+                                           notes: LaunchOptions.book == nil ? [] : ["«Dune.pdf» ya estaba en tu biblioteca."])
                 }
                 // Abre un libro al arrancar (capturas y la prueba de velocidad): espera a que tu
                 // biblioteca esté leída, sin detener lo demás del arranque.

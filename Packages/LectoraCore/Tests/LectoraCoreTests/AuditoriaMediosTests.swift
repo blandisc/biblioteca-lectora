@@ -344,7 +344,7 @@ final class AuditoriaMediosTests: XCTestCase {
         }
         let model = app("App/Shared/AppModel.swift")
         XCTAssertTrue(model.contains("case .success(.added(let book)): added.append(book.id)")
-                      && model.contains("arrival = Arrival(books: added)"), "Lo que entra bien sube en la tarjeta de llegada")
+                      && model.contains("arrival = Arrival(books: added, notes: lines)"), "Lo que entra sube en la tarjeta de llegada, aunque algo más no entre, y lo que no entró se dice en ella")
         XCTAssertTrue(app("App/Shared/RootView.swift").contains("ArrivalCard(arrival:"), "La tarjeta se presenta")
         let card = app("App/Shared/Library/ArrivalCard.swift")
         XCTAssertTrue(card.contains("if lacking.isEmpty") && card.contains("PrimaryButton(title: \"Leer ahora\"")
