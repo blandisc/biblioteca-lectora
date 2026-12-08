@@ -366,6 +366,8 @@ struct SlitScreen: View {
                     ForEach(words.indices, id: \.self) { position in
                         Text(words[position].text)
                             .font(.prose)
+                            // La frase ya se lee en la ranura: la columna solo sirve para elegir, va más tenue (RP2).
+                            .opacity(position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, minHeight: row)
                             .padding(.bottom, words[position].endsSentence ? Theme.Reader.slitSentenceGap : 0)

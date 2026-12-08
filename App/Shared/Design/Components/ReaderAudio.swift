@@ -275,7 +275,7 @@ struct SlitColumnMark: View {
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.Radius.inset)
             .fill(Theme.highlight.opacity(ink == nil ? Theme.Emphasis.slitMark : 0))
-            .strokeBorder(ink ?? Theme.highlight, lineWidth: Theme.Reader.slitMarkEdge)
+            .strokeBorder((ink ?? Theme.highlight).opacity(Theme.Emphasis.slitMarkEdge), lineWidth: Theme.Reader.slitMarkEdge)
             .frame(height: height)
             .accessibilityHidden(true)
     }

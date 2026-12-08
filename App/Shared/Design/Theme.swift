@@ -915,7 +915,7 @@ enum Theme {
         /// La columna se desvanece en el 15 % de arriba y de abajo: nunca se corta en seco.
         static let slitColumnMask: [(at: CGFloat, opacity: Double)] = [(0, 0), (0.15, 1), (0.85, 1), (1, 0)]
         /// El filo verde pleno de la banda elegida (VC1).
-        static let slitMarkEdge: CGFloat = 1.5
+        static let slitMarkEdge: CGFloat = 1
         /// Las palabras de la columna se achican hasta esto en sus orillas.
         static let slitColumnEdgeScale: CGFloat = 0.75
         /// Alrededor de − y +: tocar aquí cerca no pausa la lectura.
@@ -1006,6 +1006,10 @@ enum Theme {
         /// La banda elegida (VC1, 8 dic 2026): fondo apenas teñido y filo del verde pleno, para que se lea
         /// del mismo verde que la barra de avance y «Frase».
         static let slitMark = 0.12
+        /// Filo de la marca de la columna: suave, la ranura ya lleva el verde fuerte (RP2).
+        static let slitMarkEdge = 0.5
+        /// Palabras no elegidas de la columna en pausa.
+        static let slitColumnWord = 0.6
         /// La ranura como tarjeta (HP2): un velo de la tinta del libro, sirve en cualquier papel.
         static let slitCard = 0.06
         /// Las palabras de la columna en pausa, en sus orillas: casi se van (TX1).
