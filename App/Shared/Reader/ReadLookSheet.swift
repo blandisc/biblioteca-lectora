@@ -266,7 +266,7 @@ struct ReadLookSheet: View {
 
     var body: some View {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
-            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
                 // Empieza directo en su primera sección, como la del libro empieza en «Letra»: el título
                 // «Cómo se lee» encima era un escalón de más (6 dic 2026).
                 if showsTabs {
@@ -278,6 +278,9 @@ struct ReadLookSheet: View {
                     }
                 }
                 if tab == .page { pageSections } else { comicSections }
+                // Modo tinta, la misma preferencia que en un libro (ET1). Invertir solo donde hay noche (el
+                // fondo del PDF); el escenario del cómic ya es negro.
+                InkModeControls(caption: InkMode.comicCaption, invertible: paper != nil)
             }
             .foregroundStyle(Theme.ink)
             // Los márgenes de la hoja del libro; arriba ya está el título.

@@ -13,6 +13,24 @@ public enum ReaderLineSpacing: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Cómo lo dice VoiceOver: la palabra sola («Junto») no dice de qué.
+    public var spokenName: String {
+        switch self {
+        case .tight: "Renglones juntos"
+        case .normal: "Renglones normales"
+        case .wide: "Renglones amplios"
+        }
+    }
+
+    /// El aire entre las rayitas del dibujo de cada opción, en pasos (1, 2, 3): crece como el renglón.
+    public var glyphSteps: Int {
+        switch self {
+        case .tight: 1
+        case .normal: 2
+        case .wide: 3
+        }
+    }
+
     /// Lo que mide el renglón en veces la letra (lo que recibe `reader.js`).
     public var lineHeight: Double {
         switch self {
@@ -96,12 +114,19 @@ public struct InkMode: Equatable, Sendable {
 
     /// Lo que cambia, en un renglón, bajo el interruptor.
     public static let caption = "Blanco y negro puros, la página cambia sin animación, sin vidrio ni sombras, portadas en gris y letra un poco más gruesa."
+    /// Lo mismo en un PDF o un cómic: ahí no hay letra que engrosar y los dibujos conservan su color.
+    public static let comicCaption = "Hoja en blanco puro, la página y el cuadro cambian sin animación, sin vidrio ni sombras. Los dibujos conservan su color."
+    /// Cuando está prendido, en la página principal de «Aa»: qué pasó con el fondo que elegiste.
+    public static let keepsYourChoice = "Tu fondo vuelve al apagarlo."
 
     /// Fondo y letra (RGB) del modo tinta, o nada si está apagado (se usa la paleta elegida).
     public func colors(isNight: Bool) -> (background: UInt32, text: UInt32)? {
         guard enabled else { return nil }
         return invertAtNight && isNight ? (0x000000, 0xFFFFFF) : (0xFFFFFF, 0x000000)
     }
+
+    /// La página del PDF va en negro con letra blanca (se invierte): solo con «De noche, invertir» y de noche.
+    public func invertsPage(isNight: Bool) -> Bool { enabled && invertAtNight && isNight }
 
     /// La página cambia al instante con tinta; con Reducir movimiento, a lo más se funde.
     public func turnIsInstant(chosenIsInstant: Bool) -> Bool { enabled || chosenIsInstant }

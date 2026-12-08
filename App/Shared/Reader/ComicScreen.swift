@@ -427,8 +427,8 @@ struct ComicReaderView: View {
                 }
                 status
             }
-            .animation(Theme.Motion.comic(fades), value: reader.focus)
-            .animation(Theme.Motion.comic(fades), value: reader.page)
+            .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.focus)
+            .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.page)
             .contentShape(Rectangle())
             .gesture(taps(width: size.width), isEnabled: reader.view != .scroll)
             .simultaneousGesture(swipe, isEnabled: reader.view != .scroll)
@@ -466,6 +466,9 @@ struct ComicReaderView: View {
         .overlay { if !coachSeen, reader.image != nil, reader.view != .scroll { coach } }
         .scrubBubbleHost()
         .animation(Theme.Motion.standard, value: reader.chrome)
+        // Modo tinta: controles planos, sin vidrio ni sombras, y nada se anima.
+        .environment(\.plainSurfaces, InkMode(enabled: inkOn).plainSurfaces)
+        .transaction { if inkOn { $0.animation = nil } }
         .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .sidePanel(isPresented: $showsLook, lowerHalf: true,
                    paper: PanelPaper(color: Theme.Reader.comicSheet, scheme: .dark)) {
@@ -515,7 +518,9 @@ struct ComicReaderView: View {
     }
     @State private var showsLook = false
     /// Con Reducir movimiento, o si elegiste «Se funde», el cuadro nuevo aparece sobre el anterior sin viajar.
-    private var fades: Bool { reduceMotion || reader.motion == .fade }
+    /// Con modo tinta el cuadro y la página cambian al instante: ni viaja ni se funde (ET1).
+    private var fades: Bool { reduceMotion || reader.motion == .fade || inkOn }
+    @AppStorage(InkMode.storageKey) private var inkOn = false
     /// La guía de la primera vez (CM1): cómo se pasa de cuadro y cómo se ve la página.
     @AppStorage("comicCoachSeen") private var coachSeen = false
 

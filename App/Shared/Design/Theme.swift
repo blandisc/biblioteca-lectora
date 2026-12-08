@@ -207,7 +207,7 @@ enum Theme {
         /// Lo más alta que abre una hoja que deja ver lo de atrás («Aa» sobre el libro), como parte del
         /// alto de la ventana: más alta, se desplaza y se puede subir a todo lo alto. Con el Duo cerrado
         /// «Aa» tapaba el libro entero y no se veía el cambio de letra (ronda 4, A15). Con la mitad, la del cómic y PDF se cortaba (Fernando, 6 dic 2026).
-        static let peekSheetShare: CGFloat = 0.7
+        static let peekSheetShare: CGFloat = 0.9
         /// En una ventana chica (el Duo cerrado, unos 680 pt) la mitad dejaba la tarjeta «Aa» en 340 pt: casi
         /// todo se desplazaba (Fernando, 5 dic 2026). Ahí sube hasta 0,8 y el libro aún se asoma arriba.
         static let peekSheetShareSmall: CGFloat = 0.9
@@ -649,6 +649,10 @@ enum Theme {
         static let pullFadeIn: Double = 2
         /// Diferencia de zoom que no cuenta como cambio (redondeos de PDFKit).
         static let pdfZoomSlack: CGFloat = 0.001
+        /// El aire entre las rayitas del dibujo del interlineado (Junto, Normal, Amplio): crece como el renglón.
+        static let lineGlyphTight: CGFloat = 2
+        static let lineGlyphNormal: CGFloat = 4
+        static let lineGlyphWide: CGFloat = 7
         static let pdfWhite = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
         static let pdfNight = Color(light: 0x000000, dark: 0x000000)
         /// Las letras de la página que guarda un marcador de PDF.

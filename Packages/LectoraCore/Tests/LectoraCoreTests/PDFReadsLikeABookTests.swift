@@ -80,14 +80,14 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
     func testReadSheetsShareTheirAir() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")
-        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.xl)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select", "SectionHeader("] {
+        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.l)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select", "SectionHeader("] {
             XCTAssertTrue(book.contains(rule) && sheet.contains(rule), "La hoja del PDF y del cómic se arma como la del libro: \(rule)")
         }
         // Las dos son tarjetas: se cierran con su asa, sin ✕, y con el mismo aire abajo (5 dic 2026).
         for hoja in [book, sheet] { XCTAssertFalse(hoja.contains("CloseButton("), "Las hojas «Aa» no llevan ✕") }
         XCTAssertTrue(sheet.contains(".padding(.bottom, Theme.Space.s)"), "Sin renglón vacío abajo")
         // En Noche la hoja también es de noche, y cada círculo de fondo conserva su color.
-        XCTAssertTrue(text("App/Shared/Reader/PDFDocumentScreen.swift").contains(".environment(\\.colorScheme, paper == .night ? .dark : .light)\n    }"))
+        XCTAssertTrue(text("App/Shared/Reader/PDFDocumentScreen.swift").contains(".environment(\\.colorScheme, pageScheme)\n    }"))
     }
 
     /// Pasar de página no rehace el estante entero ni relee el disco de toda la biblioteca.

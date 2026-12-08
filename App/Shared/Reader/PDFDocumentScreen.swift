@@ -366,6 +366,23 @@ struct PDFDocumentScreen: View {
     @State private var checking: Double?
     @State private var checkTask: Task<Void, Never>?
     @State private var noPanels = false
+    /// Modo tinta (ET1), el mismo que en los libros: hoja blanca pura (o negra, con «De noche, invertir» y el
+    /// fondo Noche), la página cambia al instante y los controles van planos.
+    @AppStorage(InkMode.storageKey) private var inkOn = false
+    @AppStorage(InkMode.invertKey) private var inkInvert = false
+    private var ink: InkMode { InkMode(enabled: inkOn, invertAtNight: inkInvert) }
+    private var inkInverted: Bool { ink.invertsPage(isNight: paper == .night) }
+    /// Claro u oscuro de lo que rodea la hoja: el del fondo, o el de la tinta si está prendida.
+    private var pageScheme: ColorScheme { inkOn ? (inkInverted ? .dark : .light) : (paper == .night ? .dark : .light) }
+    private var backdrop: Color {
+        guard inkOn else { return paper.swatch }
+        return inkInverted ? Theme.Reader.pdfNight : Theme.Reader.pdfWhite
+    }
+    /// Lo que tiñe la hoja: con tinta, nada (blanco puro).
+    private var pageTint: Color {
+        if inkOn { return Theme.Reader.pdfWhite }
+        return paper == .paper ? Theme.paper : paper == .night ? Theme.Reader.pdfNightDim : Theme.Reader.pdfWhite
+    }
 
     @MainActor init(bookFile: URL, bookID: UUID?, lookOpen: Bool = false, library: LibraryStore? = nil, plans: ComicPlanStore? = nil,
          readAsComic: @escaping (_ fromLook: Bool) -> Void) {
@@ -384,12 +401,14 @@ struct PDFDocumentScreen: View {
         GeometryReader { window in
             let wide = window.size.width > window.size.height && window.size.width >= Theme.Size.readingPanel
             ZStack {
-                paper.swatch.ignoresSafeArea()
+                backdrop.ignoresSafeArea()
                 if let document = model.document {
-                    PDFKitView(document: document, model: model, layout: shown(wide: wide))
+                    PDFKitView(document: document, model: model, layout: shown(wide: wide), instant: inkOn)
                         // Noche baja la luz de la hoja, sin voltear colores: al invertir, las fotos y los
                         // dibujos salían como negativos (Fernando, 6 dic 2026). Lo de alrededor queda negro.
-                        .colorMultiply(paper == .paper ? Theme.paper : paper == .night ? Theme.Reader.pdfNightDim : Theme.Reader.pdfWhite)
+                        // Solo la tinta invertida, que tú pediste, voltea la hoja: blanco sobre negro puro.
+                        .colorMultiply(pageTint)
+                        .overlay { Theme.Reader.pdfWhite.opacity(inkInverted ? Theme.Emphasis.rest : 0).blendMode(.difference).allowsHitTesting(false) }
                         .ignoresSafeArea()
                         .simultaneousGesture(TapGesture().onEnded {
                             guard model.selection == nil else { return }
@@ -411,7 +430,9 @@ struct PDFDocumentScreen: View {
         .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
         .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil { bottom.transition(.opacity) } }
         .scrubBubbleHost()
-        .environment(\.colorScheme, paper == .night ? .dark : .light)
+        .environment(\.colorScheme, pageScheme)
+        .environment(\.plainSurfaces, ink.plainSurfaces)
+        .transaction { if inkOn { $0.animation = nil } }
         .task {
             await model.open()
             if model.wantsComic { readAsComic(false); return }
@@ -427,7 +448,7 @@ struct PDFDocumentScreen: View {
         .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil; noPanels = false } }
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
-                   paper: PanelPaper(color: paper.swatch, scheme: paper == .night ? .dark : .light)) { lookSheet }
+                   paper: PanelPaper(color: backdrop, scheme: pageScheme)) { lookSheet }
         .question("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed) {
             Button("Volver a intentarlo") { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic(false) } } }
             Button("Volver a la biblioteca", role: .cancel) { dismiss() }
@@ -635,7 +656,7 @@ struct PDFDocumentScreen: View {
                       layout: Binding(get: { shown(wide: isWide) }, set: { layout = $0; oneInWide = $0 == .pages }),
                       paper: $paper)
             // La hoja sale de la pantalla y no hereda su Noche: se oscurecía solo el PDF.
-            .environment(\.colorScheme, paper == .night ? .dark : .light)
+            .environment(\.colorScheme, pageScheme)
     }
 
     // MARK: CQ1 · Buscar cuadros una sola vez
@@ -704,6 +725,8 @@ private struct PDFKitView: ViewRepresentable {
     let document: PDFDocument
     let model: PDFDocumentModel
     let layout: PDFLayout
+    /// Modo tinta: la hoja cambia al instante, sin deslizarse (sin el carrusel de páginas de iOS).
+    var instant = false
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
@@ -741,6 +764,14 @@ private struct PDFKitView: ViewRepresentable {
         let center = NotificationCenter.default
         center.addObserver(context.coordinator, selector: #selector(Coordinator.pageChanged(_:)), name: .PDFViewPageChanged, object: view)
         center.addObserver(context.coordinator, selector: #selector(Coordinator.selectionChanged(_:)), name: .PDFViewSelectionChanged, object: view)
+        #if os(iOS)
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swiped(_:)))
+            swipe.direction = direction
+            swipe.delegate = context.coordinator
+            view.addGestureRecognizer(swipe)
+        }
+        #endif
         return view
     }
 
@@ -751,13 +782,18 @@ private struct PDFKitView: ViewRepresentable {
         case .spread: .twoUp
         case .scroll: .singlePageContinuous
         }
+        #if os(iOS)
+        let carousel = layout == .pages && !instant
+        guard view.displayMode != mode || view.document == nil || view.isUsingPageViewController != carousel else { return }
+        #else
         guard view.displayMode != mode || view.document == nil else { return }
+        #endif
         let page = view.currentPage
         view.displayMode = mode
         view.displaysAsBook = layout == .spread
         view.displayDirection = layout == .scroll ? .vertical : .horizontal
         #if os(iOS)
-        view.usePageViewController(layout == .pages)
+        view.usePageViewController(carousel)
         #endif
         view.autoScales = true
         if let page { view.go(to: page) }
@@ -778,5 +814,20 @@ private struct PDFKitView: ViewRepresentable {
             let selection = view.currentSelection
             model.selection = (selection?.string?.isEmpty == false) ? selection : nil
         }
+
+        #if os(iOS)
+        /// Modo tinta en «Hoja por hoja»: sin el carrusel de iOS, deslizar cambia la hoja al instante.
+        @objc func swiped(_ swipe: UISwipeGestureRecognizer) {
+            guard let view = swipe.view as? PDFView, view.displayMode == .singlePage, !view.isUsingPageViewController else { return }
+            if swipe.direction == .left { view.goToNextPage(nil) } else { view.goToPreviousPage(nil) }
+        }
+        #endif
     }
 }
+
+#if os(iOS)
+extension PDFKitView.Coordinator: UIGestureRecognizerDelegate {
+    nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+#endif

@@ -468,9 +468,9 @@ struct ReaderAppearanceSheet: View {
 
     private var content: some View {
         // Más aire entre secciones (Letra, Página, Fondo) que dentro de cada una.
-        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             if showsMore {
-                moreHeader; alignSection; bookSection; inkSection
+                moreHeader; textSection; screenSection
             } else {
                 letterSection; pageSection; backgroundSection; moreRow
             }
@@ -495,11 +495,14 @@ struct ReaderAppearanceSheet: View {
                 // un mosaico por renglón.
                 fontGrid
                 sizeRow
-                // Interlineado (IL1): tres palabras, la página de atrás cambia en vivo.
+                // Interlineado (IL1): tres palabras con su dibujito de renglones, a lo ancho de la barra del
+                // tamaño; la página de atrás cambia en vivo. VoiceOver dice cada una entera («Renglones juntos»):
+                // un rótulo en el grupo tapaba el nombre de cada opción.
                 SegmentedChoice(options: ReaderLineSpacing.allCases, selection: $lineSpacing) { item in
-                    Text(item.name)
+                    Label { Text(item.name) } icon: { LineSpacingGlyph(spacing: item) }
+                        .labelStyle(.titleAndIcon)
+                        .accessibilityLabel(item.spokenName)
                 }
-                .accessibilityLabel("Interlineado")
             }
     }
 
@@ -559,10 +562,13 @@ struct ReaderAppearanceSheet: View {
                         .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Fondo \(item.title)")
                     .accessibilityAddTraits(item == theme ? .isSelected : [])
                 }
             }
-
+            // Modo tinta a la vista, bajo los fondos (ET1): encima del que elegiste, sin borrarlo. Escondido
+            // en «Más ajustes» no se encontraba (Fernando, 8 dic 2026).
+            InkModeControls(note: InkMode.keepsYourChoice, invertible: true)
             }
     }
 
@@ -570,10 +576,10 @@ struct ReaderAppearanceSheet: View {
         withAnimation(Theme.Motion.unlessReduced(Theme.Motion.sheet, inkOn || reduceMotion)) { showsMore = more }
     }
 
-    /// «Más ajustes ›» al final de la página principal (AJ-B).
+    /// «Más ajustes ›» al final de la página principal (AJ-B): un renglón como los de Ajustes de iOS.
     private var moreRow: some View {
         Button { page(more: true) } label: {
-            HStack {
+            HStack(spacing: Theme.Space.s) {
                 Text("Más ajustes").font(.subheadline)
                 Spacer(minLength: Theme.Space.s)
                 Image(systemName: "chevron.right").font(.captionMedium).foregroundStyle(Theme.secondaryInk)
@@ -582,71 +588,79 @@ struct ReaderAppearanceSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Más ajustes")
+        .accessibilityHint("Justificar, ancho del texto, diseño del libro, noche cálida y vibrar.")
     }
 
-    /// Un solo título y la flecha para volver a «Aa».
+    /// Un solo título, centrado como el de una barra de iOS, y la flecha para volver a «Aa» a la izquierda.
     private var moreHeader: some View {
-        HStack(spacing: Theme.Space.s) {
-            Button { page(more: false) } label: {
-                Image(systemName: "chevron.backward").font(.subheadlineMedium).sizeTarget()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Volver a Aa")
+        ZStack {
             Text("Más ajustes").font(.rowTitleMedium)
-        }
-    }
-
-    private var alignSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader("Justificar")
-            // JU1: «Automático» justifica solo donde el renglón es ancho; nunca una columna angosta.
-            SegmentedChoice(options: ReaderJustify.allCases, selection: $justifyMode) { item in Text(item.name) }
-            if ReaderTextWidth.isShown(wideLayout: wideLayout) {
-                SectionHeader("Ancho del texto")
-                SegmentedChoice(options: ReaderTextWidth.allCases, selection: $textWidth) { item in Text(item.name) }
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Button { page(more: false) } label: {
+                    Image(systemName: "chevron.backward").font(.subheadlineMedium).sizeTarget()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Volver a Aa")
+                Spacer(minLength: 0)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
-    private var bookSection: some View {
+    /// Texto: cómo se alinea, qué tan ancho va y si el libro manda su letra (ES1).
+    private var textSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Toggle("Respetar el diseño del libro", isOn: $bookDesign)
-                .font(.subheadline)
-                .tint(Theme.accent)
-            Text("Su letra y su espacio; el fondo y el color de la letra siguen siendo los tuyos.")
-                .font(.footnote)
-                .foregroundStyle(Theme.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle("Noche cálida al atardecer", isOn: $autoNight)
+            SectionHeader("Texto")
+            // JU1: «Automático» justifica solo donde el renglón es ancho; nunca una columna angosta.
+            choiceRow("Justificar", caption: "Automático justifica solo los renglones anchos.") {
+                SegmentedChoice(options: ReaderJustify.allCases, selection: $justifyMode) { item in Text(item.name) }
+            }
+            if ReaderTextWidth.isShown(wideLayout: wideLayout) {
+                choiceRow("Ancho del texto", caption: nil) {
+                    SegmentedChoice(options: ReaderTextWidth.allCases, selection: $textWidth) { item in Text(item.name) }
+                }
+            }
+            switchRow("Respetar el diseño del libro", isOn: $bookDesign,
+                      caption: "Su letra y su espacio; el fondo y el color de la letra siguen siendo los tuyos.")
+        }
+    }
+
+    /// Pantalla: lo que cambia solo o se siente al leer.
+    private var screenSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionHeader("Pantalla")
+            switchRow("Noche cálida al atardecer", isOn: $autoNight,
+                      caption: theme == .auto ? "De ocho de la noche a siete de la mañana." : "Solo con el fondo Auto.")
                 .disabled(theme != .auto)
-                .font(.subheadline)
-                .tint(Theme.accent)
             #if os(iOS)
-            Toggle("Vibrar al pasar de página", isOn: $haptics)
-                .font(.subheadline)
-                .tint(Theme.accent)
+            switchRow("Vibrar al pasar de página", isOn: $haptics, caption: nil)
             #endif
         }
     }
 
-    /// Modo tinta (ET1): una capa encima; al apagarlo vuelve lo que tenías.
-    private var inkSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Toggle("Modo tinta", isOn: $inkOn)
-                .font(.subheadline)
-                .tint(Theme.accent)
-            Text(InkMode.caption)
-                .font(.footnote)
-                .foregroundStyle(Theme.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            if inkOn {
-                Toggle("De noche, invertir", isOn: $inkInvert)
-                    .font(.subheadline)
-                    .tint(Theme.accent)
-            }
+    /// Un rótulo y su selector, con su nota debajo si hace falta.
+    private func choiceRow<Choice: View>(_ title: String, caption: String?, @ViewBuilder choice: () -> Choice) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(title).font(.subheadline)
+            choice()
+            if let caption { note(caption) }
+        }
+        .padding(.bottom, Theme.Space.s)
+    }
+
+    private func switchRow(_ title: String, isOn: Binding<Bool>, caption: String?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(title, isOn: isOn).font(.subheadline).tint(Theme.accent)
+                .frame(minHeight: Theme.Size.tapTarget)
+            if let caption { note(caption) }
         }
     }
 
+    private func note(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+    }
 
     private var swatchLayout: AnyLayout {
         typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: Theme.Space.l)) : AnyLayout(VStackLayout(spacing: Theme.Space.s))
@@ -756,3 +770,64 @@ private struct TurnStylePicker: View {
     }
 }
 
+
+/// Modo tinta (ET1), el mismo interruptor en el libro, el PDF y el cómic: una sola preferencia. Prendido,
+/// dice qué cambió y, donde hay noche, ofrece invertir.
+struct InkModeControls: View {
+    /// Lo que se dice de más al prenderlo («Tu fondo vuelve al apagarlo»).
+    var note: String?
+    var caption = InkMode.caption
+    /// Hay noche que invertir (el libro, el PDF); el cómic ya es negro.
+    var invertible: Bool
+    @AppStorage(InkMode.storageKey) private var inkOn = false
+    @AppStorage(InkMode.invertKey) private var inkInvert = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(isOn: $inkOn) {
+                Label("Modo tinta", systemImage: "circle.lefthalf.filled.inverse")
+            }
+            .font(.subheadline)
+            .tint(Theme.accent)
+            .frame(minHeight: Theme.Size.tapTarget)
+            .accessibilityHint("Blanco y negro puros y sin animaciones, encima de lo que elegiste.")
+            if inkOn {
+                Text([caption, note].compactMap { $0 }.joined(separator: " "))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                if invertible {
+                    Toggle("De noche, invertir", isOn: $inkInvert)
+                        .font(.subheadline)
+                        .tint(Theme.accent)
+                        .frame(minHeight: Theme.Size.tapTarget)
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: inkOn)
+    }
+}
+
+/// Tres rayitas con el aire de su interlineado: se ve la diferencia antes de leer la palabra.
+private struct LineSpacingGlyph: View {
+    let spacing: ReaderLineSpacing
+
+    /// El aire entre rayitas crece con el renglón (`glyphSteps`).
+    private var gap: CGFloat {
+        switch spacing.glyphSteps {
+        case 1: Theme.Reader.lineGlyphTight
+        case 2: Theme.Reader.lineGlyphNormal
+        default: Theme.Reader.lineGlyphWide
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: gap) {
+            ForEach(0..<3, id: \.self) { _ in
+                Capsule().frame(height: Theme.Size.quoteRule)
+            }
+        }
+        .frame(width: Theme.Space.l)
+        .accessibilityHidden(true)
+    }
+}

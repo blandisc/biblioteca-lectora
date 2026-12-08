@@ -41,6 +41,34 @@ final class DuoPulidoTests: XCTestCase {
         XCTAssertTrue(appearance.contains("panelWidth >= Theme.Size.appearanceWide"))
         XCTAssertFalse(appearance.contains("HStack(alignment: .top, spacing: Theme.Space.xl)"), "Dos columnas otra vez")
         XCTAssertFalse(appearance.contains("NavigationStack"), "Una barra vacía sobre «Letra»")
+        // 8 dic 2026: en el iPhone «Más ajustes» quedaba bajo la orilla. La página principal mide unos 760 pt
+        // (con el modo tinta prendido y su nota); con el tope de la ventana abre entera en un iPhone de 874.
+        let theme = source("Theme.swift")
+        func share(_ name: String) -> CGFloat {
+            let line = theme.components(separatedBy: "\n").first { $0.contains("static let \(name): CGFloat = ") } ?? ""
+            return CGFloat(Double(line.components(separatedBy: "= ").last?.trimmingCharacters(in: .whitespaces) ?? "") ?? 0)
+        }
+        for opener: CGFloat in [874, 956] {
+            XCTAssertFalse(WindowLayout.peekSheet(content: 760, opener: opener, share: share("peekSheetShare")).tall,
+                           "«Aa» no abre entera en una ventana de \(opener)")
+        }
+        XCTAssertFalse(WindowLayout.peekSheet(content: 560, opener: 678, share: share("peekSheetShareSmall")).tall)
+        // El modo tinta se encuentra en la página principal, bajo los fondos, y en la hoja del PDF y el cómic.
+        XCTAssertTrue(appearance.contains("InkModeControls(note: InkMode.keepsYourChoice"))
+        XCTAssertTrue(source("ReadLookSheet.swift").contains("InkModeControls("))
+        // La página principal: secciones con aire de una fila, no de una pantalla.
+        XCTAssertTrue(appearance.contains("VStack(alignment: .leading, spacing: Theme.Space.l) {"))
+    }
+
+    /// El modo tinta del PDF y el cómic: hoja pura, cambio al instante y controles planos (ET1).
+    func testInkReachesPDFAndComic() {
+        let pdf = source("PDFDocumentScreen.swift")
+        XCTAssertTrue(pdf.contains("instant: inkOn"), "La hoja del PDF cambia sin deslizarse")
+        XCTAssertTrue(pdf.contains("usePageViewController(carousel)"))
+        XCTAssertTrue(pdf.contains(".environment(\\.plainSurfaces, ink.plainSurfaces)"))
+        let comic = source("ComicScreen.swift")
+        XCTAssertTrue(comic.contains(".animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.page)"))
+        XCTAssertTrue(comic.contains("plainSurfaces"))
     }
 
     /// Abierto, nada reserva el ancho de la columna de iOS en la página de la izquierda, y la lista llega

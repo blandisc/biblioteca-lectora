@@ -30,12 +30,16 @@ comentario. Cuándo y por qué se decidió cada cosa, en [historial.md](historia
   en verde (`Found`). Vacía, tus búsquedas recientes y los libros que abriste hace poco.
 - **«Aa»:** sin muestra; la página de atrás cambia en vivo y la hoja toma el tema elegido. El tamaño
   tiene nueve niveles con su marca.
-  Bajo el tamaño, el interlineado: Junto · Normal · Amplio (IL1). Al final, «Más ajustes ›» abre una
-  segunda página dentro de la misma hoja, con flecha para volver (AJ-B): Justificar Automático · A la
-  izquierda (JU1; ninguna justifica una columna angosta ni la letra de accesibilidad), Ancho del texto
-  Angosto · Normal (AN1, solo en la Mac y el Duo abierto), «Respetar el diseño del libro» (ES1: su letra
-  y su aire; el fondo y el color de la letra, los de Gabinete), «Noche cálida al atardecer», «Vibrar al
-  pasar de página» y Modo tinta (ET1). El modo tinta es una capa encima de lo tuyo: blanco y negro puros
+  Bajo el tamaño, a lo ancho de su barra, el interlineado: Junto · Normal · Amplio (IL1), cada palabra con
+  tres rayitas que se abren como el renglón; VoiceOver dice «Renglones juntos/normales/amplios». Bajo los
+  fondos, el interruptor «Modo tinta» (ET1) a la vista; prendido dice qué cambió, que tu fondo vuelve al
+  apagarlo y ofrece «De noche, invertir». Al final, «Más ajustes ›» abre una segunda página dentro de la
+  misma hoja, con un solo título centrado y la flecha para volver (AJ-B), en dos grupos: Texto (Justificar
+  Automático · A la izquierda, JU1, ninguna justifica una columna angosta ni la letra de accesibilidad;
+  Ancho del texto Angosto · Normal, AN1, solo en la Mac y el Duo abierto; «Respetar el diseño del libro»,
+  ES1: su letra y su aire, el fondo y el color de la letra, los de Gabinete) y Pantalla («Noche cálida al
+  atardecer», que dice «Solo con el fondo Auto» cuando no aplica, y «Vibrar al pasar de página»). La
+  página principal abre entera: la tarjeta llega hasta `Window.peekSheetShare` (0,9) de la ventana. El modo tinta es una capa encima de lo tuyo: blanco y negro puros
   (con «De noche, invertir», negro con letra blanca), la página cambia al instante, sin vidrio ni
   sombras en los controles del lector, portadas en gris (también en la biblioteca), letra un poco más
   gruesa y, en lectura rápida, palabras sin fundido y línea de avance sólida; al apagarlo vuelve tu
@@ -62,7 +66,11 @@ de vidrio que un libro (`Reader.panelInset`, `Size.readingPanel`): el capítulo 
 abre índice y marcadores), lupa, «Aa», `ScrubberBar` y «Pág. x de y». Tocar la hoja esconde o enseña los
 controles. «Aa» abre «Cómo se ve el PDF»: Vista (`PDFLayout`: Hoja por hoja, Dos hojas, Seguido; con la
 ventana ancha van dos hojas solas), Fondo (`PDFPaper`: Papel, Blanco `Reader.pdfWhite`, Noche: la hoja
-invertida con `Reader.pdfNightHue`) y «Leer como cómic». Se recuerda por PDF (`PDFLook`). El cómic se
+invertida con `Reader.pdfNightHue`) y «Leer como cómic». Al final, el mismo «Modo tinta» que en los libros
+(una sola preferencia): la hoja del PDF va en blanco puro (con «De noche, invertir» y el fondo Noche, negro
+con letra blanca), «Hoja por hoja» cambia al instante sin el carrusel de iOS (deslizar sigue pasando la
+hoja) y los controles van planos. En el cómic, el cuadro y la página cambian sin viajar ni fundirse y los
+controles van planos; los dibujos conservan su color. Se recuerda por PDF (`PDFLook`). El cómic se
 comprueba una vez en `PDFKind.panelSamplePages` (12 hojas), con avance y para cancelar; sin cuadros,
 avisa y ofrece «Intentar de todos modos». Lo vigila `PDFReadsLikeABookTests`.
 

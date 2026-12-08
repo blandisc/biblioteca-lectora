@@ -11,6 +11,9 @@ final class ReaderLookTests: XCTestCase {
         XCTAssertEqual(ReaderLineSpacing.normal.lineHeight, 1.45)
         XCTAssertFalse(ReaderLineSpacing.allCases.contains { $0.name.contains(where: \.isNumber) },
                        "Gabinete dice palabras, nunca cifras")
+        // El dibujito abre en el mismo orden y VoiceOver dice de qué es cada palabra.
+        XCTAssertEqual(ReaderLineSpacing.allCases.map(\.glyphSteps), [1, 2, 3])
+        XCTAssertTrue(ReaderLineSpacing.allCases.allSatisfy { $0.spokenName.hasPrefix("Renglones") })
     }
 
     /// «Automático» justifica solo columnas anchas; «A la izquierda» nunca; ninguna opción justifica
@@ -59,6 +62,11 @@ final class ReaderLookTests: XCTestCase {
         XCTAssertFalse(off.turnIsInstant(chosenIsInstant: false))
         XCTAssertFalse(off.plainSurfaces || off.grayCovers || off.heavierText || off.instantSlit)
         XCTAssertFalse(InkMode.caption.contains(where: \.isNumber))
+        // El PDF solo se voltea con «De noche, invertir», de noche y con tinta.
+        XCTAssertTrue(inverted.invertsPage(isNight: true))
+        XCTAssertFalse(inverted.invertsPage(isNight: false))
+        XCTAssertFalse(InkMode(enabled: false, invertAtNight: true).invertsPage(isNight: true))
+        XCTAssertFalse(InkMode(enabled: true).invertsPage(isNight: true))
     }
 
     /// Aumentar contraste pone la letra en negro o blanco puro; sin él, la del tema.
