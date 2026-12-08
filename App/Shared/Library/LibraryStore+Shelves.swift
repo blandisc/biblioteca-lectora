@@ -38,12 +38,20 @@ extension LibraryStore {
         _ = try update(book)
     }
 
-    /// Un estante nuevo, sin búsqueda, con este libro adentro.
-    func newShelf(named name: String, with bookID: UUID) throws {
+    /// Un estante nuevo, sin búsqueda, con estos libros adentro.
+    func newShelf(named name: String, with bookIDs: [UUID]) throws {
         let shelf = SavedShelf(name: name, query: "")
         guard !shelf.name.isEmpty else { return }
         saveShelf(shelf)
-        try toggle(bookID, in: shelf)
+        try put(bookIDs, in: shelf)
+    }
+
+    /// Pone varios libros a la vez en un estante (los que ya estaban se quedan).
+    func put(_ bookIDs: [UUID], in shelf: SavedShelf) throws {
+        for id in bookIDs {
+            guard let book = book(id: id), !shelf.hasByHand(book) else { continue }
+            try toggle(id, in: shelf)
+        }
     }
 
     func removeShelf(id: UUID) {

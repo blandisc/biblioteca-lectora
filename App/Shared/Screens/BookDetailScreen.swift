@@ -187,7 +187,7 @@ struct BookDetailScreen: View {
         .deleteBooksQuestion($deleting, in: model.library)
         .errorAlert("No pude cambiar el estante", message: $shelfMessage, back: "Volver a la ficha")
         .newShelfAlert($creatingShelf) { name in
-            if let id = record?.id { shelfError { try model.library.newShelf(named: name, with: id) } }
+            if let id = record?.id { shelfError { try model.library.newShelf(named: name, with: [id]) } }
         }
         .navigationDestination(isPresented: $searching) {
             // Un lugar más en la pila: sin él, en la página de un pliego «Elige los datos» se creía la

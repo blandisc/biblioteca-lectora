@@ -56,7 +56,7 @@ struct NewShelfAlert: ViewModifier {
                 }
                 Button("Dejar sin crear", role: .cancel) { name = "" }
             } message: {
-                Text("Pongo este libro adentro. Luego agregas otros desde su ficha.")
+                Text("Lo que elegiste va adentro; luego agregas más desde el estante, en Editar.")
             }
     }
 }

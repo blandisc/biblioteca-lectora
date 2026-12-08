@@ -9,6 +9,7 @@ struct SavedShelfScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var renaming: SavedShelf?
     @State private var deleting: SavedShelf?
+    @State private var adding = false
 
     private var shelf: SavedShelf? { model.library.shelf(id: ref.id) }
 
@@ -29,7 +30,8 @@ struct SavedShelfScreen: View {
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                 if books.isEmpty {
                     EmptyState(title: "Este estante está vacío",
-                               message: shelf?.emptyHint ?? "")
+                               message: shelf?.emptyHint ?? "",
+                               actionTitle: "Agregar libros", systemImage: "plus") { adding = true }
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(books) { book in
@@ -46,6 +48,7 @@ struct SavedShelfScreen: View {
         .toolbar {
             ScreenAction {
                 BarMenu(title: "Editar") {
+                    Button { adding = true } label: { Label("Agregar libros…", systemImage: "plus") }
                     Button { renaming = shelf } label: { Label("Renombrar estante", systemImage: "character.cursor.ibeam") }
                     Button(role: .destructive) { deleting = shelf } label: {
                         Label("Borrar estante", systemImage: "trash")
@@ -53,6 +56,7 @@ struct SavedShelfScreen: View {
                 }
             }
         }
+        .sidePanel(isPresented: $adding, closeLabel: "Listo", typing: true) { ShelfPickerScreen(shelfID: ref.id) }
         .renameShelfAlert($renaming) { model.library.saveShelf($0) }
         .deleteShelfConfirmation($deleting) { _ in
             model.library.removeShelf(id: ref.id)

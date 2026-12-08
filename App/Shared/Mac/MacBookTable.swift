@@ -16,6 +16,9 @@ struct MacBookTable: View {
 
     @State private var selection = Set<UUID>()
     @State private var deleting: [UUID]?
+    /// Los libros elegidos que van a un estante nuevo (clic derecho › Poner en estante › Estante nuevo…).
+    @State private var newShelfFor: [UUID]?
+    @State private var shelfMessage: String?
     @State private var sortOrder = [KeyPathComparator(\MacBookRow.titleKey)]
     @State private var query = ""
     /// Lo escrito, cuando dejas de teclear un instante: la tabla se filtra con esto, no con cada tecla.
@@ -251,6 +254,14 @@ struct MacBookTable: View {
                 .disabled(ids.count != 1)
             Button(LibraryAction.findData(count: ids.count)) { lookUp(ids) }
             Divider()
+            Menu("Poner en estante") {
+                ForEach(library.shelves) { shelf in
+                    Button(shelf.name) { shelving { try library.put(Array(ids), in: shelf) } }
+                }
+                if !library.shelves.isEmpty { Divider() }
+                Button("Estante nuevo…") { newShelfFor = Array(ids) }
+            }
+            .disabled(ids.isEmpty)
             Button("Mostrar en el Finder") { reveal(ids) }
             Divider()
             Button(ids.count > 1 ? "Borrar \(ids.count.counted("libro", "libros"))…" : "Borrar el libro…", role: .destructive) {
@@ -262,6 +273,15 @@ struct MacBookTable: View {
         // La tecla Borrar (y Edición › Eliminar) pregunta antes de borrar los libros elegidos, como en el Finder.
         .onDeleteCommand { if !selection.isEmpty { deleting = Array(selection) } }
         .deleteBooksQuestion($deleting, in: library) { selection = [] }
+        .newShelfAlert(Binding(get: { newShelfFor != nil }, set: { if !$0 { newShelfFor = nil } })) { name in
+            let ids = newShelfFor ?? []
+            shelving { try library.newShelf(named: name, with: ids) }
+        }
+        .errorAlert("No pude cambiar el estante", message: $shelfMessage, back: "Volver a la biblioteca")
+    }
+
+    private func shelving(_ work: () throws -> Void) {
+        do { try work() } catch { shelfMessage = error.localizedDescription }
     }
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>

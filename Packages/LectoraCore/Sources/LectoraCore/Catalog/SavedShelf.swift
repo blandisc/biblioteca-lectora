@@ -26,7 +26,7 @@ public struct SavedShelf: Codable, Hashable, Identifiable, Sendable {
 
     /// Qué dice vacío: cómo se llena. Sin búsqueda (CO1), a mano desde la ficha.
     public var emptyHint: String {
-        query.isEmpty ? "Pon un libro aquí desde su ficha: Editar › Poner en estante."
+        query.isEmpty ? "Elige los libros que van aquí, o ponlos desde su ficha."
             : "Se llena solo con los libros \(Self.describe(query))."
     }
 

@@ -43,3 +43,15 @@ final class SavedShelfTests: XCTestCase {
         XCTAssertTrue(mixed.contains(Book(title: "Ficciones", tags: ["Estante: Cortázar"])), "Búsqueda y a mano juntos")
     }
 }
+
+/// Llenar un estante no es de uno en uno: desde el estante se eligen de una lista, y en la Mac van varios a la vez.
+final class ShelfFillsInBulkTests: XCTestCase {
+    func testShelfFillsFromAListAndManyAtOnce() throws {
+        let read = { (path: String) in try String(contentsOf: DesignRulesTests.root.appendingPathComponent(path), encoding: .utf8) }
+        let shelf = try read("App/Shared/Screens/SavedShelfScreen.swift")
+        XCTAssertTrue(shelf.contains("Agregar libros…") && shelf.contains("ShelfPickerScreen("), "El estante deja elegir sus libros de una lista")
+        XCTAssertTrue(try read("App/Shared/Screens/ShelfPickerScreen.swift").contains("SearchField("), "La lista para elegir tiene buscador")
+        let mac = try read("App/Shared/Mac/MacBookTable.swift")
+        XCTAssertTrue(mac.contains("Menu(\"Poner en estante\")") && mac.contains("library.put(Array(ids)"), "En la Mac, clic derecho pone todos los elegidos")
+    }
+}
