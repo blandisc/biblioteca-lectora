@@ -234,3 +234,11 @@ final class ResumeWhereYouLeftTests: XCTestCase {
                        "«Deshacer» del marcador y del subrayado duran lo corto")
     }
 }
+
+/// El aviso de «Deshacer» se quita deslizándolo hacia abajo, como una notificación, y con VoiceOver.
+final class UndoNoticeSwipeTests: XCTestCase {
+    func testUndoNoticeSwipesAway() throws {
+        let buttons = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/Buttons.swift"), encoding: .utf8)
+        XCTAssertTrue(buttons.contains("Theme.Size.undoDismiss") && buttons.contains("\"Quitar el aviso\""))
+    }
+}

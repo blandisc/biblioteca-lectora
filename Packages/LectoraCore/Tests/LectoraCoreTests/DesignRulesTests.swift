@@ -965,9 +965,10 @@ final class DesignRulesTests: XCTestCase {
             }
         }
         // Los de la barra del sistema (`BarButton`, `BarMenu`) los mide iOS: su cápsula ya es de 44; lo que sale al
-        // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila.
+        // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila. El aviso de «Deshacer»
+        // (`FloatingUndo`) se desliza entero hacia abajo: es todo el ancho de la pantalla.
         let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
-                                "BarButton", "BarMenu", "SwipeRowAction"]
+                                "BarButton", "BarMenu", "SwipeRowAction", "FloatingUndo"]
         let measure = #"tapTarget|sizeTarget|SettingsButton|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
         for piece in pieces where !bigByNature.contains(piece.name) {
             let touches = piece.body.range(of: #"Button\s*[({]|\.onTapGesture|\.gesture\(|Menu \{"#, options: .regularExpression) != nil

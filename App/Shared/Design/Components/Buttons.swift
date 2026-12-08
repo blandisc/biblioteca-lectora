@@ -408,6 +408,8 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
     let text: (Item) -> String
     let undo: (Item) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Cuánto lo bajó el dedo: deslizarlo hacia abajo lo quita, como una notificación (8 dic 2026).
+    @State private var pull: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
@@ -417,6 +419,18 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
                         item = nil
                         undo(value)
                     }
+                    .offset(y: pull)
+                    .gesture(
+                        DragGesture(minimumDistance: Theme.Space.s)
+                            .onChanged { pull = max(0, $0.translation.height) }
+                            .onEnded { drag in
+                                if drag.translation.height > Theme.Size.undoDismiss || drag.predictedEndTranslation.height > Theme.Size.undoFling {
+                                    item = nil
+                                }
+                                withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { pull = 0 }
+                            }
+                    )
+                    .accessibilityAction(named: "Quitar el aviso") { item = nil }
                     .transition(Theme.Motion.slide(.move(edge: .bottom)))
                     .task(id: value) {
                         try? await Task.sleep(for: lasts)

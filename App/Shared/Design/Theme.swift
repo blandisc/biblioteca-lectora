@@ -311,6 +311,10 @@ enum Theme {
     // MARK: Tamaño
 
     enum Size {
+        /// Lo que hay que bajar el aviso de «Deshacer» para quitarlo.
+        static let undoDismiss: CGFloat = 32
+        /// O un jalón rápido que lo llevaría hasta aquí.
+        static let undoFling: CGFloat = 64
         /// La ventana sin pantalla en la que leo los datos de un libro (`MetadataExtractor`): la de un
         /// iPhone chico, para que el lector web arme sus páginas.
         static let offscreenReader = CGSize(width: 320, height: 480)
