@@ -322,7 +322,7 @@ struct SlitScreen: View {
         .accessibilityAction(named: "Abrir la nota") { _ = showNote() }
         .overlay {
             // Por palabra, la letra de enfoque cae siempre entre dos muescas: el ojo no busca.
-            if unit == .word, current.map({ $0.text != Slit.marker }) ?? false {
+            if playing, unit == .word, current.map({ $0.text != Slit.marker }) ?? false {
                 VStack(spacing: 0) {
                     SlitNotch()
                     Spacer(minLength: 0)

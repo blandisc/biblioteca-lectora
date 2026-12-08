@@ -62,3 +62,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: la tarjeta de la hendidura deja margen por dentro (Space.l), mayor que su separación (B2); las frases largas ya no tocan el borde.
 - 8 dic 2026: RP2 — en pausa la ranura muestra la frase alrededor de la palabra elegida, en verde y con palabras enteras (nunca partidas).
 - 8 dic 2026: en pausa la columna va más tenue y su marca con filo suave; el verde fuerte queda solo en la ranura.
+- 8 dic 2026: las muescas de «Palabra» solo aparecen leyendo; en pausa la palabra no va al centro.

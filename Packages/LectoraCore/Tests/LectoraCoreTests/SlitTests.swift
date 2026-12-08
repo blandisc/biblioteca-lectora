@@ -277,6 +277,7 @@ final class SlitPausedPhraseTests: XCTestCase {
         XCTAssertTrue(piece.contains("Text(word).foregroundStyle(Theme.highlight)"), "La palabra elegida va en el color de resalte")
         XCTAssertFalse(piece.contains("truncationMode(.head)"), "Nunca una palabra partida: se quitan palabras enteras de las orillas")
         XCTAssertTrue(screen.contains("position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord"), "La columna va más tenue que la ranura")
+        XCTAssertTrue(screen.contains("if playing, unit == .word"), "Las muescas solo apuntan cuando la palabra va al centro, leyendo")
         XCTAssertTrue(piece.contains(".opacity(Theme.Emphasis.slitMarkEdge)"), "El filo de la columna no compite con la ranura")
     }
 }
