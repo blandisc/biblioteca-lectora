@@ -372,6 +372,9 @@ struct SlitScreen: View {
                             // La frase ya se lee en la ranura: la columna solo sirve para elegir, va más tenue (RP2).
                             .opacity(position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord)
                             .lineLimit(1)
+                            .minimumScaleFactor(Theme.Reader.slitPhraseShrink)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, unit == .phrase ? Theme.Reader.textMargin : 0)
                             .frame(maxWidth: .infinity, minHeight: row)
                             .padding(.bottom, words[position].endsSentence ? Theme.Reader.slitSentenceGap : 0)
                             // El aire entre oraciones también es de la fila: tocarlo no arranca la lectura.
@@ -407,7 +410,7 @@ struct SlitScreen: View {
                                  startPoint: .top, endPoint: .bottom))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(current?.text ?? "")
-            .accessibilityHint("Desliza hacia arriba o abajo con un dedo para elegir otra palabra")
+            .accessibilityHint(unit == .phrase ? "Desliza hacia arriba o abajo con un dedo para elegir otra frase" : "Desliza hacia arriba o abajo con un dedo para elegir otra palabra")
             .accessibilityAdjustableAction(adjust)
         }
     }
@@ -606,7 +609,8 @@ struct SlitScreen: View {
         text = fresh.text
         notes = fresh.notes
         chunks = Slit.chunks(fresh.text, unit: unit)
-        words = Slit.chunks(fresh.text, unit: .word)
+        // En pausa se elige lo mismo que se lee: por frase, frases; por palabra, palabras.
+        words = unit == .phrase ? chunks : Slit.chunks(fresh.text, unit: .word)
         scale = Slit.pacing(chunks, wordsPerMinute: pace)
         // El capítulo entero, para regresar hasta su principio; empieza donde ibas (LR1, RE1).
         index = Slit.startIndex(atOffset: fresh.start, in: chunks, selection: fresh.chosen)
@@ -648,8 +652,10 @@ struct SlitScreen: View {
         let offset = (!playing ? columnWord.flatMap { words.indices.contains($0) ? words[$0].offset : nil } : nil)
             ?? current?.offset ?? 0
         chunks = Slit.chunks(text, unit: unit)
+        words = unit == .phrase ? chunks : Slit.chunks(text, unit: .word)
         scale = Slit.pacing(chunks, wordsPerMinute: pace)
         index = Slit.index(atOffset: offset, in: chunks)
+        columnWord = Slit.wordIndex(forChunk: index, in: chunks, words: words)
     }
 
     /// Espera lo de este pedazo y pasa al siguiente; la tarea vuelve a empezar con cada pedazo.

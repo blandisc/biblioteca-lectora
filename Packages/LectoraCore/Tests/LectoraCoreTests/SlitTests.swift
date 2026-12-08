@@ -296,3 +296,14 @@ final class SettingsTogglesExplainTests: XCTestCase {
         }
     }
 }
+
+/// En pausa se elige lo mismo que se lee, y la ranura va más cerca del centro.
+final class SlitChoosesWhatItReadsTests: XCTestCase {
+    func testPhraseModeChoosesPhrases() throws {
+        let screen = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Reader/SlitScreen.swift"), encoding: .utf8)
+        XCTAssertEqual(screen.components(separatedBy: "words = unit == .phrase ? chunks : Slit.chunks(").count - 1, 2,
+                       "Por frase la columna en pausa elige frases, al abrir y al cambiar de modo")
+        let theme = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Theme.swift"), encoding: .utf8)
+        XCTAssertTrue(theme.contains("height * 0.38 - slitBand / 2"), "La ranura va cerca del centro, no pegada arriba")
+    }
+}
