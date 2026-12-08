@@ -234,7 +234,7 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
                         .background {
                             if option == selection {
                                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                                    .fill(Theme.paper)
+                                    .fill(Theme.chosen)
                                     .matchedGeometryEffect(id: "marca", in: mark)
                             }
                         }

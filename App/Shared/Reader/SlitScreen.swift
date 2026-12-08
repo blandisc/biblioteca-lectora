@@ -116,7 +116,7 @@ struct SlitScreen: View {
                 // Abierto y de pie: la ranura en la mitad de arriba y los controles en la de abajo, al pulgar.
                 GeometryReader { geo in
                     VStack(spacing: 0) {
-                        stage(bottomInset: 0)
+                        stage(bottomInset: 0, share: Theme.Reader.slitShareAboveFold)
                             .frame(height: max(Theme.Size.collapsed, halves.top.height - geo.windowFrame.minY))
                         VStack(spacing: 0) {
                             Spacer(minLength: 0)
@@ -255,9 +255,9 @@ struct SlitScreen: View {
 
     /// La ranura fija a 40 % del alto (PU1): arriba la ✕ y lo de antes; abajo lo que sigue o, en pausa,
     /// la columna. `bottomInset` es lo que tapan los controles encima.
-    private func stage(bottomInset: CGFloat) -> some View {
+    private func stage(bottomInset: CGFloat, share: CGFloat = Theme.Reader.slitShare) -> some View {
         GeometryReader { geo in
-            let top = Theme.Reader.slitTop(in: geo.size.height)
+            let top = Theme.Reader.slitTop(in: geo.size.height, share: share)
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     closeRow

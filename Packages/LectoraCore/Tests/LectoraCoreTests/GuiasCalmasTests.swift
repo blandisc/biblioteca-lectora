@@ -38,7 +38,7 @@ final class GuiasCalmasTests: XCTestCase {
         XCTAssertTrue(slit.contains("desliza arriba o abajo para moverte"), "El primer aviso dice cómo moverse")
         XCTAssertTrue(slit.contains("if playing {\n                // Corriendo, el ritmo sigue a la mano"), "Corriendo, el ritmo sigue a la mano")
         // PU1: la palabra se mide contra todo el alto, siempre a 40 %, corriendo y en pausa.
-        XCTAssertTrue(slit.contains("Theme.Reader.slitTop(in: geo.size.height)"), "La palabra no se mueve")
+        XCTAssertTrue(slit.contains("Theme.Reader.slitTop(in: geo.size.height, share: share)"), "La palabra no se mueve")
         // TX1: en pausa, la columna de palabras con su selector; el párrafo ya no.
         XCTAssertTrue(slit.contains(".scrollTargetBehavior(.viewAligned)") && slit.contains("} else if !words.isEmpty {") && slit.contains("column.padding(.top"), "En pausa, la columna")
         // VB1: sostener sin moverse no pausa.
@@ -76,7 +76,10 @@ final class GuiasCalmasTests: XCTestCase {
     func testManyBookmarksComeBackWithUndo() {
         let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
         XCTAssertTrue(js.contains("post('bookmarkLongPress', { cfi: value })"), "Dedo quieto sobre la cinta: quitarla")
-        XCTAssertTrue(js.contains("clearTimeout(grab.timer)") && js.contains("if (pressed || !moving) return"),
+        XCTAssertTrue(js.contains("post('bookmarkLift', {})") && js.contains("if (pressed) { droppedBookmark = value; post('bookmarkLongPress'")
+                      && !js.contains("if (grab.pressed) { event.preventDefault(); return }"),
+                      "Sostener la cinta la levanta: arrastrarla la mueve y soltarla ahí la quita")
+        XCTAssertTrue(js.contains("clearTimeout(grab.timer)") && js.contains("if (!moving) {"),
                       "Moverse antes de tiempo es arrastrar; quitar no la mueve")
         XCTAssertTrue(js.contains("reducedMotion?.matches || style.ink"), "Sin movimiento, la cinta se va al instante")
         XCTAssertTrue(js.contains("selectionLine()"), "«Marcar aquí» busca el renglón de lo seleccionado")

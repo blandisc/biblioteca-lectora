@@ -109,7 +109,7 @@ struct ReaderView: View {
 
     // El cuerpo va en tres partes: entero, el compilador de Xcode 26 no alcanzaba a revisarlo.
     var body: some View {
-        lifecycle(alerts(tail(withOverlays
+        marksAndStyle(lifecycle(alerts(tail(withOverlays
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     controller.session?.resume()
@@ -125,7 +125,7 @@ struct ReaderView: View {
                 // Cerrado con la pregunta de datos móviles a la vista: nadie la va a contestar (P1).
                 opening?.cancel()
                 download.cancel()
-            })))
+            }))))
     }
 
     /// Dónde van los botones de arriba (cerrar, marcador, terminar el renglón): suben
@@ -423,7 +423,8 @@ struct ReaderView: View {
     /// donde quieres empezar (si ya habías elegido una, empieza ahí sin preguntar).
     private func start(_ mode: GuideMode) {
         guard case .slit(let unit) = mode.choice, !controller.hasSelection else { return guide(mode.choice) }
-        withAnimation(Theme.Motion.standard) { showsChrome = false; pickingStart = unit }
+        // Nada encima de la página mientras eliges: «Esta sesión» se comía el primer toque (8 dic 2026).
+        withAnimation(Theme.Motion.standard) { showsChrome = false; showsSession = false; pickingStart = unit }
         controller.pickSlitStart(true)
     }
 
@@ -698,6 +699,12 @@ extension ReaderView {
                 removeBookmark(mark)
             }
         }
+    }
+
+    /// Marcadores y estilo, aparte de `lifecycle`: en una sola cadena el Xcode de GitHub no alcanzaba a
+    /// revisarla a tiempo y la compilación fallaba (8 dic 2026).
+    fileprivate func marksAndStyle(_ content: some View) -> some View {
+        content
         .sensoryFeedback(.impact(weight: .light), trigger: bookmarkMoves)
         .sensoryFeedback(.impact(weight: .medium), trigger: bookmarkRemovals)
         .accessibilityAction(named: "Quitar marcador") { if let mark = currentBookmark { removeBookmark(mark) } }
@@ -1077,6 +1084,7 @@ extension ReaderView {
     /// La tarjeta de abajo se vuelve «Esta sesión»: una se desvanece en su lugar y,
     /// ya ida, la otra crece apenas desde abajo.
     private func openSession() {
+        guard pickingStart == nil else { return }
         withAnimation(Theme.Motion.sheet) { showsChrome = false; showsSession = true }
     }
 

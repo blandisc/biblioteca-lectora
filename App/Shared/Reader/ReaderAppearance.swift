@@ -483,8 +483,8 @@ struct ReaderAppearanceSheet: View {
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.Space.xl)
         .padding(.top, Theme.Space.xl)
-        // Lo último no queda pegado a la esquina redonda de la tarjeta.
-        .padding(.bottom, Theme.Space.xl)
+        // La hoja ya deja el aire de la barra de inicio abajo: con xl encima sobraba un hueco (8 dic 2026).
+        .padding(.bottom, Theme.Space.s)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
     }
 
@@ -541,6 +541,8 @@ struct ReaderAppearanceSheet: View {
     private var backgroundSection: some View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader("Fondo")
+            // Con tinta el fondo no se puede cambiar: los fondos se esconden y vuelven al apagarla (8 dic 2026).
+            if !inkOn {
             // Con la letra más grande, un fondo bajo otro, con su nombre al lado. Lado a lado, los
             // círculos van arriba y un nombre de dos renglones («Noche cálida») crece hacia abajo.
             AdaptiveStack(rowAlignment: .top) {
@@ -568,6 +570,8 @@ struct ReaderAppearanceSheet: View {
                     .accessibilityLabel("Fondo \(item.title)")
                     .accessibilityAddTraits(item == theme ? .isSelected : [])
                 }
+            }
+            .transition(.opacity)
             }
             // Modo tinta a la vista, bajo los fondos (ET1): encima del que elegiste, sin borrarlo. Escondido
             // en «Más ajustes» no se encontraba (Fernando, 8 dic 2026).
@@ -618,7 +622,9 @@ struct ReaderAppearanceSheet: View {
             SectionHeader("Texto")
             // JU1: «Automático» justifica solo donde el renglón es ancho; nunca una columna angosta.
             choiceRow("Justificar", caption: "Automático justifica solo los renglones anchos.") {
-                SegmentedChoice(options: ReaderJustify.allCases, selection: $justifyMode) { item in Text(item.name) }
+                SegmentedChoice(options: ReaderJustify.allCases, selection: $justifyMode) { item in
+                    Label(item.name, systemImage: item.symbol)
+                }
             }
             if ReaderTextWidth.isShown(wideLayout: wideLayout) {
                 choiceRow("Ancho del texto", caption: nil) {
@@ -634,9 +640,11 @@ struct ReaderAppearanceSheet: View {
     private var screenSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader("Pantalla")
-            switchRow("Noche cálida al atardecer", isOn: $autoNight,
-                      caption: theme == .auto ? "De ocho de la noche a siete de la mañana." : "Solo con el fondo Auto.")
-                .disabled(theme != .auto)
+            // Solo existe con el fondo Auto: apagado y con «Solo con el fondo Auto» confundía (8 dic 2026).
+            if theme == .auto && !inkOn {
+                switchRow("Noche cálida al atardecer", isOn: $autoNight,
+                          caption: "Con el fondo Auto, de ocho de la noche a siete de la mañana.")
+            }
             #if os(iOS)
             switchRow("Vibrar al pasar de página", isOn: $haptics, caption: nil)
             #endif
@@ -794,11 +802,12 @@ struct InkModeControls: View {
             .tint(Theme.accent)
             .frame(minHeight: Theme.Size.tapTarget)
             .accessibilityHint("Blanco y negro puros y sin animaciones, encima de lo que elegiste.")
+            // Qué hace se lee siempre, prendido o no (8 dic 2026).
+            Text([caption, inkOn ? note : nil].compactMap { $0 }.joined(separator: " "))
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
             if inkOn {
-                Text([caption, note].compactMap { $0 }.joined(separator: " "))
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
                 if invertible {
                     Toggle("De noche, invertir", isOn: $inkInvert)
                         .font(.subheadline)

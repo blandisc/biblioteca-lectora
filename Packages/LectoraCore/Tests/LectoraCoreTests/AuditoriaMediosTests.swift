@@ -325,14 +325,18 @@ final class AuditoriaMediosTests: XCTestCase {
         XCTAssertFalse(reader.contains("Hendidura por frase"), "Los lentes ya no abren un menú del sistema")
         XCTAssertTrue(reader.contains("GuideSheet(onStart:"), "Los lentes abren la hoja de lectura guiada")
         let sheet = app("App/Shared/Reader/GuideSheet.swift")
-        XCTAssertTrue(sheet.contains("var detail: String") && sheet.contains("var sample: Text"),
+        XCTAssertTrue(sheet.contains("var detail: String") && sheet.contains("GuideSample(mode: mode)"),
                       "Cada modo dice qué hace y enseña cómo se ve")
         XCTAssertTrue(sheet.contains("@AppStorage(GuideKeys.mode)"), "La hoja recuerda el último modo")
         let js = app("App/Resources/Reader/reader.js")
-        XCTAssertTrue(js.contains("if (pickingStart && doc.caretRangeFromPoint)") && js.contains("post('slitPick'"),
-                      "reader.js: el toque elige dónde empieza la hendidura")
+        XCTAssertTrue(js.contains("const range = pickedWord(doc, event.clientX, event.clientY)") && js.contains("post('slitPick'")
+                      && js.contains("while (at > 0 && "),
+                      "reader.js: el toque elige la palabra más cercana, desde su principio, y nunca pasa la página")
         XCTAssertTrue(reader.contains("reader.onSlitPick ="), "Tocar la palabra arranca la hendidura ahí")
         XCTAssertTrue(reader.contains("PickStartHint(onCancel:"), "Mientras espera, lo dice y deja cancelar")
+        XCTAssertTrue(reader.contains("showsChrome = false; showsSession = false; pickingStart = unit")
+                      && reader.contains("guard pickingStart == nil else { return }"),
+                      "Mientras eliges dónde empezar no hay nada encima de la página que se coma el toque")
     }
 
     /// AL1 + DA1 (8 dic 2026): añadir un libro nunca es silencioso; sube la tarjeta de llegada con lo que

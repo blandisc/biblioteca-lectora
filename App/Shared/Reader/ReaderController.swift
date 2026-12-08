@@ -714,6 +714,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             if let from = body["from"] as? String, let to = body["to"] as? String {
                 onBookmarkMoved?(from, to, body["excerpt"] as? String)
             }
+        case "bookmarkLift":
+            // La cinta se levantó bajo el dedo: arrastrar la mueve, soltar ahí la quita.
+            #if os(iOS)
+            pullFeedback.impactOccurred()
+            #endif
         case "bookmarkLongPress":
             if let cfi = body["cfi"] as? String { onBookmarkLongPressed?(cfi) }
         case "marks":

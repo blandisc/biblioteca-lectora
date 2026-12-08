@@ -53,6 +53,14 @@ public enum ReaderJustify: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Su dibujito: renglones parejos a los dos lados, o solo a la izquierda.
+    public var symbol: String {
+        switch self {
+        case .automatic: "text.justify.left"
+        case .left: "text.alignleft"
+        }
+    }
+
     /// Nunca se justifica una columna angosta ni la letra de accesibilidad, elijas lo que elijas:
     /// justificado ahí abre ríos blancos entre palabras.
     public func justifies(wideColumn: Bool, largeText: Bool) -> Bool {

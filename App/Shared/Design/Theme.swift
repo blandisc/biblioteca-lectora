@@ -34,6 +34,9 @@ enum Theme {
     static let tertiaryInk = Color(light: 0x837F78, dark: 0x7C7870)
     /// Pistas de progreso y separadores.
     static let track = Color(light: 0xE6E3DC, dark: 0x34322E)
+    /// La opción elegida de un selector: siempre más clara que su riel, de día y de noche
+    /// (de noche el papel salía más oscuro que el riel y la opción parecía un hueco, 8 dic 2026).
+    static let chosen = Color(light: Paper.light, dark: 0x3A3834)
     /// El papel hondo de Ajustes, debajo de sus tarjetas (AJ-D): se despegan sin sombras.
     static let sunken = Color(light: 0xF2F0EB, dark: 0x121110)
     /// Una tarjeta de Ajustes sobre el papel hondo.
@@ -908,7 +911,12 @@ enum Theme {
         static let slitBand: CGFloat = slitHeight + 2 * slitPadding + 2 * Size.hairline
         /// Desde dónde empieza la ranura en un alto dado, para que su centro quede a 38 % (PU1: a 40 % dejaba un
         /// tercio vacío arriba; a 32 % se leía muy arriba en el iPhone, 8 dic 2026).
-        static func slitTop(in height: CGFloat) -> CGFloat { max(Size.collapsed, height * 0.38 - slitBand / 2) }
+        static func slitTop(in height: CGFloat, share: CGFloat = slitShare) -> CGFloat { max(Size.collapsed, height * share - slitBand / 2) }
+        /// Dónde va la ranura en su escenario: a 38 % del alto.
+        static let slitShare: CGFloat = 0.38
+        /// En el Duo abierto y de pie el escenario es solo la mitad de arriba: a 38 % la palabra quedaba
+        /// pegada arriba; a 62 % baja hacia el centro de la pantalla, sin llegar al doblez (8 dic 2026).
+        static let slitShareAboveFold: CGFloat = 0.62
         /// Por frase, la frase empieza en esta guía (OR1; 20 % desde el 8 dic 2026, a 30 % las frases llegaban a la orilla). Una frase que ahí no cabe entera
         /// empieza en la guía corta, para no achicarse ni cortarse (8 dic 2026).
         static let slitPhraseGuide: CGFloat = 0.20
@@ -993,8 +1001,6 @@ enum Theme {
         static let pressedScale = 0.97
         /// En reposo: tamaño y opacidad completos.
         static let rest = 1.0
-        /// HR1: en la muestra de la lectura guiada, lo que queda fuera de la hendidura.
-        static let faint = 0.4
         static let pressed = 0.85
         /// Folio del lector (capítulo y porcentaje): el color del texto del libro,
         /// un poco apagado, para que se lea sobre cualquier fondo sin competir.

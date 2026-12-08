@@ -160,7 +160,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
         XCTAssertTrue(sheet.contains("scrollEdgeEffectStyle(.soft"), "Lo que pasa bajo la orilla de la tarjeta se desvanece, no se corta")
         XCTAssertTrue(sheet.contains(".presentationBackground { Theme.paper.environment(\\.colorScheme, scheme) }"), "Libro, cómic y PDF: el mismo papel, en el modo de la tarjeta, nunca el vidrio claro del sistema")
         let aa = text("App/Shared/Reader/ReaderAppearance.swift")
-        XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.xl)"), "Lo último de la tarjeta no queda pegado a su esquina")
+        XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.s)"), "La tarjeta «Aa» no deja aire muerto abajo: la hoja ya deja el de la barra de inicio")
     }
 
     /// Un botón dice la acción en dos o tres palabras; el título de un libro lo volvía un párrafo

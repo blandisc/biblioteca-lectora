@@ -876,7 +876,9 @@ const holdSelection = (doc, on) => {
 }
 const watchBookmarkDrag = doc => {
     let grab = null
-    // Dedo quieto sobre la cinta medio segundo: se quita (QT1). Si se mueve antes, es arrastre.
+    // Medio segundo con el dedo encima, la cinta se levanta. Luego: si la arrastras, se mueve; si la
+    // sueltas ahí mismo, se quita (con «Deshacer»). Antes se quitaba al levantarse y ya no se podía
+    // mover después de sostenerla (Fernando, 8 dic 2026).
     const release = () => { if (grab) { clearTimeout(grab.timer); holdSelection(doc, false) } grab = null }
     doc.addEventListener('selectstart', event => { if (grab) event.preventDefault() })
     doc.addEventListener('touchstart', event => {
@@ -892,9 +894,10 @@ const watchBookmarkDrag = doc => {
                 grab.timer = setTimeout(() => {
                     if (!grab || grab.moving || grab.value !== value) return
                     grab.pressed = true
-                    droppedBookmark = value
                     draggedBookmark = true
-                    post('bookmarkLongPress', { cfi: value })
+                    spot.g.style.transition = 'transform 0.15s'
+                    spot.g.style.transform = 'scale(1.25)'
+                    post('bookmarkLift', {})
                 }, 500)
                 holdSelection(doc, true)
                 break
@@ -903,7 +906,6 @@ const watchBookmarkDrag = doc => {
     }, { passive: true })
     doc.addEventListener('touchmove', event => {
         if (!grab) return
-        if (grab.pressed) { event.preventDefault(); return }
         const dy = event.touches[0].clientY - grab.startY
         if (!grab.moving && Math.abs(dy) < 6) return
         grab.moving = true
@@ -911,13 +913,20 @@ const watchBookmarkDrag = doc => {
         event.preventDefault()
         doc.getSelection()?.removeAllRanges()
         grab.dy = dy
-        grab.spot.g.style.transform = `translateY(${dy}px)`
+        grab.spot.g.style.transition = ''
+        grab.spot.g.style.transform = `translateY(${dy}px)${grab.pressed ? ' scale(1.25)' : ''}`
     }, { passive: false })
     const end = () => {
         if (!grab) return
         const { value, spot, moving, dy, pressed } = grab
         release()
-        if (pressed || !moving) return
+        spot.g.style.transition = ''
+        if (!moving) {
+            spot.g.style.transform = ''
+            // Levantada y soltada en su lugar: se quita.
+            if (pressed) { droppedBookmark = value; post('bookmarkLongPress', { cfi: value }) }
+            return
+        }
         draggedBookmark = true
         if (!moveBookmarkTo(value, doc, spot.y + (dy ?? 0))) spot.g.style.transform = ''
     }
@@ -954,16 +963,16 @@ const onLoad = ({ detail: { doc, index } }) => {
         if (annotationTapped) { annotationTapped = false; return }
         if (draggedBookmark) { draggedBookmark = false; return }
         // HR1: «toca desde dónde empezar»: la palabra que tocas es el principio de la hendidura.
-        if (pickingStart && doc.caretRangeFromPoint) {
-            const caret = doc.caretRangeFromPoint(event.clientX, event.clientY)
-            if (caret?.startContainer?.nodeType === 3) {
-                pickingStart = false
-                event.preventDefault()
-                lastSelection = { doc, index, range: caret.cloneRange() }
-                picked = true
-                post('slitPick', {})
-                return
-            }
+        if (pickingStart) {
+            // Esperando dónde empezar, el toque nunca pasa la página (antes, fuera del texto, la pasaba).
+            event.preventDefault()
+            const range = pickedWord(doc, event.clientX, event.clientY)
+            if (!range) return
+            pickingStart = false
+            lastSelection = { doc, index, range }
+            picked = true
+            post('slitPick', {})
+            return
         }
         if (event.defaultPrevented || event.target.closest?.('a')) return
         const selection = doc.getSelection()
@@ -972,6 +981,28 @@ const onLoad = ({ detail: { doc, index } }) => {
         const offset = frame?.getBoundingClientRect().left ?? 0
         post('tap', { x: (event.clientX + offset) / window.innerWidth })
     })
+}
+
+// HR1: la palabra que tocaste, desde su principio. El punto exacto caía a media palabra («pos» de
+// «tiempos») o en el aire entre renglones; ahora se busca el texto más cercano en un radio de
+// dedo y se recorre hasta el principio de su palabra (8 dic 2026).
+const pickedWord = (doc, x, y) => {
+    if (!doc.caretRangeFromPoint) return null
+    const offsets = [[0, 0], [0, -8], [0, 8], [-8, 0], [8, 0], [0, -16], [0, 16], [-16, 0], [16, 0]]
+    for (const [dx, dy] of offsets) {
+        const caret = doc.caretRangeFromPoint(x + dx, y + dy)
+        const node = caret?.startContainer
+        if (node?.nodeType !== 3 || !/\S/.test(node.data)) continue
+        let at = Math.min(caret.startOffset, node.data.length)
+        // Si cayó en un espacio, la palabra que sigue.
+        while (at < node.data.length && /\s/.test(node.data[at])) at++
+        while (at > 0 && /[\p{L}\p{N}'’-]/u.test(node.data[at - 1])) at--
+        const range = doc.createRange()
+        range.setStart(node, at)
+        range.collapse(true)
+        return range
+    }
+    return null
 }
 
 // Un subrayado recién hecho se dibuja solo, como trazo de marcador: renglón por

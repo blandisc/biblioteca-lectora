@@ -40,20 +40,6 @@ enum GuideMode: String, CaseIterable, Identifiable {
         case .word: .slit(.word)
         }
     }
-
-    /// Cómo se ve, con el mismo pedazo de texto en los tres.
-    var sample: Text {
-        let before = Text("Era el mejor de los tiempos, ").foregroundStyle(Theme.secondaryInk.opacity(Theme.Emphasis.faint))
-        switch self {
-        case .line:
-            return Text("Era el mejor de los tiempos, era el peor de los tiempos.").foregroundStyle(Theme.ink)
-        case .phrase:
-            return Text("\(before)\(Text("era el peor de los tiempos.").foregroundStyle(Theme.ink))")
-        case .word:
-            let after = Text("el peor de los tiempos.").foregroundStyle(Theme.secondaryInk.opacity(Theme.Emphasis.faint))
-            return Text("\(before)\(Text("era ").foregroundStyle(Theme.ink))\(after)")
-        }
-    }
 }
 
 enum GuideKeys {
@@ -77,13 +63,7 @@ struct GuideSheet: View {
                     .foregroundStyle(Theme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            mode.sample
-                .font(.system(.body, design: .serif))
-                .lineLimit(Theme.Size.labelLines)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Theme.Space.l)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
-                .accessibilityHidden(true)
+            GuideSample(mode: mode)
             VStack(spacing: Theme.Space.xs) {
                 ForEach(GuideMode.allCases) { option in
                     row(option)
@@ -178,5 +158,55 @@ struct PickStartHint: View {
         .padding(.horizontal, Theme.Space.gutter)
         .padding(.bottom, Theme.Space.l)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Cómo se ve cada modo, en chiquito y quieto: el renglón con su franja sobre la página, o la frase o
+/// la palabra solas entre sus dos filos, sin la página. Antes era un mismo párrafo con partes
+/// grises y no se entendía la diferencia (Fernando, 8 dic 2026).
+private struct GuideSample: View {
+    let mode: GuideMode
+    private static let lines = ["Era el mejor de los tiempos,", "era el peor de los tiempos, la", "edad de la sabiduría y también"]
+
+    var body: some View {
+        ZStack {
+            // Siempre mide lo mismo que los tres renglones: la hoja no brinca al cambiar de modo.
+            page.opacity(mode == .line ? Theme.Emphasis.rest : 0)
+            if mode != .line {
+                // Como en la lectura: la página se va y queda solo el pedazo, entre sus dos filos.
+                VStack(spacing: Theme.Space.s) {
+                    Rectangle().fill(Theme.track).frame(height: Theme.Size.hairline)
+                    Text(mode == .phrase ? "era el peor de los tiempos," : "tiempos")
+                        .font(.system(mode == .phrase ? .title3 : .title, design: .serif).weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Rectangle().fill(Theme.track).frame(height: Theme.Size.hairline)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(Theme.Space.l)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+        .animation(Theme.Motion.standard, value: mode)
+        .accessibilityHidden(true)
+    }
+
+    /// Tres renglones de página; en «Renglón», el de en medio con su franja.
+    private var page: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            ForEach(Self.lines.indices, id: \.self) { index in
+                Text(Self.lines[index])
+                    .font(.system(.body, design: .serif))
+                    .foregroundStyle(mode == .line && index != 1 ? Theme.secondaryInk : Theme.ink)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.Space.xs)
+                    .background {
+                        if mode == .line && index == 1 {
+                            RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.track)
+                        }
+                    }
+            }
+        }
     }
 }
