@@ -51,6 +51,8 @@ enum Theme {
     /// Sombras y penumbras de objeto (portada sobre el papel, lomo, hoja que se dobla): negro
     /// en los dos modos, siempre con poca fuerza (`CoverArt.shadow`, `Reader.curlShadow`…).
     static let shade = Color.black
+    /// Lo que no se deshace («Borrar el estante»): el rojo del sistema, solo en el texto del botón.
+    static let danger = Color.red
     /// La sombra de un objeto con su fuerza en cada modo: en oscuro tiene que ser más fuerte para verse sobre
     /// el papel casi negro (P3, 7 dic 2026; `CoverArt.shadowDark`).
     static func shade(_ light: Double, dark: Double) -> Color {

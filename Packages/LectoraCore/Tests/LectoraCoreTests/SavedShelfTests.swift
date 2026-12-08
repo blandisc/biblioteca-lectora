@@ -54,4 +54,19 @@ final class ShelfFillsInBulkTests: XCTestCase {
         let mac = try read("App/Shared/Mac/MacBookTable.swift")
         XCTAssertTrue(mac.contains("Menu(\"Poner en estante\")") && mac.contains("library.put(Array(ids)"), "En la Mac, clic derecho pone todos los elegidos")
     }
+
+    /// TA1 (8 dic 2026): las preguntas de un estante suben como tarjeta de Gabinete desde abajo, no como
+    /// aviso del sistema, y sus botones caben en un renglón (antes «Dejar como / está» se partía).
+    func testShelfQuestionsAreBottomCardsWithShortButtons() throws {
+        let code = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/ShelfAlerts.swift"), encoding: .utf8)
+        XCTAssertEqual(code.components(separatedBy: "BottomCard(").count - 1, 4, "Las cuatro preguntas del estante van en BottomCard")
+        XCTAssertFalse(code.contains("pageAlert(") || code.contains("question("), "Nada de aviso del sistema")
+        let card = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/BottomCard.swift"), encoding: .utf8)
+        XCTAssertTrue(card.contains("ink: Theme.danger"), "Lo que borra se ve en rojo")
+        let label = try NSRegularExpression(pattern: #"(?:leave|confirm): "([^"]*)""#)
+        for match in label.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
+            let text = String(code[Range(match.range(at: 1), in: code)!])
+            XCTAssertLessThanOrEqual(text.count, 10, "«\(text)» se parte en dos renglones en media tarjeta")
+        }
+    }
 }

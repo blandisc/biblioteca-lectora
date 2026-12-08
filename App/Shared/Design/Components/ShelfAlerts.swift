@@ -10,7 +10,7 @@ import SwiftUI
 /// «Guardar como estante»: pide el nombre, con uno propuesto a partir de la búsqueda.
 /// El campo empieza vacío y propone el nombre como pista (UX-7, 27 nov 2026): con el nombre
 /// ya escrito, lo que tecleabas se pegaba a la búsqueda («CorCortázar»). Vacío, se guarda
-/// con lo propuesto.
+/// con lo propuesto. Tarjeta desde abajo (`BottomCard`, TA1).
 struct SaveShelfAlert: ViewModifier {
     @Binding var query: String?
     let save: (SavedShelf) -> Void
@@ -19,50 +19,55 @@ struct SaveShelfAlert: ViewModifier {
     func body(content: Content) -> some View {
         let suggested = SavedShelf.suggestedName(for: query ?? "")
         content
-            .pageAlert("Guardar como estante", isPresented: Binding(
-                get: { query != nil }, set: { if !$0 { query = nil } }
-            )) {
-                TextField(suggested, text: $name)
-                Button("Guardar estante") {
-                    let clean = name.trimmingCharacters(in: .whitespaces)
-                    if let query, !(clean.isEmpty ? suggested : clean).isEmpty {
-                        save(SavedShelf(name: clean.isEmpty ? suggested : clean, query: query))
-                    }
-                    query = nil
-                }
-                Button("Dejar sin guardar", role: .cancel) { query = nil }
-            } message: {
-                // Corto: en un iPhone chico, con la búsqueda entera y el nombre, no cabía.
-                Text("Se llena solo con esta búsqueda. Vacío, lo llamo «\(suggested.isolated)».")
+            .sidePanel(isPresented: Binding(get: { query != nil }, set: { if !$0 { query = nil } }), typing: true) {
+                BottomCard(title: "Guardar como estante",
+                           message: "Se llena solo con esta búsqueda. Vacío, lo llamo «\(suggested.isolated)».",
+                           leave: "Ahora no", confirm: "Guardar",
+                           field: { CardField(prompt: suggested, text: $name, onSubmit: commit) },
+                           onLeave: { query = nil }, onConfirm: commit)
             }
             .onChange(of: query) { _, _ in name = "" }
     }
+
+    private func commit() {
+        let suggested = SavedShelf.suggestedName(for: query ?? "")
+        let clean = name.trimmingCharacters(in: .whitespaces)
+        if let query, !(clean.isEmpty ? suggested : clean).isEmpty {
+            save(SavedShelf(name: clean.isEmpty ? suggested : clean, query: query))
+        }
+        query = nil
+    }
 }
 
-/// «Estante nuevo»: solo el nombre; el libro desde donde lo creas entra a mano (CO1).
+/// «Estante nuevo»: solo el nombre; lo que elegiste entra a mano (CO1). Tarjeta desde abajo (TA1).
 struct NewShelfAlert: ViewModifier {
     @Binding var isPresented: Bool
     let save: (String) -> Void
     @State private var name = ""
 
+    private var clean: String { name.trimmingCharacters(in: .whitespaces) }
+
     func body(content: Content) -> some View {
         content
-            .pageAlert("Ponle nombre al estante", isPresented: $isPresented) {
-                TextField("Para el viaje", text: $name)
-                Button("Crear estante") {
-                    let clean = name.trimmingCharacters(in: .whitespaces)
-                    if !clean.isEmpty { save(clean) }
-                    name = ""
-                }
-                Button("Dejar sin crear", role: .cancel) { name = "" }
-            } message: {
-                Text("Lo que elegiste va adentro; luego agregas más desde el estante, en Editar.")
+            .sidePanel(isPresented: $isPresented, typing: true) {
+                BottomCard(title: "Ponle nombre al estante",
+                           message: "Lo que elegiste va adentro; luego agregas más desde el estante.",
+                           leave: "Ahora no", confirm: "Crear", confirmDisabled: clean.isEmpty,
+                           field: { CardField(prompt: "Para el viaje", text: $name, onSubmit: commit) },
+                           onLeave: { isPresented = false }, onConfirm: commit)
             }
+            .onChange(of: isPresented) { _, _ in name = "" }
+    }
+
+    private func commit() {
+        guard !clean.isEmpty else { return }
+        save(clean)
+        isPresented = false
     }
 }
 
 /// «Renombrar estante»: el nombre de ahora como pista y el campo vacío, para que lo nuevo
-/// no se pegue a lo de antes (UX-7). Vacío, se queda como está.
+/// no se pegue a lo de antes (UX-7). Vacío, se queda como está. Tarjeta desde abajo (TA1).
 struct RenameShelfAlert: ViewModifier {
     @Binding var shelf: SavedShelf?
     let save: (SavedShelf) -> Void
@@ -70,41 +75,42 @@ struct RenameShelfAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .pageAlert("Renombrar el estante", isPresented: Binding(
-                get: { shelf != nil }, set: { if !$0 { shelf = nil } }
-            )) {
-                TextField(shelf?.name ?? "", text: $name)
-                Button("Guardar nombre") {
-                    let clean = name.trimmingCharacters(in: .whitespaces)
-                    if var renamed = shelf, !clean.isEmpty {
-                        renamed.name = clean
-                        save(renamed)
-                    }
-                    shelf = nil
-                }
-                Button(SheetWording.leave, role: .cancel) { shelf = nil }
+            .sidePanel(isPresented: Binding(get: { shelf != nil }, set: { if !$0 { shelf = nil } }), typing: true) {
+                BottomCard(title: "Renombrar el estante",
+                           leave: "Dejar así", confirm: "Guardar",
+                           confirmDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty,
+                           field: { CardField(prompt: shelf?.name ?? "", text: $name, onSubmit: commit) },
+                           onLeave: { shelf = nil }, onConfirm: commit)
             }
             .onChange(of: shelf) { _, _ in name = "" }
     }
+
+    private func commit() {
+        let clean = name.trimmingCharacters(in: .whitespaces)
+        if var renamed = shelf, !clean.isEmpty {
+            renamed.name = clean
+            save(renamed)
+        }
+        shelf = nil
+    }
 }
 
-/// Borrar un estante se confirma, y dice que los libros se quedan.
+/// Borrar un estante se confirma, y dice que los libros se quedan. Tarjeta desde abajo (TA1).
 struct DeleteShelfConfirmation: ViewModifier {
     @Binding var shelf: SavedShelf?
     let delete: (SavedShelf) -> Void
 
     func body(content: Content) -> some View {
         content
-            .question("¿Borrar el estante «\((shelf?.name ?? "").isolated)»?", isPresented: Binding(
-                get: { shelf != nil }, set: { if !$0 { shelf = nil } }
-            )) {
-                Button("Borrar el estante", role: .destructive) {
-                    if let shelf { delete(shelf) }
-                    shelf = nil
-                }
-                Button("Conservar el estante", role: .cancel) { shelf = nil }
-            } message: {
-                Text("Tus libros se quedan donde están; solo se va el estante.")
+            .sidePanel(isPresented: Binding(get: { shelf != nil }, set: { if !$0 { shelf = nil } })) {
+                BottomCard(title: "¿Borrar el estante «\((shelf?.name ?? "").isolated)»?",
+                           message: "Tus libros se quedan donde están; solo se va el estante.",
+                           leave: "Conservar", confirm: "Borrar", destructive: true,
+                           onLeave: { shelf = nil },
+                           onConfirm: {
+                               if let shelf { delete(shelf) }
+                               shelf = nil
+                           })
             }
     }
 }

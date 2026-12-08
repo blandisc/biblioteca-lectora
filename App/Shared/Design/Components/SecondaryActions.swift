@@ -11,6 +11,8 @@ import SwiftUI
 struct SecondaryButton: View {
     let title: String
     var systemImage: String? = nil
+    /// La tinta encendida: `Theme.danger` para lo que borra (TA1).
+    var ink: Color = Theme.ink
     let action: () -> Void
     /// Apagado se ve apagado (regla 7): en «Por revisar» seguía en tinta sin poderse tocar.
     @Environment(\.isEnabled) private var isEnabled
@@ -21,7 +23,7 @@ struct SecondaryButton: View {
                 if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
             }
             .font(.bodyMedium)
-            .foregroundStyle(isEnabled ? Theme.ink : Theme.secondaryInk)
+            .foregroundStyle(isEnabled ? ink : Theme.secondaryInk)
             .multilineTextAlignment(.center)
             // Su aire a los lados, como el principal: un texto largo llenaba el botón de orilla a orilla.
             .padding(.horizontal, Theme.Space.buttonX)
