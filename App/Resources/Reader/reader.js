@@ -744,6 +744,7 @@ const slitRangeOf = (from, to) => {
 let slitStart = null
 // LR1: el capítulo entero, de su principio a su fin, para poder regresar hasta el principio (RE1).
 // `start` dice dónde empezar: la palabra elegida si hay, o lo primero de la página que ves.
+let pickingStart = false, picked = false
 const slitFrom = (range, chosen) => {
     const doc = range?.startContainer?.ownerDocument
     if (!doc?.body) return null
@@ -952,6 +953,18 @@ const onLoad = ({ detail: { doc, index } }) => {
     doc.addEventListener('click', event => {
         if (annotationTapped) { annotationTapped = false; return }
         if (draggedBookmark) { draggedBookmark = false; return }
+        // HR1: «toca desde dónde empezar»: la palabra que tocas es el principio de la hendidura.
+        if (pickingStart && doc.caretRangeFromPoint) {
+            const caret = doc.caretRangeFromPoint(event.clientX, event.clientY)
+            if (caret?.startContainer?.nodeType === 3) {
+                pickingStart = false
+                event.preventDefault()
+                lastSelection = { doc, index, range: caret.cloneRange() }
+                picked = true
+                post('slitPick', {})
+                return
+            }
+        }
         if (event.defaultPrevented || event.target.closest?.('a')) return
         const selection = doc.getSelection()
         if (selection && !selection.isCollapsed) return
@@ -1304,9 +1317,12 @@ window.lectora = {
     slitText() {
         if (!lastRange) return null
         const doc = lastRange.startContainer?.ownerDocument
-        const chosen = selecting && lastSelection?.doc === doc ? lastSelection.range : null
+        const chosen = (selecting || picked) && lastSelection?.doc === doc ? lastSelection.range : null
+        picked = false
         return slitFrom(lastRange, chosen)
     },
+    // HR1: el siguiente toque en la página elige dónde empieza la hendidura (o lo deja de esperar).
+    slitPickStart(on) { pickingStart = !!on; picked = false },
     // AR2: antes de tapar la página, la oración donde empieza se marca en ella.
     slitMark(from, to) {
         const range = slitRangeOf(from, to)

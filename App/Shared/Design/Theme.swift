@@ -328,6 +328,8 @@ enum Theme {
         static let pdfCover = CGSize(width: 800, height: 1200)
         /// Área mínima de toque (HIG y SB-4).
         static let tapTarget: CGFloat = 44
+        /// HR1: el ícono de cada modo en la hoja de la lectura guiada, para que los textos se alineen.
+        static let icon: CGFloat = 28
         /// Lo alto de una pestaña de hoja (Índice, Buscar, Marcas): más que `tapTarget`, para el pulgar.
         static let toolTab: CGFloat = 48
         /// Lo menos que mide la barra de avance del lector en su renglón: más corta no se puede arrastrar
@@ -984,6 +986,8 @@ enum Theme {
         static let pressedScale = 0.97
         /// En reposo: tamaño y opacidad completos.
         static let rest = 1.0
+        /// HR1: en la muestra de la lectura guiada, lo que queda fuera de la hendidura.
+        static let faint = 0.4
         static let pressed = 0.85
         /// Folio del lector (capítulo y porcentaje): el color del texto del libro,
         /// un poco apagado, para que se lea sobre cualquier fondo sin competir.

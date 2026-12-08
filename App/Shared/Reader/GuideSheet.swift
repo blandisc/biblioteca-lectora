@@ -1,0 +1,182 @@
+import SwiftUI
+
+// MARK: - Lectura guiada (HR1, 8 dic 2026)
+
+/// La hoja de los lentes: antes un menú del sistema con tres nombres sueltos. Dice qué es la lectura
+/// guiada, enseña cómo se ve cada modo con un pedazo de texto y recuerda el último. Al empezar, la hoja
+/// se cierra y tocas en la página la palabra donde quieres empezar (`slitPickStart`).
+enum GuideMode: String, CaseIterable, Identifiable {
+    case line, phrase, word
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .line: "Renglón"
+        case .phrase: "Por frase"
+        case .word: "Por palabra"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .line: "Una franja marca el renglón que lees."
+        case .phrase: "Una frase a la vez, sola en la pantalla."
+        case .word: "Una palabra a la vez, para ir más rápido."
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .line: "text.line.first.and.arrowtriangle.forward"
+        case .phrase: "text.word.spacing"
+        case .word: "character.cursor.ibeam"
+        }
+    }
+
+    var choice: GuideChoice {
+        switch self {
+        case .line: .line
+        case .phrase: .slit(.phrase)
+        case .word: .slit(.word)
+        }
+    }
+
+    /// Cómo se ve, con el mismo pedazo de texto en los tres.
+    var sample: Text {
+        let before = Text("Era el mejor de los tiempos, ").foregroundStyle(Theme.secondaryInk.opacity(Theme.Emphasis.faint))
+        switch self {
+        case .line:
+            return Text("Era el mejor de los tiempos, era el peor de los tiempos.").foregroundStyle(Theme.ink)
+        case .phrase:
+            return before + Text("era el peor de los tiempos.").foregroundStyle(Theme.ink)
+        case .word:
+            return before + Text("era ").foregroundStyle(Theme.ink)
+                + Text("el peor de los tiempos.").foregroundStyle(Theme.secondaryInk.opacity(Theme.Emphasis.faint))
+        }
+    }
+}
+
+enum GuideKeys {
+    static let mode = "reader.guideMode"
+}
+
+struct GuideSheet: View {
+    let onStart: (GuideMode) -> Void
+    @AppStorage(GuideKeys.mode) private var mode: GuideMode = .phrase
+    private let dismiss = SheetDismiss()
+    @State private var height: CGFloat = Theme.Size.collapsed
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text("Lectura guiada")
+                    .font(.bookTitleShort)
+                    .foregroundStyle(Theme.ink)
+                Text("Te lleva por el texto para que no pierdas el hilo. Eliges el modo y luego tocas dónde empezar.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            mode.sample
+                .font(.system(.body, design: .serif))
+                .lineLimit(Theme.Size.labelLines)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Theme.Space.l)
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+                .accessibilityHidden(true)
+            VStack(spacing: Theme.Space.xs) {
+                ForEach(GuideMode.allCases) { option in
+                    row(option)
+                }
+            }
+            ButtonPair {
+                SecondaryButton(title: "Ahora no") { dismiss() }
+                PrimaryButton(title: "Guiarme", fillsWidth: true) {
+                    dismiss()
+                    onStart(mode)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.Space.gutter)
+        .padding(.top, Theme.Space.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .measuresSheet($height)
+        .frame(maxHeight: .infinity, alignment: .top)
+        #if os(iOS)
+        .presentationDetents(detents)
+        .presentationCornerRadius(Theme.Radius.panel)
+        #else
+        .frame(width: Theme.Mac.sheet.width)
+        #endif
+        .presentationDragIndicator(.hidden)
+        .presentationBackground(Theme.paper)
+    }
+
+    #if os(iOS)
+    /// A su altura exacta, como `BottomCard`; antes de medirse, a media pantalla.
+    private var detents: Set<PresentationDetent> {
+        height > Theme.Size.collapsed ? [.height(height)] : [.medium]
+    }
+    #endif
+
+    private func row(_ option: GuideMode) -> some View {
+        let chosen = option == mode
+        return Button {
+            withAnimation(Theme.Motion.standard) { mode = option }
+        } label: {
+            HStack(spacing: Theme.Space.l) {
+                Image(systemName: option.systemImage)
+                    .foregroundStyle(chosen ? Theme.ink : Theme.secondaryInk)
+                    .frame(width: Theme.Size.icon)
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text(option.title).font(.bodyMedium).foregroundStyle(Theme.ink)
+                    Text(option.detail).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if chosen {
+                    Image(systemName: "checkmark").font(.bodyMedium).foregroundStyle(Theme.action)
+                }
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .frame(minHeight: Theme.Size.row)
+            .padding(.vertical, Theme.Space.s)
+            .background(chosen ? Theme.field : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// HR1: mientras esperas dónde empezar, una línea abajo lo dice y deja arrepentirse.
+struct PickStartHint: View {
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.l) {
+            Image(systemName: "hand.tap")
+                .foregroundStyle(Theme.ink)
+            Text("Toca la palabra donde quieres empezar")
+                .font(.bodyMedium)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("Mejor no", action: onCancel)
+                .font(.bodyMedium)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(minHeight: Theme.Size.tapTarget)
+        }
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.s)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.panel)
+                .strokeBorder(Theme.ink.opacity(Theme.Emphasis.actionEdge), lineWidth: Theme.Size.hairline)
+        }
+        .padding(.horizontal, Theme.Space.gutter)
+        .padding(.bottom, Theme.Space.l)
+        .accessibilityElement(children: .combine)
+    }
+}

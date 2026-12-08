@@ -314,4 +314,24 @@ final class AuditoriaMediosTests: XCTestCase {
         XCTAssertTrue(slit.contains("NodeFilter.SHOW_ELEMENT") && slit.contains("'BR'"),
                       "reader.js: un <br> dentro de un párrafo es un salto en la hendidura")
     }
+
+    /// HR1 (8 dic 2026): los lentes abren una hoja que explica cada modo, no un menú de nombres sueltos;
+    /// y la hendidura empieza donde tocas: tras «Empezar», el siguiente toque en la página elige la palabra.
+    func testGuideIsASheetAndStartsWhereYouTap() {
+        func app(_ path: String) -> String {
+            (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent(path), encoding: .utf8)) ?? ""
+        }
+        let reader = app("App/Shared/Reader/ReaderView.swift")
+        XCTAssertFalse(reader.contains("Hendidura por frase"), "Los lentes ya no abren un menú del sistema")
+        XCTAssertTrue(reader.contains("GuideSheet(onStart:"), "Los lentes abren la hoja de lectura guiada")
+        let sheet = app("App/Shared/Reader/GuideSheet.swift")
+        XCTAssertTrue(sheet.contains("var detail: String") && sheet.contains("var sample: Text"),
+                      "Cada modo dice qué hace y enseña cómo se ve")
+        XCTAssertTrue(sheet.contains("@AppStorage(GuideKeys.mode)"), "La hoja recuerda el último modo")
+        let js = app("App/Resources/Reader/reader.js")
+        XCTAssertTrue(js.contains("if (pickingStart && doc.caretRangeFromPoint)") && js.contains("post('slitPick'"),
+                      "reader.js: el toque elige dónde empieza la hendidura")
+        XCTAssertTrue(reader.contains("reader.onSlitPick ="), "Tocar la palabra arranca la hendidura ahí")
+        XCTAssertTrue(reader.contains("PickStartHint(onCancel:"), "Mientras espera, lo dice y deja cancelar")
+    }
 }

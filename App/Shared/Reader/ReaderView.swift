@@ -41,6 +41,9 @@ struct ReaderView: View {
     @State private var showsAppearance = false
     /// La hendidura (HE) a la vista, sobre el libro.
     @State private var slitting = false
+    /// HR1: la hoja de los lentes, y el modo que espera a que toques dónde empezar.
+    @State private var showsGuide = false
+    @State private var pickingStart: Slit.Unit?
     /// Lo que trajo el libro para la hendidura, ya con su oración marcada en la página (AR2).
     @State private var slitOpening: SlitOpening?
     /// Lo que ocupan arriba la isla y la hora: los botones de arriba suben hacia ellas (`chromeTop`).
@@ -416,6 +419,19 @@ struct ReaderView: View {
         }
     }
 
+    /// HR1: «Empezar» en la hoja. El renglón arranca ya; la hendidura espera a que toques la palabra
+    /// donde quieres empezar (si ya habías elegido una, empieza ahí sin preguntar).
+    private func start(_ mode: GuideMode) {
+        guard case .slit(let unit) = mode.choice, !controller.hasSelection else { return guide(mode.choice) }
+        withAnimation(Theme.Motion.standard) { showsChrome = false; pickingStart = unit }
+        controller.pickSlitStart(true)
+    }
+
+    private func cancelPick() {
+        controller.pickSlitStart(false)
+        withAnimation(Theme.Motion.standard) { pickingStart = nil }
+    }
+
     /// LR1 y AR2: trae el capítulo entero, busca dónde empezar (la palabra elegida o la primera oración
     /// completa de la página), marca esa oración en la página un momento y luego la tapa la hendidura.
     private func openSlit(unit: Slit.Unit) async {
@@ -441,6 +457,15 @@ extension ReaderView {
         // «Aa»: en un pliego, en la página derecha; abierto y de pie, en la mitad de abajo. El libro
         // cambia a la vista mientras eliges.
         // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
+        .sidePanel(isPresented: $showsGuide, lowerHalf: true) {
+            GuideSheet(onStart: { start($0) })
+        }
+        .overlay(alignment: .bottom) {
+            if pickingStart != nil {
+                PickStartHint(onCancel: cancelPick)
+                    .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
+            }
+        }
         .sidePanel(isPresented: $showsAppearance, lowerHalf: true,
                    paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
             ReaderAppearanceSheet(spreadOnly: ReaderFlow.spreadOnly(in: window))
@@ -580,6 +605,11 @@ extension ReaderView {
             // Sin capturar la vista: el controlador no debe retenerse a sí mismo.
             let chrome = $showsChrome
             let reader = controller
+            reader.onSlitPick = {
+                guard let unit = pickingStart else { return }
+                withAnimation(Theme.Motion.standard) { pickingStart = nil }
+                guide(.slit(unit))
+            }
             reader.onTap = { [weak reader] x in
                 // Con la guía del renglón: tocar avanza; en la orilla izquierda, regresa.
                 if reader?.guiding == true {
@@ -754,7 +784,7 @@ extension ReaderView {
                                 onContents: { tools = .contents },
                                 onSearch: { tools = .search },
                                 onAppearance: { showsAppearance = true },
-                                onGuide: { guide($0) },
+                                onGuideSheet: { showsGuide = true },
                                 marks: bookmarkFractions,
                                 onSeek: { controller.goTo(fraction: $0) },
                                 onReturn: { origin in
@@ -1129,7 +1159,7 @@ private struct BottomPanel: View {
     let onContents: () -> Void
     let onSearch: () -> Void
     let onAppearance: () -> Void
-    let onGuide: (GuideChoice) -> Void
+    let onGuideSheet: () -> Void
     /// Dónde hay marcadores, para sus rayitas en la barra.
     let marks: [Double]
     let onSeek: (Double) -> Void
@@ -1288,18 +1318,11 @@ private struct BottomPanel: View {
                     }
                     .accessibilityLabel("Apariencia")
                     // Lectura guiada (EN-1): el renglón o la hendidura.
-                    Menu {
-                        Button { onGuide(.line) } label: { Label("Renglón", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                        Button { onGuide(.slit(.phrase)) } label: { Label("Hendidura por frase", systemImage: "text.word.spacing") }
-                        Button { onGuide(.slit(.word)) } label: { Label("Hendidura por palabra", systemImage: "character.cursor.ibeam") }
-                    } label: {
-                        // El dibujo del renglón que avanza: el de antes era el de Texto en vivo de iOS
-                        // (ronda 3, A20), que en el iPhone quiere decir otra cosa.
-                        // Unos lentes: con el renglón y su flecha se confundía con el índice del otro lado
-                        // (ronda 7, A10).
+                    // HR1: una hoja que explica y enseña cada modo, no un menú de nombres sueltos.
+                    // Unos lentes: con el renglón y su flecha se confundía con el índice (ronda 7, A10).
+                    Button(action: onGuideSheet) {
                         Image(systemName: "eyeglasses").roundInGlass()
                     }
-                    .menuStyle(.button)
                     .accessibilityLabel("Lectura guiada")
                 }
     }

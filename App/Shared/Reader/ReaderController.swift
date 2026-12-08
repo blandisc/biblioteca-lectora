@@ -103,6 +103,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// Toque en la página, con la posición horizontal de 0 a 1.
     var onTap: ((Double) -> Void)?
+    /// HR1: tocaste la palabra donde empieza la hendidura.
+    var onSlitPick: (() -> Void)?
     /// Lectura guiada, el renglón (LG-B): si está puesta y dónde va la guía
     /// (arriba y alto, en puntos de la vista del libro). `nil` mientras se busca.
     @Published private(set) var guiding = false
@@ -331,6 +333,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     }
     /// Marca en la página la oración donde empieza la hendidura (AR2), y la quita.
     func slitMark(from: Int, to: Int) { evaluate("window.lectora.slitMark(\(from), \(to))") }
+    /// HR1: el próximo toque en la página elige dónde empieza la hendidura.
+    func pickSlitStart(_ on: Bool) { evaluate("window.lectora.slitPickStart(\(on))") }
     func slitUnmark() { evaluate("window.lectora.slitUnmark()") }
     /// Al salir de la hendidura: el libro queda en el pedazo donde ibas.
     func slitGoTo(offset: Int) { evaluate("window.lectora.slitGoTo(\(offset))") }
@@ -791,6 +795,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             }
         case "guideTurn":
             (body["dir"] as? Int ?? 1) > 0 ? next() : previous()
+        case "slitPick":
+            onSlitPick?()
         case "tap":
             if let x = body["x"] as? Double { onTap?(x) }
         case "pull":
