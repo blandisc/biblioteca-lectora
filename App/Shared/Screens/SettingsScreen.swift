@@ -234,8 +234,8 @@ extension SettingsScreen {
                      more: "Gabinete anota el tiempo, las palabras y cuánto sostuviste la atención en cada sesión.") {
             ReadingArt(counter: showsCounter, summary: showsSummary)
         } content: {
-            ToggleRow(title: "Contador de palabras", isOn: $showsCounter)
-            ToggleRow(title: "Resumen al cerrar el libro", isOn: $showsSummary)
+            ToggleRow(title: "Contador de palabras", detail: "Las palabras que llevas, al pie.", isOn: $showsCounter)
+            ToggleRow(title: "Resumen al cerrar el libro", detail: "Tu tiempo y tu atención de la sesión.", isOn: $showsSummary)
         }
     }
 

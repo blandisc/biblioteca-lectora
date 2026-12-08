@@ -131,6 +131,8 @@ struct ReadingArt: View {
                 .opacity(summary ? Theme.Emphasis.rest : 0)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
+            // La hoja y su resumen se centran juntos: la tarjeta sobresale a la derecha y dejaba un hueco a la izquierda.
+            .offset(x: Theme.Size.artPageCentering)
         }
         .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: counter)
         .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: summary)

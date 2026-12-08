@@ -514,12 +514,20 @@ struct AccentSwitchStyle: ToggleStyle {
 /// Interruptor en una fila de libreta, con el verde del sistema.
 struct ToggleRow: View {
     let title: String
+    /// Qué hace, en una línea bajo el título: un interruptor no se prende a ciegas.
+    var detail: String? = nil
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(title, isOn: $isOn)
-            .font(.body)
-            .foregroundStyle(Theme.ink)
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(title).font(.body).foregroundStyle(Theme.ink)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                }
+            }
+            .padding(.vertical, detail == nil ? 0 : Theme.Space.s)
+        }
             .tint(Theme.accent)
             // A la izquierda, como las demás filas: en la Mac la casilla quedaba al centro.
             .frame(maxWidth: .infinity, minHeight: Theme.Size.row, alignment: .leading)

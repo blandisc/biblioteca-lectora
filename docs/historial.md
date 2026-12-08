@@ -67,3 +67,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: pulido de pausa — cifra de velocidad más grande que su unidad, columna con aire bajo la ranura y menos desvanecida, selector A A con la elegida en verde.
 - 8 dic 2026: CM2 — la caja de la columna en pausa es un velo gris de la tinta, sin verde; el único verde en pausa vive en la ranura.
 - 8 dic 2026: con letra grande, el renglón «Faltan… · A A · Oración anterior» se compacta a «21 min · A A · ↺» en vez de partirse en dos.
+- 8 dic 2026: Ajustes › Lectura: cada interruptor dice qué hace en una línea y el dibujo queda centrado.

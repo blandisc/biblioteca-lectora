@@ -286,3 +286,13 @@ final class SlitPausedPhraseTests: XCTestCase {
         let mark = piece[piece.range(of: "struct SlitColumnMark")!.lowerBound...].prefix(700); XCTAssertFalse(mark.contains("highlight"), "CM2: la caja de la columna no lleva verde; el único verde en pausa es el de la ranura")
     }
 }
+
+/// Un interruptor de Ajustes dice qué hace: nadie prende algo a ciegas.
+final class SettingsTogglesExplainTests: XCTestCase {
+    func testReadingTogglesSayWhatTheyDo() throws {
+        let screen = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Screens/SettingsScreen.swift"), encoding: .utf8)
+        for line in screen.components(separatedBy: "\n") where line.contains("ToggleRow(") {
+            XCTAssertTrue(line.contains("detail:"), "Interruptor sin explicación: \(line.trimmingCharacters(in: .whitespaces))")
+        }
+    }
+}

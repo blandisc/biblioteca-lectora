@@ -376,6 +376,8 @@ enum Theme {
         /// Lo que la tarjetita del resumen sale de la hoja del dibujo de Lectura, a la derecha: así no
         /// pisa «1 248 palabras» (ronda 4, A31).
         static let artSummaryShift: CGFloat = 48
+        /// Lo que se recorre la hoja del dibujo de Lectura para que hoja y resumen queden centrados juntos.
+        static let artPageCentering: CGFloat = -24
         static let artBook = CGSize(width: 52, height: 78)
         static let artArrow: CGFloat = 72
         static let artSynopsis: CGFloat = 84
