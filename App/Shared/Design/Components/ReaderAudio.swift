@@ -147,16 +147,24 @@ struct GuideShade: View {
     }
 }
 
-/// La hendidura: el pedazo que se lee, grande, con la letra del libro. Palabra
-/// por palabra (HE-A) lleva su letra de enfoque en verde, siempre en el mismo
-/// lugar de la ranura para que el ojo no se mueva; por frase (HE-B), centrada.
+/// La hendidura: el pedazo que se lee, grande, con la letra del libro, siempre en un renglón. Palabra
+/// por palabra (HE-A) lleva su letra de enfoque en verde, siempre en el mismo lugar de la ranura para
+/// que el ojo no se mueva; por frase (HE-B), empieza siempre en la misma guía (OR1). La seña ✦ de una
+/// nota omitida va en verde tenue; en pausa dice qué es.
 struct SlitText: View {
     let text: String
     let focus: Int?
     let ink: Color
+    var paused = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if let focus, focus < text.count {
+        if text == Slit.marker {
+            Text(paused ? Slit.marker + " nota omitida" : Slit.marker)
+                .font(paused ? .prose : .bookTitle)
+                .foregroundStyle(Theme.accent.opacity(paused ? Theme.Emphasis.rest : Theme.Emphasis.aside))
+                .frame(maxWidth: .infinity)
+        } else if let focus, focus < text.count {
             let characters = Array(text)
             // La letra de enfoque queda al centro: lo de antes a la izquierda, lo demás a la derecha.
             HStack(spacing: 0) {
@@ -169,13 +177,31 @@ struct SlitText: View {
             .font(.bookTitle)
             .foregroundStyle(ink)
             .lineLimit(1)
+            .minimumScaleFactor(Theme.Reader.slitLongShrink)
         } else {
-            Text(text)
-                .font(.bookTitle)
-                .foregroundStyle(ink)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+            GeometryReader { geo in
+                Text(text)
+                    .font(.bookTitle)
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? Theme.Reader.slitLongShrink : Theme.Reader.slitPhraseShrink)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .padding(.leading, geo.size.width * Theme.Reader.slitPhraseGuide)
+            }
         }
+    }
+}
+
+/// La banda del centro de la columna de palabras en pausa (TX1): marca la palabra elegida con el
+/// verde tenue, sin subrayado (MK1).
+struct SlitColumnMark: View {
+    let height: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Theme.Radius.cover)
+            .fill(Theme.highlight.opacity(Theme.Emphasis.slitMark))
+            .frame(height: height)
+            .accessibilityHidden(true)
     }
 }
 

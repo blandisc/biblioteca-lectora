@@ -17,7 +17,7 @@ final class SlitTests: XCTestCase {
         let chunks = Slit.chunks(text, unit: .phrase)
         XCTAssertEqual(chunks.first?.text, "Así pues,")
         XCTAssertTrue(chunks.contains { $0.text.hasSuffix("Chipre?") && $0.endsSentence })
-        XCTAssertTrue(chunks.allSatisfy { $0.words <= 5 })
+        XCTAssertTrue(chunks.allSatisfy { $0.words <= 4 }, "Una frase cabe en un renglón (OR1)")
         // Nada se pierde: juntas, las frases son el texto.
         XCTAssertEqual(chunks.map(\.text).joined(separator: " "),
                        text.split(whereSeparator: \.isWhitespace).joined(separator: " "))
@@ -51,8 +51,9 @@ final class SlitTests: XCTestCase {
     func testPaceIsHeldWithinWhatResearchSupports() {
         XCTAssertEqual(Slit.wordsPerMinuteRange, 200...1000, "De 200 a 1000 (Fernando, 7 dic 2026)")
         XCTAssertEqual(Slit.step(from: 380, up: true), 400)
-        XCTAssertEqual(Slit.step(from: 400, up: true), 450, "Arriba de 400, de 50 en 50")
-        XCTAssertEqual(Slit.step(from: 450, up: false), 400)
+        XCTAssertEqual(Slit.step(from: 400, up: true), 420, "De 20 en 20 en todo el rango")
+        XCTAssertEqual(Slit.step(from: 980, up: true), 1000)
+        XCTAssertEqual(Slit.step(from: 720, up: false), 700)
         XCTAssertEqual(Slit.step(from: 1000, up: true), 1000)
         XCTAssertEqual(Slit.step(from: 200, up: false), 200)
         XCTAssertTrue(Slit.wordsPerMinuteRange.contains(Slit.defaultWordsPerMinute))
@@ -159,5 +160,41 @@ final class SlitTests: XCTestCase {
         }
         let reader = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
         XCTAssertTrue(reader.contains("slitSkipped(node)"), "reader.js brinca notas e imágenes y deja la seña")
+    }
+
+    /// El ritmo elegido es el de verdad (8 dic 2026): en un capítulo, palabras entre lo que tardan sus
+    /// pedazos, respiros y palabras largas incluidos, da el ritmo elegido con menos de 2 % de error.
+    func testSlitReadsAtTheChosenPace() {
+        let sentence = "En aquella extraordinariamente fría madrugada, los cazadores, cansados y hambrientos, regresaron al campamento. ¿Quién había encendido el fuego? Nadie respondió; el viento soplaba entre los árboles."
+        let chapter = "Capítulo uno\n" + Array(repeating: sentence, count: 40).joined(separator: " ") + "\n\(Slit.marker)\nFin."
+        for unit in Slit.Unit.allCases {
+            let chunks = Slit.chunks(chapter, unit: unit)
+            let words = Double(chunks.reduce(0) { $0 + $1.words })
+            for wpm in [200, 400, 700, 1000] {
+                let scale = Slit.pacing(chunks, wordsPerMinute: wpm)
+                let seconds = chunks.reduce(0) { $0 + Slit.duration(of: $1, wordsPerMinute: wpm, scale: scale) }
+                let real = words / seconds * 60
+                XCTAssertEqual(real, Double(wpm), accuracy: Double(wpm) * 0.02, "\(unit) a \(wpm): se leía a \(Int(real))")
+                XCTAssertEqual(Slit.minutesLeft(after: -1, in: chunks, wordsPerMinute: wpm), max(1, Int((seconds / 60).rounded())))
+            }
+        }
+    }
+
+    /// Por palabra nunca hay fundido; por frase, solo abajo de 400 (FU1).
+    func testSlitFadesOnlySlowPhrases() {
+        XCTAssertFalse(Slit.fades(unit: .word, wordsPerMinute: 200))
+        XCTAssertTrue(Slit.fades(unit: .phrase, wordsPerMinute: 380))
+        XCTAssertFalse(Slit.fades(unit: .phrase, wordsPerMinute: 400))
+    }
+
+    /// En pausa, la columna es de palabras aunque se lea por frase: elegir una palabra lleva a su frase
+    /// y la columna se centra en la primera palabra del pedazo de ahora (TX1).
+    func testSlitColumnPicksWords() {
+        let words = Slit.chunks(text, unit: .word), phrases = Slit.chunks(text, unit: .phrase)
+        let chipre = words.firstIndex { $0.text == "Chipre?" }!
+        let phrase = Slit.chunkIndex(forWord: chipre, words: words, in: phrases)
+        XCTAssertTrue(phrases[phrase].text.hasSuffix("Chipre?"))
+        let first = Slit.wordIndex(forChunk: phrase, in: phrases, words: words)
+        XCTAssertTrue(phrases[phrase].text.hasPrefix(words[first].text))
     }
 }

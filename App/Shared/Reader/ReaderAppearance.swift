@@ -17,6 +17,7 @@ enum ReaderKeys {
     /// La hendidura: por frase o palabra por palabra, y a cuántas palabras por minuto.
     static let slitUnit = "reader.slitUnit"
     static let slitPace = "reader.slitPace"
+    static let slitHintSeen = "reader.slitHintSeen"
     /// Aire entre renglones (IL1), en la página principal de «Aa».
     static let lineSpacing = "reader.lineSpacing"
     /// «Más ajustes»: justificar (JU1), ancho del texto (AN1) y respetar el diseño del libro (ES1).

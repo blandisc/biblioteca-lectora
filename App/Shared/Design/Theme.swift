@@ -882,21 +882,34 @@ enum Theme {
         /// Lo más que se achica un título largo antes de cortarse (85 %).
         static let titleShrink: CGFloat = 0.85
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
-        /// pedazos se asoman antes y después.
+        /// pedazos se asoman antes y después mientras corre (CX1: uno de cada lado).
         static let slitPadding: CGFloat = 16
-        /// Alto de lo que se lee en la hendidura: dos renglones de `.bookTitle`, por frase o por palabra.
-        static let slitHeight: CGFloat = 72
-        static let slitContext = 4
-        /// Renglones de lo que se asoma antes y después de la hendidura.
-        static let slitContextLines = 2
+        /// Alto de lo que se lee en la hendidura: un renglón de `.bookTitle` con aire, por frase o por palabra.
+        static let slitHeight: CGFloat = 56
+        static let slitContext = 1
+        /// Lo que mide la ranura entera, filos incluidos: fijo para que la palabra nunca se mueva.
+        static let slitBand: CGFloat = slitHeight + 2 * slitPadding + 2 * Size.hairline
+        /// Desde dónde empieza la ranura en un alto dado, para que su centro quede a 40 % (PU1).
+        static func slitTop(in height: CGFloat) -> CGFloat { max(Size.collapsed, height * 0.4 - slitBand / 2) }
+        /// Por frase, la frase empieza siempre en esta guía (OR1). Se pidió ~30 %, pero ahí una frase de
+        /// tres palabras largas ya no cabía en el iPhone y se cortaba: 12 % deja caber cuatro.
+        static let slitPhraseGuide: CGFloat = 0.12
+        /// Lo más que se achica una frase o una palabra larga antes de cortarse (OR1; con letra grande, 70 %).
+        static let slitPhraseShrink: CGFloat = 0.8
+        static let slitLongShrink: CGFloat = 0.7
+        /// La columna de palabras en pausa (TX1): el alto de un renglón y el aire entre dos oraciones.
+        static let slitColumnRow: CGFloat = 36
+        static let slitSentenceGap: CGFloat = 12
+        /// Las palabras de la columna se achican hasta esto en sus orillas.
+        static let slitColumnEdgeScale: CGFloat = 0.75
+        /// Alrededor de − y +: tocar aquí cerca no pausa la lectura.
+        static let slitTapMargin: CGFloat = 8
         /// Lo que hay que deslizar el dedo para regresar o adelantar un pedazo.
         static let slitSwipe: CGFloat = 24
         /// Lo que hay que sostener el dedo antes de deslizar para brincar una oración entera (SA1).
         static let slitHold: TimeInterval = 0.4
         /// Lo que se ve marcada en la página la oración donde empieza, antes de taparla (AR2).
         static let slitMarkHold: Duration = .milliseconds(700)
-        /// Con la hendidura en pausa, cuántos pedazos del párrafo se ven antes y después del tuyo (LR3).
-        static let slitParagraphReach = 14
         /// El lomo del libro: sombra en la orilla izquierda de la hoja, su ancho y
         /// qué tan oscura empieza en papel claro y en papel oscuro.
         static let spineWidth: CGFloat = 26
@@ -970,6 +983,13 @@ enum Theme {
         /// Lo que se asoma alrededor de lo que lees (antes y después de la hendidura): callado, pero se
         /// lee: con 0,3 no pasaba el contraste mínimo de los grises sobre el papel (ronda 4, A29).
         static let aside = 0.62
+        /// Hendidura corriendo: lo de antes y lo de después, apenas (CX1); los controles, tenues pero
+        /// legibles, con una sola opacidad sobre todo el bloque; la marca de la palabra elegida (MK1).
+        static let slitContext = 0.25
+        static let slitFaint = 0.45
+        static let slitMark = 0.25
+        /// Las palabras de la columna en pausa, en sus orillas: casi se van (TX1).
+        static let slitColumnEdgeFade = 0.15
         /// La perilla de la barra de avance crece así al arrastrarla.
         static let knobGrow = 1.4
         /// Lo más bajo que llega una barra del ecualizador al moverse.

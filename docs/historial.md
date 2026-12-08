@@ -50,3 +50,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
   AV1, RI1, LR3, NP1).
 - 8 dic 2026: «Aa» con interlineado (IL1) y «Más ajustes ›» (AJ-B): justificar (JU1), ancho del texto (AN1), respetar el diseño del libro (ES1), noche cálida, vibrar y modo tinta (ET1) encima de lo tuyo; Aumentar contraste pone la letra pura.
 - 8 dic 2026: «Aa» abre entera en el iPhone; interlineado con su dibujito, «Modo tinta» a la vista bajo los fondos y también en el PDF y el cómic (hoja pura, sin animación, controles planos); «Más ajustes» en Texto y Pantalla.
+- 8 dic 2026: lectura rápida pulida: la palabra no se mueve (40 % del alto), un pedazo de contexto, sin fundido por palabra, columna de palabras en pausa como el selector de la hora, final «Terminaste el capítulo», y el ritmo elegido es el real (antes a 1000 se leía a menos de 400).

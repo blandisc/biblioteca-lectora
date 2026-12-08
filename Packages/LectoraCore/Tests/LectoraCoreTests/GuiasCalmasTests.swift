@@ -25,7 +25,7 @@ final class GuiasCalmasTests: XCTestCase {
     /// La hendidura se mueve hacia arriba y hacia abajo, como un texto que se desplaza: arriba adelanta, abajo
     /// regresa; de lado ya no (Fernando, 7 dic 2026). Sostener y deslizar, ⌥ con las flechas y «Oración»
     /// brincan una oración (SA1); moverla a mano vuelve a contar el tiempo del pedazo (F3); el primer aviso
-    /// dice los dos sentidos (F4); el ritmo cambia sin pausar (RI1); en pausa se abre el párrafo (LR3).
+    /// dice los dos sentidos (F4); el ritmo cambia sin pausar (RI1); en pausa, la columna de palabras (TX1); la palabra no se mueve (PU1); sostener no pausa (VB1).
     func testSlitStepsUpAndDown() {
         let slit = source("App/Shared/Reader/SlitScreen.swift")
         XCTAssertTrue(slit.contains("guard abs(value.translation.height) > abs(value.translation.width) else { return }"), "Solo cuenta lo vertical")
@@ -35,9 +35,14 @@ final class GuiasCalmasTests: XCTestCase {
         XCTAssertTrue(slit.contains("press.modifiers.contains(.option)") && slit.contains(".onKeyPress(.space)"), "⌥ brinca oraciones y espacio pausa")
         XCTAssertTrue(slit.contains("\"Regresar una oración\""), "En pausa, «Oración» regresa una oración")
         XCTAssertTrue(slit.contains(".task(id: playing ? index : nil)"), "Mover a mano reinicia el tiempo del pedazo")
-        XCTAssertTrue(slit.contains("↑ adelanta, ↓ regresa"), "El primer aviso dice cómo regresar")
-        XCTAssertTrue(slit.contains("pacer.opacity(Theme.Emphasis.folioMuted)"), "Corriendo, el ritmo sigue a la mano")
-        XCTAssertTrue(slit.contains("if showsParagraph { paragraph } else { running }"), "En pausa se ve el párrafo")
+        XCTAssertTrue(slit.contains("desliza arriba o abajo para moverte"), "El primer aviso dice cómo moverse")
+        XCTAssertTrue(slit.contains("if playing {\n                // Corriendo, el ritmo sigue a la mano"), "Corriendo, el ritmo sigue a la mano")
+        // PU1: la palabra se mide contra todo el alto, siempre a 40 %, corriendo y en pausa.
+        XCTAssertTrue(slit.contains("Theme.Reader.slitTop(in: geo.size.height)"), "La palabra no se mueve")
+        // TX1: en pausa, la columna de palabras con su selector; el párrafo ya no.
+        XCTAssertTrue(slit.contains(".scrollTargetBehavior(.viewAligned)") && slit.contains("} else if !words.isEmpty {\n                        column"), "En pausa, la columna")
+        // VB1: sostener sin moverse no pausa.
+        XCTAssertTrue(slit.contains("Date().timeIntervalSince(lastDown) >= Theme.Reader.slitHold { return }"), "Sostener no pausa")
         XCTAssertTrue(slit.contains("Slit.startIndex(atOffset: fresh.start"), "Empieza donde ibas, con el capítulo entero")
         let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
         XCTAssertTrue(js.contains("whole.setStart(doc.body, 0)"), "La hendidura trae el capítulo desde su principio (RE1)")

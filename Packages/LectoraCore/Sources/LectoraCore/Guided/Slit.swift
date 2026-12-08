@@ -36,21 +36,25 @@ public enum Slit {
     /// Ritmo al empezar, y de cuánto a cuánto se puede mover.
     public static let defaultWordsPerMinute = 260
     public static let wordsPerMinuteRange = 200...1000
-    /// Hasta 400 de 20 en 20; arriba, de 50 en 50 (`step(from:up:)`).
+    /// De 20 en 20 en todo el rango (8 dic 2026; antes arriba de 400 iba de 50 en 50).
     public static let wordsPerMinuteStep = 20
-    public static let wordsPerMinuteFastStep = 50
-    public static let wordsPerMinuteFastFrom = 400
 
     /// El ritmo siguiente (o anterior) dentro del rango.
     public static func step(from wpm: Int, up: Bool) -> Int {
-        let size = (up ? wpm >= wordsPerMinuteFastFrom : wpm > wordsPerMinuteFastFrom) ? wordsPerMinuteFastStep : wordsPerMinuteStep
-        let next = up ? wpm + size : wpm - size
+        let next = up ? wpm + wordsPerMinuteStep : wpm - wordsPerMinuteStep
         return min(max(next, wordsPerMinuteRange.lowerBound), wordsPerMinuteRange.upperBound)
+    }
+
+    /// Por frase, el pedazo nuevo entra con un fundido solo abajo de este ritmo; por palabra, nunca
+    /// (FU1): a más velocidad el fundido se come el tiempo de leer.
+    public static let fadeBelow = 400
+    public static func fades(unit: Unit, wordsPerMinute: Int) -> Bool {
+        unit == .phrase && wordsPerMinute < fadeBelow
     }
 
     /// Lo más largo que puede ser una frase, y desde cuántas palabras se corta
     /// antes de una palabra que abre otra idea.
-    static let phraseMax = 5
+    static let phraseMax = 4
     static let phraseMin = 3
     /// Respiros: al final de la oración y en una coma; y lo mínimo que una
     /// palabra suelta se queda en la ranura.
@@ -69,7 +73,6 @@ public enum Slit {
         return (min(sentencePause, max(sentencePauseFloor, perWord * sentencePauseWords)),
                 min(clausePause, max(clausePauseFloor, perWord * clausePauseWords)))
     }
-    static let wordFloor: TimeInterval = 0.16
     /// Palabras largas: un poco más de tiempo por cada letra arriba de esto.
     static let longWord = 8
     static let longWordExtra: TimeInterval = 0.02
@@ -113,16 +116,29 @@ public enum Slit {
         return chunks
     }
 
-    /// Cuánto se queda un pedazo en la ranura a este ritmo.
-    public static func duration(of chunk: Chunk, wordsPerMinute: Int) -> TimeInterval {
+    /// Cuánto se queda un pedazo en la ranura a este ritmo, antes de ajustar al capítulo: el tiempo de
+    /// sus palabras, un poco más si es una palabra larga y el respiro de su coma o su punto. La seña ✦
+    /// dura lo de una palabra más un respiro. `scale` (de `pacing(_:wordsPerMinute:)`) encoge todo
+    /// para que los respiros salgan del mismo presupuesto y el capítulo dure lo que dice el ritmo.
+    public static func duration(of chunk: Chunk, wordsPerMinute: Int, scale: Double = 1) -> TimeInterval {
         let perWord = 60 / Double(max(wordsPerMinute, 1))
+        let pause = pauses(wordsPerMinute: wordsPerMinute)
+        guard !chunk.isMarker else { return (perWord + pause.sentence) * scale }
         let letters = chunk.text.filter(\.isLetter).count
         let extraLetters = chunk.words == 1 ? max(0, letters - longWord) : 0
-        guard !chunk.isMarker else { return wordFloor + pauses(wordsPerMinute: wordsPerMinute).sentence }
-        var seconds = max(wordFloor, perWord * Double(chunk.words)) + Double(extraLetters) * longWordExtra
-        let pause = pauses(wordsPerMinute: wordsPerMinute)
+        var seconds = perWord * Double(max(chunk.words, 1)) + Double(extraLetters) * longWordExtra
         if chunk.endsSentence { seconds += pause.sentence } else if chunk.endsClause { seconds += pause.clause }
-        return seconds
+        return seconds * scale
+    }
+
+    /// Lo que se encogen los tiempos de este capítulo para que, en promedio, se lea al ritmo elegido:
+    /// sus palabras entre el ritmo es lo que dura, respiros y palabras largas incluidos (8 dic 2026: antes
+    /// los respiros y un piso fijo de 0,16 s se sumaban y a 1000 se leía a menos de 400).
+    public static func pacing(_ chunks: [Chunk], wordsPerMinute: Int) -> Double {
+        let words = chunks.reduce(0) { $0 + $1.words }
+        let raw = chunks.reduce(0) { $0 + duration(of: $1, wordsPerMinute: wordsPerMinute) }
+        guard words > 0, raw > 0 else { return 1 }
+        return Double(words) * 60 / Double(max(wordsPerMinute, 1)) / raw
     }
 
     /// La letra en la que se fija el ojo (palabra por palabra): un poco antes de
@@ -192,13 +208,28 @@ public enum Slit {
         return start..<end + 1
     }
 
-    /// Los minutos que faltan para el fin del capítulo a este ritmo, sin contar el pedazo de ahora ni
-    /// las señas; nunca menos de 1 mientras quede algo (AV1).
+    /// Los minutos que faltan para el fin del capítulo a este ritmo, sin contar el pedazo de ahora: lo
+    /// que de veras tardan los pedazos que quedan, con sus respiros; 0 si ya no queda nada y 1 si queda
+    /// menos de un minuto (la pantalla dice «Menos de 1 min», AV1).
     public static func minutesLeft(after index: Int, in chunks: [Chunk], wordsPerMinute: Int) -> Int {
         guard index + 1 < chunks.count else { return 0 }
-        let words = chunks[(index + 1)...].reduce(0) { $0 + $1.words }
-        guard words > 0 else { return 0 }
-        return max(1, Int((Double(words) / Double(max(wordsPerMinute, 1))).rounded(.up)))
+        let scale = pacing(chunks, wordsPerMinute: wordsPerMinute)
+        let seconds = chunks[(index + 1)...].reduce(0) { $0 + duration(of: $1, wordsPerMinute: wordsPerMinute, scale: scale) }
+        guard seconds > 0 else { return 0 }
+        return max(1, Int((seconds / 60).rounded()))
+    }
+
+    /// El pedazo de `chunks` donde cae la palabra `word` de `words` (la columna de palabras en pausa
+    /// es siempre por palabra, aunque se lea por frase: TX1).
+    public static func chunkIndex(forWord word: Int, words: [Chunk], in chunks: [Chunk]) -> Int {
+        guard words.indices.contains(word) else { return 0 }
+        return index(atOffset: words[word].offset, in: chunks)
+    }
+
+    /// La palabra de `words` donde empieza el pedazo `chunk`: ahí se centra la columna.
+    public static func wordIndex(forChunk chunk: Int, in chunks: [Chunk], words: [Chunk]) -> Int {
+        guard chunks.indices.contains(chunk) else { return 0 }
+        return index(atOffset: chunks[chunk].offset, in: words)
     }
 
     /// Cuánto llevas del capítulo, de 0 a 1 (la línea fina de avance).
