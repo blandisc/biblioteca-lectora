@@ -572,6 +572,9 @@ const postMarks = () => post('marks', { cfis: bookmarkCFIs.filter(isOnPage) })
 // Lectura guiada (LG-B): la guía del renglón y la hendidura (HE). La app
 // dibuja la penumbra; aquí se encuentran los renglones y se mueve el texto.
 let lastRange = null
+// Dónde lo dejaste, hasta que te mueves: si las marcas de pantalla se rehacen al abrir, se vuelve
+// a ese punto exacto y no a lo que quedó a la vista (el libro abría un poco antes, 8 dic 2026).
+let openingCFI = null
 let guide = null // { top, height, pending } — dónde está la guía, en puntos de la pantalla
 
 // Cuántas páginas se ven a la vez (dos en un pliego: el iPhone Duo abierto y acostado) y
@@ -783,7 +786,12 @@ const onRelocate = ({ detail }) => {
     // Solo se vuelve si el pasaje tiene dónde pararse: un rango sin renglones (la letra lo dejó vacío)
     // no mueve nada, no hay vuelta que lo avise y el libro se quedaba en «Abriendo…» (8 dic 2026).
     const back = [reading, range].find(r => hasLines(r))
-    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && back) {
+    if (moved) openingCFI = null
+    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && (openingCFI || back)) {
+        if (openingCFI) {
+            Promise.resolve(view.goTo(openingCFI)).catch(() => {})
+            return
+        }
         lastRange = back
         Promise.resolve(renderer.scrollToAnchor?.(back)).catch(() => {})
         return
@@ -1260,6 +1268,8 @@ window.lectora = {
     // `fraction`: sin CFI, a qué altura del libro abrir (0 a 1).
     async open(url, lastLocation, fraction) {
         moved = false
+        lastRange = null
+        openingCFI = lastLocation || null
         screens = new Map()
         view?.close?.()
         view?.remove()

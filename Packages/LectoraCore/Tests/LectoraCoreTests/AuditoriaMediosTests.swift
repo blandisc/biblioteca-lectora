@@ -378,4 +378,13 @@ final class AuditoriaMediosTests: XCTestCase {
         let look = app("App/Shared/Reader/ReaderAppearance.swift")
         XCTAssertFalse(look.contains("\"Sin animación\""), "Los modos de pasar página caben en un renglón")
     }
+
+    /// Al abrir en continuo, si las marcas de pantalla se rehacen, el libro vuelve al punto exacto donde
+    /// lo cerraste mientras no te muevas; no a lo que quedó a la vista (abría un poco antes, 8 dic 2026).
+    func testReopensWhereYouLeft() {
+        let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(js.contains("openingCFI = lastLocation || null"))
+        XCTAssertTrue(js.contains("if (moved) openingCFI = null"))
+        XCTAssertTrue(js.contains("Promise.resolve(view.goTo(openingCFI))"))
+    }
 }
