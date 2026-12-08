@@ -298,7 +298,8 @@ struct SlitScreen: View {
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
             .onPreferenceChange(SlitGuideKey.self) { phraseGuide = $0 }
-            .padding(.horizontal, Theme.Space.s)
+            // Aire de tarjeta: la frase larga no llega a la orilla (el margen interior nunca menor que su hueco, B2).
+            .padding(.horizontal, Theme.Space.l)
             .frame(height: slitHeight)
             .padding(.vertical, Theme.Reader.slitPadding)
             .contentTransition(fades ? .opacity : .identity)
