@@ -659,14 +659,38 @@ const blockOf = node => {
     }
     return null
 }
+// NP1: una nota al pie, un aparte o una imagen no pasan por la ranura; dejan su seña ✦ en su propio
+// bloque. La llamada a la nota (el numerito) se brinca sin seña: cortaría la oración.
+const OPS = 'http://www.idpf.org/2007/ops'
+const slitNoteKind = el => `${el.getAttributeNS?.(OPS, 'type') ?? ''} ${el.getAttribute?.('epub:type') ?? ''} ${el.getAttribute?.('role') ?? ''}`
+const slitSkipped = el => {
+    const tag = el.tagName.toUpperCase()
+    const kind = slitNoteKind(el)
+    if (/noteref/.test(kind) || (tag === 'SUP' && el.querySelector('a'))) return 'quiet'
+    if (/footnote|endnote|rearnote|doc-note/.test(kind) || /^(ASIDE|IMG|FIGURE|SVG|PICTURE|VIDEO|AUDIO)$/.test(tag)) return 'marker'
+    return null
+}
+const slitMarker = '\u2726'
 const slitTextOf = rest => {
     const doc = rest.startContainer.ownerDocument
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
-    let text = '', block, started = false
+    let text = '', block, started = false, skipping = null
     const pieces = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (skipping?.contains(node)) continue
+        skipping = null
         if (!rest.intersectsNode(node)) continue
         if (node.nodeType === Node.ELEMENT_NODE) {
+            const skip = slitSkipped(node)
+            if (skip) {
+                skipping = node
+                // La seña va sola, entre dos saltos, y nunca dos seguidas.
+                if (skip === 'marker' && started && !text.endsWith(slitMarker + '\n')) {
+                    text += (text.endsWith('\n') ? '' : '\n') + slitMarker + '\n'
+                    block = null
+                }
+                continue
+            }
             if (started && node.tagName.toUpperCase() === 'BR' && !text.endsWith('\n')) text += '\n'
             continue
         }
@@ -682,17 +706,46 @@ const slitTextOf = rest => {
     }
     return { text, pieces }
 }
+// Dónde cae un punto del capítulo (nodo y posición) en el texto que se mandó.
+const slitOffsetOf = (pieces, node, offset) => {
+    const point = node.ownerDocument.createRange()
+    point.setStart(node, offset)
+    for (const p of pieces) {
+        if (p.node === node) return p.start + Math.min(Math.max(0, offset - p.from), p.length)
+        if (point.comparePoint(p.node, 0) >= 0) return p.start
+    }
+    const last = pieces.at(-1)
+    return last ? last.start + last.length : 0
+}
+// El rango del capítulo entre dos posiciones del texto que se mandó.
+const slitRangeOf = (from, to) => {
+    if (!slitStart) return null
+    const { pieces } = slitStart
+    const at = offset => {
+        const piece = pieces.findLast(p => p.start <= offset) ?? pieces[0]
+        return piece && [piece.node, piece.from + Math.min(Math.max(0, offset - piece.start), piece.length)]
+    }
+    const a = at(from), b = at(to)
+    if (!a || !b) return null
+    const range = a[0].ownerDocument.createRange()
+    range.setStart(...a)
+    range.setEnd(...b)
+    return range
+}
 let slitStart = null
-const slitFrom = range => {
+// LR1: el capítulo entero, de su principio a su fin, para poder regresar hasta el principio (RE1).
+// `start` dice dónde empezar: la palabra elegida si hay, o lo primero de la página que ves.
+const slitFrom = (range, chosen) => {
     const doc = range?.startContainer?.ownerDocument
     if (!doc?.body) return null
     const contents = view.renderer.getContents().find(c => c.doc === doc)
-    const rest = doc.createRange()
-    rest.setStart(range.startContainer, range.startOffset)
-    rest.setEnd(doc.body, doc.body.childNodes.length)
-    const { text, pieces } = slitTextOf(rest)
+    const whole = doc.createRange()
+    whole.setStart(doc.body, 0)
+    whole.setEnd(doc.body, doc.body.childNodes.length)
+    const { text, pieces } = slitTextOf(whole)
     slitStart = { doc, index: contents?.index ?? 0, pieces }
-    return { text }
+    const point = chosen ?? range
+    return { text, start: slitOffsetOf(pieces, point.startContainer, point.startOffset), chosen: !!chosen }
 }
 
 const onRelocate = ({ detail }) => {
@@ -1195,9 +1248,29 @@ window.lectora = {
         postGuide()
     },
 
-    // La hendidura: el texto desde la página que ves hasta el fin del capítulo.
+    // La hendidura: el capítulo entero y dónde empezar (la palabra elegida o la página que ves).
     slitText() {
-        return lastRange ? slitFrom(lastRange) : null
+        if (!lastRange) return null
+        const doc = lastRange.startContainer?.ownerDocument
+        const chosen = selecting && lastSelection?.doc === doc ? lastSelection.range : null
+        return slitFrom(lastRange, chosen)
+    },
+    // AR2: antes de tapar la página, la oración donde empieza se marca en ella.
+    slitMark(from, to) {
+        const range = slitRangeOf(from, to)
+        const doc = range?.startContainer?.ownerDocument
+        if (!range || !doc?.defaultView?.CSS?.highlights || !doc.defaultView.Highlight) return
+        if (!doc.getElementById('lectora-slit-mark')) {
+            const style = doc.createElement('style')
+            style.id = 'lectora-slit-mark'
+            style.textContent = '::highlight(lectora-slit) { background-color: rgba(127, 127, 127, 0.3); }'
+            doc.head?.append(style)
+        }
+        doc.getSelection()?.removeAllRanges()
+        doc.defaultView.CSS.highlights.set('lectora-slit', new doc.defaultView.Highlight(range))
+    },
+    slitUnmark() {
+        slitStart?.doc?.defaultView?.CSS?.highlights?.delete('lectora-slit')
     },
     // El siguiente capítulo, desde su principio; `null` si ya no hay.
     async slitNextSection() {
@@ -1213,12 +1286,13 @@ window.lectora = {
         if (!contents?.doc?.body || contents.index === before) return null
         const range = contents.doc.createRange()
         range.setStart(contents.doc.body, 0)
-        return slitFrom(range)
+        return slitFrom(range, null)
     },
     // Al cerrar la hendidura, el libro queda donde ibas: `offset` letras después del
     // principio del texto que se mandó.
     slitGoTo(offset) {
         if (!slitStart) return
+        slitStart.doc?.defaultView?.CSS?.highlights?.delete('lectora-slit')
         moved = true
         const { index, pieces } = slitStart
         const piece = pieces.findLast(p => p.start <= offset) ?? pieces[0]

@@ -44,3 +44,7 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
   catorce principios (RC1). En el Duo abierto de pie, «Aa» deja la tarjeta propia de la mitad de
   abajo (`HalfCard`) y vuelve a ser la hoja de iOS del iPhone; arrastrar la cinta del marcador ya no
   selecciona el texto (Fernando, en el aparato).
+- **8 dic:** la hendidura trae el capítulo entero y empieza en la palabra elegida o en la primera
+  oración completa de la página, marcada antes de taparla; brinca oraciones, dice cuánto falta, cambia
+  de ritmo sin pausar, en pausa enseña el párrafo y deja ✦ donde había una nota o una imagen (LR1, SA1,
+  AV1, RI1, LR3, NP1).

@@ -315,17 +315,22 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         evaluate("window.lectora.guideStop()")
     }
 
-    /// La hendidura: el texto desde la página que ves hasta el fin del capítulo
-    /// (o, con `nextChapter`, el capítulo siguiente entero). `nil` si no hay más.
-    func slitText(nextChapter: Bool = false) async -> String? {
+    /// La hendidura: el capítulo entero (o, con `nextChapter`, el siguiente) y dónde empezar: la
+    /// palabra elegida si hay una, si no lo primero de la página que ves (LR1). `nil` si no hay más.
+    func slitText(nextChapter: Bool = false) async -> SlitOpening? {
         guard let webView else { return nil }
         let script = nextChapter ? "return await window.lectora.slitNextSection()" : "return window.lectora.slitText()"
         // Con tope (P1): si la página no contesta, la hendidura dice que no hay más en vez de trabarse.
         return try? await Deadline.race(Theme.Reader.slitWait) { @MainActor in
-            let value = try await webView.callAsyncJavaScript(script, contentWorld: .page)
-            return (value as? [String: Any])?["text"] as? String
+            let value = try await webView.callAsyncJavaScript(script, contentWorld: .page) as? [String: Any]
+            guard let text = value?["text"] as? String else { return nil }
+            return SlitOpening(text: text, start: (value?["start"] as? NSNumber)?.intValue ?? 0,
+                               chosen: (value?["chosen"] as? Bool) ?? false)
         }
     }
+    /// Marca en la página la oración donde empieza la hendidura (AR2), y la quita.
+    func slitMark(from: Int, to: Int) { evaluate("window.lectora.slitMark(\(from), \(to))") }
+    func slitUnmark() { evaluate("window.lectora.slitUnmark()") }
     /// Al salir de la hendidura: el libro queda en el pedazo donde ibas.
     func slitGoTo(offset: Int) { evaluate("window.lectora.slitGoTo(\(offset))") }
     /// Ir a una entrada del índice, a un resultado o a un subrayado (href o CFI).
@@ -852,4 +857,12 @@ extension ReaderController: WKNavigationDelegate {
             errorMessage = ReaderOpening.crashed
         }
     }
+}
+
+/// Lo que la página le da a la hendidura: el capítulo entero, dónde empezar (en unidades UTF-16) y si
+/// es una palabra que elegiste (LR1).
+struct SlitOpening: Equatable, Sendable {
+    var text: String
+    var start: Int
+    var chosen: Bool
 }

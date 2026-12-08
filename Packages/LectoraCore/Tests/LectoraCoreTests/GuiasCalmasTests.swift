@@ -23,13 +23,26 @@ final class GuiasCalmasTests: XCTestCase {
     }
 
     /// La hendidura se mueve hacia arriba y hacia abajo, como un texto que se desplaza: arriba adelanta, abajo
-    /// regresa; de lado ya no (Fernando, 7 dic 2026). Las flechas ↑ ↓ también.
+    /// regresa; de lado ya no (Fernando, 7 dic 2026). Sostener y deslizar, ⌥ con las flechas y «Oración»
+    /// brincan una oración (SA1); moverla a mano vuelve a contar el tiempo del pedazo (F3); el primer aviso
+    /// dice los dos sentidos (F4); el ritmo cambia sin pausar (RI1); en pausa se abre el párrafo (LR3).
     func testSlitStepsUpAndDown() {
         let slit = source("App/Shared/Reader/SlitScreen.swift")
         XCTAssertTrue(slit.contains("guard abs(value.translation.height) > abs(value.translation.width) else { return }"), "Solo cuenta lo vertical")
-        XCTAssertTrue(slit.contains("step(value.translation.height < 0 ? 1 : -1)"), "Arriba adelanta, abajo regresa")
+        XCTAssertTrue(slit.contains("move(value.translation.height < 0 ? 1 : -1, sentence: held)"), "Arriba adelanta, abajo regresa; sostenido, una oración")
         XCTAssertFalse(slit.contains("value.translation.width > 0 ?"), "De lado ya no mueve")
         XCTAssertTrue(slit.contains(".onKeyPress(keys: [.upArrow, .rightArrow])") && slit.contains(".onKeyPress(keys: [.downArrow, .leftArrow])"))
+        XCTAssertTrue(slit.contains("press.modifiers.contains(.option)") && slit.contains(".onKeyPress(.space)"), "⌥ brinca oraciones y espacio pausa")
+        XCTAssertTrue(slit.contains("\"Regresar una oración\""), "En pausa, «Oración» regresa una oración")
+        XCTAssertTrue(slit.contains(".task(id: playing ? index : nil)"), "Mover a mano reinicia el tiempo del pedazo")
+        XCTAssertTrue(slit.contains("↑ adelanta, ↓ regresa"), "El primer aviso dice cómo regresar")
+        XCTAssertTrue(slit.contains("pacer.opacity(Theme.Emphasis.folioMuted)"), "Corriendo, el ritmo sigue a la mano")
+        XCTAssertTrue(slit.contains("if showsParagraph { paragraph } else { running }"), "En pausa se ve el párrafo")
+        XCTAssertTrue(slit.contains("Slit.startIndex(atOffset: fresh.start"), "Empieza donde ibas, con el capítulo entero")
+        let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(js.contains("whole.setStart(doc.body, 0)"), "La hendidura trae el capítulo desde su principio (RE1)")
+        XCTAssertTrue(js.contains("lastSelection.range"), "La palabra elegida manda dónde empezar")
+        XCTAssertTrue(source("App/Shared/Reader/ReaderView.swift").contains("controller.slitMark("), "La oración se marca en la página antes de taparla")
     }
 
     /// En continuo la cinta del marcador se arrastra arriba o abajo y al soltar se guarda en ese renglón, con

@@ -41,6 +41,8 @@ struct ReaderView: View {
     @State private var showsAppearance = false
     /// La hendidura (HE) a la vista, sobre el libro.
     @State private var slitting = false
+    /// Lo que trajo el libro para la hendidura, ya con su oración marcada en la página (AR2).
+    @State private var slitOpening: SlitOpening?
     /// Lo que ocupan arriba la isla y la hora: los botones de arriba suben hacia ellas (`chromeTop`).
     @State private var safeTop: CGFloat = 0
     /// Dónde empieza la página: lo que ocupa arriba la hora en esta forma de ventana con los controles a la
@@ -365,8 +367,10 @@ struct ReaderView: View {
         }
         .overlay {
             if slitting {
-                SlitScreen(controller: controller, paper: palette.background, ink: palette.textColor, chromeTop: chromeTop) {
+                SlitScreen(controller: controller, paper: palette.background, ink: palette.textColor, chromeTop: chromeTop,
+                           opening: slitOpening) {
                     withAnimation(Theme.Motion.standard) { slitting = false }
+                    slitOpening = nil
                 }
                 .transition(.opacity)
             }
@@ -387,8 +391,25 @@ struct ReaderView: View {
         case .slit(let unit):
             controller.stopGuide()
             UserDefaults.standard.set(unit.rawValue, forKey: ReaderKeys.slitUnit)
-            slitting = true
+            Task { await openSlit(unit: unit) }
         }
+    }
+
+    /// LR1 y AR2: trae el capítulo entero, busca dónde empezar (la palabra elegida o la primera oración
+    /// completa de la página), marca esa oración en la página un momento y luego la tapa la hendidura.
+    private func openSlit(unit: Slit.Unit) async {
+        let opening = await controller.slitText()
+        if let opening {
+            let chunks = Slit.chunks(opening.text, unit: unit)
+            let start = Slit.startIndex(atOffset: opening.start, in: chunks, selection: opening.chosen)
+            let sentence = Slit.sentence(at: start, in: chunks)
+            if let first = sentence.first, let last = sentence.last.map({ chunks[$0] }) {
+                controller.slitMark(from: chunks[first].offset, to: last.offset + last.text.utf16.count)
+                try? await Task.sleep(for: Theme.Reader.slitMarkHold)
+            }
+        }
+        slitOpening = opening
+        slitting = true
     }
 }
 

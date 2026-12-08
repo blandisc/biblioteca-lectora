@@ -22,7 +22,16 @@ public enum Slit {
         public var words: Int
         public var endsSentence: Bool
         public var endsClause: Bool
+        /// Después de este pedazo acaba su párrafo (o su bloque): con la hendidura en pausa,
+        /// el párrafo entero se ve alrededor del pedazo (LR3).
+        public var endsBlock = false
+        /// Una nota al pie o una imagen que se brincó: solo su seña (NP1).
+        public var isMarker: Bool { text == Slit.marker }
     }
+
+    /// La seña de lo que se brincó (una nota al pie, una imagen): pasa sola por la ranura, sin
+    /// contar como palabra (NP1). `reader.js` la pone en su propio bloque.
+    public static let marker = "✦"
 
     /// Ritmo al empezar, y de cuánto a cuánto se puede mover.
     public static let defaultWordsPerMinute = 260
@@ -78,23 +87,24 @@ public enum Slit {
     public static func chunks(_ text: String, unit: Unit) -> [Chunk] {
         let words = tokens(text)
         guard unit == .phrase else {
-            return words.map { Chunk(text: $0.text, offset: $0.offset, words: 1,
-                                     endsSentence: $0.endsBlock || endsSentence($0.text), endsClause: endsClause($0.text)) }
+            return words.map { Chunk(text: $0.text, offset: $0.offset, words: $0.text == marker ? 0 : 1,
+                                     endsSentence: $0.endsBlock || endsSentence($0.text), endsClause: endsClause($0.text),
+                                     endsBlock: $0.endsBlock) }
         }
         var chunks: [Chunk] = []
         var current: [Token] = []
         func close() {
             guard let first = current.first, let last = current.last else { return }
             chunks.append(Chunk(text: current.map(\.text).joined(separator: " "), offset: first.offset,
-                                words: current.count, endsSentence: last.endsBlock || endsSentence(last.text),
-                                endsClause: endsClause(last.text)))
+                                words: current.filter { $0.text != marker }.count, endsSentence: last.endsBlock || endsSentence(last.text),
+                                endsClause: endsClause(last.text), endsBlock: last.endsBlock))
             current = []
         }
         for (index, word) in words.enumerated() {
             current.append(word)
             let next = index + 1 < words.count ? words[index + 1].text : nil
             let opener = next.map { openers.contains(bare($0)) } ?? false
-            if word.endsBlock || endsSentence(word.text) || endsClause(word.text) || current.count >= phraseMax
+            if word.text == marker || next == marker || word.endsBlock || endsSentence(word.text) || endsClause(word.text) || current.count >= phraseMax
                 || (current.count >= phraseMin && opener) {
                 close()
             }
@@ -108,6 +118,7 @@ public enum Slit {
         let perWord = 60 / Double(max(wordsPerMinute, 1))
         let letters = chunk.text.filter(\.isLetter).count
         let extraLetters = chunk.words == 1 ? max(0, letters - longWord) : 0
+        guard !chunk.isMarker else { return wordFloor + pauses(wordsPerMinute: wordsPerMinute).sentence }
         var seconds = max(wordFloor, perWord * Double(chunk.words)) + Double(extraLetters) * longWordExtra
         let pause = pauses(wordsPerMinute: wordsPerMinute)
         if chunk.endsSentence { seconds += pause.sentence } else if chunk.endsClause { seconds += pause.clause }
@@ -127,6 +138,72 @@ public enum Slit {
     /// El pedazo que contiene una posición del texto (para volver a donde ibas).
     public static func index(atOffset offset: Int, in chunks: [Chunk]) -> Int {
         chunks.lastIndex { $0.offset <= offset } ?? 0
+    }
+
+    // MARK: - Dónde empezar y cómo moverse (LR1, SA1, AV1, LR3)
+
+    /// Dónde empieza la hendidura. Con una palabra elegida, en esa palabra; si no, en la primera
+    /// oración completa desde `offset` (lo primero de la página que ves): nunca a media oración (IN1).
+    /// Si después ya no empieza ninguna, en el pedazo de `offset`.
+    public static func startIndex(atOffset offset: Int, in chunks: [Chunk], selection: Bool) -> Int {
+        guard !chunks.isEmpty else { return 0 }
+        // Lo primero que es palabra desde `offset`: un salto de párrafo justo ahí no cuenta.
+        let first = chunks.firstIndex { $0.offset >= offset } ?? chunks.count - 1
+        let inside = index(atOffset: offset, in: chunks)
+        // `offset` en el espacio o el salto después de un pedazo: cuenta el que sigue.
+        let after = chunks[inside].offset + chunks[inside].text.utf16.count <= offset
+        // Con una palabra elegida, el pedazo que la tiene (por palabra, ella misma).
+        if selection { return after ? first : inside }
+        if isSentenceStart(inside, in: chunks), chunks[inside].offset >= offset { return inside }
+        return (first..<chunks.count).first { isSentenceStart($0, in: chunks) } ?? inside
+    }
+
+    /// Si con este pedazo empieza una oración (o un párrafo).
+    public static func isSentenceStart(_ index: Int, in chunks: [Chunk]) -> Bool {
+        index == 0 || (chunks.indices.contains(index) && chunks[index - 1].endsSentence)
+    }
+
+    /// Una oración atrás o adelante (sostener ↑ ↓, ⌥ con las flechas, «↺ oración»). Hacia atrás vuelve
+    /// al principio de la oración en la que vas; si ya estás ahí, a la anterior. Hacia adelante, a la
+    /// siguiente; en la última, a su último pedazo.
+    public static func sentenceIndex(from index: Int, forward: Bool, in chunks: [Chunk]) -> Int {
+        guard !chunks.isEmpty else { return 0 }
+        let index = min(max(0, index), chunks.count - 1)
+        if forward {
+            return (index + 1..<chunks.count).first { isSentenceStart($0, in: chunks) } ?? chunks.count - 1
+        }
+        let start = (0...index).last { isSentenceStart($0, in: chunks) } ?? 0
+        guard start == index, index > 0 else { return start }
+        return (0...index - 1).last { isSentenceStart($0, in: chunks) } ?? 0
+    }
+
+    /// Los pedazos de la oración que empieza en `index` (para marcarla en la página antes de empezar).
+    public static func sentence(at index: Int, in chunks: [Chunk]) -> Range<Int> {
+        guard chunks.indices.contains(index) else { return 0..<0 }
+        let end = (index..<chunks.count).first { chunks[$0].endsSentence } ?? chunks.count - 1
+        return index..<end + 1
+    }
+
+    /// El párrafo del pedazo `index`: con la hendidura en pausa se abre y se ve entero (LR3).
+    public static func paragraph(at index: Int, in chunks: [Chunk]) -> Range<Int> {
+        guard chunks.indices.contains(index) else { return 0..<0 }
+        let start = index == 0 ? 0 : ((0..<index).last { chunks[$0].endsBlock }.map { $0 + 1 } ?? 0)
+        let end = (index..<chunks.count).first { chunks[$0].endsBlock } ?? chunks.count - 1
+        return start..<end + 1
+    }
+
+    /// Los minutos que faltan para el fin del capítulo a este ritmo, sin contar el pedazo de ahora ni
+    /// las señas; nunca menos de 1 mientras quede algo (AV1).
+    public static func minutesLeft(after index: Int, in chunks: [Chunk], wordsPerMinute: Int) -> Int {
+        guard index + 1 < chunks.count else { return 0 }
+        let words = chunks[(index + 1)...].reduce(0) { $0 + $1.words }
+        guard words > 0 else { return 0 }
+        return max(1, Int((Double(words) / Double(max(wordsPerMinute, 1))).rounded(.up)))
+    }
+
+    /// Cuánto llevas del capítulo, de 0 a 1 (la línea fina de avance).
+    public static func progress(at index: Int, in chunks: [Chunk]) -> Double {
+        chunks.count > 1 ? Double(min(max(0, index), chunks.count - 1)) / Double(chunks.count - 1) : 1
     }
 
     // MARK: - Palabras

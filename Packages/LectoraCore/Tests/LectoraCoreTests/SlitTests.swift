@@ -87,5 +87,77 @@ final class SlitTests: XCTestCase {
         XCTAssertTrue(words[1].endsSentence)
         XCTAssertEqual(words[2].offset, ("Capítulo primero\n" as NSString).length)
     }
-}
 
+    // MARK: - Dónde empieza y cómo se mueve (LR1, SA1, AV1, LR3, NP1)
+
+    private let chapter = "Primera oración del capítulo. Segunda oración que sigue, con su coma.\nOtro párrafo empieza aquí. Y termina."
+
+    private func offset(of word: String, in text: String) -> Int {
+        text.range(of: word)!.lowerBound.utf16Offset(in: text)
+    }
+
+    /// Sin nada elegido, empieza en la primera oración completa de la página (IN1), nunca a media frase;
+    /// con una palabra elegida, en esa palabra. Lo de antes queda para regresar (RE1).
+    func testSlitStartsAtAWholeSentenceOrTheChosenWord() {
+        let chunks = Slit.chunks(chapter, unit: .word)
+        let midSentence = offset(of: "que sigue", in: chapter)
+        let start = Slit.startIndex(atOffset: midSentence, in: chunks, selection: false)
+        XCTAssertEqual(chunks[start].text, "Otro")
+        XCTAssertTrue(start > 0, "Lo de antes sigue cargado para regresar")
+        let atSentence = Slit.startIndex(atOffset: offset(of: "Segunda", in: chapter), in: chunks, selection: false)
+        XCTAssertEqual(chunks[atSentence].text, "Segunda")
+        let chosen = Slit.startIndex(atOffset: midSentence, in: chunks, selection: true)
+        XCTAssertEqual(chunks[chosen].text, "que")
+        // En el salto de párrafo cuenta lo que sigue, no lo de antes.
+        let atBreak = offset(of: "\nOtro", in: chapter)
+        XCTAssertEqual(chunks[Slit.startIndex(atOffset: atBreak, in: chunks, selection: true)].text, "Otro")
+        XCTAssertEqual(Slit.index(atOffset: offset(of: "coma", in: chapter), in: chunks),
+                       chunks.firstIndex { $0.text == "coma." })
+    }
+
+    /// Una oración atrás vuelve a su principio y, si ya estás ahí, a la anterior; adelante, a la siguiente.
+    func testSlitJumpsBySentence() {
+        let chunks = Slit.chunks(chapter, unit: .phrase)
+        let second = chunks.firstIndex { $0.text.hasPrefix("Segunda") }!
+        let third = chunks.firstIndex { $0.text.hasPrefix("Otro") }!
+        XCTAssertEqual(Slit.sentenceIndex(from: second + 1, forward: false, in: chunks), second)
+        XCTAssertEqual(Slit.sentenceIndex(from: second, forward: false, in: chunks), 0)
+        XCTAssertEqual(Slit.sentenceIndex(from: second, forward: true, in: chunks), third)
+        XCTAssertEqual(Slit.sentenceIndex(from: chunks.count - 1, forward: true, in: chunks), chunks.count - 1)
+        XCTAssertEqual(chunks[Slit.sentence(at: second, in: chunks)].last?.text.hasSuffix("coma."), true)
+    }
+
+    /// Con la pausa se abre el párrafo de lo que lees, y no el de al lado.
+    func testSlitPausedShowsTheWholeParagraph() {
+        let chunks = Slit.chunks(chapter, unit: .phrase)
+        let second = chunks.firstIndex { $0.text.hasPrefix("Segunda") }!
+        let paragraph = Slit.paragraph(at: second, in: chunks)
+        XCTAssertEqual(paragraph.lowerBound, 0)
+        XCTAssertEqual(chunks[paragraph].last?.text.hasSuffix("coma."), true)
+        XCTAssertEqual(chunks[Slit.paragraph(at: chunks.count - 1, in: chunks)].first?.text.hasPrefix("Otro"), true)
+    }
+
+    /// «Faltan X min»: las palabras que quedan entre el ritmo, hacia arriba; cambia con el ritmo.
+    func testSlitSaysMinutesLeft() {
+        let words = Array(repeating: "palabra", count: 520).joined(separator: " ")
+        let chunks = Slit.chunks(words, unit: .word)
+        XCTAssertEqual(Slit.minutesLeft(after: 0, in: chunks, wordsPerMinute: 260), 2)
+        XCTAssertEqual(Slit.minutesLeft(after: 0, in: chunks, wordsPerMinute: 1000), 1)
+        XCTAssertEqual(Slit.minutesLeft(after: chunks.count - 1, in: chunks, wordsPerMinute: 260), 0)
+        XCTAssertEqual(Slit.progress(at: chunks.count - 1, in: chunks), 1)
+    }
+
+    /// Una nota al pie o una imagen pasa como su seña ✦, sola y sin contar como palabra (NP1).
+    func testSlitSkipsNotesWithAMarker() {
+        let text = "Antes de la nota.\n\(Slit.marker)\nDespués sigue el texto."
+        for unit in Slit.Unit.allCases {
+            let chunks = Slit.chunks(text, unit: unit)
+            let marker = chunks.first { $0.isMarker }
+            XCTAssertNotNil(marker)
+            XCTAssertEqual(marker?.words, 0)
+            XCTAssertFalse(chunks.contains { !$0.isMarker && $0.text.contains(Slit.marker) })
+        }
+        let reader = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(reader.contains("slitSkipped(node)"), "reader.js brinca notas e imágenes y deja la seña")
+    }
+}

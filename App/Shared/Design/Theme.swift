@@ -887,6 +887,12 @@ enum Theme {
         static let slitContextLines = 2
         /// Lo que hay que deslizar el dedo para regresar o adelantar un pedazo.
         static let slitSwipe: CGFloat = 24
+        /// Lo que hay que sostener el dedo antes de deslizar para brincar una oración entera (SA1).
+        static let slitHold: TimeInterval = 0.4
+        /// Lo que se ve marcada en la página la oración donde empieza, antes de taparla (AR2).
+        static let slitMarkHold: Duration = .milliseconds(700)
+        /// Con la hendidura en pausa, cuántos pedazos del párrafo se ven antes y después del tuyo (LR3).
+        static let slitParagraphReach = 14
         /// El lomo del libro: sombra en la orilla izquierda de la hoja, su ancho y
         /// qué tan oscura empieza en papel claro y en papel oscuro.
         static let spineWidth: CGFloat = 26
