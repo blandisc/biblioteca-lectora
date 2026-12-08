@@ -272,6 +272,8 @@ enum Theme {
         /// Margen lateral de toda pantalla. Igual a la izquierda y a la derecha, y el mismo
         /// del texto del libro (`Reader.textMargin`).
         static let gutter: CGFloat = xl
+        /// Lo que asoma cada portada detrás de otra en una pila (tarjeta de llegada, AL1).
+        static let stackPeek: CGFloat = 12
         /// Del área segura superior al título de la pantalla. En la Mac no hay título en el
         /// contenido (va en la barra de la ventana, regla 8) y la barra ya deja su aire (16): el
         /// contenido empieza ahí. Con 24 la Mesa, el Cuaderno y el Diario quedaban con un hueco de
@@ -422,6 +424,9 @@ enum Theme {
         static let chapterLine: CGFloat = 120
         /// La portada chiquita de una mención y la del editor de datos.
         static let coverMini: CGFloat = 26
+        /// La portada de la tarjeta de llegada (AL1) y el ancho del nombre de cada dato a su lado.
+        static let coverArrival: CGFloat = 64
+        static let factLabel: CGFloat = 64
         static let coverEditor: CGFloat = 84
         /// Alto mínimo de un campo de texto largo (sinopsis).
         static let textEditor: CGFloat = 120
@@ -947,6 +952,8 @@ enum Theme {
         static let desk = 4
         /// Nombres en un aviso o un informe («Sin archivo: a, b, c…»).
         static let preview = 5
+        /// Portadas apiladas en la tarjeta de llegada cuando añades varios (AL1).
+        static let arrivalStack = 3
         /// Cambios que se ven, antes → después, en cada libro de «Lo que completé solo».
         static let filledChanges = 3
         /// Las sesiones más recientes en la ficha de un libro.

@@ -41,6 +41,12 @@ struct RootView: View {
             .preferredColorScheme(mode.colorScheme)
             .task {
                 await model.seedForScreenshotsIfNeeded()
+                if LaunchOptions.arrival > 0 {
+                    let deadline = ContinuousClock.now + Theme.Reader.benchWait
+                    while model.library.books.isEmpty, ContinuousClock.now < deadline { try? await Task.sleep(for: Theme.Reader.benchStep) }
+                    let wanted = LaunchOptions.book.map { title in model.library.books.filter { $0.title.contains(title) } } ?? model.library.books
+                    model.arrival = Arrival(books: wanted.prefix(LaunchOptions.arrival).map(\.id))
+                }
                 // Abre un libro al arrancar (capturas y la prueba de velocidad): espera a que tu
                 // biblioteca esté leída, sin detener lo demás del arranque.
                 if LaunchOptions.opensFirstBook {
@@ -131,6 +137,11 @@ struct RootView: View {
                 SessionSummarySheet(session: session).environmentObject(model)
             }
             .noticeAlert("No añadí todos tus libros", message: $model.importReport, back: "Ver mis libros")
+            // AL1: lo que entró sube en una tarjeta; desde ella se abre su ficha o «Por revisar».
+            .sidePanel(item: $model.arrival) { arrival in
+                ArrivalCard(arrival: arrival).environmentObject(model)
+            }
+            .onChange(of: model.libraryRequest) { _, request in if request != nil { place = .library } }
             // Siri o Spotlight abren una nota: al Cuaderno, que la abre.
             .onChange(of: model.requestedNote) { _, note in if note != nil { place = .notebook } }
             // Un archivo de `.lectora` que no pude leer: lo digo una vez, en el iPhone y en la Mac.

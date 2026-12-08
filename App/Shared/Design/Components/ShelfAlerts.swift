@@ -42,6 +42,8 @@ struct SaveShelfAlert: ViewModifier {
 /// «Estante nuevo»: solo el nombre; lo que elegiste entra a mano (CO1). Tarjeta desde abajo (TA1).
 struct NewShelfAlert: ViewModifier {
     @Binding var isPresented: Bool
+    /// Vacío (desde la Biblioteca, CO2) no hay nada elegido que meter: se dice qué sigue.
+    var empty = false
     let save: (String) -> Void
     @State private var name = ""
 
@@ -51,7 +53,8 @@ struct NewShelfAlert: ViewModifier {
         content
             .sidePanel(isPresented: $isPresented, typing: true) {
                 BottomCard(title: "Ponle nombre al estante",
-                           message: "Lo que elegiste va adentro; luego agregas más desde el estante.",
+                           message: empty ? "Una colección tuya, como una carpeta. Al crearlo eliges qué libros van adentro."
+                                          : "Lo que elegiste va adentro; luego agregas más desde el estante.",
                            leave: "Ahora no", confirm: "Crear", confirmDisabled: clean.isEmpty,
                            field: { CardField(prompt: "Para el viaje", text: $name, onSubmit: commit) },
                            onLeave: { isPresented = false }, onConfirm: commit)
@@ -120,8 +123,8 @@ extension View {
         modifier(SaveShelfAlert(query: query, save: save))
     }
 
-    func newShelfAlert(_ isPresented: Binding<Bool>, save: @escaping (String) -> Void) -> some View {
-        modifier(NewShelfAlert(isPresented: isPresented, save: save))
+    func newShelfAlert(_ isPresented: Binding<Bool>, empty: Bool = false, save: @escaping (String) -> Void) -> some View {
+        modifier(NewShelfAlert(isPresented: isPresented, empty: empty, save: save))
     }
 
     func renameShelfAlert(_ shelf: Binding<SavedShelf?>, save: @escaping (SavedShelf) -> Void) -> some View {

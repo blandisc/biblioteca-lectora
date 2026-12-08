@@ -13,6 +13,8 @@ enum LaunchOptions {
     static var hidesReaderChrome: Bool { UserDefaults.standard.bool(forKey: "screenshot.hideChrome") }
     /// Mostrar el mini reproductor como si sonara el libro actual (solo con `Features.audiobook`).
     static var listening: Bool { UserDefaults.standard.bool(forKey: "screenshot.listening") }
+    /// Tarjeta de llegada (AL1) con los primeros N libros, como si acabaran de entrar (`-screenshot.arrival 1`).
+    static var arrival: Int { UserDefaults.standard.integer(forKey: "screenshot.arrival") }
     /// Pantalla empujada: en la Biblioteca, `review` («Por revisar»), `detail` (ficha
     /// del primer libro, o del de `-screenshot.book`), `edit` (la ficha con «Escribir a mano» abierto), `candidates`
     /// («Buscar con otros datos»), `cover` («Elegir portada de internet»), `series` (la primera serie) o `shelf`

@@ -13,6 +13,8 @@ struct LibraryScreen: View {
     /// Capturas: `-screenshot.filter Leyendo` abre con ese filtro elegido (UX-2a).
     @State private var filter: LibraryFilter = .all
     @State private var path = NavigationPath()
+    /// CO2: «Estante nuevo» a la vista en la Biblioteca (antes solo en Editar de un libro).
+    @State private var creatingShelf = false
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Dónde termina el renglón del conteo y el orden: el índice A–Z empieza debajo.
     @State private var letterIndexTop: CGFloat = 0
@@ -179,6 +181,15 @@ struct LibraryScreen: View {
             }
             .screen()
             .onAppear(perform: openScreenForScreenshots)
+            .onAppear { openRequested(model.libraryRequest) }
+            .newShelfAlert($creatingShelf, empty: true) { name in
+                let before = Set(model.library.shelves.map(\.id))
+                try? model.library.newShelf(named: name, with: [])
+                if let made = model.library.shelves.first(where: { !before.contains($0.id) }) {
+                    path.append(ShelfRef(id: made.id))
+                }
+            }
+            .onChange(of: model.libraryRequest) { _, request in openRequested(request) }
             // Si el filtro elegido se queda sin libros y desaparece, vuelve a «Todos».
             .onChange(of: LibraryFilter.options(for: model.shelf)) { _, options in
                 if !options.contains(filter) { filter = .all }
@@ -189,7 +200,8 @@ struct LibraryScreen: View {
     }
 
     private var hasLinks: Bool {
-        !model.library.reviews.isEmpty || !model.library.filled.isEmpty || !model.library.shelves.isEmpty
+        // Con libros siempre hay al menos «Estante nuevo» (CO2).
+        !model.shelf.isEmpty
     }
 
     /// «Por revisar» y los estantes guardados (CB-1: búsquedas que se llenan solas).
@@ -209,6 +221,23 @@ struct LibraryScreen: View {
                 LinkRow(title: shelf.name, value: "\(model.library.books.filter(shelf.contains).count)", symbol: SavedShelf.symbol)
             }
             .buttonStyle(.plain)
+        }
+        // CO2: crear un estante (una colección tuya) se ve aquí; al crearlo se abre para llenarlo.
+        Button { creatingShelf = true } label: {
+            LinkRow(title: "Estante nuevo", symbol: "plus", chevron: false)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// La tarjeta de llegada (AL1) pide la ficha de un libro o «Por revisar».
+    private func openRequested(_ request: LibraryRequest?) {
+        guard let request else { return }
+        model.libraryRequest = nil
+        filter = .all
+        path = NavigationPath()
+        switch request {
+        case .book(let id): if let book = model.shelfBook(id: id) { path.append(book) }
+        case .review: path.append(ReviewInboxRef())
         }
     }
 

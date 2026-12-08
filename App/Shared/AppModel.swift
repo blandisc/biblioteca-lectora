@@ -29,6 +29,10 @@ final class AppModel: ObservableObject {
     var openedWindows: Set<OpenBook> = []
     /// Resumen de una importación con duplicados o errores.
     @Published var importReport: String?
+    /// AL1: lo que acabas de añadir, si todo entró bien.
+    @Published var arrival: Arrival?
+    /// La tarjeta de llegada pide abrir una ficha o «Por revisar» en la Biblioteca.
+    @Published var libraryRequest: LibraryRequest?
     /// «Volver a la bienvenida» desde una biblioteca que no bajó de iCloud (auditoría 4): la raíz la abre.
     @Published var welcomeRequested = false
     /// Ajustes abierto. Vive aquí y no en el engrane: en el Duo la cabecera se rehace sola (iCloud, el
@@ -405,9 +409,11 @@ final class AppModel: ObservableObject {
         var duplicates: [String] = []
         var failures: [Error] = []
         var cancelled = 0
+        var added: [UUID] = []
         for result in results {
             switch result {
             case .success(.duplicate(let book)): duplicates.append(book.title)
+            case .success(.added(let book)): added.append(book.id)
             case .failure(is CancellationError): cancelled += 1
             case .failure(let error): failures.append(error)
             default: break
@@ -429,7 +435,13 @@ final class AppModel: ObservableObject {
         if cancelled > 0 {
             lines.append("Dejé de añadir: \(cancelled.counted("libro", "libros")) no entraron.")
         }
-        if !lines.isEmpty { importReport = lines.joined(separator: " ") }
+        if !lines.isEmpty {
+            // Lo que sí entró también se dice, en el mismo aviso: una sola pregunta a la vez.
+            if !added.isEmpty { lines.insert("Añadí \(added.count.counted("libro", "libros")).", at: 0) }
+            importReport = lines.joined(separator: " ")
+        } else if !added.isEmpty {
+            arrival = Arrival(books: added)
+        }
     }
 
     /// Por qué no entró un archivo, para agruparlo con los que no entraron por lo mismo.

@@ -334,4 +334,25 @@ final class AuditoriaMediosTests: XCTestCase {
         XCTAssertTrue(reader.contains("reader.onSlitPick ="), "Tocar la palabra arranca la hendidura ahí")
         XCTAssertTrue(reader.contains("PickStartHint(onCancel:"), "Mientras espera, lo dice y deja cancelar")
     }
+
+    /// AL1 + DA1 (8 dic 2026): añadir un libro nunca es silencioso; sube la tarjeta de llegada con lo que
+    /// encontré, y el botón fuerte es «Revisar» solo cuando faltan datos. CO2: «Estante nuevo» se ve en la
+    /// Biblioteca (antes solo en Editar de un libro) y un estante vacío no dice «0 libros».
+    func testAddingShowsAnArrivalCardAndShelvesAreFindable() {
+        func app(_ path: String) -> String {
+            (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent(path), encoding: .utf8)) ?? ""
+        }
+        let model = app("App/Shared/AppModel.swift")
+        XCTAssertTrue(model.contains("case .success(.added(let book)): added.append(book.id)")
+                      && model.contains("arrival = Arrival(books: added)"), "Lo que entra bien sube en la tarjeta de llegada")
+        XCTAssertTrue(app("App/Shared/RootView.swift").contains("ArrivalCard(arrival:"), "La tarjeta se presenta")
+        let card = app("App/Shared/Design/Components/ArrivalCard.swift")
+        XCTAssertTrue(card.contains("if lacking.isEmpty") && card.contains("PrimaryButton(title: \"Listo\"")
+                      && card.contains("SecondaryButton(title: \"Después\")"), "DA1: el botón fuerte depende de lo que falta")
+        let library = app("App/Shared/Screens/LibraryScreen.swift")
+        XCTAssertTrue(library.contains("LinkRow(title: \"Estante nuevo\"") && library.contains(".newShelfAlert($creatingShelf, empty: true)"),
+                      "CO2: crear un estante se ve en la Biblioteca")
+        let shelf = app("App/Shared/Screens/SavedShelfScreen.swift")
+        XCTAssertTrue(shelf.contains("if !books.isEmpty {\n                    CountLine("), "Un estante vacío no dice «0 libros»")
+    }
 }

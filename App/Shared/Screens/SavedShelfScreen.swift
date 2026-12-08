@@ -26,8 +26,11 @@ struct SavedShelfScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeading(title: shelf?.name ?? "Estante")
                 // Lo que reúne, en palabras («de Asimov · serie Fundación»), no la búsqueda cruda.
-                CountLine(text: [books.count.counted("libro", "libros"), SavedShelf.describe(shelf?.query ?? "")]
-                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                // Ni «0 libros» junto a «Este estante está vacío» (auditoría 8): lo dice el vacío.
+                if !books.isEmpty {
+                    CountLine(text: [books.count.counted("libro", "libros"), SavedShelf.describe(shelf?.query ?? "")]
+                        .filter { !$0.isEmpty }.joined(separator: " · "))
+                }
                 if books.isEmpty {
                     EmptyState(title: "Este estante está vacío",
                                message: shelf?.emptyHint ?? "",
