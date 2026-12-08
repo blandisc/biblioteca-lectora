@@ -167,4 +167,22 @@ public struct ReadingDay: Identifiable, Sendable {
     public var seconds: TimeInterval { period.readingSeconds }
 
     public func seconds(in stage: ReadingStage) -> TimeInterval { period.seconds(in: stage) }
+
+    /// Las etapas que dibuja la gráfica, de abajo hacia arriba (sin las interrupciones).
+    public static let chartStages: [ReadingStage] = [.skimming, .light, .active, .immersed]
+
+    /// Lo que suman las etapas: puede pasar de `seconds` (las etapas y el tiempo leyendo se guardan por separado).
+    public var stagesTotal: TimeInterval { Self.chartStages.reduce(0) { $0 + seconds(in: $1) } }
+
+    /// La parte del alto de la gráfica (0 a 1) que ocupa cada etapa, respecto al día más largo. Las partes
+    /// juntas nunca pasan de 1: una barra no sale de su marco aunque las etapas sumen más que `seconds`.
+    public func stageShares(most: TimeInterval) -> [(stage: ReadingStage, share: Double)] {
+        let denominator = max(most, stagesTotal, 1)
+        return Self.chartStages.map { ($0, seconds(in: $0) / denominator) }
+    }
+}
+
+public extension Array where Element == ReadingDay {
+    /// El día que más ocupa en la gráfica: el mayor entre el tiempo leyendo y lo que suman sus etapas.
+    var chartMost: TimeInterval { Swift.max(map { Swift.max($0.seconds, $0.stagesTotal) }.max() ?? 0, 1) }
 }

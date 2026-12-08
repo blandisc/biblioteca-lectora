@@ -25,8 +25,7 @@ struct WeekBars: View {
     let days: [ReadingDay]
     var today = Date()
 
-    private var most: TimeInterval { max(days.map(\.seconds).max() ?? 0, 1) }
-    private let stacked: [ReadingStage] = [.skimming, .light, .active, .immersed]
+    private var most: TimeInterval { days.chartMost }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
@@ -36,19 +35,20 @@ struct WeekBars: View {
                         if day.seconds < 60 {
                             Rectangle().fill(Theme.track).frame(height: Theme.Size.progress)
                         } else {
-                            ForEach(stacked, id: \.self) { stage in
+                            ForEach(day.stageShares(most: most), id: \.stage) { part in
                                 Rectangle()
-                                    .fill(Theme.stage(stage))
-                                    .frame(height: Theme.Size.weekChart * day.seconds(in: stage) / most)
+                                    .fill(Theme.stage(part.stage))
+                                    .frame(height: Theme.Size.weekChart * part.share)
                             }
                         }
                     }
-                    .frame(width: Theme.Size.weekBar)
+                    .frame(width: Theme.Size.weekBar, height: Theme.Size.weekChart, alignment: .bottom)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover))
                     .frame(maxWidth: .infinity)
                 }
             }
             .frame(height: Theme.Size.weekChart, alignment: .bottom)
+            .clipped()
             .overlay(alignment: .bottom) { Hairline() }
             HStack(spacing: Theme.Space.s) {
                 ForEach(days) { day in

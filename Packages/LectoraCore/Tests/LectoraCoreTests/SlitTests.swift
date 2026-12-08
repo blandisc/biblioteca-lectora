@@ -228,7 +228,7 @@ final class ResumeWhereYouLeftTests: XCTestCase {
     func testReflowReturnsToWhatYouWereReading() throws {
         let root = DesignRulesTests.root
         let reader = try String(contentsOf: root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
-        XCTAssertTrue(reader.contains("renderer.scrollToAnchor?.(reading)"), "Al reacomodar la letra, el libro vuelve a lo que leías")
+        XCTAssertTrue(reader.contains("const back = [reading, range]"), "Al reacomodar la letra, el libro vuelve a lo que leías")
         let view = try String(contentsOf: root.appendingPathComponent("App/Shared/Reader/ReaderView.swift"), encoding: .utf8)
         XCTAssertEqual(view.components(separatedBy: "lasts: Theme.Motion.readingUndoWindow").count - 1, 2,
                        "«Deshacer» del marcador y del subrayado duran lo corto")
@@ -240,5 +240,18 @@ final class UndoNoticeSwipeTests: XCTestCase {
     func testUndoNoticeSwipesAway() throws {
         let buttons = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/Buttons.swift"), encoding: .utf8)
         XCTAssertTrue(buttons.contains("Theme.Size.undoDismiss") && buttons.contains("\"Quitar el aviso\""))
+    }
+}
+
+/// Hendidura pulida (VC1, CO1, HP2, 8 dic 2026): un toque fuera de la ranura nunca atora en la nota ✦,
+/// tocar la palabra elegida sigue leyendo, y en modo tinta la ranura y la banda llevan filo, no velo.
+final class SlitPolishTests: XCTestCase {
+    func testTapsNeverGetStuckAndInkKeepsEdges() {
+        let screen = DesignRulesTests.sources("App").first { $0.path.hasSuffix("SlitScreen.swift") }?.text ?? ""
+        let pieces = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/ReaderAudio.swift"), encoding: .utf8)) ?? ""
+        XCTAssertFalse(screen.contains("if !playing, showNote() { return }"), "Un toque fuera de la ranura no abre la nota")
+        XCTAssertTrue(screen.contains("position == columnWord ? togglePlaying()"), "Tocar la elegida sigue leyendo")
+        XCTAssertTrue(screen.contains(".slitCard(ink, ink: inkMode)"), "La ranura sabe del modo tinta")
+        XCTAssertTrue(pieces.contains("strokeBorder(color, lineWidth: Theme.Size.hairline)"), "En tinta la ranura lleva filo")
     }
 }

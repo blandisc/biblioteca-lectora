@@ -152,8 +152,8 @@ struct SlitScreen: View {
         .onTapGesture {
             // Sostener sin moverse no pausa (VB1): solo un toque corto.
             if let lastDown, Date().timeIntervalSince(lastDown) >= Theme.Reader.slitHold { return }
-            // En pausa, tocar la seña ✦ abre la nota que se brincó (NP1); corriendo, pausa.
-            if !playing, showNote() { return }
+            // Tocar fuera de la ranura siempre pausa o sigue; la nota ✦ se abre tocando la ranura (NP1),
+            // así un toque en otro lado nunca deja atorado en la nota.
             togglePlaying()
         }
         .accessibilityAction(named: "Abrir la nota") { _ = showNote() }
@@ -281,7 +281,7 @@ struct SlitScreen: View {
     private var band: some View {
         let fades = Slit.fades(unit: unit, wordsPerMinute: pace) && !reduceMotion && !inkMode
         return VStack(spacing: 0) {
-            Hairline()
+            Color.clear.frame(height: Theme.Size.hairline)
             Group {
                 if let current {
                     SlitText(text: current.text, focus: unit == .word ? Slit.focusIndex(of: current.text) : nil, ink: ink, paused: !playing)
@@ -291,12 +291,19 @@ struct SlitScreen: View {
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+            .padding(.horizontal, Theme.Space.s)
             .frame(height: Theme.Reader.slitHeight)
             .padding(.vertical, Theme.Reader.slitPadding)
             .contentTransition(fades ? .opacity : .identity)
             .animation(Theme.Motion.unlessReduced(Theme.Motion.press, !fades), value: index)
-            Hairline()
+            Color.clear.frame(height: Theme.Size.hairline)
         }
+        // La ranura es una tarjeta del papel con un velo de su tinta, sin rayas (HP2, 8 dic 2026).
+        .slitCard(ink, ink: inkMode)
+        .contentShape(Rectangle())
+        // En pausa, tocar la ranura sobre una ✦ abre la nota que se brincó (NP1).
+        .onTapGesture { if playing || !showNote() { togglePlaying() } }
+        .accessibilityAction(named: "Abrir la nota") { _ = showNote() }
         .overlay {
             // Por palabra, la letra de enfoque cae siempre entre dos muescas: el ojo no busca.
             if unit == .word, current.map({ $0.text != Slit.marker }) ?? false {
@@ -343,11 +350,13 @@ struct SlitScreen: View {
                             .font(.prose)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, minHeight: row)
+                            .padding(.bottom, words[position].endsSentence ? Theme.Reader.slitSentenceGap : 0)
+                            // El aire entre oraciones también es de la fila: tocarlo no arranca la lectura.
                             .contentShape(Rectangle())
-                            .onTapGesture { center(position) }
+                            // La elegida sigue leyendo; otra, se centra.
+                            .onTapGesture { position == columnWord ? togglePlaying() : center(position) }
                             // La columna entera es un solo elemento que se ajusta con VoiceOver.
                             .accessibilityHidden(true)
-                            .padding(.bottom, words[position].endsSentence ? Theme.Reader.slitSentenceGap : 0)
                             .visualEffect { content, proxy in
                                 let height = proxy.bounds(of: .scrollView)?.height ?? 0
                                 let distance = abs(proxy.frame(in: .scrollView).minY + row / 2 - height / 2)
@@ -361,12 +370,14 @@ struct SlitScreen: View {
                 .scrollTargetLayout()
             }
             .contentMargins(.vertical, max(Theme.Size.collapsed, (geo.size.height - row) / 2), for: .scrollContent)
+            // Todo el hueco bajo la ranura, hasta los controles, se desliza (CO1).
+            .contentShape(Rectangle())
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $columnWord, anchor: .top)
             .scrollDisabled(reduceMotion)
             .background {
-                SlitColumnMark(height: row)
-                    .padding(.horizontal, Theme.Reader.slitColumnMarkMargin)
+                SlitColumnMark(height: row, ink: inkMode ? ink : nil)
+                    .padding(.horizontal, Theme.Reader.textMargin)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(current?.text ?? "")

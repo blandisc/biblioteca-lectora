@@ -909,8 +909,8 @@ enum Theme {
         static let slitSentenceGap: CGFloat = 12
         /// Por palabra, dos muescas en los filos marcan dónde cae la letra de enfoque (8 dic 2026).
         static let slitNotch = CGSize(width: 2, height: 8)
-        /// La banda marcada de la columna en pausa llega casi a la orilla: más ancha que el texto.
-        static let slitColumnMarkMargin: CGFloat = 12
+        /// El filo verde pleno de la banda elegida (VC1).
+        static let slitMarkEdge: CGFloat = 1.5
         /// Las palabras de la columna se achican hasta esto en sus orillas.
         static let slitColumnEdgeScale: CGFloat = 0.75
         /// Alrededor de − y +: tocar aquí cerca no pausa la lectura.
@@ -998,7 +998,11 @@ enum Theme {
         /// legibles, con una sola opacidad sobre todo el bloque; la marca de la palabra elegida (MK1).
         static let slitContext = 0.25
         static let slitFaint = 0.45
-        static let slitMark = 0.25
+        /// La banda elegida (VC1, 8 dic 2026): fondo apenas teñido y filo del verde pleno, para que se lea
+        /// del mismo verde que la barra de avance y «Frase».
+        static let slitMark = 0.12
+        /// La ranura como tarjeta (HP2): un velo de la tinta del libro, sirve en cualquier papel.
+        static let slitCard = 0.06
         /// Las palabras de la columna en pausa, en sus orillas: casi se van (TX1).
         static let slitColumnEdgeFade = 0.15
         /// La perilla de la barra de avance crece así al arrastrarla.

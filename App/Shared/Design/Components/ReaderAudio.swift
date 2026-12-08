@@ -204,6 +204,17 @@ extension SlitText {
     }
 }
 
+extension View {
+    /// La ranura de la hendidura como tarjeta (HP2): un velo de la tinta del libro, sin rayas.
+    /// En modo tinta (solo blanco y negro) un velo se pierde: lleva un filo fino de tinta.
+    func slitCard(_ color: Color, ink: Bool = false) -> some View {
+        background(color.opacity(ink ? 0 : Theme.Emphasis.slitCard), in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+            .overlay {
+                if ink { RoundedRectangle(cornerRadius: Theme.Radius.inset).strokeBorder(color, lineWidth: Theme.Size.hairline) }
+            }
+    }
+}
+
 /// Una muesca verde en el filo de la hendidura, encima o debajo de la letra de enfoque.
 struct SlitNotch: View {
     var body: some View {
@@ -215,13 +226,16 @@ struct SlitNotch: View {
 }
 
 /// La banda del centro de la columna de palabras en pausa (TX1): marca la palabra elegida con el
-/// verde tenue, sin subrayado (MK1).
+/// verde: fondo apenas teñido y filo pleno, del mismo verde que la barra (VC1).
 struct SlitColumnMark: View {
     let height: CGFloat
+    /// En modo tinta, el filo va en la tinta del libro y sin fondo.
+    var ink: Color? = nil
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.cover)
-            .fill(Theme.highlight.opacity(Theme.Emphasis.slitMark))
+        RoundedRectangle(cornerRadius: Theme.Radius.inset)
+            .fill(Theme.highlight.opacity(ink == nil ? Theme.Emphasis.slitMark : 0))
+            .strokeBorder(ink ?? Theme.highlight, lineWidth: Theme.Reader.slitMarkEdge)
             .frame(height: height)
             .accessibilityHidden(true)
     }

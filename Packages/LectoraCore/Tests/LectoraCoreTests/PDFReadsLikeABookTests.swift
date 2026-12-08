@@ -284,6 +284,16 @@ final class PDFReadsLikeABookTests: XCTestCase {
 
     /// Un libro nunca se queda en «Abriendo el libro…»: se abre el formato que Gabinete lee (no el
     /// principal si es un AZW3), y si la primera página no llega, lo dice.
+    func testReflowReanchorNeverSwallowsTheFirstPage() {
+        // En continuo, volver a lo que leías tras el reflujo salta el aviso «relocate»; si el rango no
+        // tiene renglones foliate no se mueve y el libro nunca se asienta («No pude abrir el libro»).
+        let js = raw("App/Resources/Reader/reader.js")
+        XCTAssertTrue(js.contains("const hasLines = range"))
+        XCTAssertTrue(js.contains("markScreens(contents.doc, index) && back"), "Solo se vuelve a un pasaje con renglones")
+        XCTAssertFalse(js.contains("markScreens(contents.doc, index) && reading"))
+        XCTAssertTrue(js.contains("scrollToAnchor?.(back)).catch"), "Un fallo al volver no deja una excepción sin atrapar")
+    }
+
     func testOpeningNeverHangs() {
         let reader = raw("App/Shared/Reader/ReaderView.swift")
         XCTAssertTrue(reader.contains("library.readingURL(for: $0)"), "El lector sigue al formato que se lee")

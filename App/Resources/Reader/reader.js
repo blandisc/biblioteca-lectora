@@ -757,6 +757,11 @@ const slitFrom = (range, chosen) => {
     return { text, notes, start: slitOffsetOf(pieces, point.startContainer, point.startOffset), chosen: !!chosen }
 }
 
+// Si el rango tiene al menos un renglón con tamaño: foliate no se mueve a uno sin renglones.
+const hasLines = range => {
+    try { return Array.from(range?.getClientRects?.() ?? []).some(r => r.width > 0 && r.height > 0) } catch { return false }
+}
+
 const onRelocate = ({ detail }) => {
     const { fraction, cfi, tocItem, location, range } = detail
     // Lo que leías antes de este cambio: si la letra se reacomodó, se vuelve a eso, no a lo que quedó
@@ -774,9 +779,12 @@ const onRelocate = ({ detail }) => {
     const index = contents?.index ?? 0
     // En continuo, si cambió la letra o el tamaño, las marcas de pantalla se rehacen y el texto
     // vuelve a donde ibas; el pie se manda con la vuelta.
-    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && reading) {
-        lastRange = reading
-        renderer.scrollToAnchor?.(reading)
+    // Solo se vuelve si el pasaje tiene dónde pararse: un rango sin renglones (la letra lo dejó vacío)
+    // no mueve nada, no hay vuelta que lo avise y el libro se quedaba en «Abriendo…» (8 dic 2026).
+    const back = [reading, range].find(r => hasLines(r))
+    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && back) {
+        lastRange = back
+        Promise.resolve(renderer.scrollToAnchor?.(back)).catch(() => {})
         return
     }
     measureScreens()

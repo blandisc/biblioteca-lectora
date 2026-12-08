@@ -124,7 +124,9 @@ struct CoverView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), de \(author)")
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .onDisappear { loaded = nil }
+        // Ilegible también se suelta al salir: «no pude leerla» era para siempre mientras la celda
+        // viviera, y una portada que iCloud aún escribía se quedaba tipográfica hasta reiniciar.
+        .onDisappear { loaded = nil; unreadable = nil }
         .task(id: Wanted(image: image, pixels: pixels)) {
             // Otra portada: se suelta la de antes. Solo otro tamaño: se queda mientras llega la nueva.
             if loadedFor != image { loaded = nil }
@@ -135,11 +137,21 @@ struct CoverView: View {
             if !CloudFiles.isDownloaded(image) { _ = await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait) }
             guard !Task.isCancelled else { return }
             let pixels = pixels
-            let picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image, pixels: pixels) }.value
+            // iCloud marca «bajado» el archivo a medio escribir: un solo reintento antes de darla por ilegible.
+            var picture: CGImage?
+            for attempt in 0..<2 {
+                if attempt > 0 { try? await Task.sleep(for: Self.retryAfter) }
+                guard !Task.isCancelled else { return }
+                picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image, pixels: pixels) }.value
+                if picture != nil { break }
+            }
             guard !Task.isCancelled else { return }
             if let picture { loaded = picture; loadedFor = image } else { unreadable = image }
         }
     }
+
+    /// Cuánto se espera antes de reintentar una portada que no se pudo leer.
+    private static let retryAfter: Duration = .seconds(2)
 
     /// ¿La imagen es (casi) 2∶3? Entonces llena el marco; si no, cabe entera (UX-2e).
     static func fills(_ picture: CGImage) -> Bool {
