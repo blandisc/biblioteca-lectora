@@ -416,7 +416,6 @@ final class AppModel: ObservableObject {
             case .success(.added(let book)): added.append(book.id)
             case .failure(is CancellationError): cancelled += 1
             case .failure(let error): failures.append(error)
-            default: break
             }
         }
         var lines: [String] = []

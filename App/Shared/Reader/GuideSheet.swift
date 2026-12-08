@@ -48,10 +48,10 @@ enum GuideMode: String, CaseIterable, Identifiable {
         case .line:
             return Text("Era el mejor de los tiempos, era el peor de los tiempos.").foregroundStyle(Theme.ink)
         case .phrase:
-            return before + Text("era el peor de los tiempos.").foregroundStyle(Theme.ink)
+            return Text("\(before)\(Text("era el peor de los tiempos.").foregroundStyle(Theme.ink))")
         case .word:
-            return before + Text("era ").foregroundStyle(Theme.ink)
-                + Text("el peor de los tiempos.").foregroundStyle(Theme.secondaryInk.opacity(Theme.Emphasis.faint))
+            let after = Text("el peor de los tiempos.").foregroundStyle(Theme.secondaryInk.opacity(Theme.Emphasis.faint))
+            return Text("\(before)\(Text("era ").foregroundStyle(Theme.ink))\(after)")
         }
     }
 }
