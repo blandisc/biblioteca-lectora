@@ -33,7 +33,7 @@ protocol PersonalSource {
     /// Lo que pasó con el archivo bajado, para el historial (por ejemplo, que su huella no coincidió).
     func noteDownload(of offer: BookOffer, hashMatched: Bool?)
     /// `close`: la ✕ de su encabezado (sube como tarjeta desde Buscar).
-    func accountScreen(close: @escaping () -> Void) -> AnyView
+    func accountScreen(close: (() -> Void)?) -> AnyView
 }
 
 /// La única costura entre lo que va en todas las ediciones y lo que es solo de la personal. Quitar la edición personal

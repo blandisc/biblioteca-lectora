@@ -140,6 +140,7 @@ extension SettingsScreen {
                     case .connector(let connector): ConnectorScreen(connector: connector)
                     case .location: CabinetLocationScreen()
                     case .recentlyDeleted: RecentlyDeletedScreen()
+                    case .personal(let name): Edition.personalSources.first { $0.source.title == name }?.accountScreen(close: nil)
                     }
                 }
                 .toolbar {
@@ -264,9 +265,11 @@ extension SettingsScreen {
     private var connectionsCard: some View {
         SettingsCard(title: "Conexiones",
                      help: "Cada servicio con tu propia llave, en tu Llavero de iCloud. Gabinete no tiene servidor.") {
-            ConnectionsArt(services: [.init(letter: "G", name: "Google", connected: !googleKey.isEmpty)] + Connector.allCases.map {
-                .init(letter: String($0.title.prefix(1)), name: $0.title, connected: connectors.isConnected($0))
-            })
+            ConnectionsArt(services: [.init(letter: "G", name: "Google", connected: !googleKey.isEmpty)]
+                + Edition.personalSources.map { .init(letter: String($0.source.title.prefix(1)), name: $0.source.title, connected: $0.isConnected) }
+                + Connector.allCases.map {
+                    .init(letter: String($0.title.prefix(1)), name: $0.title, connected: connectors.isConnected($0))
+                })
             .id(Self.connections)
         } content: {
             // Toda llave en un solo lugar (AG2): Google Books junto a Readwise y Hardcover.
@@ -278,6 +281,17 @@ extension SettingsScreen {
             NavigationLink(value: SettingsPage.sources) { google }
                 .buttonStyle(.plain)
             #endif
+            // Lo personal (Z-Library) también aquí, junto a las demás conexiones, no solo en Buscar.
+            ForEach(Edition.personalSources, id: \.source.title) { personal in
+                let row = LinkRow(title: personal.source.title, value: personal.isConnected ? "Conectada" : "Sin conectar", status: personal.isConnected)
+                #if os(macOS)
+                Button { macPage = .personal(personal.source.title) } label: { row }
+                    .buttonStyle(.plain)
+                #else
+                NavigationLink(value: SettingsPage.personal(personal.source.title)) { row }
+                    .buttonStyle(.plain)
+                #endif
+            }
             ForEach(Connector.allCases) { connector in
                 let connected = connectors.isConnected(connector)
                 let row = LinkRow(title: connector.title, value: connected ? "Conectado" : "Sin conectar", status: connected)
@@ -487,6 +501,7 @@ enum MacSettingsPage: Identifiable {
         case .location: "ubicacion"
         case .recentlyDeleted: "borrados"
         case .connector(let connector): connector.rawValue
+        case .personal(let name): name
         }
     }
 }
@@ -502,6 +517,8 @@ enum SettingsPage: Hashable {
     case connector(Connector)
     case location
     case recentlyDeleted
+    /// Una fuente de la edición personal (Z-Library), por su nombre.
+    case personal(String)
 }
 
 extension View {
@@ -516,6 +533,7 @@ extension View {
                 case .connector(let connector): ConnectorScreen(connector: connector)
                 case .location: CabinetLocationScreen()
                 case .recentlyDeleted: RecentlyDeletedScreen()
+                case .personal(let name): Edition.personalSources.first { $0.source.title == name }?.accountScreen(close: nil)
                 }
             }
             .id(page)

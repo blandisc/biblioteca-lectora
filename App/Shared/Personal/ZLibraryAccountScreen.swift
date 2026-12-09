@@ -6,11 +6,12 @@ import SwiftUI
 /// hace, tus datos y cómo desconectarlo. La contraseña se usa una sola vez para entrar; lo que se guarda es la sesión,
 /// en tu Llavero de iCloud. Sin cuenta: una línea de para qué, los dos campos con su dibujo, «Entrar» y cómo registrarse.
 struct ZLibraryAccountScreen: View {
-    let close: () -> Void
+    /// La ✕ de la tarjeta que sube desde Buscar; desde Ajustes es una página empujada, con su «atrás».
+    var close: (() -> Void)?
     @Environment(\.foldDepth) private var depth
     @State private var email = ""
     @State private var password = ""
-    @State private var connected = ZLibraryAccount.isConnected
+    @State private var connected = ZLibraryAccount.isConnected || LaunchOptions.demo == "zlibrary-connected"
     @State private var working = false
     @State private var problem: Diagnosis?
     @State private var contentHeight: CGFloat = Theme.Size.collapsed
@@ -26,6 +27,13 @@ struct ZLibraryAccountScreen: View {
                 Form { connectedSections }
                     .formScreen()
                     .sheetTitle("Z-Library")
+                    .toolbar {
+                        if let close {
+                            ToolbarItem(placement: .cancellationAction) {
+                                CloseButton(label: "Cerrar la cuenta de Z-Library", style: .bar, action: close)
+                            }
+                        }
+                    }
             } else {
                 signIn
             }
@@ -52,8 +60,10 @@ struct ZLibraryAccountScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    ScreenHeading(title: "Z-Library") {
-                        CloseButton(label: "Cerrar la cuenta de Z-Library", style: .glass, action: close)
+                    if let close {
+                        ScreenHeading(title: "Z-Library") {
+                            CloseButton(label: "Cerrar la cuenta de Z-Library", style: .glass, action: close)
+                        }
                     }
                     Text("Entra con tu cuenta para bajar libros a tu Gabinete. Para buscar no hace falta.")
                         .font(.body)
@@ -92,9 +102,9 @@ struct ZLibraryAccountScreen: View {
             .screenContent(card: true)
             .measuresSheet($contentHeight)
         }
-        .fitsSheet(content: contentHeight)
+        .modifier(CardHeight(card: close != nil, content: contentHeight))
         .scrollDismissesKeyboard(.interactively)
-        .pushedScreen(bar: false)
+        .pushedScreen(close == nil ? "Z-Library" : "", sheet: close == nil, bar: close == nil)
     }
 
     /// Quien no tiene cuenta: se abre en el navegador (la crea con Z-Library, no con Gabinete) y vuelve a entrar aquí.
@@ -111,19 +121,36 @@ struct ZLibraryAccountScreen: View {
 
     // MARK: Con cuenta
 
+    /// Conectada: qué hace y que está bien, de un vistazo (palomita verde, y cuánto te queda hoy en la misma línea);
+    /// luego lo que se hace con ella; al final, desconectar, aparte. Antes: «Estado: Conectada» en una fila de dato y
+    /// el cupo suelto debajo, como un pie de página.
     @ViewBuilder private var connectedSections: some View {
         Section {
-            LabeledContent("Estado", value: "Conectada")
-            if let quotaLine { Text(quotaLine).font(.footnote).foregroundStyle(Theme.secondaryInk) }
+            Text("Bajas libros de Z-Library a tu Gabinete. Tu sesión vive en tu Llavero de iCloud; tu contraseña no se guarda.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        Section {
+            Label {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text("Conectada").font(.body).foregroundStyle(Theme.ink)
+                    if let quotaLine { Text(quotaLine).font(.footnote).foregroundStyle(Theme.secondaryInk) }
+                }
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").font(.icon).foregroundStyle(Theme.accent)
+            }
             if let problem { DiagnosisNote(diagnosis: problem, details: { showsStatus = true }, signIn: nil).padding(.vertical, Theme.Space.xs) }
-            FormButton(systemImage: "arrow.clockwise") { Task { await test() } } label: { Text("Probar la conexión") }
-                .disabled(working)
+            FormButton(systemImage: "arrow.clockwise") { Task { await test() } } label: {
+                if working { LoadingLine(text: "Probando la conexión…") } else { Text("Probar la conexión") }
+            }
+            .disabled(working)
             FormButton(systemImage: "stethoscope") { showsStatus = true } label: { Text("Ver estado de Z-Library") }
         } header: {
             CapsText(text: "Tu cuenta").formEdge()
         }
         Section {
-            Button("Desconectar", role: .destructive) { confirmingRemove = true }
+            Button("Desconectar Z-Library", role: .destructive) { confirmingRemove = true }
         }
     }
 
@@ -164,6 +191,15 @@ struct ZLibraryAccountScreen: View {
 #endif
 
 #if GABINETE_PERSONAL
+/// A su alto solo como tarjeta de Buscar; en Ajustes es una página y no toca el alto de la hoja de Ajustes.
+private struct CardHeight: ViewModifier {
+    let card: Bool
+    let content: CGFloat
+    func body(content view: Content) -> some View {
+        if card { view.fitsSheet(content: content) } else { view }
+    }
+}
+
 /// La nota bajo un campo con dibujo: su dibujo en la misma columna que el del campo y alineado con la primera línea
 /// (con `Label` a secas la llave quedaba centrada contra dos renglones).
 private struct AlignedNoteStyle: LabelStyle {
