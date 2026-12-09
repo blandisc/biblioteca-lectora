@@ -82,7 +82,7 @@ public enum AcquireError: LocalizedError, Equatable, Sendable {
     case offline
     case sourceDown(String)
     case nothingToDownload
-    case connectorMissing
+    case badLogin
     case notSignedIn
     case mirrorDown
     case quotaSpent
@@ -93,9 +93,9 @@ public enum AcquireError: LocalizedError, Equatable, Sendable {
         case .offline: "No hay internet. Cuando vuelva, intenta de nuevo."
         case .sourceDown(let name): "\(name) no respondió. Intenta de nuevo en un rato."
         case .nothingToDownload: "Este libro no trae un archivo que se pueda bajar."
-        case .connectorMissing: "Falta preparar el conector de Z-Library en esta Mac."
-        case .notSignedIn: "Z-Library pide iniciar sesión. Abre la Terminal y escribe «zlib login»."
-        case .mirrorDown: "Z-Library no responde hoy. Prueba otro día o corre «zlib doctor» en la Terminal."
+        case .badLogin: "Z-Library no aceptó tu correo o tu contraseña. Revísalos e intenta de nuevo."
+        case .notSignedIn: "Tu sesión de Z-Library ya no sirve. Vuelve a conectar tu cuenta en Buscar libros."
+        case .mirrorDown: "Z-Library no responde hoy. Sus direcciones cambian seguido: prueba más tarde."
         case .quotaSpent: "Ya no te quedan descargas de Z-Library hoy."
         case .failed(let message): message
         }

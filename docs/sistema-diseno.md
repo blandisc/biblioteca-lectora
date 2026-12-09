@@ -257,7 +257,7 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `QuietButton` | Salida discreta, solo texto, bajo opciones que importan más | «Empezar sin libros» en la bienvenida |
 | `FormButton` | La acción de un formulario: su dibujo y su nombre en tinta, como toda acción (principio 2; ronda 5, C1); apagada sigue viéndose botón (su dibujo en gris), nunca como la pista de un campo (ronda 4, A28), con `ReasonLine` debajo; la raya de su fila empieza donde las de las otras filas, no tras el dibujo (ronda 5, A19) | «Agregar regla», «Conectar Readwise» |
 | `CandidateRow`, `CandidateCover` | Libro encontrado en internet: probabilidad y razones en palabras | Elegir los datos |
-| `OfferRow`, `OfferCover`, `OfferState` | Libro encontrado afuera para agregar (Gutenberg, Internet Archive, Z-Library en la Mac personal): portada, título, autor, año y una línea de fuente, formato y peso; a la derecha su única acción («Agregar»), cuánto lleva al bajar y «En tu Gabinete» / «Ya lo tenías» | Buscar libros |
+| `OfferRow`, `OfferCover`, `OfferState` | Libro encontrado afuera para agregar (Gutenberg, Internet Archive, Z-Library en la versión personal): portada, título, autor, año y una línea de fuente, formato y peso; a la derecha su única acción («Agregar»), cuánto lleva al bajar y «En tu Gabinete» / «Ya lo tenías» | Buscar libros |
 | `CompareRow` | Dato nuevo frente al tuyo («Antes: …»), con «Deshacer» opcional | Vista previa, lo completado |
 | `NoteRow` | Nota: título serif, dos líneas sin su marcado (también el pasaje encontrado al buscar), fecha y libros enlazados en `accent` | Cuaderno › Notas, ficha › Notas, «Llevar a una nota» |
 | `NoteBody` | Nota leída: título, párrafos `.prose`, citas con raya `accent`; `[[Libro]]` y «ir al pasaje» como enlaces | Nota |

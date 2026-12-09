@@ -2,11 +2,12 @@ import LectoraCore
 import SwiftUI
 
 /// «Buscar libros»: escribes un título o un autor y ves lo que hay en internet para agregar a tu Gabinete. Primero
-/// lo libre (Project Gutenberg e Internet Archive, para todos); en la versión personal de la Mac, también Z-Library
-/// a través de `zlib`. Un libro agregado entra por la misma puerta que los demás (duplicados, datos, portada).
+/// lo libre (Project Gutenberg e Internet Archive, para todos); en la versión personal, también Z-Library con tu
+/// cuenta. Un libro agregado entra por la misma puerta que los demás (duplicados, datos, portada).
 struct FindBooksScreen: View {
     @EnvironmentObject private var model: AppModel
     private let dismiss = SheetDismiss()
+    @Environment(\.foldDepth) private var depth
     @State private var query = ""
     @FocusState private var focused: Bool
     @State private var outcome: BookFinder.Outcome?
@@ -14,17 +15,18 @@ struct FindBooksScreen: View {
     @State private var states: [String: OfferState] = [:]
     @State private var errorMessage: String?
     @State private var task: Task<Void, Never>?
-    #if os(macOS) && GABINETE_PERSONAL
-    @State private var zlibReady = ZLibraryConnector.shared.isInstalled
+    #if GABINETE_PERSONAL
+    @State private var zlibConnected = ZLibraryAccount.isConnected
     @State private var remaining: Int?
+    @State private var showsAccount = false
     #endif
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
 
     private var finder: BookFinder {
         var sources: [any BookSearching] = [GutenbergSearch(), InternetArchiveSearch()]
-        #if os(macOS) && GABINETE_PERSONAL
-        if zlibReady { sources.append(ZLibraryCLI(runner: ZLibraryConnector.shared)) }
+        #if GABINETE_PERSONAL
+        if zlibConnected, let zlib = ZLibraryAccount.client() { sources.append(zlib) }
         #endif
         return BookFinder(sources: sources)
     }
@@ -53,7 +55,22 @@ struct FindBooksScreen: View {
             }
             .errorAlert("No pude traer el libro", message: $errorMessage, back: "Volver a la búsqueda")
             .keepsDraft($query, as: "búsqueda")
+            #if GABINETE_PERSONAL
+            .navigationDestination(isPresented: $showsAccount) {
+                // Un lugar más en la pila: sin él, en la página de un pliego la cuenta no traía «atrás» (ronda 9, B4).
+                ZLibraryAccountScreen().environment(\.foldDepth, depth + 1)
+            }
+            .onChange(of: showsAccount) { _, open in
+                guard !open else { return }
+                zlibConnected = ZLibraryAccount.isConnected
+                if zlibConnected { Task { remaining = await ZLibraryAccount.client()?.remainingDownloads() } } else { remaining = nil }
+            }
+            #endif
             .onAppear {
+                #if GABINETE_PERSONAL
+                // Capturas: `-screenshot.screen zlibrary` abre «Buscar libros» ya con la cuenta de Z-Library.
+                if LaunchOptions.screen == "zlibrary" { showsAccount = true }
+                #endif
                 if let preset = LaunchOptions.findQuery, query.isEmpty { query = preset; search() } else { focused = true }
             }
             .onDisappear { task?.cancel() }
@@ -83,20 +100,19 @@ struct FindBooksScreen: View {
         }
     }
 
-    /// Lo que solo existe en la versión personal de la Mac: preparar el conector y cuántas descargas quedan.
+    /// Lo que solo existe en la versión personal: tu cuenta de Z-Library y cuántas descargas te quedan hoy.
     @ViewBuilder private var personal: some View {
-        #if os(macOS) && GABINETE_PERSONAL
-        if !zlibReady {
-            VStack(alignment: .leading, spacing: 0) {
-                ReasonLine("Para buscar también en Z-Library necesito el programa zlib en tu Mac y un conector de dos líneas. Tu contraseña nunca pasa por Gabinete: entras con «zlib login» en la Terminal.")
-                TextAction(title: "Preparar Z-Library") {
-                    Task { zlibReady = await ZLibraryConnector.shared.install() }
-                }
+        #if GABINETE_PERSONAL
+        VStack(alignment: .leading, spacing: 0) {
+            if zlibConnected {
+                ReasonLine(remaining.map { "Buscando también en Z-Library. Te quedan \($0.counted("descarga", "descargas")) hoy." }
+                           ?? "Buscando también en Z-Library.")
+            } else {
+                ReasonLine("Conecta tu cuenta de Z-Library para buscar también ahí.")
             }
-            .padding(.top, Theme.Space.s)
-        } else if let remaining {
-            ReasonLine("Z-Library: te quedan \(remaining.counted("descarga", "descargas")) hoy.").padding(.top, Theme.Space.s)
+            TextAction(title: zlibConnected ? "Tu cuenta de Z-Library" : "Conectar Z-Library") { showsAccount = true }
         }
+        .padding(.top, Theme.Space.s)
         #endif
     }
 
@@ -112,8 +128,8 @@ struct FindBooksScreen: View {
             guard !Task.isCancelled else { return }
             outcome = result
             searching = false
-            #if os(macOS) && GABINETE_PERSONAL
-            if zlibReady { remaining = await ZLibraryCLI(runner: ZLibraryConnector.shared).remainingDownloads() }
+            #if GABINETE_PERSONAL
+            if zlibConnected { remaining = await ZLibraryAccount.client()?.remainingDownloads() }
             #endif
         }
     }

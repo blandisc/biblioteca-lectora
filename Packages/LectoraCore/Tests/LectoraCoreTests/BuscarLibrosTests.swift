@@ -139,70 +139,129 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertEqual(book.fileName, "Libro.epub")
     }
 
-    // MARK: Z-Library (solo la Mac, con zlib)
+    // MARK: Z-Library (solo la versión personal), con respuestas escritas a mano
 
-    private struct ScriptedRunner: CommandRunning, @unchecked Sendable {
-        var results: [CommandResult]
-        let log = Log()
-        final class Log: @unchecked Sendable { var calls: [[String]] = [] }
-        func run(_ arguments: [String]) async throws -> CommandResult {
-            log.calls.append(arguments)
-            return results[min(log.calls.count - 1, results.count - 1)]
+    private let session = ZLibrarySession(userID: "42", userKey: "k3y", domain: "https://z-lib.gd")
+
+    private func client(_ responses: [(Int, String)], session: ZLibrarySession? = nil,
+                        onSession: @escaping @Sendable (ZLibrarySession) -> Void = { _ in }) -> (ZLibraryClient, FakeTransport) {
+        let transport = FakeTransport(responses)
+        return (ZLibraryClient(session: session ?? self.session, transport: transport,
+                               mirrors: ["https://z-lib.gd", "https://z-lib.gl", "https://zlib.bz"], onSession: onSession), transport)
+    }
+
+    private func form(_ request: URLRequest) -> String { String(decoding: request.httpBody ?? Data(), as: UTF8.self) }
+
+    func testZLibraryLoginSendsTheFormAndKeepsOnlyTheSession() async throws {
+        let transport = FakeTransport([(200, #"{"success":1,"user":{"id":42,"remix_userkey":"k3y"}}"#)])
+        let result = try await ZLibraryClient.login(email: " yo@correo.mx ", password: "p&ss word", transport: transport,
+                                                    mirrors: ["https://z-lib.gd"])
+        XCTAssertEqual(result, ZLibrarySession(userID: "42", userKey: "k3y", domain: "https://z-lib.gd"))
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.url?.absoluteString, "https://z-lib.gd/eapi/user/login")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(form(request), "email=yo%40correo.mx&password=p%26ss%20word")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "source"), "android")
+        XCTAssertNil(request.value(forHTTPHeaderField: "remix-userkey"))
+    }
+
+    func testZLibraryWrongPasswordIsSaidInWords() async {
+        let transport = FakeTransport([(200, #"{"success":0,"error":"Incorrect email or password"}"#)])
+        do {
+            _ = try await ZLibraryClient.login(email: "a@b.c", password: "x", transport: transport, mirrors: ["https://z-lib.gd"])
+            XCTFail("debía rechazarlo")
+        } catch {
+            XCTAssertEqual(error as? AcquireError, .badLogin)
         }
     }
 
-    private func json(_ text: String, status: Int32 = 0, errors: String = "") -> CommandResult {
-        CommandResult(status: status, output: Data(text.utf8), errorOutput: errors)
-    }
-
-    func testZLibraryParsesSearchWhateverTheSizeLooksLike() async throws {
-        let runner = ScriptedRunner(results: [json("""
-        {"books":[{"id":"115:e9f","name":"Dune","authors":["Frank Herbert"],"year":"1965","extension":"EPUB","size":"2.1 MB"},
-                  {"id":"7:aa","name":"Dune 2","authors":"Frank Herbert, Otro","year":1969,"extension":"pdf","size":3000000},
-                  {"id":"9:bb","name":"Solo mobi","extension":"mobi"},
-                  {"id":"sin-hash","name":"Roto","extension":"epub"}],"page":1,"total_pages":3}
-        """)])
-        let offers = try await ZLibraryCLI(runner: runner).search("dune")
+    func testZLibrarySearchReadsBooksWhateverTheTypes() async throws {
+        let body = """
+        {"success":1,"books":[
+          {"id":115,"hash":"e9f","title":"Dune","author":"Frank Herbert; Otro","year":"1965","language":"spanish","extension":"epub","filesize":2100000,"cover":"https://covers.example/dune.jpg"},
+          {"id":"7","hash":"aa","title":"Dune 2","author":"Frank Herbert","year":0,"extension":"PDF","filesizeString":"3.5 MB","cover":"/covers/2.jpg"},
+          {"id":9,"hash":"bb","title":"Solo mobi","extension":"mobi"},
+          {"id":10,"title":"Sin hash","extension":"epub"}]}
+        """
+        let (zlib, transport) = client([(200, body)])
+        let offers = try await zlib.search("dune & más")
         XCTAssertEqual(offers.map(\.id), ["zlibrary:115:e9f", "zlibrary:7:aa"])
-        XCTAssertEqual(offers[0].format, .epub)
-        XCTAssertEqual(offers[0].sizeBytes, 2_100_000)
+        XCTAssertEqual(offers[0].authors, ["Frank Herbert", "Otro"])
         XCTAssertEqual(offers[0].year, 1965)
-        XCTAssertEqual(offers[1].authors, ["Frank Herbert", "Otro"])
-        XCTAssertEqual(offers[1].sizeBytes, 3_000_000)
-        XCTAssertEqual(runner.log.calls.first, ["search", "dune", "--json", "--count", "20", "--ext", "epub", "--ext", "pdf"])
+        XCTAssertEqual(offers[0].sizeBytes, 2_100_000)
+        XCTAssertEqual(offers[1].format, .pdf)
+        XCTAssertEqual(offers[1].sizeBytes, 3_500_000)
+        XCTAssertNil(offers[1].year)
+        XCTAssertEqual(offers[1].coverURL?.absoluteString, "https://z-lib.gd/covers/2.jpg")
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.url?.path, "/eapi/book/search")
+        XCTAssertEqual(form(request), "message=dune%20%26%20m%C3%A1s&page=1&limit=20&extensions%5B%5D=epub&extensions%5B%5D=pdf")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "remix-userid"), "42")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "remix-userkey"), "k3y")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "source"), "android")
     }
 
-    func testZLibraryDownloadReturnsTheSavedFileAndNeverTouchesTheBook() async throws {
-        let runner = ScriptedRunner(results: [json(#"{"id":"115:e9f","name":"Dune","path":"/tmp/x/Dune.epub","size":1}"#)])
-        let book = BookOffer(id: "zlibrary:115:e9f", source: .zlibrary, title: "Dune", format: .epub, reference: "115:e9f")
-        let file = try await ZLibraryCLI(runner: runner).download(book, into: URL(fileURLWithPath: "/tmp/x"))
-        XCTAssertEqual(file.path, "/tmp/x/Dune.epub")
-        // «--no-embed»: zlib no escribe nada dentro del archivo; Gabinete lo limpia con lo suyo al importarlo.
-        XCTAssertEqual(runner.log.calls.first, ["download", "115:e9f", "--dir", "/tmp/x", "--json", "--no-embed"])
+    func testZLibraryTriesAnotherMirrorAndRemembersIt() async throws {
+        final class Box: @unchecked Sendable { var saved: ZLibrarySession? }
+        let box = Box()
+        let (zlib, transport) = client([(513, ""), (200, "<html><title>Just a moment</title></html>"), (200, #"{"success":1,"books":[]}"#)],
+                                       onSession: { box.saved = $0 })
+        _ = try await zlib.search("dune")
+        XCTAssertEqual(transport.requests.map { $0.url?.host }, ["z-lib.gd", "z-lib.gl", "zlib.bz"])
+        XCTAssertEqual(box.saved?.domain, "https://zlib.bz")
     }
 
-    func testZLibraryExitCodesAreSaidInWords() async {
-        let book = BookOffer(id: "zlibrary:1:a", source: .zlibrary, title: "X", format: .epub, reference: "1:a")
-        let cases: [(CommandResult, AcquireError)] = [
-            (json("", status: 3), .notSignedIn),
-            (json("", status: 4), .mirrorDown),
-            (json("", status: 1, errors: "download limit reached for today"), .quotaSpent),
-        ]
-        for (result, expected) in cases {
-            do {
-                _ = try await ZLibraryCLI(runner: ScriptedRunner(results: [result])).download(book, into: URL(fileURLWithPath: "/tmp"))
-                XCTFail("debía fallar con \(expected)")
-            } catch {
-                XCTAssertEqual(error as? AcquireError, expected)
-            }
+    func testZLibraryWithEveryMirrorClosedSaysItIsDown() async {
+        let (zlib, _) = client([(513, ""), (517, ""), (200, "<html></html>")])
+        do {
+            _ = try await zlib.search("dune")
+            XCTFail("debía fallar")
+        } catch {
+            XCTAssertEqual(error as? AcquireError, .mirrorDown)
         }
     }
 
-    func testZeroQuotaIsNotShownWhenItIsUnknown() async {
-        let known = ScriptedRunner(results: [json(#"{"quota_known":true,"daily_remaining":8}"#)])
-        let unknown = ScriptedRunner(results: [json(#"{"quota_known":false,"daily_remaining":0}"#)])
-        let a = await ZLibraryCLI(runner: known).remainingDownloads()
-        let b = await ZLibraryCLI(runner: unknown).remainingDownloads()
+    func testZLibraryExpiredSessionAndSpentQuotaAreDifferentMessages() async {
+        let (expired, _) = client([(400, #"{"success":0,"error":"Invalid credentials"}"#)])
+        do { _ = try await expired.search("dune"); XCTFail() } catch { XCTAssertEqual(error as? AcquireError, .notSignedIn) }
+        let (spent, _) = client([(200, #"{"success":0,"error":"Daily limit reached"}"#)])
+        do { _ = try await spent.search("dune"); XCTFail() } catch { XCTAssertEqual(error as? AcquireError, .quotaSpent) }
+    }
+
+    func testZLibraryNeverSendsTheSessionToAnUnknownHost() async {
+        let strange = ZLibrarySession(userID: "42", userKey: "k3y", domain: "https://z-lib.gd.evil.example")
+        let (zlib, transport) = client([(200, #"{"success":1,"books":[]}"#)], session: strange)
+        _ = try? await zlib.search("dune")
+        XCTAssertEqual(transport.requests.map { $0.url?.host }, ["z-lib.gd"])
+        XCTAssertTrue(ZLibraryMirrors.allows(URL(string: "https://dl.z-lib.gd/x")!))
+        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "http://z-lib.gd")!))
+        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "https://z-lib.gd.evil.example")!))
+        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "https://evil.example/z-lib.gd")!))
+        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "https://z-lib.gd:8443")!))
+    }
+
+    func testZLibraryFileLinkAndWhoGetsTheSessionWhenDownloading() async throws {
+        let (zlib, transport) = client([(200, #"{"success":1,"file":{"downloadLink":"https://cdn.example/file/dune.epub?sig=1"}}"#),
+                                        (200, #"{"success":1,"file":{"downloadLink":"/dl/dune.epub"}}"#)])
+        let book = BookOffer(id: "zlibrary:115:e9f", source: .zlibrary, title: "Dune", format: .epub, reference: "115:e9f")
+        let cdn = try await zlib.fileLink(for: book)
+        XCTAssertEqual(transport.requests.first?.url?.path, "/eapi/book/115/e9f/file")
+        XCTAssertEqual(transport.requests.first?.httpMethod, "GET")
+        XCTAssertEqual(cdn.host, "cdn.example")
+        let own = try await zlib.fileLink(for: book)
+        XCTAssertEqual(own.absoluteString, "https://z-lib.gd/dl/dune.epub")
+        // A la red de entrega no se le manda la sesión; al espejo mismo, sí.
+        let toCDN = await zlib.downloadHeaders(for: cdn)
+        XCTAssertNil(toCDN["Cookie"])
+        let toMirror = await zlib.downloadHeaders(for: own)
+        XCTAssertEqual(toMirror["Cookie"], "remix_userid=42; remix_userkey=k3y")
+    }
+
+    func testZLibraryDownloadsLeftIsNilWhenUnknown() async {
+        let (known, _) = client([(200, #"{"success":1,"user":{"downloads_today":2,"downloads_limit":10}}"#)])
+        let (unknown, _) = client([(200, #"{"success":1,"user":{"downloads_today":0}}"#)])
+        let a = await known.remainingDownloads()
+        let b = await unknown.remainingDownloads()
         XCTAssertEqual(a, 8)
         XCTAssertNil(b)
     }
@@ -217,6 +276,13 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertFalse(found.isEmpty)
         let resolved = try await archive.resolve(try XCTUnwrap(found.first))
         XCTAssertNotNil(resolved.fileURL)
+        // Z-Library sin cuenta: lo que se puede saber es si algún espejo contesta como la API (y no con el filtro anti-bots).
+        do {
+            let found = try await ZLibraryClient(session: nil).search("dune")
+            print("LIVE zlibrary sin sesión:", found.count, "resultados;", found.prefix(3).map { "\($0.title) [\($0.format?.label ?? "?") \($0.sizeBytes ?? 0)]" })
+        } catch {
+            print("LIVE zlibrary sin sesión:", error.localizedDescription)
+        }
         print("LIVE gutenberg:", gutenberg.prefix(3).map(\.title), "archive:", found.prefix(3).map(\.title), resolved.fileURL as Any)
     }
 }

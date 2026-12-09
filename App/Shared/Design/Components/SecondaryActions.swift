@@ -246,6 +246,8 @@ struct FieldRow: View {
     let title: String
     let prompt: String
     @Binding var text: String
+    /// Una contraseña: lo escrito se oculta (en el mismo campo que los demás).
+    var secret = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -255,7 +257,13 @@ struct FieldRow: View {
             // La pista en el gris que se lee (`tertiaryInk`): la del sistema casi no se veía (A46).
             // Con su fondo de campo: sin él, la pista («Pega tu clave») se leía como el valor de la fila de
             // al lado («Open Library», ronda 6, A49). Lo escrito, en tinta, como en toda ficha.
-            TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
+            Group {
+                if secret {
+                    SecureField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk)).textContentType(.password)
+                } else {
+                    TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
+                }
+            }
                 .labelsHidden()
                 .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 .foregroundStyle(Theme.ink)

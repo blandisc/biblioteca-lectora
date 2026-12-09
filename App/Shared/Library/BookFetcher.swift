@@ -8,9 +8,6 @@ final class BookFetcher {
     static let shared = BookFetcher()
 
     private let archive = InternetArchiveSearch()
-    #if os(macOS) && GABINETE_PERSONAL
-    private let zlib = ZLibraryCLI(runner: ZLibraryConnector.shared)
-    #endif
 
     /// Carpeta de trabajo: se vacía sola al empezar cada descarga y al terminar de importar.
     private let work = FileManager.default.temporaryDirectory.appendingPathComponent("gabinete-buscar", isDirectory: true)
@@ -21,10 +18,13 @@ final class BookFetcher {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // fuera del Gabinete (temporal)
         switch offer.source {
         case .zlibrary:
-            #if os(macOS) && GABINETE_PERSONAL
-            return try await zlib.download(offer, into: folder)
+            #if GABINETE_PERSONAL
+            guard let zlib = ZLibraryAccount.client() else { throw AcquireError.notSignedIn }
+            let link = try await zlib.fileLink(for: offer)
+            return try await download(link, as: offer.fileName, into: folder, headers: await zlib.downloadHeaders(for: link),
+                                      progress: progress)
             #else
-            throw AcquireError.connectorMissing
+            throw AcquireError.nothingToDownload
             #endif
         case .gutenberg, .internetArchive:
             let ready = offer.source == .internetArchive ? try await archive.resolve(offer) : offer
@@ -38,16 +38,18 @@ final class BookFetcher {
         try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
-    private func download(_ url: URL, as name: String, into folder: URL,
+    private func download(_ url: URL, as name: String, into folder: URL, headers: [String: String] = [:],
                           progress: @escaping @MainActor (Double?) -> Void) async throws -> URL {
         var request = URLRequest(url: url)
         request.setValue("Gabinete (lector de libros)", forHTTPHeaderField: "User-Agent")
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
         request.timeoutInterval = 60
         do {
             let (bytes, response) = try await URLSession.shared.bytes(for: request)
             guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else {
                 throw AcquireError.sourceDown("La fuente")
             }
+            if (response.mimeType ?? "").contains("html"), !name.lowercased().hasSuffix(".html") { throw AcquireError.mirrorDown }
             let total = response.expectedContentLength > 0 ? Double(response.expectedContentLength) : nil
             let target = folder.appendingPathComponent(name)
             FileManager.default.createFile(atPath: target.path, contents: nil)

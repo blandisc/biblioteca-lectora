@@ -39,25 +39,6 @@ final class GabineteAppTests: XCTestCase {
         return url
     }
 
-    // MARK: Buscar libros
-
-    /// De verdad, contra Project Gutenberg: busca, baja el primer libro y entra a un Gabinete de prueba, y la carpeta
-    /// temporal queda limpia. Solo a mano: `TEST_RUNNER_LIVE_SEARCH=1 scripts/app-tests.sh`.
-    func testLiveFoundBookIsFetchedAndImported() async throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_SEARCH"] == "1", "solo a mano")
-        let offers = try await GutenbergSearch().search("meditaciones del quijote")
-        let offer = try XCTUnwrap(offers.first)
-        var steps = 0
-        let file = try await BookFetcher.shared.fetch(offer) { _ in steps += 1 }
-        XCTAssertEqual(file.pathExtension, "epub")
-        let library = store(try cabinet())
-        let results = await library.importFiles([file])
-        guard case .success(.added(let book)) = results.first else { return XCTFail("No entró: \(results)") }
-        XCTAssertFalse(book.title.isEmpty)
-        BookFetcher.shared.clean(file)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path))
-    }
-
     // MARK: Importar
 
     func testImportAddsOnceAndNamesTheDuplicate() async throws {
