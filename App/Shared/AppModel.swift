@@ -20,6 +20,8 @@ final class AppModel: ObservableObject {
     let annotations: AnnotationStore
     let notes: NotesStore
     @Published var importing = false
+    /// La hoja «Buscar libros» (internet) está abierta.
+    @Published var findingBooks = false
     @Published var openBook: OpenBook? {
         // Al cerrar el libro se ponen al día las posiciones que esperaban (`refreshPosition`).
         didSet { if openBook == nil, oldValue != nil { flushPositions() } }
@@ -383,6 +385,15 @@ final class AppModel: ObservableObject {
             return
         }
         importing = true
+    }
+
+    /// «Buscar libros»: lo que hay en internet para agregar. Mientras bajo tu biblioteca de iCloud, no (como añadir).
+    func findBooks() {
+        if let reason = addBooksBlocked {
+            library.explain(EmptyCopy.addWhileDownloadingTitle, reason)
+            return
+        }
+        findingBooks = true
     }
 
     func finishImport(_ result: Result<[URL], Error>) {

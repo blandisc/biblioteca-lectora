@@ -39,6 +39,8 @@ enum LaunchOptions {
     /// (adelante, adelante, atrás) y `flow` abre «Aa» y cambia Páginas↔Continuo.
     static var demo: String? { UserDefaults.standard.string(forKey: "screenshot.demo") }
     /// Importar los libros de `Documents/Semilla` al arrancar (biblioteca vacía).
+    /// Capturas: `-screenshot.findQuery quijote` llena y lanza «Buscar libros».
+    static var findQuery: String? { UserDefaults.standard.string(forKey: "screenshot.findQuery") }
     static var seed: Bool { UserDefaults.standard.bool(forKey: "screenshot.seed") }
     /// Ajustes › Tu Gabinete como si viviera en otro lado: `icloud`, `icloudNested`,
     /// `folder` o `moving` (para revisar el dibujo en cada estado).

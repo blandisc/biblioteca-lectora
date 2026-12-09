@@ -52,6 +52,9 @@ struct LectoraApp: App {
                     .keyboardShortcut("o")
                     // Mientras bajo tu biblioteca de iCloud, no (auditoría 5).
                     .disabled(model.addBooksBlocked != nil)
+                Button("\(SearchWording.online)…") { model.findBooks() }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                    .disabled(model.addBooksBlocked != nil)
             }
         }
         #endif

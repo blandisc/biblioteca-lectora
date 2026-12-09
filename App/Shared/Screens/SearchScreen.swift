@@ -106,11 +106,14 @@ struct SearchScreen: View {
                     }
                     if term.isEmpty {
                         start
+                        TextAction(title: SearchWording.online, systemImage: "globe") { model.findBooks() }
+                            .padding(.top, Theme.Space.l)
                     } else if let found {
                         if found.books.isEmpty && found.highlights.isEmpty && found.notes.isEmpty {
                             EmptyState(title: "Sin resultados para «\(term.isolated)»",
                                        message: "Busqué cada palabra en títulos, autores, series y etiquetas, en tus subrayados y en tus notas. Para buscar dentro de un libro, ábrelo y toca la lupa.",
                                        actionTitle: "Borrar la búsqueda") { query = ""; focused = true }
+                            TextAction(title: SearchWording.online, systemImage: "globe") { model.findBooks() }
                         } else {
                             results(found)
                         }

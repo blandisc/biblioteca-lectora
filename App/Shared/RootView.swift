@@ -35,6 +35,7 @@ struct RootView: View {
             // se abría del tamaño del botón en el iPhone, una ventanita que no dejaba hacer nada.
             .settingsSheet(isPresented: $model.settingsShown)
             #endif
+            .sidePanel(isPresented: $model.findingBooks, typing: true) { FindBooksScreen().environmentObject(model) }
             .modifier(MiniPlayerAccessory(book: model.listening))
             .environmentObject(model)
             .environment(\.bookOpeningNamespace, opening)
@@ -65,6 +66,8 @@ struct RootView: View {
                 // Con tu biblioteca todavía en iCloud no es un Gabinete vacío: no sale la bienvenida.
                 showsWelcome = (!welcomeSeen && !LaunchOptions.seed && model.library.books.isEmpty && !model.library.waitingForCloud)
                     || LaunchOptions.screen == "welcome"
+                // Capturas y pruebas: `-screenshot.screen findbooks` abre «Buscar libros».
+                if LaunchOptions.screen == "findbooks" { model.findingBooks = true }
                 #if DEBUG
                 // Capturas: `-screenshot.screen summary` enseña «Sesión terminada» con una sesión de muestra.
                 if LaunchOptions.frozen { RecentSearches.freeze(LaunchOptions.frozenSearches) }

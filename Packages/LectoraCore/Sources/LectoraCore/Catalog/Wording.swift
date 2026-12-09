@@ -199,6 +199,8 @@ public enum SearchWording {
     public static let title = "Buscar"
     public static let prompt = "Buscar en libros, subrayados y notas"
     public static let inBook = "Buscar en el libro"
+    /// Lo que no está en tu Gabinete: libros libres de internet para agregar (y Z-Library en la Mac personal).
+    public static let online = "Buscar libros en internet"
 }
 
 /// Los libros que parecen estar dos veces (CB-3, UX-2d): el mismo nombre y el mismo ícono en el

@@ -78,6 +78,9 @@ targets:
         # El color de lo elegido en la tabla y la barra lateral de la Mac: el verde de Gabinete,
         # con los mismos valores de Theme.Green (lo cuida testOneGreenForEverything).
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Z-Library (buscar libros): solo en la versión personal de la Mac. Para una Mac que vaya a la App Store,
+        # quita esta línea y el conector desaparece del programa (docs/buscar-libros.md).
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*]": "$(inherited) GABINETE_PERSONAL"
     scheme: {}
 
   # Pruebas de la app (P3, 7 dic 2026): lo que vive en App/Shared (importar, borrar y recuperar,
