@@ -1222,6 +1222,8 @@ extension Font {
     static let fieldHint = Font.footnote
     /// Íconos de acción (encabezados, botones redondos, opciones).
     static let icon = Font.title3
+    /// Un ícono con su aro, del tamaño de un toque (la pausa de la lectura rápida).
+    static let iconRing = Font.system(size: Theme.Size.tapTarget, weight: .ultraLight)
     /// La «A» grande del tamaño de letra en «Aa».
     static let largeGlyph = Font.title2
     /// Los aparatos y la nube de los dibujos que explican (`CloudTripArt`).

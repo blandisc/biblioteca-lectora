@@ -402,33 +402,38 @@ struct ComicReaderView: View {
         _reader = State(initialValue: ComicReader(file: bookFile, bookID: bookID, library: library, plans: plans))
     }
 
+    /// La página o el cuadro con su zoom (aparte del cuerpo: junto, el compilador no alcanzaba a revisarlo).
+    @ViewBuilder private func stage(_ size: CGSize) -> some View {
+    ZStack {
+        Theme.Reader.comicNight.ignoresSafeArea()
+        if reader.view == .scroll {
+            ComicScrollPages(reader: reader, width: size.width)
+                .onTapGesture { withAnimation(Theme.Motion.standard) { reader.chrome.toggle() } }
+                // Lo mismo que en páginas: con VoiceOver también se enseñan y esconden los controles.
+                .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
+        } else if reader.wholePage, reader.spread, let image = reader.image {
+            HStack(spacing: 0) {
+                ForEach(Array(spreadImages(image).enumerated()), id: \.offset) { _, page in
+                    Image(decorative: page, scale: 1).resizable().interpolation(.high).scaledToFit()
+                }
+            }
+            .padding(Theme.Space.s)
+            .scaleEffect(zoom * liveZoom).offset(pan)
+        } else if let image = reader.image {
+            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage)
+                .scaleEffect(zoom * liveZoom).offset(pan)
+                // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
+                .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
+                .transition(.opacity)
+        }
+        status
+    }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            ZStack {
-                Theme.Reader.comicNight.ignoresSafeArea()
-                if reader.view == .scroll {
-                    ComicScrollPages(reader: reader, width: size.width)
-                        .onTapGesture { withAnimation(Theme.Motion.standard) { reader.chrome.toggle() } }
-                        // Lo mismo que en páginas: con VoiceOver también se enseñan y esconden los controles.
-                        .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
-                } else if reader.wholePage, reader.spread, let image = reader.image {
-                    HStack(spacing: 0) {
-                        ForEach(Array(spreadImages(image).enumerated()), id: \.offset) { _, page in
-                            Image(decorative: page, scale: 1).resizable().interpolation(.high).scaledToFit()
-                        }
-                    }
-                    .padding(Theme.Space.s)
-                    .scaleEffect(zoom * liveZoom).offset(pan)
-                } else if let image = reader.image {
-                    ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage)
-                        .scaleEffect(zoom * liveZoom).offset(pan)
-                        // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
-                        .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
-                        .transition(.opacity)
-                }
-                status
-            }
+            stage(size)
             .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.focus)
             .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.page)
             .contentShape(Rectangle())

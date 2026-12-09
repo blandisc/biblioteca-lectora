@@ -363,10 +363,9 @@ struct SlitScreen: View {
     /// entre oraciones queda un poco de aire. Tocar una palabra la centra.
     /// Corriendo, abajo: una pausa apenas dibujada dice dónde tocar para parar (todo el hueco la para).
     private var stopCue: some View {
-        Image(systemName: "pause.fill")
-            .font(.footnote)
+        Image(systemName: "pause.circle")
+            .font(.iconRing)
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-            .overlay(Circle().strokeBorder(ink, lineWidth: Theme.Size.hairline))
             .foregroundStyle(ink)
             .opacity(inkMode ? Theme.Emphasis.slitContext : Theme.Emphasis.slitStopCue)
             .frame(maxWidth: .infinity)
