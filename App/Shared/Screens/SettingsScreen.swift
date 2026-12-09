@@ -518,7 +518,6 @@ enum SettingsPage: Hashable {
     case connector(Connector)
     case location
     case recentlyDeleted
-    case personal(String)
     /// Una fuente de la edición personal (Z-Library), por su nombre.
     case personal(String)
 }
