@@ -201,6 +201,10 @@ public enum SearchWording {
     public static let inBook = "Buscar en el libro"
     /// Lo que no está en tu Gabinete: libros libres de internet para agregar (y Z-Library en la Mac personal).
     public static let online = "Buscar libros en internet"
+    /// El selector de arriba de Buscar (como Música: tu biblioteca o el catálogo).
+    public static let scopeLibrary = "Tu Gabinete"
+    public static let scopeInternet = "Internet"
+    public static let internetPrompt = "Título, autor o ISBN"
 }
 
 /// Los libros que parecen estar dos veces (CB-3, UX-2d): el mismo nombre y el mismo ícono en el

@@ -197,6 +197,20 @@ final class BuscarLibrosReglasTests: XCTestCase {
         XCTAssertTrue(center.contains("costQuestion"), "Un libro pesado o con datos móviles se pregunta antes de bajar")
     }
 
+    /// 8 dic 2026 (Fernando): como en Música, Buscar tiene arriba «Tu Gabinete» e «Internet» con el mismo campo; los
+    /// filtros viven en la misma pantalla y tocar un libro sube su tarjeta desde abajo (no te manda a otra pantalla).
+    func testInternetLivesInsideSearchAndTheBookComesUpFromBelow() {
+        let search = DesignRulesTests.sources("App/Shared").first { $0.path.hasSuffix("Screens/SearchScreen.swift") }?.text ?? ""
+        XCTAssertTrue(search.contains("SegmentedChoice(options: SearchScope.allCases"), "Buscar elige arriba dónde buscar")
+        XCTAssertTrue(search.contains("FindBooksPane("), "Internet se busca dentro de Buscar, no en otra hoja")
+        let pane = DesignRulesTests.sources("App/Shared").first { $0.path.hasSuffix("Screens/FindBooksScreen.swift") }?.text ?? ""
+        XCTAssertTrue(pane.contains("FindFiltersBar(filters:"), "Los filtros se ven y se cambian en la misma pantalla")
+        XCTAssertFalse(pane.contains("navigationDestination"), "Tocar un libro no empuja otra pantalla")
+        XCTAssertTrue(pane.contains(".sidePanel(item: $card)"), "El detalle sube desde abajo, sobre la lista")
+        let account = DesignRulesTests.sources("App/Shared").first { $0.path.hasSuffix("Personal/ZLibraryAccountScreen.swift") }?.text ?? ""
+        XCTAssertTrue(account.contains("ZLibraryMirrors.signUp"), "Quien no tiene cuenta tiene cómo registrarse")
+    }
+
     func testTheListGroupsEditionsAndIgnoresStaleSearches() {
         // Cada fila dice cuántas ediciones más hay y el detalle las enseña: el mismo libro no se ve tres veces.
         let rows = DesignRulesTests.sources("App/Shared").first { $0.path.hasSuffix("Screens/FindBooksScreen.swift") }?.text ?? ""

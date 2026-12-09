@@ -296,7 +296,7 @@ struct FieldRow: View {
         }
         .font(.body)
         .frame(minHeight: Theme.Size.row)
-        .overlay(alignment: .bottom) { Hairline() }
+        // Sin raya propia: vive en un `Form`, que ya pone la suya (con las dos, se veían dos líneas entre filas).
     }
 }
 

@@ -87,6 +87,10 @@ struct CardField: View {
     let prompt: String
     @Binding var text: String
     var onSubmit: () -> Void = {}
+    /// Con dos campos en una tarjeta, solo el primero abre el teclado.
+    var autofocus = true
+    /// Solo cifras (un año): el teclado de números.
+    var numeric = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -99,6 +103,9 @@ struct CardField: View {
             .padding(.horizontal, Theme.Space.l)
             .frame(minHeight: Theme.Size.control)
             .background(Theme.field, in: Capsule())
-            .onAppear { focused = true }
+            #if os(iOS)
+            .keyboardType(numeric ? .numberPad : .default)
+            #endif
+            .onAppear { if autofocus { focused = true } }
     }
 }

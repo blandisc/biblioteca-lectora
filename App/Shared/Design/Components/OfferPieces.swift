@@ -70,6 +70,8 @@ struct OfferRow: View {
     /// Abrir el libro ya agregado; `nil` si no se sabe cuál es.
     var read: (() -> Void)? = nil
     var cancel: (() -> Void)? = nil
+    /// En la tarjeta del detalle, cada fila es una edición: sin portada (ya está arriba), con la fuente por título.
+    var asEdition = false
     let add: () -> Void
 
     private var detail: [String] {
@@ -80,20 +82,47 @@ struct OfferRow: View {
         let size: String? = offer.sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
         let language = offer.language.flatMap(BookLanguage.code(for:)).map(BookLanguage.label(for:))
         let more = otherEditions > 0 ? "\(otherEditions.counted("edición", "ediciones")) más" : nil
-        let parts: [String?] = [offer.format?.label, size, language, offer.source.title, more]
+        let year = asEdition ? offer.year.map(String.init) : nil
+        let parts: [String?] = asEdition ? [offer.format?.label, size, language, year] : [offer.format?.label, size, language, offer.source.title, more]
         return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Cuánto lleva, si la fuente lo dice: la barra va bajo los datos del libro, a lo ancho de la fila.
+    private var fraction: Double? {
+        if case .fetching(let done) = state { return done }
+        return nil
+    }
+
+    /// Por qué no se pudo, en una línea bajo los datos (antes solo cambiaba el botón y no se sabía qué pasó).
+    private var failure: String? {
+        if case .failed(let reason) = state, !reason.isEmpty { return reason }
+        return nil
     }
 
     var body: some View {
         AdaptiveStack(rowAlignment: .top, spacing: Theme.Space.rowGap) {
             HStack(alignment: .top, spacing: Theme.Space.rowGap) {
-                OfferCover(offer: offer, width: Theme.Size.coverRow)
+                if !asEdition { cover }
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    titleBlock
-                    if !detail.isEmpty {
-                        detailLine
+                    if asEdition {
+                        Text(offer.source.title).font(.rowTitle).foregroundStyle(Theme.ink)
+                    } else {
+                        titleBlock
+                        if !detail.isEmpty {
+                            detailLine
+                        }
                     }
                     Text(facts).font(.caption).foregroundStyle(Theme.tertiaryInk)
+                    if let failure {
+                        Text(failure).font(.caption).foregroundStyle(Theme.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let fraction {
+                        ProgressView(value: fraction)
+                            .tint(Theme.ink)
+                            .padding(.top, Theme.Space.xs)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,6 +131,17 @@ struct OfferRow: View {
         .padding(.vertical, Theme.Space.coverRowY)
         .overlay(alignment: .bottom) { Hairline() }
         .accessibilityElement(children: .contain)
+    }
+
+    /// La portada también abre el detalle: es lo primero que se toca.
+    @ViewBuilder private var cover: some View {
+        if let open {
+            Button(action: open) { OfferCover(offer: offer, width: Theme.Size.coverRow) }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+        } else {
+            OfferCover(offer: offer, width: Theme.Size.coverRow)
+        }
     }
 
     /// El título abre el detalle: ahí se ve completo, con su sinopsis y sus otras ediciones.
@@ -149,7 +189,7 @@ struct OfferRow: View {
             VStack(alignment: .trailing, spacing: 0) {
                 Label(state == .added ? "En tu Gabinete" : "Ya lo tenías", systemImage: "checkmark")
                     .font(.subheadlineMedium).foregroundStyle(Theme.secondaryInk)
-                if let read { TextAction(title: "Abrir el libro", systemImage: "book", action: read) }
+                if let read { TextAction(title: "Leer", systemImage: "book", action: read) }
             }
         }
     }

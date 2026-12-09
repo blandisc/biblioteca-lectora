@@ -1,7 +1,9 @@
 # Buscar libros (internet)
 
-Escribes un título o un autor y ves lo que hay afuera para agregar a tu Gabinete. Se abre desde **Buscar** (el enlace
-«Buscar libros en internet», y en la Mac, Archivo › Buscar libros… ⇧⌘O). Lo que agregas entra por la misma puerta que
+Escribes un título o un autor y ves lo que hay afuera para agregar a tu Gabinete. Vive **dentro de Buscar**, como el
+catálogo de Música junto a tu biblioteca: arriba eliges **Tu Gabinete** o **Internet** (`SearchScope`, `SegmentedChoice`)
+con el mismo campo para los dos (8 dic 2026). Los demás caminos («Buscarlo en internet» cuando tu Gabinete no tiene nada,
+y en la Mac, Archivo › Buscar libros… ⇧⌘O) llevan ahí con «Internet» elegido. Lo que agregas entra por la misma puerta que
 cualquier libro (`LibraryStore.importFiles`: duplicados, datos, portada); no hay camino aparte.
 
 ## Fuentes
@@ -18,9 +20,17 @@ causa y su salida (`DiagnosisNote`), y el punto de color junto a su nombre (`Hea
 
 ## Cómo se ve y se usa
 
-- Arriba, el campo; debajo, las fuentes con su punto de salud y el botón **Filtros · N (Español)** (idioma, formato, años,
-  frase exacta; el idioma del aparato viene puesto). Luego «N resultados» (o «500+») con su orden (relevancia o más
-  recientes) y los libros; «Ver más resultados» trae la página siguiente. Tocar un autor busca todo lo suyo.
+- Bajo el selector, **los filtros en un renglón** (`FindFiltersBar`): idioma, formato, años (de un toque o «Elegir
+  años…» en una tarjeta) y orden, cada uno con lo que tiene puesto a la vista; «Frase exacta» y «Quitar los filtros» en
+  el último menú. Cambiar uno vuelve a pedir la lista. Busca solo al dejar de escribir (3 letras o más) o con Intro.
+- Luego «N libros» (o «20+»), las fuentes con su punto de salud y los libros; «Ver más resultados» trae la página
+  siguiente. Tocar un autor busca todo lo suyo.
+- **Tocar un libro (portada o título) sube su tarjeta desde abajo** (`OfferDetailCard`), sin dejar la lista: portada,
+  datos, sinopsis (con «Leer más») y sus ediciones, cada una con su «Agregar» y su avance en vivo. La cuenta de una fuente
+  y su estado también suben desde abajo.
+- Cada estado de una fila dice lo suyo: «Agregar» · «Preparando…» · el porcentaje con su barra y «Cancelar descarga» ·
+  «Añadiendo…» · «En tu Gabinete» con «Leer» · «Ya lo tenías» · y si falla, la causa en rojo bajo los datos con
+  «Intentar de nuevo».
 - Una fuente con cuenta se ve «sin cuenta» hasta conectarla: **«Bajar» con candado** abre la pantalla de la cuenta y, al
   volver conectada, sigue sola con ese libro. Si el libro ya está en tu Gabinete (por ISBN) se dice antes de gastar una
   descarga. Al terminar, el archivo se revisa (que sea un libro y no una página de error, que no esté cortado); una huella

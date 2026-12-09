@@ -26,7 +26,7 @@ struct ZLibraryAccountScreen: View {
             notice
         }
         .formScreen()
-        .sheetTitle("Z-Library")
+        .sheetTitle(connected ? "Z-Library" : "Entra a Z-Library")
         .navigationDestination(isPresented: $showsStatus) {
             SourceStatusScreen(source: ZLibrarySource()).environment(\.foldDepth, depth + 1)
         }
@@ -44,24 +44,51 @@ struct ZLibraryAccountScreen: View {
 
     @ViewBuilder private var signInSections: some View {
         Section {
-            FieldRow(title: "Correo", prompt: "tu correo de Z-Library", text: $email, username: true)
-            FieldRow(title: "Contraseña", prompt: "tu contraseña", text: $password, secret: true)
-            if working {
-                LoadingLine(text: "Entrando a tu cuenta…")
-            } else {
-                FormButton(systemImage: "person.crop.circle.badge.checkmark") { enter() } label: { Text("Entrar") }
-                    .disabled(!canEnter)
-            }
-            if let problem {
-                DiagnosisNote(diagnosis: problem, details: { showsStatus = true }, signIn: nil)
-                    .padding(.vertical, Theme.Space.xs)
-            }
+            FieldRow(title: "Correo", prompt: "tu@correo.com", text: $email, username: true)
+            FieldRow(title: "Contraseña", prompt: "Tu contraseña", text: $password, secret: true)
         } header: {
-            CapsText(text: "Tu cuenta").formEdge()
+            // Para qué es, antes de pedir nada: una línea, sin caja.
+            Text("Con tu cuenta bajas a tu Gabinete los libros que encuentres. Para buscar no hace falta.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
+                .textCase(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, Theme.Space.s)
+                .formEdge()
         } footer: {
-            Text("Para buscar no hace falta cuenta; con ella puedes bajar. Uso tu contraseña una sola vez: guardo solo la sesión, en tu Llavero de iCloud, y sirve en tu iPhone y tu Mac. Se puede rellenar con tus contraseñas guardadas.")
+            Text("Uso tu contraseña una sola vez para entrar; guardo solo la sesión, en tu Llavero de iCloud, y sirve en tu iPhone y tu Mac.")
                 .formEdge()
         }
+        // La acción principal, a lo ancho y fuera de la lista: se ve como lo que es.
+        Section {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                if working {
+                    LoadingLine(text: "Entrando a tu cuenta…")
+                        .frame(maxWidth: .infinity, minHeight: Theme.Size.control)
+                } else {
+                    PrimaryButton(title: "Entrar", fillsWidth: true) { enter() }
+                        .disabled(!canEnter)
+                }
+                if let problem {
+                    DiagnosisNote(diagnosis: problem, details: { showsStatus = true }, signIn: nil)
+                }
+                signUp
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+    }
+
+    /// Quien no tiene cuenta: se abre en el navegador (la crea con Z-Library, no con Gabinete) y vuelve a entrar aquí.
+    private var signUp: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text("¿No tienes cuenta?").font(.subheadline).foregroundStyle(Theme.secondaryInk)
+            Link(destination: ZLibraryMirrors.signUp) {
+                Text("Regístrate aquí").font(.subheadlineMedium).foregroundStyle(Theme.ink).underline()
+            }
+            .accessibilityHint("Abre la página de Z-Library para crear tu cuenta")
+        }
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
     }
 
     // MARK: Con cuenta

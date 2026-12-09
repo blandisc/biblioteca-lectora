@@ -202,3 +202,23 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
         }
     }
 }
+
+/// Lo que dice un menú de un renglón de filtros («Español ⌄», «Desde 2000 ⌄»): su valor y una flechita, sin cápsula.
+/// Lo puesto va en tinta; lo de fábrica, en gris (así se sabe qué filtra sin abrir nada).
+struct MenuValueLabel: View {
+    let text: String
+    let active: Bool
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text(text).lineLimit(1)
+                .font(.subheadlineMedium)
+                .foregroundStyle(active ? Theme.ink : Theme.secondaryInk)
+            Image(systemName: "chevron.down")
+                .font(.footnoteStrong)
+                .foregroundStyle(Theme.secondaryInk)
+        }
+        .frame(minHeight: Theme.Size.tapTarget)
+        .contentShape(Rectangle())
+    }
+}

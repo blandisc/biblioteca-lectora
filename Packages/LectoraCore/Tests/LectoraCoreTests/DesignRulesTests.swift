@@ -1612,7 +1612,9 @@ final class DesignRulesTests: XCTestCase {
     /// `.formScreen()`): así lo nuevo nace con el papel, el margen y la barra de la app.
     func testEveryScreenFollowsARecipe() {
         /// Piezas con estado que viven con las pantallas pero no son una.
-        let notScreens = ["MiniPlayer.swift"]
+        let notScreens = ["MiniPlayer.swift",
+                          // «Internet» dentro de Buscar: su lista, su renglón de filtros y la tarjeta que sube.
+                          "FindBooksScreen.swift", "FindFiltersBar.swift", "OfferDetailCard.swift"]
         let problems = Self.sources("App/Shared/Screens")
             .filter { file in !notScreens.contains { file.path.hasSuffix($0) } }
             .filter { !$0.text.contains(".screen()") && !$0.text.contains(".pushedScreen(") && !$0.text.contains(".formScreen()") }

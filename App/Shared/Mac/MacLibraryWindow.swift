@@ -107,6 +107,12 @@ struct MacLibraryWindow: View {
                 MacImportBar(line: line, fraction: model.library.progressFraction ?? 0, stop: model.library.cancelImport)
             }
         }
+        // «Buscar libros en internet…» del menú: Buscar, con «Internet» elegido.
+        .onChange(of: model.findingBooks) { _, asked in
+            guard asked else { return }
+            section = .search
+            model.findingBooks = false
+        }
         // De papel (MX-B): la barra de la ventana sobre el mismo papel que el contenido.
         .macWindowPaper()
         // El tamaño ideal es con el que abre la primera vez (si no, abría en el mínimo).

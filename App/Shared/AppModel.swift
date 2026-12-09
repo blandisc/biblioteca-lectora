@@ -20,8 +20,10 @@ final class AppModel: ObservableObject {
     let annotations: AnnotationStore
     let notes: NotesStore
     @Published var importing = false
-    /// La hoja «Buscar libros» (internet) está abierta.
+    /// Pide ir a Buscar con «Internet» elegido (desde el menú o un botón): la raíz cambia de pestaña y lo apaga.
     @Published var findingBooks = false
+    /// Dónde busca Buscar: en tu Gabinete o en internet (el selector de arriba, como en Música).
+    @Published var searchScope: SearchScope = .library
     @Published var openBook: OpenBook? {
         // Al cerrar el libro se ponen al día las posiciones que esperaban (`refreshPosition`).
         didSet { if openBook == nil, oldValue != nil { flushPositions() } }
@@ -395,6 +397,7 @@ final class AppModel: ObservableObject {
             library.explain(EmptyCopy.addWhileDownloadingTitle, reason)
             return
         }
+        searchScope = .internet
         findingBooks = true
     }
 
@@ -493,4 +496,11 @@ enum DeskKeys {
     static let order = "mesa.orden"
     /// Los libros que fijaste en la Mesa.
     static let pinned = "mesa.fijados"
+}
+
+/// Dónde busca la pestaña Buscar.
+enum SearchScope: String, Hashable, Identifiable, CaseIterable {
+    case library, internet
+    var id: String { rawValue }
+    var title: String { self == .library ? SearchWording.scopeLibrary : SearchWording.scopeInternet }
 }

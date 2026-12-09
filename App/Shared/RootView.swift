@@ -35,7 +35,14 @@ struct RootView: View {
             // se abría del tamaño del botón en el iPhone, una ventanita que no dejaba hacer nada.
             .settingsSheet(isPresented: $model.settingsShown)
             #endif
-            .sidePanel(isPresented: $model.findingBooks, typing: true) { FindBooksScreen().environmentObject(model) }
+            #if os(iOS)
+            // «Buscar libros en internet» desde cualquier lado: la pestaña Buscar, con «Internet» elegido.
+            .onChange(of: model.findingBooks) { _, asked in
+                guard asked else { return }
+                place = .search
+                model.findingBooks = false
+            }
+            #endif
             .modifier(MiniPlayerAccessory(book: model.listening))
             .environmentObject(model)
             .environment(\.bookOpeningNamespace, opening)
@@ -67,7 +74,7 @@ struct RootView: View {
                 showsWelcome = (!welcomeSeen && !LaunchOptions.seed && model.library.books.isEmpty && !model.library.waitingForCloud)
                     || LaunchOptions.screen == "welcome"
                 // Capturas y pruebas: `-screenshot.screen findbooks` abre «Buscar libros».
-                if LaunchOptions.screen == "findbooks" || LaunchOptions.screen == "fuente-personal" { model.findingBooks = true }
+                if LaunchOptions.screen == "findbooks" || LaunchOptions.screen == "fuente-personal" { model.findBooks() }
                 #if DEBUG
                 // Capturas: `-screenshot.screen summary` enseña «Sesión terminada» con una sesión de muestra.
                 if LaunchOptions.frozen { RecentSearches.freeze(LaunchOptions.frozenSearches) }

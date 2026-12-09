@@ -1,18 +1,20 @@
 import LectoraCore
 import SwiftUI
 
-/// «Buscar libros»: escribes un título, un autor o un ISBN y ves lo que hay en internet para agregar a tu Gabinete.
-/// Primero lo libre (Project Gutenberg e Internet Archive, para todos); en la edición personal, también las fuentes con
-/// cuenta (`Edition`). Un libro agregado entra por la misma puerta que los demás (duplicados, datos, portada).
+/// «Internet» dentro de Buscar (como el catálogo de Música junto a tu biblioteca): escribes un título, un autor o un
+/// ISBN en el mismo campo de Buscar y ves lo que hay en internet para agregar a tu Gabinete. Primero lo libre (Project
+/// Gutenberg e Internet Archive, para todos); en la edición personal, también las fuentes con cuenta (`Edition`). Un
+/// libro agregado entra por la misma puerta que los demás (duplicados, datos, portada).
 ///
-/// De arriba abajo: el campo, qué fuentes contestaron y los filtros, el conteo con su orden y los libros. Lo que falla
-/// se explica con su causa y su salida (`DiagnosisNote`); las demás fuentes siguen.
-struct FindBooksScreen: View {
+/// De arriba abajo: los filtros en un renglón, el conteo, qué fuentes contestaron y los libros. Tocar un libro abre su
+/// tarjeta desde abajo (sin dejar la lista); entrar a una cuenta, también. Lo que falla se explica con su causa y su
+/// salida (`DiagnosisNote`); las demás fuentes siguen.
+struct FindBooksPane: View {
     @EnvironmentObject private var model: AppModel
-    private let dismiss = SheetDismiss()
-    @Environment(\.foldDepth) private var depth
-    @State private var query = ""
-    @FocusState private var focused: Bool
+    /// El texto del campo de Buscar (es el mismo para tu Gabinete y para internet).
+    @Binding var query: String
+    /// Sube cada vez que pides buscar desde el teclado.
+    let submits: Int
     @State private var filters = SearchFilters(language: BookLanguage.device)
     @State private var outcome: BookFinder.Outcome?
     @State private var searching = false
@@ -22,19 +24,22 @@ struct FindBooksScreen: View {
     @State private var task: Task<Void, Never>?
     /// Cada búsqueda tiene su número: lo que llega de una anterior (o de «Ver más» de una anterior) se tira.
     @State private var generation = 0
+    /// Lo último que se pidió a las fuentes: escribir lo mismo no vuelve a preguntar.
+    @State private var searchedTerm: String?
+    @State private var searchedFilters: SearchFilters?
     @State private var recents = FindRecents.load()
-    @State private var route: Route?
+    @State private var card: Card?
     /// El libro que tocaste sin tener cuenta: al volver de conectarla, sigue solo con esa descarga.
     @State private var pending: BookOffer?
     @State private var quotaLines: [String: String] = [:]
-    @State private var filtersAtOpen = SearchFilters()
 
-    enum Route: Hashable {
-        case account(String)
-        case status(String)
-        case filters
+    /// Lo que sube desde abajo sobre la lista.
+    enum Card: Identifiable, Hashable {
         /// El detalle de un libro: lo identifica la mejor edición de su grupo.
         case detail(String)
+        case account(String)
+        case status(String)
+        var id: Self { self }
     }
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
@@ -42,112 +47,100 @@ struct FindBooksScreen: View {
     private var finder: BookFinder { BookFinder(sources: Edition.searchers()) }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    SearchField(prompt: "Título, autor o ISBN", text: $query, focused: $focused, onSubmit: { search() },
-                                onClear: { clearSearch() })
-                        .padding(.top, Theme.Space.l)
-                    strip
-                    if let blocked = model.addBooksBlocked {
-                        ReasonLine(blocked).padding(.top, Theme.Space.s)
-                    }
-                    content
-                }
-                .screenContent()
+        VStack(alignment: .leading, spacing: 0) {
+            FindFiltersBar(filters: $filters)
+                .padding(.top, Theme.Space.s)
+            if let blocked = model.addBooksBlocked {
+                ReasonLine(blocked).padding(.top, Theme.Space.s)
             }
-            .scrollDismissesKeyboard(.immediately)
-            .pushedScreen("Buscar libros", sheet: true)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { CloseButton(label: "Cerrar la búsqueda", style: .bar) { dismiss() } }
-            }
-            .errorAlert("No pude traer el libro", message: $errorMessage, back: "Volver a la búsqueda")
-            .question(downloads.confirmation?.title ?? "", item: $downloads.confirmation) { ask in
-                Button("Bajarlo") { downloads.answer(ask, proceed: true) }
-                Button("Ahora no", role: .cancel) { downloads.answer(ask, proceed: false) }
-            } message: { ask in
-                Text(ask.message)
-            }
-            .onChange(of: downloads.failure) { _, text in
-                if let text { errorMessage = text; downloads.failure = nil }
-            }
-            .onChange(of: downloads.needsAccount) { _, offer in
-                guard let offer else { return }
-                downloads.needsAccount = nil
-                pending = offer
-                route = .account(offer.source.id)
-            }
-            .onChange(of: filters.order) { _, _ in
-                // El orden lo hace la fuente (no solo se reacomoda lo que ya llegó): se vuelve a buscar.
-                if route == nil, outcome != nil { search() }
-            }
-            .keepsDraft($query, as: "búsqueda")
-            .navigationDestination(item: $route) { route in
-                // Un lugar más en la pila: sin él, en la página de un pliego la pantalla no traía «atrás» (ronda 9, B4).
-                destination(route).environment(\.foldDepth, depth + 1)
-            }
-            .onChange(of: route) { old, new in
-                guard new == nil, let old else { return }
-                if old == .filters, filters != filtersAtOpen, outcome != nil || BookFinder.isSearchable(term) { search() }
-                if case .account = old { accountClosed() }
-            }
-            .onAppear {
-                if let preset = LaunchOptions.findQuery, query.isEmpty { query = preset; search() } else { focused = true }
-                // Capturas: `-screenshot.screen fuente-personal` abre «Buscar libros» ya con la cuenta de la fuente personal.
-                if LaunchOptions.screen == "fuente-personal", let first = sources.first { route = .account(first.source.id) }
-            }
-            .task { await refreshQuota() }
-            .onDisappear { task?.cancel(); generation += 1 }
+            content
         }
+        .errorAlert("No pude traer el libro", message: $errorMessage, back: "Volver a la búsqueda")
+        .question(downloads.confirmation?.title ?? "", item: $downloads.confirmation) { ask in
+            Button("Bajarlo") { downloads.answer(ask, proceed: true) }
+            Button("Ahora no", role: .cancel) { downloads.answer(ask, proceed: false) }
+        } message: { ask in
+            Text(ask.message)
+        }
+        .onChange(of: downloads.failure) { _, text in
+            if let text { errorMessage = text; downloads.failure = nil }
+        }
+        .onChange(of: downloads.needsAccount) { _, offer in
+            guard let offer else { return }
+            downloads.needsAccount = nil
+            pending = offer
+            card = .account(offer.source.id)
+        }
+        // Un filtro cambiado se nota al momento: la lista se vuelve a pedir con él (el orden lo hace la fuente).
+        .onChange(of: filters) { _, _ in
+            if outcome != nil || searching { search() }
+        }
+        // Intro en el teclado: busca ya (si eso mismo ya se está buscando, no lo vuelve a empezar).
+        .onChange(of: submits) { _, _ in
+            if searchedTerm == term, searchedFilters == filters, searching || outcome != nil { return }
+            search()
+        }
+        // Como en Música: al dejar de escribir, busca solo. Con pocas letras, no (las fuentes contestan cualquier cosa).
+        .task(id: term) {
+            if term.isEmpty { clearSearch(); return }
+            guard term.count >= Theme.Reader.onlineMinLetters else { return }
+            try? await Task.sleep(for: .seconds(Theme.Reader.onlineSettle))
+            guard !Task.isCancelled else { return }
+            if searchedTerm != term || searchedFilters != filters { search() }
+        }
+        .sidePanel(item: $card) { card in
+            cardView(card).environmentObject(model)
+        }
+        .onChange(of: card) { old, new in
+            if old != nil, new == nil { cardClosed() }
+        }
+        .onAppear {
+            if let preset = LaunchOptions.findQuery, query.isEmpty { query = preset }
+            // Capturas: `-screenshot.screen fuente-personal` abre la cuenta de la fuente personal.
+            if LaunchOptions.screen == "fuente-personal", let first = sources.first { card = .account(first.source.id) }
+        }
+        .task { await refreshQuota() }
+        .onDisappear { task?.cancel(); generation += 1 }
     }
 
-    @ViewBuilder private func destination(_ route: Route) -> some View {
-        switch route {
-        case .account(let id): if let source = personal(id) { source.accountScreen() }
-        case .status(let id): if let source = personal(id) { SourceStatusScreen(source: source) }
-        case .filters: FindFiltersScreen(filters: $filters)
+    @ViewBuilder private func cardView(_ card: Card) -> some View {
+        switch card {
         case .detail(let id): detail(id)
+        case .account(let id):
+            if let source = personal(id) {
+                NavigationStack {
+                    source.accountScreen()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                CloseButton(label: "Cerrar la cuenta de \(source.source.title)", style: .bar) { self.card = nil }
+                            }
+                        }
+                }
+            }
+        case .status(let id):
+            if let source = personal(id) {
+                NavigationStack {
+                    SourceStatusScreen(source: source)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                CloseButton(label: "Cerrar el estado de \(source.source.title)", style: .bar) { self.card = nil }
+                            }
+                        }
+                }
+            }
         }
     }
 
     private func personal(_ id: String) -> (any PersonalSource)? { sources.first { $0.source.id == id } }
 
-    // MARK: Fuentes y filtros
+    // MARK: Fuentes
 
-    @ViewBuilder private var strip: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SourceStrip(items: stripItems)
-            TextAction(title: filterTitle, systemImage: "line.3.horizontal.decrease") {
-                filtersAtOpen = filters
-                route = .filters
-            }
-        }
-        .padding(.top, Theme.Space.xs)
-    }
-
-    private var filterTitle: String {
-        let count = filters.activeCount()
-        return count == 0 ? "Filtros" : "Filtros · \(count)" + (filterSummary.isEmpty ? "" : " (\(filterSummary))")
-    }
-
-    /// «Español, EPUB»: lo puesto, para no abrir la hoja a ver qué había.
-    private var filterSummary: String {
-        var parts: [String] = []
-        if let language = filters.language { parts.append(BookLanguage.label(for: language)) }
-        if let format = filters.format { parts.append(format.label) }
-        if filters.yearFrom != nil || filters.yearTo != nil {
-            parts.append([filters.yearFrom.map(String.init), filters.yearTo.map(String.init)].map { $0 ?? "…" }.joined(separator: "–"))
-        }
-        if filters.exactPhrase { parts.append("frase exacta") }
-        return parts.joined(separator: ", ")
-    }
-
-    private var stripItems: [SourceStrip.Item] {
-        let all = Edition.searchers().map(\.source)
-        return all.map { source in
+    /// Qué fuentes contestaron: solo después de buscar (antes no hay nada que decir de ellas).
+    private var strip: some View {
+        SourceStrip(items: Edition.searchers().map(\.source).map { source in
             SourceStrip.Item(id: source.id, title: source.title, health: health(of: source),
-                             action: personal(source.id) == nil ? nil : { route = .status(source.id) })
-        }
+                             action: personal(source.id) == nil ? nil : { card = .status(source.id) })
+        })
     }
 
     private func health(of source: BookOffer.Source) -> Diagnosis.Health? {
@@ -163,21 +156,22 @@ struct FindBooksScreen: View {
 
     @ViewBuilder private var content: some View {
         if searching {
-            LoadingLine(text: "Buscando «\(term.isolated)»…").padding(.top, Theme.Space.xl)
+            LoadingLine(text: "Buscando «\(term.isolated)» en \(sourceNames)…").padding(.top, Theme.Space.xl)
         } else if let outcome {
             failures(outcome)
             let groups = outcome.groups
             if groups.isEmpty {
-                if outcome.failures.isEmpty { empty(outcome) }
+                if outcome.failures.isEmpty { empty }
             } else {
-                CountLine(text: countText(groups, outcome)) {
-                    SortMenu(options: SearchFilters.Order.allCases, selection: $filters.order, icon: \.icon) { $0.title }
-                }
-                .padding(.top, Theme.Space.s)
+                // El conteo y quién contestó, juntos: se leen como una sola línea de estado sobre la lista.
+                CountLine(text: countText(groups, outcome)).padding(.top, Theme.Space.l)
+                strip
                 results(groups, outcome)
                 if outcome.hasMore { more }
                 otherLanguages(outcome)
             }
+        } else if !term.isEmpty && term.count < Theme.Reader.onlineMinLetters {
+            ReasonLine("Escribe un poco más para buscar en internet.").padding(.top, Theme.Space.l)
         } else {
             starting
         }
@@ -189,27 +183,28 @@ struct FindBooksScreen: View {
         let free = groups.filter { $0.best.source.isFree }
         let account = groups.filter { !$0.best.source.isFree }
         if !free.isEmpty {
-            if !account.isEmpty { SectionHeader("Libres").padding(.top, Theme.Space.l) }
+            if !account.isEmpty { SectionHeader("Libres").padding(.top, Theme.Space.s) }
             LazyVStack(spacing: 0) { ForEach(free) { rowView($0, owned: owned) } }
         }
         if !account.isEmpty {
-            SectionHeader("Con tu cuenta").padding(.top, Theme.Space.l)
+            SectionHeader("Con tu cuenta").padding(.top, Theme.Space.xl)
             accountNote(outcome)
             LazyVStack(spacing: 0) { ForEach(account) { rowView($0, owned: owned) } }
         }
     }
 
     private func rowView(_ group: OfferGroup, owned: OwnedKeys) -> some View {
-        row(group.best, others: group.others.count, owned: owned, route: .detail(group.id))
+        row(group.best, others: group.others.count, owned: owned, opens: .detail(group.id))
     }
 
-    private func row(_ offer: BookOffer, others: Int = 0, owned: OwnedKeys, route target: Route? = nil) -> OfferRow {
+    private func row(_ offer: BookOffer, others: Int = 0, owned: OwnedKeys, opens target: Card? = nil, asEdition: Bool = false) -> OfferRow {
         let state = state(of: offer, owned: owned)
         let bookID = downloads.bookIDs[offer.id]
         return OfferRow(offer: offer, state: state, blocked: model.addBooksBlocked, verb: verb(for: offer),
                         searchAuthor: offer.authors.first.map { author in { searchAuthor(author) } },
-                        otherEditions: others, open: target.map { target in { route = target } },
-                        read: bookID.map { id in { openBook(id) } }, cancel: { downloads.cancel(offer) }) { fetch(offer) }
+                        otherEditions: others, open: target.map { target in { card = target } },
+                        read: bookID.map { id in { openBook(id) } }, cancel: { downloads.cancel(offer) },
+                        asEdition: asEdition) { fetch(offer) }
     }
 
     /// Antes de buscar: qué se busca aquí, de dónde salen los libros y lo último que buscaste.
@@ -219,10 +214,10 @@ struct FindBooksScreen: View {
                        message: "Escribe un título, un autor o un ISBN. Busco en \(sourceNames) y lo que elijas entra a tu Gabinete como cualquier otro libro.")
                 .padding(.top, Theme.Space.xl)
         } else {
-            SectionHeader(title: "Recientes") {
-                TextAction(title: "Borrar las recientes") { FindRecents.clear(); recents = [] }
+            SectionHeader(title: "Búsquedas recientes") {
+                TextAction(title: "Borrar") { FindRecents.clear(); recents = [] }
             }
-            .padding(.top, Theme.Space.l)
+            .padding(.top, Theme.Space.xl)
             VStack(spacing: 0) {
                 ForEach(recents) { item in
                     RecentSearchRow(text: item.text, count: item.count) { query = item.text; search() }
@@ -242,20 +237,17 @@ struct FindBooksScreen: View {
         if let language = outcome.filters.language, !outcome.hasMore {
             VStack(alignment: .leading, spacing: 0) {
                 ReasonLine("Solo en \(BookLanguage.label(for: language).lowercased()).")
-                TextAction(title: "Ver en todos los idiomas", systemImage: "globe") {
-                    filters.language = nil
-                    search()
-                }
+                TextAction(title: "Ver en todos los idiomas", systemImage: "globe") { filters.language = nil }
             }
-            .padding(.top, Theme.Space.s)
+            .padding(.top, Theme.Space.l)
         }
     }
 
     @ViewBuilder private func detail(_ id: String) -> some View {
         if let group = outcome?.groups.first(where: { $0.id == id }) {
             let owned = ownedKeys
-            OfferDetailScreen(offers: [group.best] + group.others) { offer in
-                row(offer, owned: owned)
+            OfferDetailCard(offers: [group.best] + group.others, close: { card = nil }) { offer in
+                row(offer, owned: owned, asEdition: true)
             }
         }
     }
@@ -264,31 +256,34 @@ struct FindBooksScreen: View {
         ForEach(outcome.failures, id: \.source) { failure in
             if case .diagnosed(let diagnosis) = failure.error {
                 DiagnosisNote(diagnosis: diagnosis,
-                              details: personal(failure.source.id) == nil ? nil : { route = .status(failure.source.id) },
-                              signIn: { route = .account(failure.source.id) })
+                              details: personal(failure.source.id) == nil ? nil : { card = .status(failure.source.id) },
+                              signIn: { card = .account(failure.source.id) })
                     .padding(.top, Theme.Space.l)
             } else {
-                ReasonLine(failure.error.errorDescription ?? "").padding(.top, Theme.Space.s)
+                ReasonLine(failure.error.errorDescription ?? "").padding(.top, Theme.Space.l)
             }
         }
     }
 
-    private func empty(_ outcome: BookFinder.Outcome) -> some View {
-        let names = Edition.searchers().map(\.source.title).formatted(.list(type: .and))
-        return EmptyState(title: "Nada para «\(term.isolated)»",
-                          message: "Busqué en \(names). Prueba con menos palabras, solo el apellido o el ISBN.",
-                          actionTitle: filters.language == nil ? nil : "Quitar el filtro de idioma") {
-            filters.language = nil
-            search()
+    private var empty: some View {
+        EmptyState(title: "Nada para «\(term.isolated)»",
+                   message: "Busqué en \(sourceNames). Prueba con menos palabras, solo el apellido o el ISBN.",
+                   actionTitle: filters == SearchFilters() ? nil : "Quitar los filtros") {
+            filters = SearchFilters()
         }
+        .padding(.top, Theme.Space.xl)
     }
 
     /// Lo que cambia para quien no tiene cuenta o para quien sí (cuánto le queda), una sola vez sobre la lista.
     @ViewBuilder private func accountNote(_ outcome: BookFinder.Outcome) -> some View {
         ForEach(sources.filter { source in outcome.offers.contains { $0.source == source.source } }, id: \.source.id) { source in
             if !source.isConnected {
-                ReasonLine("\(source.source.title) sin cuenta: puedes ver y elegir; bajar pide conectarla.")
-                    .padding(.bottom, Theme.Space.xs)
+                VStack(alignment: .leading, spacing: 0) {
+                    ReasonLine("\(source.source.title) sin cuenta: puedes ver y elegir; para bajar, entra a tu cuenta.")
+                    TextAction(title: "Entrar a \(source.source.title)", systemImage: "person.crop.circle") {
+                        card = .account(source.source.id)
+                    }
+                }
             } else if let line = quotaLines[source.source.id] {
                 ReasonLine(line).padding(.bottom, Theme.Space.xs)
             }
@@ -301,7 +296,7 @@ struct FindBooksScreen: View {
             else { TextAction(title: "Ver más resultados", systemImage: "arrow.down.circle", action: loadMore) }
         }
         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
-        .padding(.top, Theme.Space.s)
+        .padding(.top, Theme.Space.l)
     }
 
     private func verb(for offer: BookOffer) -> OfferVerb {
@@ -343,6 +338,7 @@ struct FindBooksScreen: View {
         searching = false
         loadingMore = false
         outcome = nil
+        searchedTerm = nil
     }
 
     private func search() {
@@ -356,6 +352,8 @@ struct FindBooksScreen: View {
         outcome = nil
         loadingMore = false
         searching = true
+        searchedTerm = term
+        searchedFilters = filters
         // Un ISBN es un libro en particular: el idioma de fábrica no debe esconder su edición en inglés.
         var applied = filters
         if ISBN.normalized(term) != nil { applied.language = nil }
@@ -385,12 +383,13 @@ struct FindBooksScreen: View {
 
     private func openBook(_ id: UUID) {
         guard let book = model.shelf.first(where: { $0.bookID == id }) else { return }
-        dismiss()
+        card = nil
         _ = model.open(book)
     }
 
-    /// Tocar el autor de una fila: busca todo lo suyo.
+    /// Tocar el autor de una fila: busca todo lo suyo (y cierra la tarjeta, si venía de ahí).
     private func searchAuthor(_ author: String) {
+        card = nil
         query = author
         search()
     }
@@ -401,7 +400,8 @@ struct FindBooksScreen: View {
         }
     }
 
-    private func accountClosed() {
+    /// Al cerrar una tarjeta: si era la cuenta y quedó conectada, sigue sola con el libro que pedías.
+    private func cardClosed() {
         Task { await refreshQuota() }
         guard let offer = pending else { return }
         pending = nil
@@ -417,7 +417,7 @@ struct FindBooksScreen: View {
         // Sin cuenta, la fuente la pide al tocar (no antes) y, al volver conectada, sigue sola con este libro.
         if verb(for: offer) == .locked {
             pending = offer
-            route = .account(offer.source.id)
+            card = .account(offer.source.id)
             return
         }
         downloads.reset(offer)
@@ -425,7 +425,7 @@ struct FindBooksScreen: View {
     }
 }
 
-/// Lo último que se buscó en «Buscar libros» (con cuántos libros dio), para volver a hacerlo con un toque.
+/// Lo último que se buscó en internet (con cuántos libros dio), para volver a hacerlo con un toque.
 enum FindRecents {
     private static let key = "buscar.libros.recientes"
 

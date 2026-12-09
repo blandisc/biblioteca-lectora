@@ -38,6 +38,9 @@ enum ZLibraryMirrors {
         "article.sk", "articles.sk",
     ]
 
+    /// Donde se abre una cuenta nueva (en el navegador: Z-Library pide ahí su propia verificación).
+    static let signUp = URL(string: "https://z-library.sk/registration")!
+
     static func isTrusted(_ host: String) -> Bool {
         let host = host.lowercased()
         return suffixes.contains { host == $0 || host.hasSuffix("." + $0) }

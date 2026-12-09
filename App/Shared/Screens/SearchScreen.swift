@@ -27,9 +27,19 @@ struct SearchScreen: View {
     private var fieldBelow: Bool { window.fold == nil }
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// Lo que pides buscar en internet desde el teclado (la búsqueda de tu Gabinete va sola).
+    @State private var internetSubmits = 0
+    private var online: Bool { model.searchScope == .internet }
+
     private var field: some View {
-        SearchField(prompt: SearchWording.prompt, shortPrompt: SearchWording.title, text: $query, focused: $focused,
-                    onSubmit: remember)
+        SearchField(prompt: online ? SearchWording.internetPrompt : SearchWording.prompt, shortPrompt: SearchWording.title,
+                    text: $query, focused: $focused, onSubmit: { if online { internetSubmits += 1 } else { remember() } })
+    }
+
+    /// Como en Música: arriba eliges dónde buscas, con el mismo campo para los dos.
+    private var scopePicker: some View {
+        SegmentedChoice(options: SearchScope.allCases, selection: $model.searchScope) { Text($0.title) }
+            .accessibilityLabel("Dónde buscar")
     }
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
@@ -104,16 +114,17 @@ struct SearchScreen: View {
                     if !fieldBelow {
                         field.padding(.top, Theme.Space.l)
                     }
-                    if term.isEmpty {
+                    scopePicker.padding(.top, fieldBelow ? Theme.Space.l : Theme.Space.s)
+                    if online {
+                        FindBooksPane(query: $query, submits: internetSubmits)
+                    } else if term.isEmpty {
                         start
-                        TextAction(title: SearchWording.online, systemImage: "globe") { model.findBooks() }
-                            .padding(.top, Theme.Space.l)
                     } else if let found {
                         if found.books.isEmpty && found.highlights.isEmpty && found.notes.isEmpty {
                             EmptyState(title: "Sin resultados para «\(term.isolated)»",
                                        message: "Busqué cada palabra en títulos, autores, series y etiquetas, en tus subrayados y en tus notas. Para buscar dentro de un libro, ábrelo y toca la lupa.",
-                                       actionTitle: "Borrar la búsqueda") { query = ""; focused = true }
-                            TextAction(title: SearchWording.online, systemImage: "globe") { model.findBooks() }
+                                       actionTitle: "Buscarlo en internet", systemImage: "globe") { model.searchScope = .internet }
+                                .padding(.top, Theme.Space.xl)
                         } else {
                             results(found)
                         }
@@ -148,9 +159,9 @@ struct SearchScreen: View {
                 if LaunchOptions.demo == "saveShelf" { savingShelf = query }
                 #endif
             }
-            .task(id: term) {
+            .task(id: SearchTask(term: term, online: online)) {
                 found = nil
-                guard !term.isEmpty else { return }
+                guard !term.isEmpty, !online else { return }
                 try? await Task.sleep(for: .seconds(Theme.Reader.searchSettle))
                 guard !Task.isCancelled else { return }
                 let term = term, corpus = corpus
@@ -159,8 +170,8 @@ struct SearchScreen: View {
                 found = result
             }
             // Lo que buscaste queda entre tus recientes al dejar de escribir.
-            .task(id: term) {
-                guard term.count >= 2 else { return }
+            .task(id: SearchTask(term: term, online: online)) {
+                guard term.count >= 2, !online else { return }
                 try? await Task.sleep(for: .seconds(Theme.Reader.searchRemember))
                 guard !Task.isCancelled else { return }
                 remember()
@@ -310,4 +321,10 @@ struct SearchScreen: View {
         let title = model.shelfBook(id: highlight.bookID.uuidString)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled
         return "\(title.isolated) · \(highlight.createdAt.esDayMonth)"
     }
+}
+
+/// Lo que vuelve a lanzar la búsqueda de tu Gabinete: el texto y dónde se busca.
+private struct SearchTask: Hashable {
+    let term: String
+    let online: Bool
 }

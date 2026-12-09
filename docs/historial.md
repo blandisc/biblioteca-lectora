@@ -28,6 +28,11 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 
 ## Diciembre de 2026
 
+- **8 dic · Buscar libros como en Música.** Internet vive dentro de Buscar con un selector «Tu Gabinete | Internet» y el
+  mismo campo; los filtros en un renglón de la misma pantalla (ya no hay pantalla de filtros); el detalle de un libro sube
+  desde abajo; estados de cada fila pulidos (barra de avance, causa del fallo, «Leer»). La entrada a Z-Library: qué hace,
+  «Entrar» a lo ancho y «¿No tienes cuenta? Regístrate aquí». Prueba: `testInternetLivesInsideSearchAndTheBookComesUpFromBelow`.
+
 - **1 dic (Duo usado a mano):** los nombres bajo una portada nunca terminan en «…»; con un panel
   abierto la barra de pestañas se hace a un lado; las pestañas son la `TabView` de iOS (T-1); la
   bisagra la dice iOS (`ReservedRegion`, E-1B); una portada en una fila nunca toca la raya; la Mesa

@@ -583,6 +583,10 @@ enum Theme {
         /// Renglones de un resumen bajo un título (la vista previa de una nota, el detalle de un libro
         /// encontrado).
         static let summaryLines = 2
+        /// Renglones de la sinopsis en la tarjeta de un libro de internet antes de «Leer más».
+        static let offerSummaryLines = 6
+        /// Letras a partir de las cuales esa sinopsis se corta (más corta, se lee entera).
+        static let offerSummaryShort = 320
         /// Renglones del pasaje de un resultado de buscar en el libro.
         static let resultLines = 3
         /// Renglones de la cita en la tarjeta para compartir.
@@ -748,6 +752,10 @@ enum Theme {
         static let searchRemember: TimeInterval = 1.2
         /// Se busca cuando dejas de teclear un instante, no con cada letra.
         static let searchSettle: TimeInterval = 0.15
+        /// Internet busca solo cuando dejas de escribir un rato (cada búsqueda pregunta a varias fuentes)…
+        static let onlineSettle: TimeInterval = 0.8
+        /// …y con al menos tres letras: con menos, las fuentes contestan cualquier cosa.
+        static let onlineMinLetters = 3
         /// El texto del libro a esta distancia de las orillas, en páginas y en continuo y
         /// en todo iPhone.
         static let textMargin: CGFloat = 24
