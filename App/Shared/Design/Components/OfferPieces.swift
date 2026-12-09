@@ -195,11 +195,22 @@ struct OfferRow: View {
     }
 
     private func progress(label: String, fraction: Double?, cancellable: Bool = true) -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        // El porcentaje y una ✕ chica: con «Cancelar descarga» escrito, el título se apretaba a «Mundo en…».
+        HStack(spacing: 0) {
             Text(label).font(.subheadline).monospacedDigit().foregroundStyle(Theme.secondaryInk)
-            if let cancel, cancellable { TextAction(title: "Cancelar descarga", systemImage: "xmark", action: cancel) }
+                .accessibilityValue(fraction?.percentText ?? "")
+            if let cancel, cancellable {
+                Button(action: cancel) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.icon)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancelar descarga")
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(fraction?.percentText ?? "")
     }
 }

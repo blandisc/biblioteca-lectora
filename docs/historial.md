@@ -28,6 +28,14 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 
 ## Diciembre de 2026
 
+- **8 dic · Buscar libros, segunda pasada y prueba de punta a punta.** Sin ✕ en la tarjeta del libro (se baja con el
+  dedo); filtros en renglones que nunca se cortan, todos en tinta y con su dibujo (el idioma ya no usa el globo de
+  «Internet»); selector con íconos; al bajar, el porcentaje y una ✕ chica en vez de «Cancelar descarga» (apretaba el
+  título). Entrar a Z-Library sin «Qué debes saber», con campos con dibujo (`IconField`). Lo que se encontró al probar
+  buscar → agregar → editar: el título se limpia al entrar («… Jules Verne» sin el autor, «Drácula por bram stoker» →
+  «Drácula» de Bram Stoker, «Al/En» en minúscula), la lista reconoce como tuyo lo que llega con el autor dentro del
+  título, y los campos de «Editar datos» ya no se autocorrigen. Pruebas: `TituloDeInternetTests`.
+
 - **8 dic · Buscar libros como en Música.** Internet vive dentro de Buscar con un selector «Tu Gabinete | Internet» y el
   mismo campo; los filtros en un renglón de la misma pantalla (ya no hay pantalla de filtros); el detalle de un libro sube
   desde abajo; estados de cada fila pulidos (barra de avance, causa del fallo, «Leer»). La entrada a Z-Library: qué hace,

@@ -109,3 +109,55 @@ struct CardField: View {
             .onAppear { if autofocus { focused = true } }
     }
 }
+
+/// Un campo de entrada con su dibujo y su nombre adentro («✉ Correo», «🔒 Contraseña»): cápsula gris de Gabinete, del alto
+/// de un botón. La contraseña trae el ojo para verla un momento. Es el campo de una pantalla de entrar (Z-Library).
+struct IconField: View {
+    enum Kind { case username, password }
+    let prompt: String
+    let systemImage: String
+    @Binding var text: String
+    var kind: Kind = .username
+    var onSubmit: () -> Void = {}
+    @State private var revealed = false
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(width: Theme.Size.iconColumn)
+                .accessibilityHidden(true)
+            Group {
+                if kind == .password && !revealed {
+                    SecureField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
+                } else {
+                    TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
+                }
+            }
+            .textContentType(kind == .password ? .password : .username)
+            #if os(iOS)
+            .keyboardType(kind == .username ? .emailAddress : .default)
+            .textInputAutocapitalization(.never)
+            #endif
+            .autocorrectionDisabled()
+            .submitLabel(kind == .password ? .go : .next)
+            .onSubmit(onSubmit)
+            .font(.body)
+            .foregroundStyle(Theme.ink)
+            if kind == .password && !text.isEmpty {
+                Button { revealed.toggle() } label: {
+                    Image(systemName: revealed ? "eye.slash" : "eye")
+                        .foregroundStyle(Theme.secondaryInk)
+                        .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(revealed ? "Ocultar la contraseña" : "Mostrar la contraseña")
+            }
+        }
+        .padding(.leading, Theme.Space.l)
+        .padding(.trailing, Theme.Space.xs)
+        .frame(minHeight: Theme.Size.control)
+        .background(Theme.field, in: Capsule())
+    }
+}

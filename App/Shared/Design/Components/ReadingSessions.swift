@@ -128,15 +128,56 @@ struct StageLegend: View {
     }
 }
 
-/// Fila que pasa a la siguiente línea cuando no cabe.
+/// Fila que pasa a la siguiente línea cuando no cabe: las piezas que caben se quedan y solo las demás bajan (antes
+/// bajaban todas, una por renglón). Nunca se corta en la orilla (los filtros de «Internet» decían «Cualqu…»).
 struct FlowRow<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.l) { content }
-            VStack(alignment: .leading, spacing: Theme.Space.xs) { content }
+        WrapLayout(spacing: Theme.Space.l, lineSpacing: Theme.Space.xs) { content }
+    }
+}
+
+private struct WrapLayout: Layout {
+    let spacing: CGFloat
+    let lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lines = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = lines.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(lines.count - 1, 0))
+        return CGSize(width: proposal.width ?? (lines.map(\.width).max() ?? 0), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in line.items {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += line.height + lineSpacing
         }
+    }
+
+    private struct Line { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Line] {
+        var lines = [Line()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            var line = lines[lines.count - 1]
+            if !line.items.isEmpty && line.width + spacing + size.width > width {
+                lines.append(Line())
+                line = Line()
+            }
+            line.width = line.items.isEmpty ? size.width : line.width + spacing + size.width
+            line.height = max(line.height, size.height)
+            line.items.append(index)
+            lines[lines.count - 1] = line
+        }
+        return lines
     }
 }
 

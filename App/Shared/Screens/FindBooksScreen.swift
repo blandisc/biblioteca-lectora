@@ -163,12 +163,12 @@ struct FindBooksPane: View {
             if groups.isEmpty {
                 if outcome.failures.isEmpty { empty }
             } else {
-                // El conteo y quién contestó, juntos: se leen como una sola línea de estado sobre la lista.
-                CountLine(text: countText(groups, outcome)).padding(.top, Theme.Space.l)
-                strip
+                CountLine(text: countText(groups, outcome))
                 results(groups, outcome)
                 if outcome.hasMore { more }
                 otherLanguages(outcome)
+                // Quién contestó, al pie: arriba competía con los libros (y si una falló, su aviso ya va arriba).
+                strip.padding(.top, Theme.Space.l)
             }
         } else if !term.isEmpty && term.count < Theme.Reader.onlineMinLetters {
             ReasonLine("Escribe un poco más para buscar en internet.").padding(.top, Theme.Space.l)
@@ -183,7 +183,7 @@ struct FindBooksPane: View {
         let free = groups.filter { $0.best.source.isFree }
         let account = groups.filter { !$0.best.source.isFree }
         if !free.isEmpty {
-            if !account.isEmpty { SectionHeader("Libres").padding(.top, Theme.Space.s) }
+            if !account.isEmpty { SectionHeader("Libres") }
             LazyVStack(spacing: 0) { ForEach(free) { rowView($0, owned: owned) } }
         }
         if !account.isEmpty {
@@ -246,7 +246,7 @@ struct FindBooksPane: View {
     @ViewBuilder private func detail(_ id: String) -> some View {
         if let group = outcome?.groups.first(where: { $0.id == id }) {
             let owned = ownedKeys
-            OfferDetailCard(offers: [group.best] + group.others, close: { card = nil }) { offer in
+            OfferDetailCard(offers: [group.best] + group.others) { offer in
                 row(offer, owned: owned, asEdition: true)
             }
         }
@@ -309,6 +309,12 @@ struct FindBooksPane: View {
     struct OwnedKeys {
         var isbns: Set<String> = []
         var editions: Set<String> = []
+        /// Título y apellidos de lo tuyo, doblados (sin acentos ni mayúsculas): para lo que llega sin autor aparte.
+        var titled: [(title: String, surnames: [String])] = []
+    }
+
+    static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     /// Se arma una vez por pintada de la lista (antes se recalculaba por cada fila).
@@ -318,6 +324,8 @@ struct FindBooksPane: View {
             if let isbn = book.identifiers["isbn"].flatMap(ISBN.normalized) { keys.isbns.insert(isbn) }
             if !book.authors.isEmpty {
                 keys.editions.insert(BookOffer(id: "", source: .gutenberg, title: book.title, authors: book.authors, reference: "").editionKey)
+                let surnames = book.authors.compactMap { $0.split(separator: " ").last.map { Self.folded(String($0)) } }
+                keys.titled.append((Self.folded(book.title), surnames))
             }
         }
         return keys
@@ -327,6 +335,17 @@ struct FindBooksPane: View {
         if let known = downloads.state(of: offer) { return known }
         if offer.isbns.contains(where: { owned.isbns.contains($0) }) { return .had }
         if !offer.authors.isEmpty, owned.editions.contains(offer.editionKey) { return .had }
+        // Se compara ya pulido, como entraría: «La Vuelta Al Mundo En 80 Dias Jules Verne» es el «La Vuelta al Mundo en
+        // 80 Dias» que ya tienes; y «Drácula Bram Stoker» (sin autor aparte) es tu «Drácula» de Bram Stoker.
+        let clean = MetadataCleaner.clean(Book(id: UUID(), title: offer.title, authors: offer.authors))
+        if !clean.authors.isEmpty,
+           owned.editions.contains(BookOffer(id: "", source: offer.source, title: clean.title, authors: clean.authors, reference: "").editionKey) {
+            return .had
+        }
+        let raw = Self.folded(offer.title)
+        if owned.titled.contains(where: { raw.hasPrefix($0.title) && $0.surnames.contains { !$0.isEmpty && raw.contains($0) } }) {
+            return .had
+        }
         return .idle
     }
 

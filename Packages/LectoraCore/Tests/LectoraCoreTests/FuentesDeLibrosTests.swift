@@ -218,3 +218,38 @@ final class BuscarLibrosReglasTests: XCTestCase {
         XCTAssertTrue(rows.contains("generation"), "Una búsqueda vieja no pisa a la nueva")
     }
 }
+
+/// 8 dic 2026: un libro de internet entra con su título limpio (prueba del flujo buscar → agregar).
+final class TituloDeInternetTests: XCTestCase {
+    private func cleaned(_ title: String, _ authors: [String], _ language: String? = "spa") -> Book {
+        var book = Book(id: UUID(), title: title, authors: authors)
+        book.language = language
+        return MetadataCleaner.clean(book)
+    }
+
+    func testTheAuthorStuckAtTheEndOfTheTitleGoesAway() {
+        XCTAssertEqual(cleaned("La Vuelta Al Mundo En 80 Dias Jules Verne", ["Julio Verne"]).title, "La Vuelta al Mundo en 80 Dias")
+        XCTAssertEqual(cleaned("Romeo y Julieta Shakespeare", ["William Shakespeare"]).title, "Romeo y Julieta")
+        XCTAssertEqual(cleaned("Cartas a Verne", ["Julio Verne"]).title, "Cartas a Verne")
+    }
+
+    func testTheBylineBecomesTheAuthor() {
+        let book = cleaned("Drácula por bram stoker", ["Koba"])
+        XCTAssertEqual(book.title, "Drácula")
+        XCTAssertEqual(book.authors, ["Bram Stoker"])
+        // Con un autor de verdad, el autor no se toca.
+        XCTAssertEqual(cleaned("Drácula por Bram Stoker", ["Bram Stoker"]).authors, ["Bram Stoker"])
+        XCTAssertEqual(cleaned("Pedro Páramo", ["Juan Rulfo"]).title, "Pedro Páramo")
+    }
+
+    func testSpanishSmallWordsGoLowercase() {
+        XCTAssertEqual(cleaned("El Señor de los Anillos", ["J. R. R. Tolkien"]).title, "El Señor de los Anillos")
+        XCTAssertEqual(cleaned("Cien Años De Soledad En La Casa", ["Gabriel García Márquez"]).title, "Cien Años de Soledad en la Casa")
+        XCTAssertEqual(cleaned("Pride And Prejudice Of The North", ["Jane Austen"], "eng").title, "Pride And Prejudice Of The North")
+    }
+
+    func testBookDataFieldsDoNotAutocorrect() {
+        XCTAssertTrue(DesignRulesTests.piece("LabeledField").contains(".autocorrectionDisabled()"),
+                      "Un título o un autor no se autocorrige al escribirlo")
+    }
+}

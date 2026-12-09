@@ -207,13 +207,22 @@ struct FilterBar<Item: Hashable & Identifiable>: View {
 /// Lo puesto va en tinta; lo de fábrica, en gris (así se sabe qué filtra sin abrir nada).
 struct MenuValueLabel: View {
     let text: String
+    /// Qué filtra (idioma, formato…), en dibujo: se reconoce sin leer.
+    var systemImage: String? = nil
     let active: Bool
 
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.footnoteStrong)
+                    .foregroundStyle(active ? Theme.accent : Theme.secondaryInk)
+                    .accessibilityHidden(true)
+            }
+            // Todos en tinta: en gris, los de fábrica parecían apagados. El que cambiaste lleva su dibujo en verde.
             Text(text).lineLimit(1)
                 .font(.subheadlineMedium)
-                .foregroundStyle(active ? Theme.ink : Theme.secondaryInk)
+                .foregroundStyle(Theme.ink)
             Image(systemName: "chevron.down")
                 .font(.footnoteStrong)
                 .foregroundStyle(Theme.secondaryInk)
@@ -222,3 +231,4 @@ struct MenuValueLabel: View {
         .contentShape(Rectangle())
     }
 }
+

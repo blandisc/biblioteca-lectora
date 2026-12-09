@@ -314,6 +314,8 @@ struct LabeledField: View {
                 .foregroundStyle(Theme.secondaryInk)
             TextField(label, text: $text, prompt: Text(prompt ?? label).foregroundStyle(Theme.tertiaryInk))
                 .labelsHidden()
+                // Son nombres y títulos: el corrector cambiaba «clasico» por «Classico» al dar Intro (prueba del 8 dic).
+                .autocorrectionDisabled()
                 #if os(macOS)
                 // En la Mac un campo sin borde se leía como texto fijo (Reglas).
                 .textFieldStyle(.roundedBorder)

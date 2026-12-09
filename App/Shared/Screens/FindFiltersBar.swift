@@ -12,14 +12,13 @@ struct FindFiltersBar: View {
     @State private var to = ""
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Theme.Space.xl) {
-                language
-                format
-                years
-                order
-                more
-            }
+        // En renglones que se acomodan: ninguno se corta en la orilla.
+        FlowRow {
+            language
+            format
+            years
+            order
+            more
         }
         .dynamicTypeSize(...Theme.Letter.headerLargest)
         .sidePanel(isPresented: $choosingYears, typing: true) { yearsCard }
@@ -41,7 +40,7 @@ struct FindFiltersBar: View {
                 }
             }
         } label: {
-            MenuValueLabel(text: filters.language.map(BookLanguage.label(for:)) ?? "Todos los idiomas", active: filters.language != nil)
+            MenuValueLabel(text: filters.language.map(BookLanguage.label(for:)) ?? "Todos los idiomas", systemImage: "character.bubble", active: filters.language != nil)
         }
         .accessibilityLabel("Idioma")
     }
@@ -54,7 +53,7 @@ struct FindFiltersBar: View {
                 Text("Solo PDF").tag(Optional(BookOffer.Format.pdf))
             }
         } label: {
-            MenuValueLabel(text: filters.format.map { "Solo \($0.label)" } ?? "EPUB y PDF", active: filters.format != nil)
+            MenuValueLabel(text: filters.format.map { "Solo \($0.label)" } ?? "EPUB y PDF", systemImage: "doc.text", active: filters.format != nil)
         }
         .accessibilityLabel("Formato")
     }
@@ -73,7 +72,7 @@ struct FindFiltersBar: View {
                 choosingYears = true
             }
         } label: {
-            MenuValueLabel(text: YearRange.title(from: filters.yearFrom, to: filters.yearTo),
+            MenuValueLabel(text: YearRange.title(from: filters.yearFrom, to: filters.yearTo), systemImage: "calendar",
                             active: filters.yearFrom != nil || filters.yearTo != nil)
         }
         .accessibilityLabel("Años")
@@ -85,7 +84,7 @@ struct FindFiltersBar: View {
                 ForEach(SearchFilters.Order.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
             }
         } label: {
-            MenuValueLabel(text: filters.order.title, active: filters.order != SearchFilters().order)
+            MenuValueLabel(text: filters.order.title, systemImage: "arrow.up.arrow.down", active: filters.order != SearchFilters().order)
         }
         .accessibilityLabel("Orden")
     }

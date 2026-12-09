@@ -38,7 +38,7 @@ struct SearchScreen: View {
 
     /// Como en Música: arriba eliges dónde buscas, con el mismo campo para los dos.
     private var scopePicker: some View {
-        SegmentedChoice(options: SearchScope.allCases, selection: $model.searchScope) { Text($0.title) }
+        SegmentedChoice(options: SearchScope.allCases, selection: $model.searchScope) { Label($0.title, systemImage: $0.icon) }
             .accessibilityLabel("Dónde buscar")
     }
 

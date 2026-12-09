@@ -31,8 +31,19 @@ public enum MetadataCleaner {
                 book.seriesIndex = parsed.index
             }
         }
+        // «Drácula por Bram Stoker» (con «Koba», quien lo subió, de autor): el autor va en su campo.
+        var authors = cleanAuthors(book.authors)
+        if let byline = splitByline(title) {
+            title = byline.title
+            if !authors.contains(where: { sameName($0, byline.author) }) && authors.allSatisfy({ !$0.contains(" ") }) {
+                authors = [byline.author]
+            }
+        }
+        // «La vuelta al mundo en 80 días Jules Verne»: el autor pegado al final del título sobra.
+        title = withoutTrailingAuthor(title, authors: authors)
+        title = spanishSmallWords(title, language: book.language.flatMap(cleanLanguage))
         book.title = title.isEmpty ? untitled : title
-        book.authors = cleanAuthors(book.authors)
+        book.authors = authors
         book.language = book.language.flatMap(cleanLanguage)
         book.published = book.published.flatMap(cleanDate)
         book.tags = Array(cleanTags(book.tags).prefix(8))
@@ -86,6 +97,60 @@ public enum MetadataCleaner {
             }
         }
         return cleaned
+    }
+
+    /// «Drácula por bram stoker» → («Drácula», «Bram Stoker»). Solo si lo de después de «por» parece un nombre (2 o 3
+    /// palabras de letras) y lo de antes no queda vacío.
+    static func splitByline(_ title: String) -> (title: String, author: String)? {
+        guard let range = title.range(of: #"\s+(por|by)\s+([\p{L}.' ]+)$"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let head = collapseSpaces(String(title[..<range.lowerBound]))
+        let tail = String(title[range]).trimmingCharacters(in: .whitespaces)
+        let name = tail.split(separator: " ").dropFirst().map(String.init)
+        guard !head.isEmpty, (2...3).contains(name.count), name.allSatisfy({ $0.count >= 2 }) else { return nil }
+        let author = name.map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }.joined(separator: " ")
+        // «Drácula por bram stoker»: el título también venía sin pulir.
+        return (head, author)
+    }
+
+    /// Quita del final del título el nombre de su autor, aunque venga en otro idioma («Jules Verne» de «Julio Verne»):
+    /// basta con que coincida el apellido y que antes haya una palabra más (el nombre).
+    static func withoutTrailingAuthor(_ title: String, authors: [String]) -> String {
+        var words = title.split(separator: " ").map(String.init)
+        guard words.count >= 4 else { return title }
+        for author in authors {
+            guard let surname = author.split(separator: " ").last.map(String.init), surname.count >= 3 else { continue }
+            if words.last.map({ sameName($0, surname) }) == true {
+                words.removeLast()
+                // El nombre solo si se le parece («Jules» y «Julio»): en «Romeo y Julieta Shakespeare» se queda «Julieta».
+                let first = author.split(separator: " ").first.map(String.init) ?? ""
+                if let given = words.last, given.count >= 3, first.count >= 3,
+                   sameName(String(given.prefix(3)), String(first.prefix(3))) {
+                    words.removeLast()
+                }
+                return words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " -_.,:;"))
+            }
+        }
+        return title
+    }
+
+    /// «La Vuelta Al Mundo En 80 Dias» → «La Vuelta al Mundo en 80 Dias»: en español las palabras cortas (al, en, de,
+    /// la…) van en minúscula dentro del título. Las demás se respetan (pueden ser nombres propios).
+    static func spanishSmallWords(_ title: String, language: String?) -> String {
+        guard language == nil || language == "es" else { return title }
+        let small: Set<String> = ["a", "al", "con", "de", "del", "el", "en", "la", "las", "los", "o", "para", "por", "un", "una", "y"]
+        var words = title.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        let capitalized = words.dropFirst().filter { small.contains($0.lowercased()) && $0.first?.isUppercase == true }
+        // Solo cuando el título viene «Así Con Todo En Mayúscula» (dos o más): «El Señor de los Anillos» se deja.
+        guard capitalized.count >= 2 else { return title }
+        for index in words.indices.dropFirst() where small.contains(words[index].lowercased()) {
+            words[index] = words[index].lowercased()
+        }
+        return words.joined(separator: " ")
+    }
+
+    static func sameName(_ a: String, _ b: String) -> Bool {
+        a.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            == b.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     /// «cervantes_don-quijote» → «cervantes don quijote».

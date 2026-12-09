@@ -503,4 +503,5 @@ enum SearchScope: String, Hashable, Identifiable, CaseIterable {
     case library, internet
     var id: String { rawValue }
     var title: String { self == .library ? SearchWording.scopeLibrary : SearchWording.scopeInternet }
+    var icon: String { self == .library ? "books.vertical" : "globe" }
 }

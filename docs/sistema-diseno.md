@@ -174,7 +174,8 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `CountLine` | El conteo de una lista en versalitas y, a la derecha, cómo se ordena; con la letra más grande deja su aire bajo los filtros. Todo conteo de una lista sale de aquí | Biblioteca, Cuaderno, serie, estante |
 | `SortMenu` | Menú para elegir el orden, en versalitas de tinta con su flecha | Biblioteca, Cuaderno › Subrayados |
 | `ToggleRow` | Interruptor en una fila de libreta (`Size.row`), en verde | Ajustes › Lectura |
-| `FieldRow` | Campo de texto en una fila: nombre a la izquierda, lo escrito a la derecha en tinta, sobre su fondo de campo (`Theme.field`): sin él la pista se leía como el valor de una fila (ronda 6, A49) | Ajustes › Clave de Google Books |
+| `IconField` | Campo de una pantalla de entrar: dibujo y nombre adentro («Correo», «Contraseña»), cápsula gris del alto de un botón (`Size.control`), el ojo para ver la contraseña | Entrar a Z-Library |
+| `FieldRow` | Campo de texto en una fila: nombre a la izquierda, lo escrito a la derecha en tinta, sobre su fondo de campo (`Theme.field`): sin él la pista se leía como el valor de una fila (ronda 6, A49) | Formularios de Ajustes |
 | `LabeledField` | Campo de un formulario con su nombre arriba aunque ya tenga valor, y la pista adentro (UX-3a); en la Mac, con su borde (sin él se leía como texto fijo) | Editar datos (iPhone), Reglas |
 | `.oneLine()` | Un renglón que termina en «…» si no cabe (principio 5): todo campo de la ficha de la Mac | Ficha de la Mac, juntar en la Mac |
 | `.spaced(_:_:)` | Letras espaciadas solo si la escritura lo aguanta (`String.isSpaceable`): el árabe y el hebreo van juntos (UX-1c). Todo espaciado sale de aquí | `CapsText`, `SectionLabel`, `BrandMark`, portada tipográfica |
@@ -273,7 +274,7 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `StageBar`, `StageLegend` | La sesión como barra de etapas; leyenda con minutos | Resumen al cerrar, ficha, Diario |
 | `StageChart` | Etapas en el tiempo, una fila por etapa (Swift Charts) | Sesión actual, una sesión pasada |
 | `WordCounter` | Contador de palabras de la sesión, en verde | Lector, abajo a la izquierda |
-| `FlowRow` | Fila que baja a otra línea si no cabe | Leyendas |
+| `FlowRow` | Fila que baja a otra línea si no cabe | Leyendas · filtros de «Internet» en Buscar |
 | `WeekBars` | Una barra por día (lunes a domingo), partida en etapas; hoy en tinta. Una semana sin lectura no la lleva: lo dice en un renglón («No leíste esta semana»; siete rayitas vacías dejaban un hueco, ronda 5, A10) | Mesa › Esta semana, Diario › Semana |
 | `MonthCalendar` | El mes como calendario, con el renglón L M M J V S D arriba (del lunes al domingo, UX-4b): más oscuro cuanto más leíste; hoy con anillo. Huecos y días salen de `MonthGrid` (LectoraCore), cada celda con su identidad: el día 1 no desaparece aunque el mes empiece en domingo | Diario › Mes |
 | `YearBars` | Una barra por mes; el actual en verde | Diario › Año |
@@ -326,7 +327,7 @@ NavigationStack {
             SettingsCard(title: "Lectura", help: "Una línea.", more: "Lo largo.") {
                 ReadingArt(…)                                      // el dibujo de lo que controla
             } content: {
-                ToggleRow(…) · LinkRow(…) · FieldRow(…)            // filas de Size.row con su línea
+                ToggleRow(…) · LinkRow(…)            // filas de Size.row con su línea
             }
             Colophon(version: …)                                   // si es la última hoja
         }

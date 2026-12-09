@@ -8,7 +8,6 @@ import SwiftUI
 struct OfferDetailCard<Row: View>: View {
     /// La mejor primero; las demás, sus otras ediciones.
     let offers: [BookOffer]
-    let close: () -> Void
     @ViewBuilder let row: (BookOffer) -> Row
     /// Lo que se averiguó al abrir (sinopsis y peso del Internet Archive), por edición.
     @State private var resolved: [String: BookOffer] = [:]
@@ -29,7 +28,8 @@ struct OfferDetailCard<Row: View>: View {
                 heading
                 if let summary { summaryBlock(summary) }
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionHeader(offers.count == 1 ? "Edición" : "\(offers.count) ediciones")
+                    // Con una sola edición, su fila va directo: un encabezado para un renglón sobraba.
+                    if offers.count > 1 { SectionHeader("\(offers.count) ediciones") }
                     ForEach(offers) { offer in row(resolved[offer.id] ?? offer) }
                 }
             }
@@ -37,10 +37,6 @@ struct OfferDetailCard<Row: View>: View {
             .measuresSheet($contentHeight)
         }
         .fitsSheet(content: contentHeight)
-        .overlay(alignment: .topTrailing) {
-            CloseButton(label: "Cerrar el detalle", style: .glass, action: close)
-                .padding(Theme.Space.l)
-        }
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.paper)
         #if os(iOS)
@@ -51,10 +47,10 @@ struct OfferDetailCard<Row: View>: View {
         .task(id: offers.map(\.id)) { await resolveAll() }
     }
 
-    /// Portada a la izquierda; a la derecha, lo que lo identifica. El texto deja libre la esquina del botón de cerrar.
+    /// Portada a la izquierda; a la derecha, lo que lo identifica. Sin ✕: la tarjeta se baja con el dedo o tocando afuera.
     private var heading: some View {
         HStack(alignment: .top, spacing: Theme.Space.l) {
-            OfferCover(offer: lead, width: Theme.Size.coverHero)
+            OfferCover(offer: lead, width: Theme.Size.coverEditor)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(lead.title).font(.bookTitleShort).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -63,7 +59,6 @@ struct OfferDetailCard<Row: View>: View {
                 }
                 DotLine(parts: facts).font(.footnote).foregroundStyle(Theme.tertiaryInk)
             }
-            .padding(.trailing, Theme.Size.tapTarget)
         }
     }
 
