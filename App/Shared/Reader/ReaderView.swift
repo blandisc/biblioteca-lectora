@@ -343,7 +343,7 @@ struct ReaderView: View {
         // abajo (`typing`, ronda 8, C3). En una ventana
         // baja sin pliegue (el Duo cerrado acostado), las tres junto al libro: Buscar iba en hoja completa
         // e Índice y Marcas en su página (ronda 6, A6).
-        .sidePanel(item: Binding(get: { searchFloats ? nil : tools }, set: { tools = $0 }), lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping)) { part in
+        .sidePanel(item: panelTools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping)) { part in
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
         .onChange(of: tools, initial: true) { _, now in if let now { toolsTyping = now == .search } }
@@ -853,6 +853,11 @@ extension ReaderView {
 
     /// BU-A (Fernando, 9 dic 2026): buscar sube como media tarjeta en lugar del pie, con el libro arriba; tocar un
     /// resultado lleva ahí y la tarjeta se queda. Índice y Marcas siguen en su hoja; en un pliego, todo en su página.
+    /// Lo que abre en hoja o en su página: todo menos buscar cuando sube como tarjeta.
+    private var panelTools: Binding<ReaderToolsSheet.Part?> {
+        Binding(get: { searchFloats ? nil : tools }, set: { tools = $0 })
+    }
+
     private var searchFloats: Bool { guideFloats && !window.isShort && tools == .search }
 
     /// Búsqueda, «Aa» y lectura guiada suben en lugar del pie, no encima de él: mientras están abiertas el pie

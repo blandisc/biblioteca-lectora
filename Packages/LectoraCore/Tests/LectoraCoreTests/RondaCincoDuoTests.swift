@@ -143,7 +143,7 @@ final class RondaCincoDuoTests: XCTestCase {
 
     /// En la lista de resultados, un capítulo no se llama como su primer resultado (ronda 4, A26).
     func testChapterAndResultNeverShareAName() {
-        XCTAssertTrue(source("ReaderToolsSheet.swift").contains("var id: String { \"capítulo \\(results.first?.id ?? 0)\" }"))
+        XCTAssertTrue(source("Components.swift").contains("var id: String { \"capítulo \\(results.first?.id ?? 0)\" }"))
     }
 
     /// Una hoja se mide como la ventana, con sus márgenes seguros (ronda 5, C6); y la franja de la hora se
@@ -343,7 +343,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// asomando tras la hoja (ronda 5, A18).
     func testReaderToolsKeepOneTitleAndNoPeekingButtons() {
         XCTAssertTrue(source("ReaderToolsSheet.swift").contains(".inlineTitle(controller.title ?? \"Libro\")"))
-        XCTAssertTrue(source("ReaderView.swift").contains(".onChange(of: showsAppearance || tools != nil)"))
+        XCTAssertTrue(source("ReaderView.swift").contains(".onChange(of: showsAppearance || tools != nil || showsGuide)"))
     }
 
     /// La tarjetita del dibujo de Lectura cabe entera, con su raya de abajo (ronda 5, A20).
@@ -427,7 +427,7 @@ final class RondaCincoDuoTests: XCTestCase {
                       "Abierto de pie, la bienvenida no deja un título solo arriba (B17)")
         XCTAssertTrue(DesignRulesTests.readerScript.contains("body > :is(h1, h2, h3, h4, h5, h6):first-child:not([data-gabinete-chapter])"),
                       "Las dos páginas empiezan a la misma altura (B16)")
-        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping))"),
+        XCTAssertTrue(source("ReaderView.swift").contains(".sidePanel(item: panelTools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping))"),
                       "Las tres herramientas del libro se abren igual junto al libro (A6)")
         XCTAssertTrue(DesignRulesTests.piece("BottomBar").contains(".padding(.bottom, overHomeBar ? Theme.Space.xs : Theme.Space.l)"),
                       "Lo fijo al pie no queda pegado a las pestañas (A18)")
@@ -537,7 +537,7 @@ final class RondaCincoDuoTests: XCTestCase {
         let tools = source("ReaderToolsSheet.swift")
         XCTAssertTrue(tools.contains("if part == .search && fieldBelow { BottomBar(overHomeBar: !searchFocused) { searchField } }"), "A18")
         XCTAssertTrue(tools.contains("private var fieldBelow: Bool { window.fold == nil && !window.isShort }"), "A18")
-        XCTAssertTrue(tools.contains("SearchHere.markBefore("), "A19: su prueba en PanelPlacementTests")
+        XCTAssertTrue(source("Components.swift").contains("SearchHere.markBefore("), "A19: su prueba en PanelPlacementTests")
     }
     /// Ronda 8 del Duo cerrado: en una ventana baja, lo empujado lleva su nombre junto al «atrás» (A4).
     func testRoundEightShortPushedScreensKeepTheirRows() {
