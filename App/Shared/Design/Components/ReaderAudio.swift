@@ -103,8 +103,9 @@ struct FooterPreview: View {
     }
 }
 
-/// Lectura guiada (LG-B): todo menos el renglón que lees queda en penumbra,
-/// con el papel del libro encima. La guía viaja con un resorte corto.
+/// Lectura guiada (LG-A, Fer, 9 dic 2026: «algo fino, verde y elegante»): una raya verde fina bajo
+/// el renglón que lees y lo demás apenas aclarado con el papel del libro. La raya se desliza al
+/// renglón siguiente con un resorte corto.
 /// Dónde va el renglón: su alto y, con dos páginas, el ancho de la página donde está (`nil`, todo
 /// el ancho): la guía aclara un solo renglón aunque haya otro a la misma altura en la otra página.
 struct GuideBand: Equatable {
@@ -139,7 +140,11 @@ struct GuideShade: View {
                 .frame(height: rows.upperBound - rows.lowerBound)
                 paper.frame(height: max(Theme.Size.collapsed, proxy.size.height - rows.upperBound))
             }
-            .opacity(Theme.Reader.guideShade)
+            .opacity(Theme.Reader.guideSoften)
+            Capsule()
+                .fill(Theme.accent)
+                .frame(width: max(Theme.Size.collapsed, across.upperBound - across.lowerBound), height: Theme.Reader.guideLine)
+                .offset(x: across.lowerBound, y: rows.upperBound + Theme.Reader.guideLineGap)
         }
         .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: band)
         .allowsHitTesting(false)

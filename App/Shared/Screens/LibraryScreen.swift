@@ -156,7 +156,15 @@ struct LibraryScreen: View {
                                 switch layout {
                                 case .covers:
                                     InsideFold { inner, _ in
-                                        LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter)).equatable().padding(.top, inner.isShort ? Theme.Space.s : Theme.Space.l)
+                                        // DS-A: en «Todos», las repisas arriba y la cuadrícula de siempre abajo.
+                                        let strips = filter == .all ? ShelfStrip.strips(from: model.shelf) : []
+                                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                                            ForEach(strips, id: \.title) { $0.equatable() }
+                                            if !strips.isEmpty { SectionHeader("Todos") }
+                                        }
+                                        .padding(.top, strips.isEmpty ? 0 : Theme.Space.l)
+                                        LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter)).equatable()
+                                            .padding(.top, strips.isEmpty ? (inner.isShort ? Theme.Space.s : Theme.Space.l) : Theme.Space.l)
                                     }
                                 case .list: list(books).padding(.top, Theme.Space.s)
                                 }
@@ -290,6 +298,41 @@ struct LibraryScreen: View {
                 .id(book.id)
             }
         }
+    }
+}
+
+/// DS-A (Fer, 9 dic 2026): una repisa que se desliza de lado, con su rótulo, arriba de la cuadrícula de
+/// la Biblioteca: lo que llevas a medias y lo que nunca has abierto, para que no se entierren.
+struct ShelfStrip: View, Equatable {
+    let title: String
+    let items: [ShelfBook]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionHeader(title)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: Theme.Space.l) {
+                    ForEach(items) { book in
+                        FoldLink(value: book) { CoverCell(book: book, caption: book.caption) }
+                            .buttonStyle(PressableStyle())
+                            .frame(width: Theme.Size.shelfStripCover)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    /// Las repisas de la Biblioteca, de lo que hay en ella: vacías no salen.
+    static func strips(from books: [ShelfBook]) -> [ShelfStrip] {
+        guard books.count >= Theme.Size.shelfStripMinimumBooks else { return [] }
+        let reading = books.filter(\.isReading)
+            .sorted { ($0.lastReadAt ?? .distantPast) > ($1.lastReadAt ?? .distantPast) }
+        let unopened = books.filter { $0.progress == 0 && $0.lastReadAt == nil && $0.state != .finished }
+            .sorted { ($0.addedAt ?? .distantPast) > ($1.addedAt ?? .distantPast) }
+        return [ShelfStrip(title: "Sigue leyendo", items: Array(reading.prefix(Theme.Size.shelfStripMaximum))),
+                ShelfStrip(title: "Sin abrir", items: Array(unopened.prefix(Theme.Size.shelfStripMaximum)))]
+            .filter { !$0.items.isEmpty }
     }
 }
 

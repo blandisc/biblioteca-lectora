@@ -445,6 +445,83 @@ struct BookmarkRibbon: View {
     }
 }
 
+/// «Más ajustes ›» al pie de una hoja «Aa» (la del libro y la del PDF o cómic, PM-A): abre su segunda página.
+struct MoreSettingsRow: View {
+    let hint: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.s) {
+                Text("Más ajustes").font(.subheadline)
+                Spacer(minLength: Theme.Space.s)
+                Image(systemName: "chevron.right").font(.captionMedium).foregroundStyle(Theme.secondaryInk)
+            }
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Más ajustes")
+        .accessibilityHint(hint)
+    }
+}
+
+/// El encabezado de «Más ajustes»: un solo título, centrado como el de una barra de iOS, y la flecha para
+/// volver a «Aa» a la izquierda.
+struct MoreSettingsHeader: View {
+    let back: () -> Void
+
+    var body: some View {
+        ZStack {
+            Text("Más ajustes").font(.rowTitleMedium)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Button(action: back) {
+                    Image(systemName: "chevron.backward").font(.subheadlineMedium).sizeTarget()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Volver a Aa")
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// MK-A (Fer, 9 dic 2026): lo que sale al tocar la cinta del marcador en continuo, junto a ella. Dos
+/// íconos, mover y quitar; mientras «Mover» espera tu renglón, lo dice y se puede cancelar.
+struct BookmarkMenu: View {
+    let moving: Bool
+    let move: () -> Void
+    let remove: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            if moving {
+                Text("Toca el renglón")
+                    .font(.footnote)
+                    .padding(.leading, Theme.Space.l)
+                Button(action: cancel) { Image(systemName: "xmark").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget) }
+                    .accessibilityLabel("No mover el marcador")
+            } else {
+                Button(action: move) {
+                    Image(systemName: "arrow.up.and.down").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                }
+                .accessibilityLabel("Mover el marcador")
+                Button(action: remove) {
+                    Image(systemName: "trash").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                }
+                .accessibilityLabel("Quitar el marcador")
+            }
+        }
+        .font(.bodyStrong)
+        .foregroundStyle(Theme.ink)
+        .buttonStyle(.plain)
+        .glassPanel(cornerRadius: Theme.Radius.panel)
+    }
+}
+
 /// El ícono del marcador en su área de toque: relleno y en verde si la página está marcada.
 struct BookmarkGlyph: View {
     let on: Bool

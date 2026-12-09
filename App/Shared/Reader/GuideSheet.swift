@@ -19,7 +19,7 @@ enum GuideMode: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .line: "Una franja marca el renglón que lees."
+        case .line: "Una raya verde marca el renglón que lees."
         case .phrase: "Una frase a la vez, sola en la pantalla."
         case .word: "Una palabra a la vez, para ir más rápido."
         }

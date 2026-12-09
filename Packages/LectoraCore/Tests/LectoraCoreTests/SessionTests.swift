@@ -58,6 +58,42 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.readingSeconds, 0)
     }
 
+    // SE (Fer, 9 dic 2026): cómo se cuenta «Sesión terminada».
+
+    func testFastReadingCountsItsWords() throws {
+        let views = pages(from: t0, count: 10, words: 300, wpm: 700)
+        let session = try XCTUnwrap(SessionClassifier().session(bookID: book, device: "iphone", pages: views))
+        XCTAssertEqual(session.words, 3000)
+        XCTAssertFalse(session.segments.contains { $0.stage == .skimming })
+    }
+
+    func testAShortPauseDoesNotBreakTheStreak() throws {
+        var views = pages(from: t0, count: 6)
+        views += pages(from: views.last!.end.addingTimeInterval(40), count: 6)
+        let session = try XCTUnwrap(SessionClassifier().session(bookID: book, device: "iphone", pages: views))
+        XCTAssertEqual(session.times(in: .interrupted), 0)
+    }
+
+    func testAShortChapterTitlePageDoesNotBreakTheStreak() throws {
+        var views = pages(from: t0, count: 6)
+        let title = PageView(start: views.last!.end, end: views.last!.end.addingTimeInterval(1), words: 8)
+        views.append(title)
+        views += pages(from: title.end, count: 6)
+        let session = try XCTUnwrap(SessionClassifier().session(bookID: book, device: "iphone", pages: views))
+        XCTAssertFalse(session.segments.contains { $0.stage == .skimming })
+        XCTAssertGreaterThan(session.longestStreak, 12 * 60)
+    }
+
+    func testTheLastPageCountsInProportion() throws {
+        var views = pages(from: t0, count: 3)
+        // La última, a la mitad de su tiempo y sin pasar a la siguiente.
+        let half = Double(250) / 230 * 60 / 2
+        views[2].end = views[2].start.addingTimeInterval(half)
+        views[2].forward = false
+        let session = try XCTUnwrap(SessionClassifier().session(bookID: book, device: "iphone", pages: views))
+        XCTAssertEqual(session.words, 500 + 125)
+    }
+
     func testGoingBackDoesNotAddWords() throws {
         var views = pages(from: t0, count: 3)
         views[1].forward = false

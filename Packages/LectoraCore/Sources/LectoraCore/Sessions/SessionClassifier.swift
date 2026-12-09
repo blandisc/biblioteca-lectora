@@ -12,15 +12,20 @@ import Foundation
 public struct SessionClassifier: Sendable {
     /// Ritmo de lectura esperado (palabras por minuto) para saber qué es «mucho rato».
     public var expectedWPM: Double = 230
-    /// Más rápido que esto es pasar páginas, no leer.
-    public var skimWPM: Double = 600
+    /// Más rápido que esto es pasar páginas, no leer. Entre lo esperado y esto, lectura rápida: sus
+    /// palabras cuentan (SE, Fer, 9 dic 2026; antes el tope era 600 y lo rápido no contaba nada).
+    public var skimWPM: Double = 1000
+    /// Una página con menos palabras que esto (un título de capítulo, una cita) no rompe la racha
+    /// aunque pase en un instante: no es hojear.
+    public var shortPageWords = 60
     /// Una página de menos de esto, con texto, es hojeo.
     public var minDwell: TimeInterval = 3
     /// Una página cuenta como lectura hasta `stallFactor` veces lo esperado (y al menos `minStall`).
     public var stallFactor: Double = 2.5
     public var minStall: TimeInterval = 120
-    /// Un hueco entre páginas mayor a esto es una interrupción.
-    public var gapTolerance: TimeInterval = 5
+    /// Un hueco entre páginas mayor a esto es una interrupción (SE: antes 5 s; una pausa breve para
+    /// pensar o tomar agua no rompe la racha).
+    public var gapTolerance: TimeInterval = 60
     public var lightLimit: TimeInterval = 5 * 60
     public var activeLimit: TimeInterval = 15 * 60
 
@@ -52,7 +57,8 @@ public struct SessionClassifier: Sendable {
             streak = 0
         }
 
-        for page in pages {
+        for (index, page) in pages.enumerated() {
+            let isLast = index == pages.count - 1
             if let previousEnd, page.start.timeIntervalSince(previousEnd) > gapTolerance {
                 add(previousEnd, page.start, .interrupted)
                 breakStreak()
@@ -65,6 +71,9 @@ public struct SessionClassifier: Sendable {
             let limit = max(expected * stallFactor, minStall)
             let readTime = min(dwell, limit)
             let wpm = Double(page.words) / (readTime / 60)
+
+            // Una página corta que pasa rápido (título, epígrafe): ni hojeo ni lectura, la racha sigue.
+            if page.words < shortPageWords, dwell < minDwell { continue }
 
             if page.words > 0, dwell < minDwell || wpm > skimWPM {
                 add(page.start, page.end, .skimming)
@@ -85,7 +94,13 @@ public struct SessionClassifier: Sendable {
                 cursor = end
             }
             reading += readTime
-            if page.forward && !page.jumped { words += page.words }
+            if page.forward && !page.jumped {
+                words += page.words
+            } else if isLast, !page.jumped {
+                // La última página no se deja pasando a la siguiente: cuenta en proporción a lo que
+                // le dedicaste (antes nunca contaba).
+                words += Int((Double(page.words) * min(1, readTime / expected)).rounded())
+            }
 
             if dwell > readTime {
                 add(readEnd, page.end, .interrupted)

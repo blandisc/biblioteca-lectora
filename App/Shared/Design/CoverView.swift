@@ -72,7 +72,7 @@ struct CoverView: View {
                     }
                     // Sin partir una palabra (regla 9): si la más ancha no cabe, la letra baja un paso.
                     WholeWordsText(title) { scale in
-                        .system(size: width * Theme.CoverArt.title * scale, design: .serif) // ds-exception: portada dibujada
+                        .system(size: width * Theme.CoverArt.title * scale, weight: .medium, design: .serif) // ds-exception: portada dibujada
                     }
                         .italic(style.illustration == .windmill)
                         .multilineTextAlignment(style.illustration == .windmill ? .center : .leading)

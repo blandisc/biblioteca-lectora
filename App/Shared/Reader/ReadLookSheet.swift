@@ -2,15 +2,10 @@ import LectoraCore
 import SwiftUI
 
 /// TB2 (4 dic 2026) · La hoja «Cómo se lee» de un PDF o un cómic: dos pestañas grandes, Página y Cómic,
-/// cada una con su ícono que se mueve cuando está elegida, y adentro mosaicos vivos como los de «Pasar
-/// la hoja» en un libro. La pestaña Cómic, la primera vez en un PDF, busca los cuadros con un borde
+/// cada una con su ícono que se mueve cuando está elegida, y adentro las mismas barras con íconos que la
+/// hoja del libro, con «Más ajustes ›» al pie (PM-A, 9 dic 2026). La pestaña Cómic, la primera vez en un PDF, busca los cuadros con un borde
 /// verde que se llena alrededor de ella (QT1); tocarla otra vez lo detiene.
 enum ReadTab { case page, comic }
-
-/// Lo que se dibuja en un mosaico.
-enum LookArt {
-    case pages, spread, scroll, panels, whole, leftToRight, rightToLeft, glide, fade
-}
 
 /// El progreso de un dibujo, de 0 a 1, en vuelta. Quieto (0) si no está elegido o con Reducir movimiento.
 private struct LookClock<Content: View>: View {
@@ -25,118 +20,6 @@ private struct LookClock<Content: View>: View {
             let elapsed = max(timeline.date.timeIntervalSince(start), 0)
             content(moving ? elapsed.truncatingRemainder(dividingBy: Theme.Reader.lookLoop) / Theme.Reader.lookLoop : 0)
         }
-    }
-}
-
-/// El dibujito de una opción: hojas que pasan, dos que se abren, una tira que sube, cuadros que se acercan…
-struct LookPreview: View {
-    let art: LookArt
-    let active: Bool
-
-    var body: some View {
-        let size = Theme.Size.lookArt
-        LookClock(active: active) { p in
-            Canvas { context, canvas in draw(&context, canvas, p) }
-        }
-        .frame(width: size.width, height: size.height)
-        // El dibujo no se sale de su lugar: «cuadro por cuadro» se acerca y antes asomaba cortado.
-        .clipped()
-        .accessibilityHidden(true)
-    }
-
-    private func draw(_ c: inout GraphicsContext, _ s: CGSize, _ p: Double) {
-        let ink = GraphicsContext.Shading.color(Theme.ink)
-        let faint = GraphicsContext.Shading.color(Theme.track)
-        let page = Theme.Size.lookPage
-        let r = Theme.Radius.swatch
-        func box(_ rect: CGRect, _ shade: GraphicsContext.Shading) {
-            c.fill(Path(roundedRect: rect, cornerRadius: r), with: shade)
-        }
-        let top = (s.height - page.height) / 2
-        switch art {
-        case .pages:
-            // Una hoja entra por la derecha y sale por la izquierda.
-            let x = (s.width - page.width) / 2 + s.width * (Self.ease(p) - 0.5) * -1
-            box(CGRect(x: x, y: top, width: page.width, height: page.height), ink)
-        case .spread:
-            // La hoja izquierda se abre como libro.
-            let open = min(1, p * 2)
-            let half = s.width / 2
-            box(CGRect(x: half, y: top, width: page.width, height: page.height), ink)
-            let w = page.width * open
-            box(CGRect(x: half - w, y: top, width: w, height: page.height), ink)
-        case .scroll:
-            // Tres hojas que suben sin parar.
-            let step = page.height / 2 + r
-            for i in 0..<3 {
-                let y = Double(i) * step - p * step
-                box(CGRect(x: (s.width - page.width) / 2, y: y, width: page.width, height: page.height / 2), ink)
-            }
-        case .panels, .whole:
-            // Cuatro cuadros; en «cuadro por cuadro» la vista se acerca al primero y regresa.
-            let zoom = art == .panels ? 1 + Self.bump(p) : 1
-            let gap = r
-            let w = (s.width - gap) / 2, h = (s.height - gap) / 2
-            c.scaleBy(x: zoom, y: zoom)
-            for i in 0..<4 {
-                let column = Double(i % 2), row = Double(i / 2)
-                box(CGRect(x: column * (w + gap), y: row * (h + gap), width: w, height: h), ink)
-            }
-        case .leftToRight, .rightToLeft:
-            // Tres cuadros que se encienden en el orden en que se leen.
-            let gap = r, w = (s.width - 2 * gap) / 3
-            // En reposo se enciende el primero que se lee, así «Manga» y «Izquierda a derecha» no se ven iguales.
-            let lit = active ? Int(p * 3) : 0
-            for i in 0..<3 {
-                let slot = art == .leftToRight ? i : 2 - i
-                box(CGRect(x: Double(slot) * (w + gap), y: top, width: w, height: page.height), i == lit ? ink : faint)
-            }
-        case .glide, .fade:
-            // Dos cuadros; el que se lee está en tinta. «Viaja»: el marco va del primero al segundo.
-            // «Se funde»: el primero se apaga mientras el segundo se enciende, sin moverse.
-            let gap = r, w = (s.width - gap) / 2
-            let left = CGRect(x: 0, y: top, width: w, height: page.height)
-            let right = CGRect(x: w + gap, y: top, width: w, height: page.height)
-            box(left, faint); box(right, faint)
-            if art == .glide {
-                let t = Self.ease(p < 0.5 ? p * 2 : 2 - p * 2)
-                box(left.offsetBy(dx: (w + gap) * t, dy: 0), ink)
-            } else {
-                // Quieto se ve a medio fundir (los dos a media tinta), distinto de «Viaja».
-                let t = 0.6 + 0.4 * sin(p * 2 * .pi)
-                box(left, .color(Theme.ink.opacity(t)))
-                box(right, .color(Theme.ink.opacity(Self.other(t))))
-            }
-        }
-    }
-
-    /// La tinta del segundo cuadro al fundirse: sube mientras la del primero baja.
-    private static func other(_ t: Double) -> Double { 1.2 - t }
-
-    private static func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
-    /// Se apaga y se vuelve a encender una vez por vuelta (de 1 a 0,2 y de regreso).
-    private static func pulse(_ t: Double) -> Double { 0.2 + 0.8 * abs(1 - 2 * t) }
-    /// Sube y baja una vez por vuelta (0 → 0.8 → 0).
-    private static func bump(_ t: Double) -> Double { sin(t * .pi) * 0.8 }
-}
-
-/// Un mosaico con su dibujo vivo y su nombre, como los de «Pasar la hoja».
-struct LookTile: View {
-    let title: String
-    let art: LookArt
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            // Al elegirlo, su dibujo empieza la vuelta desde cero, como en «Pasar la hoja» del libro:
-            // antes entraba a medio movimiento.
-            IconTile(title: title, selected: selected) { LookPreview(art: art, active: selected).id(selected) }
-        }
-        .buttonStyle(PressableStyle())
-        .animation(Theme.Motion.select, value: selected)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -233,19 +116,6 @@ private struct TabIcon: View {
     }
 }
 
-/// Una sección de la hoja: su rótulo con línea y sus mosaicos en fila.
-struct LookSection<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader(title)
-            AdaptiveStack(spacing: Theme.Space.s) { content }
-        }
-    }
-}
-
 /// La hoja entera. El PDF la abre en la pestaña Página; el cómic, en la pestaña Cómic. Cambiar de
 /// pestaña cambia de lector (`choose`); un CBZ solo es cómic y no lleva pestañas.
 struct ReadLookSheet: View {
@@ -263,10 +133,17 @@ struct ReadLookSheet: View {
     var motion: Binding<ComicMotion>?
     /// Modo tinta (ET1): la tarjeta del PDF y el cómic tampoco se anima.
     @AppStorage(InkMode.storageKey) private var ink = false
+    /// PM-A: «Orden» y «Al pasar de cuadro» viven en «Más ajustes», como Justificar en el libro.
+    @State private var showsMore = false
+    private var hasMore: Bool { tab == .comic && (direction != nil || motion != nil) }
 
     var body: some View {
             // Como la hoja del libro: más aire entre secciones que dentro de cada una.
             VStack(alignment: .leading, spacing: Theme.Space.l) {
+              if showsMore, hasMore {
+                MoreSettingsHeader { withAnimation(Theme.Motion.sheet) { showsMore = false } }
+                comicMore
+              } else {
                 // Empieza directo en su primera sección, como la del libro empieza en «Letra»: el título
                 // «Cómo se lee» encima era un escalón de más (6 dic 2026).
                 if showsTabs {
@@ -280,7 +157,17 @@ struct ReadLookSheet: View {
                 if tab == .page { pageSections } else { comicSections }
                 // Modo tinta, la misma preferencia que en un libro (ET1). Invertir solo donde hay noche (el
                 // fondo del PDF); el escenario del cómic ya es negro.
-                InkModeControls(caption: InkMode.comicCaption, invertible: paper != nil)
+                // Como la hoja del libro: una línea fina y «Más ajustes ›» al pie (PM-A).
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    InkModeControls(caption: InkMode.comicCaption, invertible: paper != nil)
+                    if hasMore {
+                        Hairline()
+                        MoreSettingsRow(hint: "Orden de lectura y cómo se pasa de un cuadro al siguiente.") {
+                            withAnimation(Theme.Motion.sheet) { showsMore = true }
+                        }
+                    }
+                }
+              }
             }
             .foregroundStyle(Theme.ink)
             // Los márgenes de la hoja del libro; arriba ya está el título.
@@ -290,6 +177,7 @@ struct ReadLookSheet: View {
             .padding(.bottom, Theme.Space.xl)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
+            .onChange(of: tab) { _, _ in showsMore = false }
             .tint(Theme.ink)
             .transaction { if ink { $0.animation = nil } }
             .readSheet()
@@ -315,10 +203,13 @@ struct ReadLookSheet: View {
 
     @ViewBuilder private var pageSections: some View {
         if let layout {
-            LookSection(title: "Página") {
-                LookTile(title: PDFLayout.pages.name, art: .pages, selected: layout.wrappedValue == .pages) { layout.wrappedValue = .pages }
-                LookTile(title: PDFLayout.spread.name, art: .spread, selected: layout.wrappedValue == .spread) { layout.wrappedValue = .spread }
-                LookTile(title: PDFLayout.scroll.name, art: .scroll, selected: layout.wrappedValue == .scroll) { layout.wrappedValue = .scroll }
+            // PM-A: la misma barra con íconos que «Página» del libro.
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionHeader("Página")
+                SegmentedChoice(options: PDFLayout.allCases, selection: layout) { item in
+                    Label(item == .pages ? "Una" : item == .spread ? "Dos" : "Continuo", systemImage: item.symbol)
+                        .accessibilityLabel(item.name)
+                }
             }
             .sensoryFeedback(.selection, trigger: layout.wrappedValue)
         }
@@ -358,26 +249,40 @@ struct ReadLookSheet: View {
         }
     }
 
+    /// PM-A (Fer, 9 dic 2026): «Cómo avanzas» en la misma barra con íconos que «Página» del libro.
     @ViewBuilder private var comicSections: some View {
         if let comicView {
-            LookSection(title: "Cómo avanzas") {
-                LookTile(title: ComicView.panels.name, art: .panels, selected: comicView.wrappedValue == .panels) { comicView.wrappedValue = .panels }
-                LookTile(title: ComicView.page.name, art: .whole, selected: comicView.wrappedValue == .page) { comicView.wrappedValue = .page }
-                LookTile(title: ComicView.scroll.name, art: .scroll, selected: comicView.wrappedValue == .scroll) { comicView.wrappedValue = .scroll }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionHeader("Cómo avanzas")
+                SegmentedChoice(options: ComicView.allCases, selection: comicView) { item in
+                    Label(item.short, systemImage: item.symbol)
+                        .accessibilityLabel(item.name)
+                }
             }
             .sensoryFeedback(.selection, trigger: comicView.wrappedValue)
         }
+    }
+
+    /// Lo que se cambia una vez por libro: el orden (manga) y cómo se pasa de cuadro.
+    @ViewBuilder private var comicMore: some View {
         if let direction {
-            LookSection(title: "Orden") {
-                LookTile(title: "Izquierda a derecha", art: .leftToRight, selected: direction.wrappedValue == .leftToRight) { direction.wrappedValue = .leftToRight }
-                LookTile(title: "Manga", art: .rightToLeft, selected: direction.wrappedValue == .rightToLeft) { direction.wrappedValue = .rightToLeft }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionHeader("Orden")
+                SegmentedChoice(options: ComicReadingDirection.allCases, selection: direction) { item in
+                    Label(item == .leftToRight ? "Izq. a der." : "Manga",
+                          systemImage: item == .leftToRight ? "arrow.right" : "arrow.left")
+                        .accessibilityLabel(item.name)
+                }
             }
             .sensoryFeedback(.selection, trigger: direction.wrappedValue)
         }
         if let motion, comicView?.wrappedValue != .scroll {
-            LookSection(title: "Al pasar de cuadro") {
-                LookTile(title: "Viaja al cuadro", art: .glide, selected: motion.wrappedValue == .glide) { motion.wrappedValue = .glide }
-                LookTile(title: "Se funde", art: .fade, selected: motion.wrappedValue == .fade) { motion.wrappedValue = .fade }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionHeader("Al pasar de cuadro")
+                SegmentedChoice(options: ComicMotion.allCases, selection: motion) { item in
+                    Label(item == .glide ? "Viaja" : "Se funde", systemImage: item.symbol)
+                        .accessibilityLabel(item.name)
+                }
             }
             .transition(.opacity)
             .sensoryFeedback(.selection, trigger: motion.wrappedValue)

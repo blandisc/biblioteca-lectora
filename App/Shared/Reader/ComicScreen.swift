@@ -840,6 +840,14 @@ enum ComicView: String, CaseIterable, Identifiable {
         case .scroll: "Continuo"
         }
     }
+    /// En la barra de «Cómo avanzas» (PM-A): una palabra, con su ícono.
+    var short: String {
+        switch self {
+        case .panels: "Cuadro"
+        case .page: "Página"
+        case .scroll: "Continuo"
+        }
+    }
     var symbol: String {
         switch self {
         case .panels: "rectangle.split.2x2"

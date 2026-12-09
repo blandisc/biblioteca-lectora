@@ -44,7 +44,19 @@ final class PDFReadsLikeABookTests: XCTestCase {
         let pdf = text("App/Shared/Reader/PDFDocumentScreen.swift")
         XCTAssertTrue(pdf.contains("ReadLookSheet("), "El PDF usa la misma hoja: pestañas Página y Cómic (TB2)")
         let sheet = text("App/Shared/Reader/ReadLookSheet.swift")
-        XCTAssertTrue(sheet.contains("LookPreview(") && sheet.contains("ReadTabs("), "La hoja enseña cada opción con su dibujo vivo")
+        XCTAssertTrue(sheet.contains("ReadTabs("), "La hoja empieza en «Leer como», con sus dos tarjetas")
+    }
+
+    /// PM-A (Fer, 9 dic 2026): el «Aa» del PDF y del cómic se siente del mismo libro: las mismas barras con
+    /// íconos, el mismo «Más ajustes ›» al pie y nada de mosaicos propios.
+    func testPDFLookSheetSpeaksTheBooksLanguage() {
+        let sheet = text("App/Shared/Reader/ReadLookSheet.swift")
+        let book = text("App/Shared/Reader/ReaderAppearance.swift")
+        for piece in ["SegmentedChoice(", "MoreSettingsRow(", "MoreSettingsHeader", "InkModeControls("] {
+            XCTAssertTrue(sheet.contains(piece), "El «Aa» del PDF no usa \(piece) como el del libro")
+            XCTAssertTrue(book.contains(piece), "El «Aa» del libro no usa \(piece)")
+        }
+        XCTAssertFalse(sheet.contains("IconTile("), "El «Aa» del PDF volvió a los mosaicos propios")
     }
 
     /// 4 dic 2026: con un PDF de varios GB la app se cerraba al abrir la hoja: el PDF estaba abierto dos
@@ -80,12 +92,13 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// Las dos hojas «Aa» respiran igual: el mismo aire entre secciones y los mismos márgenes.
     func testReadSheetsShareTheirAir() {
         let book = text("App/Shared/Reader/ReaderAppearance.swift"), sheet = text("App/Shared/Reader/ReadLookSheet.swift")
-        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.l)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", ".animation(Theme.Motion.select", "SectionHeader("] {
+        for rule in ["VStack(alignment: .leading, spacing: Theme.Space.l)", ".padding(.horizontal, Theme.Space.xl)", "AdaptiveStack(rowAlignment: .top)", "SectionHeader(", "SegmentedChoice("] {
             XCTAssertTrue(book.contains(rule) && sheet.contains(rule), "La hoja del PDF y del cómic se arma como la del libro: \(rule)")
         }
         // Las dos son tarjetas: se cierran con su asa, sin ✕, y con el mismo aire abajo (5 dic 2026).
         for hoja in [book, sheet] { XCTAssertFalse(hoja.contains("CloseButton("), "Las hojas «Aa» no llevan ✕") }
-        XCTAssertTrue(sheet.contains(".padding(.bottom, Theme.Space.s)"), "Sin renglón vacío abajo")
+        // El mismo aire abajo que a los lados: con menos, el último renglón se pegaba a la esquina (9 dic 2026).
+        XCTAssertTrue(sheet.contains(".padding(.bottom, Theme.Space.xl)"), "La hoja cierra con el aire de sus lados")
         // En Noche la hoja también es de noche, y cada círculo de fondo conserva su color.
         XCTAssertTrue(text("App/Shared/Reader/PDFDocumentScreen.swift").contains(".environment(\\.colorScheme, pageScheme)\n    }"))
     }
@@ -155,12 +168,12 @@ final class PDFReadsLikeABookTests: XCTestCase {
 
     func testCardsReadWellAtRest() {
         let look = text("App/Shared/Reader/ReadLookSheet.swift")
-        XCTAssertTrue(look.contains("let lit = active ? Int(p * 3) : 0"), "En reposo «Manga» e «Izquierda a derecha» deben verse distintos")
+        XCTAssertTrue(look.contains("\"arrow.right\" : \"arrow.left\""), "«Manga» e «Izquierda a derecha» se ven distintos")
         let sheet = text("App/Shared/Reader/ReadSheet.swift")
         XCTAssertTrue(sheet.contains("scrollEdgeEffectStyle(.soft"), "Lo que pasa bajo la orilla de la tarjeta se desvanece, no se corta")
         XCTAssertTrue(sheet.contains(".presentationBackground { Theme.paper.environment(\\.colorScheme, scheme) }"), "Libro, cómic y PDF: el mismo papel, en el modo de la tarjeta, nunca el vidrio claro del sistema")
         let aa = text("App/Shared/Reader/ReaderAppearance.swift")
-        XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.s)"), "La tarjeta «Aa» no deja aire muerto abajo: la hoja ya deja el de la barra de inicio")
+        XCTAssertTrue(aa.contains(".padding(.bottom, Theme.Space.xl)"), "La tarjeta «Aa» cierra con el aire de sus lados: el último interruptor no se pega a la esquina")
     }
 
     /// Un botón dice la acción en dos o tres palabras; el título de un libro lo volvía un párrafo

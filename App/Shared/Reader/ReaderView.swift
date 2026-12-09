@@ -225,7 +225,7 @@ struct ReaderView: View {
             // a la orilla de la ventana: el aire de cada lado lo pone el pliego (`pageBox`), igual a
             // los dos lados, y así el lomo cae en el pliegue aunque aparezca la franja de la hora.
             ReaderWebView(controller: controller)
-                // El renglón (LG-B): lo demás en penumbra, en las mismas medidas que el libro.
+                // El renglón (LG-A): raya verde bajo el renglón y lo demás apenas aclarado, en las medidas del libro.
                 .overlay {
                     if let band = controller.guideBand {
                         GuideShade(band: band, paper: palette.background)
@@ -233,6 +233,25 @@ struct ReaderView: View {
                             .transition(.opacity)
                     }
                 }
+                // MK-A: tocar la cinta de continuo pone «Mover» y «Quitar» a su lado.
+                .overlay(alignment: .topTrailing) {
+                    if let menu = controller.markMenu, flow == .scrolled {
+                        BookmarkMenu(moving: controller.movingMark,
+                                     move: { controller.moveMarkOnTap(menu.cfi) },
+                                     remove: {
+                                         controller.markMenu = nil
+                                         if let bookID, let mark = library.bookmarks(for: bookID).first(where: { $0.cfi == menu.cfi }) {
+                                             removeBookmark(mark)
+                                         }
+                                     },
+                                     cancel: { controller.moveMarkOnTap(nil); controller.markMenu = nil })
+                            .padding(.trailing, Theme.Reader.markMenuTrailing)
+                            .offset(y: max(Theme.Size.collapsed, menu.y - Theme.Space.s))
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Theme.Motion.standard, value: controller.markMenu)
+                .animation(Theme.Motion.standard, value: controller.movingMark)
                 // Con una sola página en un pliego, la otra es su margen: el capítulo y cuánto llevas.
                 .overlay {
                     if let tools = toolsPage, textPageOnly != nil, controller.isSettled {

@@ -92,9 +92,10 @@ struct CoverCell: View {
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryInk)
                 } else {
-                    // El nombre de un libro va en New York, como en toda fila (ronda 3 del Duo, A35).
+                    // El nombre de un libro va en New York de peso medio, como el título de la Mesa
+                    // (TB-A, Fer, 9 dic 2026: los títulos de la Biblioteca desentonaban).
                     WholeWordsText(book.seriesCount != nil ? (book.series ?? book.title) : book.title)
-                        .font(.rowTitle)
+                        .font(.rowTitleMedium)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.coverCaptionLinesLarge : Theme.Size.coverCaptionLines)
                         .multilineTextAlignment(.leading)

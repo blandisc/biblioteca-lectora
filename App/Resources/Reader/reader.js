@@ -884,6 +884,8 @@ const moveBookmarkTo = (from, doc, y) => {
     return true
 }
 let draggedBookmark = false
+// «Mover» (MK-A): el marcador que va al siguiente renglón que toques.
+let movingBookmark = null
 // El marcador que se quitó manteniendo el dedo: en vez de recogerse hacia arriba, la cinta cae.
 let droppedBookmark = null
 // Mientras el dedo tiene la cinta, el texto no se selecciona (Fernando, 7 dic 2026: arrastrarla pintaba de
@@ -953,7 +955,11 @@ const watchBookmarkDrag = doc => {
         if (!moving) {
             spot.g.style.transform = ''
             // Levantada y soltada en su lugar: se quita.
-            if (pressed) { droppedBookmark = value; post('bookmarkLongPress', { cfi: value }) }
+            if (pressed) { droppedBookmark = value; post('bookmarkLongPress', { cfi: value }); return }
+            // Un toque corto (MK-A, 9 dic 2026): junto a la cinta salen «Mover» y «Quitar».
+            draggedBookmark = true
+            const frame = doc.defaultView.frameElement?.getBoundingClientRect()
+            post('bookmarkTap', { cfi: value, y: (frame?.top ?? 0) + spot.y, h: spot.h })
             return
         }
         draggedBookmark = true
@@ -991,6 +997,13 @@ const onLoad = ({ detail: { doc, index } }) => {
     doc.addEventListener('click', event => {
         if (annotationTapped) { annotationTapped = false; return }
         if (draggedBookmark) { draggedBookmark = false; return }
+        if (movingBookmark) {
+            event.preventDefault()
+            const from = movingBookmark
+            movingBookmark = null
+            if (!moveBookmarkTo(from, doc, event.clientY)) post('bookmarkMoveEnded', {})
+            return
+        }
         // HR1: «toca desde dónde empezar»: la palabra que tocas es el principio de la hendidura.
         if (pickingStart) {
             // Esperando dónde empezar, el toque nunca pasa la página (antes, fuera del texto, la pasaba).
@@ -1376,6 +1389,9 @@ window.lectora = {
         guide = { ...guide, pending: dir > 0 ? 0 : -1 }
         post('guideTurn', { dir })
     },
+    // MK-A: el siguiente toque en el texto lleva ahí el marcador `cfi` (`null`, ya no).
+    moveBookmarkOnTap(cfi) { movingBookmark = cfi },
+
     guideStop() {
         guide = null
         postGuide()

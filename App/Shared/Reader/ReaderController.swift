@@ -452,6 +452,19 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// Mantener el dedo sobre la cinta de continuo sin moverla: quitar ese marcador (QT1).
     var onBookmarkLongPressed: ((_ cfi: String) -> Void)?
 
+    /// MK-A (9 dic 2026): la cinta de continuo que tocaste, con su altura en la pantalla, para poner
+    /// «Mover» y «Quitar» a su lado; y si «Mover» espera el renglón que toques.
+    struct MarkMenu: Equatable { let cfi: String; let y: CGFloat }
+    @Published var markMenu: MarkMenu?
+    @Published private(set) var movingMark = false
+
+    /// «Mover»: el siguiente toque en el texto lleva ahí el marcador; `nil` lo cancela.
+    func moveMarkOnTap(_ cfi: String?) {
+        movingMark = cfi != nil
+        webView?.callAsyncJavaScript("window.lectora.moveBookmarkOnTap(cfi)", arguments: ["cfi": cfi.map { $0 as Any } ?? NSNull()],
+                                     in: nil, in: .page) { _ in }
+    }
+
     /// «Marcar aquí»: el renglón donde empieza lo seleccionado, su CFI y el texto que sigue.
     func selectionLine(_ done: @escaping (_ cfi: String, _ excerpt: String?) -> Void) {
         webView?.callAsyncJavaScript("return window.lectora.selectionLine()", arguments: [:], in: nil, in: .page) { result in
@@ -712,6 +725,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         case "bookmarkMoved":
             // La cinta de continuo arrastrada a otro renglón (o movida con VoiceOver).
             if let from = body["from"] as? String, let to = body["to"] as? String {
+                movingMark = false
+                markMenu = nil
                 onBookmarkMoved?(from, to, body["excerpt"] as? String)
             }
         case "bookmarkLift":
@@ -719,12 +734,20 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             #if os(iOS)
             pullFeedback.impactOccurred()
             #endif
+        case "bookmarkTap":
+            if let cfi = body["cfi"] as? String, let y = body["y"] as? Double {
+                markMenu = markMenu?.cfi == cfi ? nil : MarkMenu(cfi: cfi, y: CGFloat(y))
+            }
+        case "bookmarkMoveEnded":
+            movingMark = false
         case "bookmarkLongPress":
             if let cfi = body["cfi"] as? String { onBookmarkLongPressed?(cfi) }
         case "marks":
             bookmarksOnPage = Set(body["cfis"] as? [String] ?? [])
         case "relocate":
             Perf.end("Pasar página")
+            // Al moverse el texto, «Mover / Quitar» ya no está junto a su cinta (MK-A).
+            if markMenu != nil, !movingMark { markMenu = nil }
             // Un avance que no es número (NaN de foliate en secciones de dos páginas)
             // no mueve nada: se queda el último bueno.
             let fraction = (body["fraction"] as? Double)?.readingFraction ?? location?.fraction ?? 0

@@ -896,6 +896,21 @@ final class DesignRulesTests: XCTestCase {
         check(systemHeaders, "Sección de formulario con el rótulo del sistema: usa header: { CapsText(text:) }")
     }
 
+    /// 9 dic 2026, decisiones de Fer (LG-A, MK-A, TB-A, DS-A): lo elegido no se deshace sin querer.
+    func testNineDecemberDecisionsStay() {
+        func file(_ path: String) -> String { (try? String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+        let guide = Self.piece("GuideShade")
+        XCTAssertTrue(guide.contains("Theme.accent") && guide.contains("Theme.Reader.guideLine"),
+                      "LG-A: la lectura guiada es una raya verde fina bajo el renglón")
+        XCTAssertTrue(guide.contains("Theme.Reader.guideSoften"), "LG-A: lo demás apenas se aclara, no se apaga")
+        let reader = file("App/Shared/Reader/ReaderView.swift")
+        XCTAssertTrue(reader.contains("BookmarkMenu("), "MK-A: tocar la cinta pone «Mover» y «Quitar» a su lado")
+        XCTAssertTrue(Self.piece("CoverCell").contains(".font(.rowTitleMedium)"),
+                      "TB-A: el título bajo la portada va en New York de peso medio")
+        XCTAssertTrue(file("App/Shared/Screens/LibraryScreen.swift").contains("ShelfStrip.strips("),
+                      "DS-A: la Biblioteca lleva sus repisas arriba de la cuadrícula")
+    }
+
     /// Regla 9 (SD-4, 26 nov 2026): con la letra más grande de iOS (AX5) nada se sale de la
     /// pantalla ni se parte a media palabra, y todo lo que se toca responde en 44 × 44 (SB-4).
     /// Antes la Mesa decía «GABI / NETE», Ajustes se corría a la izquierda («ARIENCIA»), «Aa» se

@@ -442,6 +442,11 @@ enum Theme {
         static let coverHeroShort: CGFloat = 88
         static let coverDetail: CGFloat = 168
         static let coverRow: CGFloat = 40
+        /// DS-A: el ancho de una portada en las repisas de arriba de la Biblioteca; y cuántos libros hay
+        /// que tener para que salgan (con pocos, la cuadrícula ya se ve entera).
+        static let shelfStripCover: CGFloat = 104
+        static let shelfStripMinimumBooks = 8
+        static let shelfStripMaximum = 12
         /// Donde empieza el texto de una fila con portada: portada más su espacio (`BookRow`).
         static let coverRowText: CGFloat = coverRow + Space.rowGap
         /// La raya del paso de capítulo en continuo, llena (CB-1).
@@ -506,9 +511,6 @@ enum Theme {
         static let appearanceWide: CGFloat = 600
         /// La hoja chiquita que enseña cada estilo de pasar la hoja en «Aa».
         static let turnPreview = CGSize(width: 18, height: 24)
-        /// TB2 · el dibujo de cada mosaico de «Cómo se lee» (PDF y cómic) y una hoja dentro de él.
-        static let lookArt = CGSize(width: 32, height: 24)
-        static let lookPage = CGSize(width: 14, height: 20)
         /// TB2 · el ícono de las pestañas Página y Cómic.
         static let lookTabIcon = CGSize(width: 22, height: 28)
         /// Barra de etapas de una sesión.
@@ -899,6 +901,13 @@ enum Theme {
         /// la guía; y qué tanto se apaga lo que no es el renglón.
         static let guideAnchor = 0.38
         static let guideShade = 0.72
+        /// Lectura guiada (LG-A, 9 dic 2026): lo demás apenas se aclara, y una raya verde fina bajo
+        /// el renglón que se desliza al siguiente.
+        static let guideSoften = 0.28
+        static let guideLine: CGFloat = 1.5
+        static let guideLineGap: CGFloat = 2
+        /// MK-A: «Mover / Quitar» a la izquierda de la cinta de continuo, sin taparla (su toque y el aire).
+        static let markMenuTrailing: CGFloat = 60
         /// Cómics cuadro por cuadro (CU-1): el fondo alrededor de la página y la penumbra sobre lo que
         /// no es el cuadro (A1, al `guideShade`, como la guía del renglón); qué tanto del ancho o del
         /// alto ocupa el cuadro; lo que hay que deslizar o pellizcar para pasar de cuadro o salir a la

@@ -591,36 +591,10 @@ struct ReaderAppearanceSheet: View {
 
     /// «Más ajustes ›» al final de la página principal (AJ-B): un renglón como los de Ajustes de iOS.
     private var moreRow: some View {
-        Button { page(more: true) } label: {
-            HStack(spacing: Theme.Space.s) {
-                Text("Más ajustes").font(.subheadline)
-                Spacer(minLength: Theme.Space.s)
-                Image(systemName: "chevron.right").font(.captionMedium).foregroundStyle(Theme.secondaryInk)
-            }
-            .frame(minHeight: Theme.Size.tapTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Más ajustes")
-        .accessibilityHint("Justificar, ancho del texto, diseño del libro, noche cálida y vibrar.")
+        MoreSettingsRow(hint: "Justificar, ancho del texto, diseño del libro, noche cálida y vibrar.") { page(more: true) }
     }
 
-    /// Un solo título, centrado como el de una barra de iOS, y la flecha para volver a «Aa» a la izquierda.
-    private var moreHeader: some View {
-        ZStack {
-            Text("Más ajustes").font(.rowTitleMedium)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                Button { page(more: false) } label: {
-                    Image(systemName: "chevron.backward").font(.subheadlineMedium).sizeTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Volver a Aa")
-                Spacer(minLength: 0)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
+    private var moreHeader: some View { MoreSettingsHeader { page(more: false) } }
 
     /// Texto: cómo se alinea, qué tan ancho va y si el libro manda su letra (ES1).
     private var textSection: some View {
