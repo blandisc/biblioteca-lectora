@@ -490,7 +490,7 @@ struct ReaderAppearanceSheet: View {
         .padding(.horizontal, Theme.Space.xl)
         .padding(.top, Theme.Space.xl)
         // La hoja ya no suma el aire de la barra de inicio (`readSheet`): cierra con su propio margen.
-        .padding(.bottom, Theme.Space.l)
+        .padding(.bottom, Theme.Space.xl)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
     }
 

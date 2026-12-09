@@ -192,6 +192,7 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `CloudShelfWaiting` | CL1: tres libros que aparecen uno por uno, una barra que avanza debajo y la frase de lo que pasa, mientras baja tu biblioteca de iCloud (quieta con Reducir movimiento) | Mesa y Biblioteca mientras baja |
 | `FirstDownloadArt` | La nube, una flecha que baja tres veces hacia tu aparato (quieta con Reducir movimiento) y lo que pesa | Lector y cómic, al bajar de iCloud |
 | `ConnectionsArt` | Conexiones: tu Gabinete al centro y un hilo a cada servicio, verde al conectarlo | Ajustes › Conexiones |
+| `CabinetMark` | El archivero de Gabinete: tres cajones, la jaladera de arriba en verde | Centro de `ConnectionsArt` |
 | `Colophon` | La firma al final: «GABINETE», una línea corta y la versión (AJ-3) | Ajustes |
 | `BookmarkRibbon` | La cinta verde del marcador colgando de la esquina de la hoja | Lector, en páginas |
 | `BookmarkGlyph` | El ícono del marcador en 44: relleno y en verde si la página está marcada | Lector, arriba a la derecha |

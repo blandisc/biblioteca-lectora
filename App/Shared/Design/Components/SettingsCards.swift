@@ -230,9 +230,10 @@ struct ConnectionsArt: View {
     }
 
     /// Tu Gabinete al centro, con su dibujo y no una letra: con Google al lado, una «G» eran dos.
+    /// Un archivero de verdad (tres cajones), no la caja de archivo genérica; el cajón de arriba con su
+    /// jaladera en verde, como el trazo de la Mesa.
     private var hub: some View {
-        Image(systemName: "archivebox")
-            .font(.icon)
+        CabinetMark()
             .frame(width: Theme.Size.artHub, height: Theme.Size.artHub)
             .background(Theme.paper, in: Circle())
             .overlay { Circle().strokeBorder(Theme.ink, lineWidth: Theme.Size.hairline) }
@@ -251,6 +252,34 @@ struct ConnectionsArt: View {
             .background(Theme.paper, in: Circle())
             .overlay { Circle().strokeBorder(Theme.track, lineWidth: Theme.Size.hairline) }
             .overlay(alignment: .topTrailing) { StatusDot(on: service.connected) }
+    }
+}
+
+/// El archivero de Gabinete: tres cajones con su jaladera; la de arriba, en verde.
+struct CabinetMark: View {
+    /// Chico, para el renglón «Gabinete» del árbol de carpetas.
+    var small = false
+
+    var body: some View {
+        let body = small ? Theme.Size.cabinetBodySmall : Theme.Size.cabinetBody
+        let handle = small ? Theme.Size.cabinetHandleSmall : Theme.Size.cabinetHandle
+        VStack(spacing: 0) {
+            ForEach(0..<3, id: \.self) { drawer in
+                ZStack {
+                    if drawer > 0 { VStack { Rectangle().fill(Theme.ink).frame(height: Theme.Size.hairline); Spacer(minLength: 0) } }
+                    Capsule()
+                        .fill(drawer == 0 ? Theme.accent : Theme.ink)
+                        .frame(width: handle.width, height: handle.height)
+                }
+                .frame(maxHeight: .infinity)
+            }
+        }
+        .frame(width: body.width, height: body.height)
+        .overlay {
+            RoundedRectangle(cornerRadius: small ? Theme.Size.cabinetCornerSmall : Theme.Size.cabinetCorner, style: .continuous)
+                .strokeBorder(Theme.ink, lineWidth: small ? Theme.Size.cabinetStrokeSmall : Theme.Size.cabinetStroke)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -308,7 +337,8 @@ struct CabinetArt: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 node(symbol: place.symbol, title: place.title, tint: Theme.ink, busy: moving)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    node(symbol: "folder.fill", title: folder, tint: Theme.accent)
+                    // La carpeta de Gabinete con su archivero (el mismo de Conexiones), no una carpeta más.
+                    node(symbol: nil, title: folder, tint: Theme.accent)
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
                         node(symbol: "folder", title: "Biblioteca", note: "forma de Calibre", figure: books.counted("libro", "libros"))
                         node(symbol: "folder", title: "Notas", note: "también para Obsidian", figure: notes.counted("nota", "notas"))
@@ -324,11 +354,13 @@ struct CabinetArt: View {
         .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: place)
     }
 
-    private func node(symbol: String, title: String, tint: Color = Theme.secondaryInk, note: String? = nil,
+    private func node(symbol: String?, title: String, tint: Color = Theme.secondaryInk, note: String? = nil,
                       figure: String? = nil, busy: Bool = false) -> some View {
         HStack(spacing: Theme.Space.s) {
             Group {
-                if busy { ProgressView().controlSize(.mini) } else { Image(systemName: symbol) }
+                if busy { ProgressView().controlSize(.mini) }
+                else if let symbol { Image(systemName: symbol) }
+                else { CabinetMark(small: true) }
             }
             .font(.footnote)
             .foregroundStyle(tint)

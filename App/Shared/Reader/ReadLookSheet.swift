@@ -287,7 +287,7 @@ struct ReadLookSheet: View {
             .padding(.horizontal, Theme.Space.xl)
             .padding(.top, Theme.Space.xl)
             // El mismo aire de abajo que la hoja del libro: con xl sobraba un renglón vacío.
-            .padding(.bottom, Theme.Space.l)
+            .padding(.bottom, Theme.Space.xl)
             .animation(Theme.Motion.sheet, value: tab)
             .animation(Theme.Motion.sheet, value: noPanels)
             .tint(Theme.ink)

@@ -396,6 +396,16 @@ enum Theme {
         static let artSynopsis: CGFloat = 84
         static let artNode: CGFloat = 46
         static let artHub: CGFloat = 58
+        /// El archivero dibujado de Tu Gabinete dentro del círculo de Conexiones: cuerpo, jaladera y esquina.
+        static let cabinetBody = CGSize(width: 24, height: 30)
+        static let cabinetHandle = CGSize(width: 8, height: 2)
+        static let cabinetCorner: CGFloat = 3
+        static let cabinetStroke: CGFloat = 1.2
+        /// El mismo archivero, chico, en el árbol de Tu Gabinete (a la altura de un ícono de renglón).
+        static let cabinetBodySmall = CGSize(width: 13, height: 16)
+        static let cabinetHandleSmall = CGSize(width: 5, height: 1.5)
+        static let cabinetCornerSmall: CGFloat = 2
+        static let cabinetStrokeSmall: CGFloat = 1
         /// La mitad de un círculo de servicio: el riel de Conexiones empieza y acaba en su centro.
         static let artNodeRadius: CGFloat = 23
         /// El ícono de cada carpeta en el árbol de Tu Gabinete y dónde cuelga su guía.
@@ -901,6 +911,8 @@ enum Theme {
         static let comicSwipe: CGFloat = 32
         static let comicPinchOut = 0.85
         static let comicPinchIn = 1.15
+        /// Abajo de este zoom el cuadro regresa rebotando a su tamaño (nadie quiere 1,1×).
+        static let comicZoomSnap: CGFloat = 1.15
         static let comicSharpness: CGFloat = 3
         /// El lado más largo de una página dibujada, en píxeles: más grande se acababa la memoria al
         /// pasar de cuadro a página completa con el Duo abierto (4 dic 2026).

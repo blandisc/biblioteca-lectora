@@ -419,8 +419,10 @@ struct ComicReaderView: View {
                         }
                     }
                     .padding(Theme.Space.s)
+                    .scaleEffect(zoom * liveZoom).offset(pan)
                 } else if let image = reader.image {
                     ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage)
+                        .scaleEffect(zoom * liveZoom).offset(pan)
                         // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
                         .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
                         .transition(.opacity)
@@ -433,6 +435,9 @@ struct ComicReaderView: View {
             .gesture(taps(width: size.width), isEnabled: reader.view != .scroll)
             .simultaneousGesture(swipe, isEnabled: reader.view != .scroll)
             .simultaneousGesture(pinch, isEnabled: reader.view != .scroll)
+            .onChange(of: reader.focus) { resetZoom() }
+            .onChange(of: reader.page) { resetZoom() }
+            .onChange(of: reader.wholePage) { resetZoom() }
             .onAppear { reader.fit(width: size.width); reader.fit(wide: size.width > size.height) }
             .onChange(of: size.width) { _, width in reader.fit(width: width); reader.fit(wide: width > size.height) }
             .accessibilityElement()
@@ -510,6 +515,11 @@ struct ComicReaderView: View {
     }
 
     @State private var showsAllPages = false
+    /// El zoom del pellizco: lo que quedó puesto, lo que va en vivo y hacia dónde se corrió.
+    @State private var zoom: CGFloat = 1
+    @State private var liveZoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @State private var panStart: CGSize = .zero
     /// «Aa» siempre abre: si quedó marcada como abierta sin verse, se vuelve a armar.
     private func openLook() {
         guard showsLook else { showsLook = true; return }
@@ -668,24 +678,46 @@ struct ComicReaderView: View {
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: Theme.Reader.comicSwipe)
+            .onChanged { drag in
+                // Con zoom, arrastrar recorre el cuadro en vez de cambiar de página.
+                guard zoom > 1 else { return }
+                pan = CGSize(width: panStart.width + drag.translation.width, height: panStart.height + drag.translation.height)
+            }
             .onEnded { drag in
+                guard zoom <= 1 else { panStart = pan; return }
                 guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
                 let towardLeft = drag.translation.width < 0
                 reader.move(forward: towardLeft != forwardIsLeft)
             }
     }
 
+    /// Pellizcar acerca de verdad, en vivo: abrir los dedos entra al cuadro (o a la página) hasta 5×; cerrarlos
+    /// regresa rebotando al cuadro. Cerrarlos de más desde el cuadro sin zoom sigue enseñando la página completa,
+    /// y abrirlos en la página completa (sin zoom) vuelve a los cuadros.
     private var pinch: some Gesture {
         MagnifyGesture()
+            .onChanged { value in liveZoom = value.magnification }
             .onEnded { value in
-                // Un documento siempre va a página completa: pellizcar no lo pone en cuadros.
-                guard !reader.document else { return }
-                if !reader.wholePage, value.magnification < Theme.Reader.comicPinchOut {
+                let total = zoom * value.magnification
+                let wasPlain = zoom <= 1
+                liveZoom = 1
+                zoom = min(max(total, 1), Theme.Reader.pdfMaxZoom)
+                if wasPlain, !reader.document, !reader.wholePage, value.magnification < Theme.Reader.comicPinchOut {
+                    zoom = 1
                     withAnimation(Theme.Motion.comic(fades)) { reader.wholePage = true }
-                } else if reader.wholePage, value.magnification > Theme.Reader.comicPinchIn {
+                } else if wasPlain, !reader.document, reader.wholePage, value.magnification > Theme.Reader.comicPinchIn {
+                    zoom = 1
                     withAnimation(Theme.Motion.comic(fades)) { reader.wholePage = false }
+                } else if total < Theme.Reader.comicZoomSnap {
+                    resetZoom()
                 }
             }
+    }
+
+    private func resetZoom() {
+        withAnimation(Theme.Motion.unlessReduced(Theme.Motion.select, inkOn)) {
+            zoom = 1; liveZoom = 1; pan = .zero; panStart = .zero
+        }
     }
 }
 
