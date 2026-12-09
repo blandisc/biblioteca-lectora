@@ -1042,14 +1042,24 @@ ${doc.querySelector('parsererror').innerText}`)
     getMediaOverlay() {
         return new MediaOverlay(this, this.#loadXML.bind(this))
     }
+    // Gabinete (9 dic 2026): un capítulo que el libro anuncia pero no trae se salta en `sections`, y de ahí en adelante
+    // su número ya no es el de la lista del libro: los marcadores se guardaban en un capítulo y se buscaban en el de al
+    // lado (sin cinta, o «su archivo parece dañado» al abrir). Se traduce por el archivo, no por la posición.
+    #sectionOf(spineIndex) {
+        const idref = this.resources.spine[spineIndex]?.idref
+        const href = idref != null ? this.resources.getItemByID(idref)?.href : null
+        const index = href != null ? this.sections.findIndex(section => section.id === href) : -1
+        return index >= 0 ? index : spineIndex
+    }
     resolveCFI(cfi) {
-        return this.resources.resolveCFI(cfi)
+        const resolved = this.resources.resolveCFI(cfi)
+        return { ...resolved, index: this.#sectionOf(resolved.index) }
     }
     resolveHref(href) {
         const [path, hash] = href.split('#')
         const item = this.resources.getItemByHref(decodeURI(path))
         if (!item) return null
-        const index = this.resources.spine.findIndex(({ idref }) => idref === item.id)
+        const index = this.sections.findIndex(section => section.id === item.href)
         const anchor = hash ? doc => getHTMLFragment(doc, hash) : () => 0
         return { index, anchor }
     }

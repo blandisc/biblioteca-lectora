@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gabinete · Buscar dentro del libro (BU)</title>
+<meta name="claude:search" content="Propuesta de diseño para buscar dentro de un libro en una app de lectura para iPhone. Compara tres formas de buscar, lado a lado en maquetas de teléfono, cada una con su código para elegir y una recomendación.">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calma de lector, como una nota al margen
+   IDEA: tres teléfonos como pruebas de imprenta lado a lado
+   PICTURE: las maquetas de cada opción
+   COLOUR and TYPE: papel cálido, tinta, verde de Gabinete; Newsreader + Inter
+   LAYOUT: veredicto arriba, tres columnas, qué cambia debajo */
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ea,#1d1a17);--ink:light-dark(#1d1a17,#efe9df);--soft:light-dark(#6b645a,#a89f92);--card:light-dark(#fffdf8,#2a2622);--line:light-dark(#e2dbcf,#3a352f);--acc:#2f9e6b;--hi:light-dark(#fbe7a1,#5d4c12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,4.4vw,46px)/1.08 Newsreader,Georgia,serif;margin:0 0 12px;text-wrap:balance}
+h2{font:600 24px/1.2 Newsreader,Georgia,serif;margin:0 0 6px}
+p{max-width:68ch;margin:0 0 12px}.soft{color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.opt.rec{border:2px solid var(--acc)}
+.code{display:inline-block;font:600 15px Inter;background:var(--ink);color:var(--bg);border-radius:8px;padding:2px 9px;margin-right:8px}
+.tag{color:var(--acc);font-weight:600;font-size:14px}
+.phone{width:min(260px,100%);aspect-ratio:9/19;margin:4px auto;border-radius:34px;border:7px solid #111;background:#2c2724;position:relative;overflow:hidden;color:#e8dfd2;font:11px/1.5 Newsreader,serif}
+.txt{padding:44px 16px 0}.txt span{background:#6b5a1a;border-radius:2px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1a1715;border-radius:18px 18px 0 0;padding:10px 12px;font-family:Inter;font-size:10px;color:#cfc6b8}
+.grab{width:34px;height:4px;border-radius:3px;background:#555;margin:0 auto 8px}
+.field{background:#2f2b28;border-radius:10px;padding:7px 9px;color:#9c9387;margin-top:6px}
+.res{border-top:1px solid #333;padding:5px 0}.res b{color:#f3e6b0;font-weight:600}.res i{float:right;font-style:normal;color:#8a8177}
+.h{color:#8a8177;font-size:9px;margin-top:6px}
+.bar{position:absolute;left:10px;right:10px;background:#1a1715;border-radius:14px;padding:8px 10px;font-family:Inter;font-size:10px;color:#cfc6b8;display:flex;align-items:center;gap:8px}
+.pill{background:#2f2b28;border-radius:9px;padding:4px 8px}
+ul{margin:0;padding-left:18px}li{margin:2px 0}
+.gain li::marker{content:"+ ";color:var(--acc)}.loss li::marker{content:"– ";color:#c0603a}
+.what{margin-top:34px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+@media(max-width:700px){.what{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+</style></head><body>
+<div class="band">
+<h1>Buscar dentro del libro: que encontrar no te saque de la página</h1>
+<p>Hoy la búsqueda abre una hoja que tapa todo el libro. Al tocar un resultado, la hoja se cierra y, para ver el siguiente, usas la barrita «‹ 3 de 12 ›» o vuelves a abrir la lista. Funciona, pero se siente como salir a otro lugar y regresar. Estas son tres formas de quedarte en la página mientras buscas.</p>
+<p class="soft">Para elegir, dime el código. Mi recomendación es <b>BU-A</b>.</p>
+
+<div class="grid">
+<section class="opt rec">
+<div><span class="code">BU-A</span><span class="tag">Recomendada</span></div>
+<h2>Media tarjeta en lugar del pie</h2>
+<div class="phone"><div class="txt">…y entonces Victor comprendió que la <span>criatura</span> no buscaba venganza, sino compañía. Durante días…</div>
+<div class="sheet" style="height:52%"><div class="grab"></div>
+<div class="h">criatura · 12 resultados en 4 capítulos</div>
+<div class="h">CAPÍTULO 4</div>
+<div class="res">la <b>criatura</b> se movió <i>pág. 79</i></div>
+<div class="res">vi a la <b>criatura</b> abrir <i>pág. 81</i></div>
+<div class="h">CAPÍTULO 5</div>
+<div class="res">aquella <b>criatura</b> miserable <i>pág. 96</i></div>
+<div class="field">🔍 criatura</div></div></div>
+<p>La búsqueda sube como las tarjetas de «Aa» y lectura guiada, a media altura y <b>en lugar del pie</b>. Arriba sigues viendo el libro. Al tocar un resultado el libro salta ahí y la tarjeta <b>se queda</b>, marcando cuál estás viendo. Deslizarla hacia abajo la cierra y regresa el pie.</p>
+<ul class="gain"><li>Ves el resultado en su página y la lista al mismo tiempo.</li><li>Igual a las otras dos tarjetas: una sola forma de abrir cosas en el libro.</li><li>Desaparece la barrita aparte de «‹ 3 de 12 ›».</li></ul>
+<ul class="loss"><li>Caben menos resultados a la vista (se sube a toda la altura si quieres ver más).</li></ul>
+</section>
+
+<section class="opt">
+<div><span class="code">BU-B</span></div>
+<h2>La hoja de hoy, pulida</h2>
+<div class="phone"><div class="sheet" style="height:94%"><div class="grab"></div>
+<div class="h" style="display:flex;gap:6px"><span class="pill">Índice</span><span class="pill" style="background:#4a443e">Buscar</span><span class="pill">Marcas</span></div>
+<div class="h">Aquí vas · pág. 79</div>
+<div class="res">la <b>criatura</b> se movió <i>pág. 79</i></div>
+<div class="res">vi a la <b>criatura</b> abrir <i>pág. 81</i></div>
+<div class="res">aquella <b>criatura</b> miserable <i>pág. 96</i></div>
+<div class="res">la <b>criatura</b> habló <i>pág. 120</i></div>
+<div class="res">la <b>criatura</b> huyó <i>pág. 133</i></div>
+<div class="field" style="position:absolute;left:12px;right:12px;bottom:12px">🔍 criatura</div></div></div>
+<p>Se queda la hoja completa con Índice, Buscar y Marcas. Se pule: la palabra resaltada en el texto al llegar, cada resultado con un poco más de texto alrededor y un salto «Aquí vas» más visible.</p>
+<ul class="gain"><li>El cambio más chico; ya lo conoces.</li><li>La lista más larga a la vista.</li></ul>
+<ul class="loss"><li>Sigues saliendo del libro para buscar.</li><li>Se sigue sintiendo distinta de «Aa» y lectura guiada.</li></ul>
+</section>
+
+<section class="opt">
+<div><span class="code">BU-C</span></div>
+<h2>Barra de búsqueda sobre la página</h2>
+<div class="phone"><div class="bar" style="top:36px"><span class="pill" style="flex:1">🔍 criatura</span><span>3 de 12</span><span>‹ ›</span><span>✕</span></div>
+<div class="txt" style="padding-top:86px">…y entonces Victor comprendió que la <span>criatura</span> no buscaba venganza, sino compañía. Durante días la <span>criatura</span> lo siguió por el bosque…</div></div>
+<p>Como «buscar en la página» de Safari: una barra delgada arriba, con el campo, el contador y las flechas. Todas las coincidencias se resaltan en el texto. La lista completa se abre aparte, solo si la pides.</p>
+<ul class="gain"><li>Lo más ligero: casi todo el libro a la vista.</li><li>Rápido para brincar de una en una.</li></ul>
+<ul class="loss"><li>No ves en qué capítulos aparece ni cuántas hay en cada uno.</li><li>Otra forma más de abrir cosas, distinta de las tarjetas.</li></ul>
+</section>
+</div>
+
+<div class="what">
+<div class="box"><h2>Por qué recomiendo BU-A</h2><p>Me pediste hoy que búsqueda, «Aa» y lectura guiada suban en lugar del pie y que el pie regrese al cerrarlas. BU-A lleva esa misma idea al final: buscar y leer el resultado al mismo tiempo, sin salir del libro. Además junta la lista y la barrita «‹ 3 de 12 ›» en una sola pieza.</p></div>
+<div class="box"><h2>Lo que no cambia en ninguna</h2><ul><li>Busca solo al dejar de escribir, desde tres letras, sin importar acentos ni mayúsculas.</li><li>Las búsquedas recientes de cada libro.</li><li>El campo abajo, al alcance del pulgar.</li><li>En el Duo abierto, la búsqueda va en su propia página.</li></ul></div>
+</div>
+</div>
+</body></html>

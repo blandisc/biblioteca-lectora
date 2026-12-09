@@ -921,8 +921,11 @@ const watchBookmarkDrag = doc => {
                     if (!grab || grab.moving || grab.value !== value) return
                     grab.pressed = true
                     draggedBookmark = true
-                    spot.g.style.transition = 'transform 0.15s'
-                    spot.g.style.transform = 'scale(1.25)'
+                    // Solo la cinta crece, sobre sí misma: con el grupo entero (que lleva el hilo desde la
+                    // orilla del texto) el centro quedaba a media línea y la cinta se iba a la derecha,
+                    // fuera de la vista (Fernando, 9 dic 2026).
+                    const ribbon = spot.g.lastElementChild
+                    if (ribbon) { ribbon.style.transition = 'transform 0.15s'; ribbon.style.transform = 'scale(1.25)' }
                     post('bookmarkLift', {})
                 }, 500)
                 holdSelection(doc, true)
@@ -945,18 +948,19 @@ const watchBookmarkDrag = doc => {
         doc.getSelection()?.removeAllRanges()
         grab.dy = dy
         grab.spot.g.style.transition = ''
-        grab.spot.g.style.transform = `translateY(${dy}px)${grab.pressed ? ' scale(1.25)' : ''}`
+        grab.spot.g.style.transform = `translateY(${dy}px)`
     }, { passive: false })
     const end = () => {
         if (!grab) return
         const { value, spot, moving, dy, pressed } = grab
         release()
         spot.g.style.transition = ''
+        const ribbon = spot.g.lastElementChild
+        if (ribbon) { ribbon.style.transition = 'transform 0.15s'; ribbon.style.transform = '' }
         if (!moving) {
             spot.g.style.transform = ''
-            // Levantada y soltada en su lugar: se quita.
-            if (pressed) { droppedBookmark = value; post('bookmarkLongPress', { cfi: value }); return }
-            // Un toque corto (MK-A, 9 dic 2026): junto a la cinta salen «Mover» y «Quitar».
+            // Un toque, corto o sostenido, nunca la quita: junto a la cinta salen «Mover» y «Quitar»
+            // (MK-A). Sostenerla y soltarla la quitaba sin preguntar (Fernando, 9 dic 2026).
             draggedBookmark = true
             const frame = doc.defaultView.frameElement?.getBoundingClientRect()
             post('bookmarkTap', { cfi: value, y: (frame?.top ?? 0) + spot.y, h: spot.h })
@@ -966,7 +970,10 @@ const watchBookmarkDrag = doc => {
         if (!moveBookmarkTo(value, doc, spot.y + (dy ?? 0))) spot.g.style.transform = ''
     }
     doc.addEventListener('touchend', end, { passive: true })
-    doc.addEventListener('touchcancel', () => { if (grab) grab.spot.g.style.transform = ''; release() }, { passive: true })
+    doc.addEventListener('touchcancel', () => {
+        if (grab) { grab.spot.g.style.transform = ''; if (grab.spot.g.lastElementChild) grab.spot.g.lastElementChild.style.transform = '' }
+        release()
+    }, { passive: true })
 }
 
 let pullOutside = false
@@ -1327,8 +1334,19 @@ window.lectora = {
             // Tu letra y tus márgenes antes de la primera página: así no se dibuja dos veces.
             applyStyle()
             const atFraction = !lastLocation && fraction > 0 && fraction < 1
-            await view.init({ lastLocation: lastLocation || null, showTextStart: !lastLocation && !atFraction })
-            if (atFraction) await view.goToFraction(fraction)
+            try {
+                await view.init({ lastLocation: lastLocation || null, showTextStart: !lastLocation && !atFraction })
+                if (atFraction) await view.goToFraction(fraction)
+            } catch (error) {
+                // Un lugar guardado que ya no cabe en su capítulo (de antes del arreglo de capítulos en epub.js, o de otra
+                // edición) tumbaba el libro con «su archivo parece dañado» aunque la página ya se veía (9 dic 2026). Se
+                // vuelve a colocar desde cero en el párrafo donde ibas (el lugar sin la parte que ya no cabe).
+                if (!lastLocation) throw error
+                console.warn('lectora: al abrir', error)
+                const paragraph = lastLocation.replace(/,.*\)$/, ')')
+                restingCFI = null
+                await view.init({ lastLocation: paragraph === lastLocation ? null : paragraph, showTextStart: false })
+            }
             // Si el inicio que trae el libro apunta a una página fuera de su lectura (Calibre a veces
             // marca una portada que no está en el orden del libro), foliate no enseña nada y se
             // quedaba en «Abriendo el libro…»: se abre en la primera página.

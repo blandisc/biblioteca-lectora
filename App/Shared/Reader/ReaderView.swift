@@ -323,8 +323,10 @@ struct ReaderView: View {
         page
         // Con «Aa» o las herramientas abiertas se ve la página como al leer: sin botones encima (ni otra
         // «Aa»); los círculos de cerrar y del marcador se asomaban tras la hoja (ronda 5, A18).
-        .onChange(of: showsAppearance || tools != nil) { _, shown in
+        // Al cerrarla, el pie con tu avance regresa: la tarjeta lo tapaba, no lo quitaba (Fernando, 9 dic 2026).
+        .onChange(of: showsAppearance || tools != nil || showsGuide) { _, shown in
             if shown { withAnimation(Theme.Motion.standard) { showsChrome = false } }
+            else if guideFloats { withAnimation(Theme.Motion.standard) { showsChrome = true } }
         }
         #if os(iOS)
         // Con el Duo abierto, sin la hora (L-3, 1 dic 2026): ahí no hay isla que reserve su lugar, y al salir
@@ -477,7 +479,7 @@ extension ReaderView {
         // «Aa»: en un pliego, en la página derecha; abierto y de pie, en la mitad de abajo. El libro
         // cambia a la vista mientras eliges.
         // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
-        // En el iPhone, tarjeta sobre el pie (que sigue a la vista); en el Duo abierto, en su mitad.
+        // En el iPhone, tarjeta en lugar del pie (que regresa al cerrarla); en el Duo abierto, en su mitad.
         .sidePanel(isPresented: Binding(get: { showsGuide && !guideFloats }, set: { showsGuide = $0 }), lowerHalf: true) {
             GuideSheet(onStart: { start($0) })
         }
@@ -812,7 +814,7 @@ extension ReaderView {
                     .padding(.bottom, Theme.Space.s)
                     .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
-                if showsChrome {
+                if showsChrome && !cardCoversFooter {
                     BottomPanel(title: title, location: controller.location,
                                 compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.roomyHeight)) && !Duo.footerCard,
                                 session: showsCounter ? controller.session : nil,
@@ -836,9 +838,14 @@ extension ReaderView {
         }
     }
 
-    /// La lectura guiada sube como tarjeta encima del pie (el título y las palabras siguen a la vista): en el
+    /// La lectura guiada sube como tarjeta en lugar del pie (que regresa al cerrarla): en el
     /// iPhone y en todo lo que no sea un pliego (9 dic 2026).
     private var guideFloats: Bool { window.fold == nil && !window.tabletop }
+
+    /// Búsqueda, «Aa» y lectura guiada suben en lugar del pie, no encima de él: mientras están abiertas el pie
+    /// se va, y al cerrarlas regresa (Fernando, 9 dic 2026: «que no sea como la lectura rápida… apilada»). En un
+    /// pliego van en su propia página y el pie se queda.
+    private var cardCoversFooter: Bool { guideFloats && (showsGuide || showsAppearance || tools != nil) }
 
     /// Dónde va el pie del libro en un pliego: bajo la página del texto (una sola) o bajo la de la
     /// derecha (dos), nunca al centro, sobre el pliegue.

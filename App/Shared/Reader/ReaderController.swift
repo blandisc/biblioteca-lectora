@@ -730,7 +730,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                 onBookmarkMoved?(from, to, body["excerpt"] as? String)
             }
         case "bookmarkLift":
-            // La cinta se levantó bajo el dedo: arrastrar la mueve, soltar ahí la quita.
+            // La cinta se levantó bajo el dedo: arrastrar la mueve; soltar ahí abre «Mover / Quitar».
             #if os(iOS)
             pullFeedback.impactOccurred()
             #endif

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Una tarjeta que sube desde abajo sin tapar lo que va debajo de ella (el pie del libro): papel, esquinas de
+/// Una tarjeta que sube desde abajo, sin hoja del sistema (el pie del libro se va mientras está): papel, esquinas de
 /// tarjeta, el asa arriba y se baja con el dedo o con lo que tenga adentro (`closePanel`). Para cuando una hoja
 /// del sistema taparía algo que debe seguir a la vista (lectura guiada, 9 dic 2026).
 struct FloatingCard<Content: View>: View {

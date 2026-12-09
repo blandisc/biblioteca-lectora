@@ -71,14 +71,14 @@ final class GuiasCalmasTests: XCTestCase {
     }
 
     /// Muchos marcadores (MC1, QT1, BA1, PA1; 8 dic 2026): el botón suma uno en el renglón que lees,
-    /// «Marcar aquí» lo pone donde seleccionaste, mantener el dedo sobre una cinta la quita con
-    /// «Deshacer» (sin confundirse con arrastrar) y cada marcador deja su rayita en la barra.
+    /// «Marcar aquí» lo pone donde seleccionaste, mantener el dedo sobre una cinta la levanta (y al soltarla pregunta «Mover / Quitar»;
+    /// quitar trae «Deshacer») (sin confundirse con arrastrar) y cada marcador deja su rayita en la barra.
     func testManyBookmarksComeBackWithUndo() {
         let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(js.contains("post('bookmarkLongPress', { cfi: value })"), "Dedo quieto sobre la cinta: quitarla")
-        XCTAssertTrue(js.contains("post('bookmarkLift', {})") && js.contains("if (pressed) { droppedBookmark = value; post('bookmarkLongPress'")
+        // 9 dic 2026: soltarla ya no la quita sin preguntar; abre «Mover / Quitar» como un toque (MK-A).
+        XCTAssertTrue(js.contains("post('bookmarkLift', {})") && js.contains("post('bookmarkTap', { cfi: value")
                       && !js.contains("if (grab.pressed) { event.preventDefault(); return }"),
-                      "Sostener la cinta la levanta: arrastrarla la mueve y soltarla ahí la quita")
+                      "Sostener la cinta la levanta: arrastrarla la mueve y soltarla ahí pregunta")
         XCTAssertTrue(js.contains("clearTimeout(grab.timer)") && js.contains("if (!moving) {"),
                       "Moverse antes de tiempo es arrastrar; quitar no la mueve")
         XCTAssertTrue(js.contains("reducedMotion?.matches || style.ink"), "Sin movimiento, la cinta se va al instante")

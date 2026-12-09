@@ -909,6 +909,16 @@ final class DesignRulesTests: XCTestCase {
                       "TB-A: el título bajo la portada va en New York de peso medio")
         XCTAssertTrue(file("App/Shared/Screens/LibraryScreen.swift").contains("ShelfStrip.strips("),
                       "DS-A: la Biblioteca lleva sus repisas arriba de la cuadrícula")
+        XCTAssertTrue(reader.contains("showsChrome && !cardCoversFooter"),
+                      "Búsqueda, «Aa» y lectura guiada suben en lugar del pie, no apiladas encima")
+        let js = file("App/Resources/Reader/reader.js")
+        XCTAssertFalse(js.contains("post('bookmarkLongPress'"), "MK-A: sostener la cinta y soltarla nunca la quita sin preguntar")
+        XCTAssertFalse(js.contains("spot.g.style.transform = 'scale("), "MK-A: solo la cinta crece; el grupo con el hilo la mandaba a la derecha")
+        XCTAssertTrue(reader.contains("else if guideFloats { withAnimation(Theme.Motion.standard) { showsChrome = true } }"), "Al cerrar búsqueda, Aa o lectura guiada, regresa el pie con el avance")
+        let epub = file("App/Resources/Reader/foliate/epub.js")
+        XCTAssertTrue(epub.contains("index: this.#sectionOf(resolved.index)"), "Un marcador se busca en el mismo capítulo donde se guardó, aunque el libro anuncie uno que no trae")
+        XCTAssertFalse(epub.contains("this.resources.spine.findIndex(({ idref }) => idref === item.id)"), "Los enlaces cuentan capítulos como la lista que se lee, no como el OPF")
+        XCTAssertTrue(js.contains("lastLocation.replace(/,.*\\)$/, ')')"), "Un lugar guardado que ya no cabe abre en su párrafo, no «archivo dañado»")
     }
 
     /// Regla 9 (SD-4, 26 nov 2026): con la letra más grande de iOS (AX5) nada se sale de la
