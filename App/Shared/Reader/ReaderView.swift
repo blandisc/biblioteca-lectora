@@ -343,7 +343,7 @@ struct ReaderView: View {
         // abajo (`typing`, ronda 8, C3). En una ventana
         // baja sin pliegue (el Duo cerrado acostado), las tres junto al libro: Buscar iba en hoja completa
         // e Índice y Marcas en su página (ronda 6, A6).
-        .sidePanel(item: $tools, lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping)) { part in
+        .sidePanel(item: Binding(get: { searchFloats ? nil : tools }, set: { tools = $0 }), lowerHalf: true, beside: true, typing: tools == .search || (tools == nil && toolsTyping)) { part in
             ReaderToolsSheet(controller: controller, bookID: bookID, part: part)
         }
         .onChange(of: tools, initial: true) { _, now in if let now { toolsTyping = now == .search } }
@@ -814,6 +814,15 @@ extension ReaderView {
                     .padding(.bottom, Theme.Space.s)
                     .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
+                if searchFloats {
+                    FloatingCard(close: { withAnimation(Theme.Motion.sheet) { tools = nil } }) {
+                        BookSearchCard(controller: controller, bookID: bookID,
+                                       height: window.size.height * Theme.Reader.searchCardShare)
+                    }
+                    .padding(.horizontal, Theme.Space.s)
+                    .padding(.bottom, Theme.Space.s)
+                    .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
+                }
                 if showsChrome && !cardCoversFooter {
                     BottomPanel(title: title, location: controller.location,
                                 compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.roomyHeight)) && !Duo.footerCard,
@@ -841,6 +850,10 @@ extension ReaderView {
     /// La lectura guiada sube como tarjeta en lugar del pie (que regresa al cerrarla): en el
     /// iPhone y en todo lo que no sea un pliego (9 dic 2026).
     private var guideFloats: Bool { window.fold == nil && !window.tabletop }
+
+    /// BU-A (Fernando, 9 dic 2026): buscar sube como media tarjeta en lugar del pie, con el libro arriba; tocar un
+    /// resultado lleva ahí y la tarjeta se queda. Índice y Marcas siguen en su hoja; en un pliego, todo en su página.
+    private var searchFloats: Bool { guideFloats && !window.isShort && tools == .search }
 
     /// Búsqueda, «Aa» y lectura guiada suben en lugar del pie, no encima de él: mientras están abiertas el pie
     /// se va, y al cerrarlas regresa (Fernando, 9 dic 2026: «que no sea como la lectura rápida… apilada»). En un

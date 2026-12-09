@@ -904,6 +904,13 @@ final class DesignRulesTests: XCTestCase {
                       "LG-A: la lectura guiada es una raya verde fina bajo el renglón")
         XCTAssertTrue(guide.contains("Theme.Reader.guideSoften"), "LG-A: lo demás apenas se aclara, no se apaga")
         let reader = file("App/Shared/Reader/ReaderView.swift")
+        // BU-A: buscar en el libro sube como media tarjeta en lugar del pie; tocar un resultado no la cierra.
+        let buCard = file("App/Shared/Design/Components/BookSearchCard.swift")
+        XCTAssertTrue(buCard.contains("marksCurrent: true"), "La tarjeta de buscar marca el resultado que estás viendo y se queda abierta.")
+        let buReader = file("App/Shared/Reader/ReaderView.swift")
+        XCTAssertTrue(buReader.contains("if searchFloats {") && buReader.contains("searchFloats ? nil : tools"),
+                      "En el iPhone, buscar sube como tarjeta en lugar del pie, no como hoja.")
+
         XCTAssertTrue(reader.contains("BookmarkMenu("), "MK-A: tocar la cinta pone «Mover» y «Quitar» a su lado")
         XCTAssertTrue(Self.piece("CoverCell").contains(".font(.rowTitleMedium)"),
                       "TB-A: el título bajo la portada va en New York de peso medio")

@@ -760,6 +760,10 @@ enum Theme {
         /// Buscar en el libro: empieza sola cuando dejas de escribir esto, desde estas letras.
         static let searchPause: TimeInterval = 0.5
         static let searchMinLetters = 3
+        /// BU-A: la tarjeta de buscar sube a media pantalla, con el libro arriba a la vista.
+        static let searchCardShare: CGFloat = 0.5
+        /// BU-A: la raya verde junto al resultado que estás viendo.
+        static let searchCurrentBar: CGFloat = 3
         /// Cuántas búsquedas recientes se guardan por libro.
         static let recentSearches = 5
         /// Pestaña Buscar: libros abiertos hace poco, subrayados antes de «Ver los N»,

@@ -49,6 +49,8 @@ struct SearchResultRow: View {
     let after: String
     /// «pág. 22» a la derecha (o el porcentaje si el libro no trae páginas).
     let place: String
+    /// El que está a la vista en el libro (en la tarjeta de buscar, que se queda abierta): una raya verde a la izquierda.
+    var current = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.l) {
@@ -66,6 +68,15 @@ struct SearchResultRow: View {
         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) { Hairline() }
+        .overlay(alignment: .leading) {
+            if current {
+                Capsule().fill(Theme.accent)
+                    .frame(width: Theme.Reader.searchCurrentBar)
+                    .padding(.vertical, Theme.Space.rowY)
+                    .offset(x: -Theme.Space.s)
+            }
+        }
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 
     /// Lo que se quita de los bordes de un pasaje cortado: espacios y puntos suspensivos.
