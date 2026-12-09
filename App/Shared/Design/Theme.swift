@@ -480,6 +480,8 @@ enum Theme {
         static let fontColumns = 2
         /// La línea finísima que separa secciones; el grueso de la barra de avance y de la raya de una cita.
         static let hairline: CGFloat = 0.5
+        /// El asa de una tarjeta dibujada por la app (como la de las hojas de iOS).
+        static let grabber = CGSize(width: 36, height: 5)
         static let progress: CGFloat = 2
         static let quoteRule: CGFloat = 2
         /// Área de toque del botón de acento («+» de la Biblioteca).

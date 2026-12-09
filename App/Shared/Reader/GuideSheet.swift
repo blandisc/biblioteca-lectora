@@ -48,6 +48,8 @@ enum GuideKeys {
 
 struct GuideSheet: View {
     let onStart: (GuideMode) -> Void
+    /// Dentro de una `FloatingCard`: a su alto, sin estirarse ni el aire de arriba de una hoja.
+    var floating = false
     @AppStorage(GuideKeys.mode) private var mode: GuideMode = .phrase
     private let dismiss = SheetDismiss()
     @State private var height: CGFloat = Theme.Size.collapsed
@@ -78,11 +80,11 @@ struct GuideSheet: View {
             }
         }
         .padding(.horizontal, Theme.Space.gutter)
-        .padding(.top, Theme.Space.xl)
+        .padding(.top, floating ? Theme.Space.l : Theme.Space.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .measuresSheet($height)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: floating ? nil : .infinity, alignment: .top)
         #if os(iOS)
         .presentationDetents(detents)
         .presentationCornerRadius(Theme.Radius.panel)

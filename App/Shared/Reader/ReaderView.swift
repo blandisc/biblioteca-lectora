@@ -458,7 +458,8 @@ extension ReaderView {
         // «Aa»: en un pliego, en la página derecha; abierto y de pie, en la mitad de abajo. El libro
         // cambia a la vista mientras eliges.
         // En la página, el papel del tema que lees (Noche, Negro), como la hoja: antes quedaba el de la app.
-        .sidePanel(isPresented: $showsGuide, lowerHalf: true) {
+        // En el iPhone, tarjeta sobre el pie (que sigue a la vista); en el Duo abierto, en su mitad.
+        .sidePanel(isPresented: Binding(get: { showsGuide && !guideFloats }, set: { showsGuide = $0 }), lowerHalf: true) {
             GuideSheet(onStart: { start($0) })
         }
         .overlay(alignment: .bottom) {
@@ -783,6 +784,15 @@ extension ReaderView {
                         .padding(.bottom, Theme.Space.s)
                         .transition(.opacity)
                 }
+                if showsGuide && guideFloats {
+                    FloatingCard(close: { withAnimation(Theme.Motion.sheet) { showsGuide = false } }) {
+                        GuideSheet(onStart: { start($0) }, floating: true)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Theme.Space.s)
+                    .padding(.bottom, Theme.Space.s)
+                    .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
+                }
                 if showsChrome {
                     BottomPanel(title: title, location: controller.location,
                                 compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.roomyHeight)) && !Duo.footerCard,
@@ -791,7 +801,7 @@ extension ReaderView {
                                 onContents: { tools = .contents },
                                 onSearch: { tools = .search },
                                 onAppearance: { showsAppearance = true },
-                                onGuideSheet: { showsGuide = true },
+                                onGuideSheet: { withAnimation(Theme.Motion.sheet) { showsGuide = true } },
                                 marks: bookmarkFractions,
                                 onSeek: { controller.goTo(fraction: $0) },
                                 onReturn: { origin in
@@ -806,6 +816,10 @@ extension ReaderView {
             }
         }
     }
+
+    /// La lectura guiada sube como tarjeta encima del pie (el título y las palabras siguen a la vista): en el
+    /// iPhone y en todo lo que no sea un pliego (9 dic 2026).
+    private var guideFloats: Bool { window.fold == nil && !window.tabletop }
 
     /// Dónde va el pie del libro en un pliego: bajo la página del texto (una sola) o bajo la de la
     /// derecha (dos), nunca al centro, sobre el pliegue.
