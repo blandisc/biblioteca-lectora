@@ -698,7 +698,7 @@ struct SlitNoteSheet: View {
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
-                    .screenContent()
+                    .screenContent(card: true)
                     .measuresSheet($contentHeight)
             }
             .fitsSheet(content: contentHeight)

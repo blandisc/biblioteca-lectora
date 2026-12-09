@@ -44,17 +44,18 @@ struct ZLibraryAccountScreen: View {
 
     // MARK: Sin cuenta
 
-    /// Un solo orden de aire: el encabezado, lo que es (`l`), los campos con su nota (`s` entre ellos), y la acción con
-    /// su alternativa (`xl` entre grupos, `l` dentro). El título dice qué es («Tu cuenta…») y el botón qué hace
-    /// («Entrar»): con «Entra a Z-Library» y «Entrar a Z-Library» se leía dos veces lo mismo. Abre a su alto.
+    /// Tres grupos y dos medidas (sistema base, cursos 06 y 10): dentro de un grupo `s` (el título y su línea; los dos
+    /// campos y la nota de la contraseña; «Entrar» y «Regístrate»), entre grupos `xl`, que es también el margen de la
+    /// tarjeta: ningún hueco de adentro pasa al de la orilla, y el de entre grupos es al menos el doble del de dentro.
+    /// El título en un renglón («Z-Library», con su ✕) y el botón dice qué hace («Entrar»). Abre a su alto.
     private var signIn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    ScreenHeading(title: "Tu cuenta de Z-Library") {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ScreenHeading(title: "Z-Library") {
                         CloseButton(label: "Cerrar la cuenta de Z-Library", style: .glass, action: close)
                     }
-                    Text("Con ella bajas libros a tu Gabinete. Para buscar no hace falta.")
+                    Text("Entra con tu cuenta para bajar libros a tu Gabinete. Para buscar no hace falta.")
                         .font(.body)
                         .foregroundStyle(Theme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -74,7 +75,7 @@ struct ZLibraryAccountScreen: View {
                     .foregroundStyle(Theme.secondaryInk)
                     .padding(.horizontal, Theme.Space.l)
                 }
-                VStack(spacing: Theme.Space.l) {
+                VStack(spacing: Theme.Space.s) {
                     if working {
                         LoadingLine(text: "Entrando a tu cuenta…")
                             .frame(maxWidth: .infinity, minHeight: Theme.Size.control)
@@ -88,7 +89,7 @@ struct ZLibraryAccountScreen: View {
                     signUp
                 }
             }
-            .screenContent()
+            .screenContent(card: true)
             .measuresSheet($contentHeight)
         }
         .fitsSheet(content: contentHeight)

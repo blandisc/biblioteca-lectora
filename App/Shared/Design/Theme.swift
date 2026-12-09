@@ -423,6 +423,9 @@ enum Theme {
         static let control: CGFloat = 46
         /// El ancho del dibujo al inicio de un campo (`IconField`): los textos de los campos empiezan a la par.
         static let iconColumn: CGFloat = 24
+        /// Lo más que iOS 26 le suma de más a una hoja que abre a su alto (vio 50 pt): lo que pasa de esto es la
+        /// hoja aún animándose, no un sobrante (`fitsSheet`).
+        static let sheetSurplusMax: CGFloat = 64
         /// Portadas por lugar: la de la Mesa (`coverHero`), la de la ficha (`coverDetail`) y la de una fila (`coverRow`).
         static let coverHero: CGFloat = 132
         /// La portada de la Mesa en una ventana baja (un iPhone acostado, el Duo cerrado acostado).

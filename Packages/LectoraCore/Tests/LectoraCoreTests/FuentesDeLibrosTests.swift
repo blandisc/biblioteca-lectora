@@ -259,4 +259,15 @@ final class TituloDeInternetTests: XCTestCase {
         XCTAssertEqual(BookFields.authors("Stoker, Bram"), ["Stoker, Bram"])
         XCTAssertEqual(BookFields.authors("Bram Stoker"), ["Bram Stoker"])
     }
+
+    /// Una tarjeta que abre a su alto cierra abajo con su margen, no con el aire de pie de una pantalla larga.
+    func testCardsThatFitTheirContentCloseWithTheirMargin() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../App/Shared").standardized
+        let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)!.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            guard text.contains(".fitsSheet(content:"), !file.lastPathComponent.hasPrefix("Screen") else { continue }
+            XCTAssertFalse(text.contains(".screenContent()"), "\(file.lastPathComponent): usa .screenContent(card: true)")
+        }
+    }
 }

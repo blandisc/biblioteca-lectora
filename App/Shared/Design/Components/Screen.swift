@@ -185,8 +185,10 @@ extension View {
     /// centrado, y nunca sobre el pliegue. `wide: true` solo donde mandan las portadas (Mesa y
     /// Biblioteca) y en cada página de un pliego (`Spread`): ahí se usa todo el ancho.
     /// En una ventana baja (un iPhone acostado, el Duo cerrado acostado) arriba deja menos aire.
-    func screenContent(wide: Bool = false, prose: Bool = false) -> some View {
-        modifier(ScreenContent(wide: wide, prose: prose))
+    /// `card: true`: una tarjeta que abre a su alto (`fitsSheet`) cierra abajo con el mismo margen que a los lados
+    /// (`gutter`): el aire de pie de una pantalla larga dejaba un hueco vacío bajo su último renglón (8 dic 2026).
+    func screenContent(wide: Bool = false, prose: Bool = false, card: Bool = false) -> some View {
+        modifier(ScreenContent(wide: wide, prose: prose, card: card))
     }
 }
 
@@ -211,6 +213,9 @@ private struct FitsSheet: ViewModifier {
     let content: CGFloat
     /// Lo que la hoja ocupa además del contenido: su barra arriba, si la trae.
     @State private var chrome: CGFloat = 0
+    /// Lo que iOS le suma a la altura pedida: a su alto, la hoja de iOS 26 flota y abría ~50 pt más alta de lo que se
+    /// le pedía, vacíos bajo el último renglón (Z-Library, 8 dic 2026). Se mide una vez y se descuenta.
+    @State private var surplus: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content view: Content) -> some View {
@@ -219,6 +224,11 @@ private struct FitsSheet: ViewModifier {
             // Sin la raya de inicio: iOS 26 deja la hoja a media altura flotando sobre ella, y sumarla dejaba
             // 100 pt vacíos bajo los botones del resumen (ronda 12, A2).
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { chrome = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheet in
+                let asked = content + chrome - surplus
+                guard content > 0, surplus == 0, sheet > asked, sheet - asked <= Theme.Size.sheetSurplusMax else { return }
+                surplus = sheet - asked
+            }
             .presentationDetents(detents)
         #else
         view
@@ -230,7 +240,7 @@ private struct FitsSheet: ViewModifier {
         if typeSize.isAccessibilitySize { return [.large] }
         // Antes de medirse, a media pantalla; ya medida, a su altura (iOS no la pasa de todo lo alto).
         guard content > 0 else { return [.medium, .large] }
-        return [.height(content + chrome), .large]
+        return [.height(content + chrome - surplus), .large]
     }
     #endif
 }
@@ -239,6 +249,7 @@ private struct ScreenContent: ViewModifier {
     let wide: Bool
     /// Prosa: el renglón cómodo también en una ventana baja (`ReadingColumn`).
     var prose = false
+    var card = false
     @Environment(\.windowLayout) private var window
 
     func body(content: Content) -> some View {
@@ -248,7 +259,7 @@ private struct ScreenContent: ViewModifier {
             .gutter()
             .modifier(ReadingColumn(active: !wide, prose: prose))
             .padding(.top, window.isShort ? Theme.Space.l : Theme.Space.screenTop)
-            .padding(.bottom, Theme.Space.screenBottom)
+            .padding(.bottom, card ? Theme.Space.gutter : Theme.Space.screenBottom)
     }
 }
 

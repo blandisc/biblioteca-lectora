@@ -33,7 +33,7 @@ struct OfferDetailCard<Row: View>: View {
                     ForEach(offers) { offer in row(resolved[offer.id] ?? offer) }
                 }
             }
-            .screenContent()
+            .screenContent(card: true)
             .measuresSheet($contentHeight)
         }
         .fitsSheet(content: contentHeight)

@@ -39,7 +39,7 @@ struct NoteLinkSheet: View {
                     if !linking.isEmpty { section("Notas de este libro", linking) }
                     if !others.isEmpty { section("Otras", others) }
                 }
-                .screenContent()
+                .screenContent(card: true)
                 .measuresSheet($contentHeight)
             }
             .fitsSheet(content: contentHeight)

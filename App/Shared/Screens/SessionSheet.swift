@@ -124,7 +124,7 @@ struct SessionSummarySheet: View {
         // pantalla «Escribir sobre ella» y «Cerrar el resumen» quedaban fuera, sin cómo llegar (auditoría 2).
         ScrollView {
             summary
-                .screenContent()
+                .screenContent(card: true)
                 #if os(macOS)
                 // Una hoja no tiene la barra de la ventana que deja su aire arriba.
                 .padding(.top, Theme.Space.screenTopInSheet)
