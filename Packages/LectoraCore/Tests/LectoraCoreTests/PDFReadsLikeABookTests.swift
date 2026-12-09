@@ -289,7 +289,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
         // tiene renglones foliate no se mueve y el libro nunca se asienta («No pude abrir el libro»).
         let js = raw("App/Resources/Reader/reader.js")
         XCTAssertTrue(js.contains("const hasLines = range"))
-        XCTAssertTrue(js.contains("markScreens(contents.doc, index) && (openingCFI || back)"), "Solo se vuelve a un pasaje con renglones")
+        XCTAssertTrue(js.contains("markScreens(contents.doc, index) && (restingCFI || back)"), "Solo se vuelve a un pasaje con renglones")
         XCTAssertFalse(js.contains("markScreens(contents.doc, index) && reading"))
         XCTAssertTrue(js.contains("scrollToAnchor?.(back)).catch"), "Un fallo al volver no deja una excepción sin atrapar")
     }

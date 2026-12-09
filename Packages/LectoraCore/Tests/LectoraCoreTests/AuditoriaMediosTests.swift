@@ -379,13 +379,17 @@ final class AuditoriaMediosTests: XCTestCase {
         XCTAssertFalse(look.contains("\"Sin animación\""), "Los modos de pasar página caben en un renglón")
     }
 
-    /// Al abrir en continuo, si las marcas de pantalla se rehacen, el libro vuelve al punto exacto donde
-    /// lo cerraste mientras no te muevas; no a lo que quedó a la vista (abría un poco antes, 8 dic 2026).
+    /// El libro abre donde lo dejaste: el punto guardado solo cambia cuando tú lo mueves. Si el texto se
+    /// reacomoda solo (al salir de la app iOS cambia el tamaño un instante, girar, cambiar la letra), vuelve a
+    /// ese punto y se guarda ese; antes, en continuo, cada salida lo regresaba un renglón o dos (8 dic 2026).
     func testReopensWhereYouLeft() {
         let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(js.contains("openingCFI = lastLocation || null"))
-        XCTAssertTrue(js.contains("if (at > 0 && /\\S/.test(node.data[at - 1])) {"), "Tocar el final de una palabra empieza en esa palabra")
-        XCTAssertTrue(js.contains("if (moved) openingCFI = null"))
-        XCTAssertTrue(js.contains("Promise.resolve(view.goTo(openingCFI))"))
+        XCTAssertTrue(js.contains("restingCFI = lastLocation || null"), "Abre en el punto guardado")
+        XCTAssertTrue(js.contains("if (fromReader) restingCFI = null"), "Solo tus movimientos cambian el punto")
+        XCTAssertTrue(js.contains("Promise.resolve(view.goTo(restingCFI))"), "Si el texto se reacomoda, vuelve al punto")
+        XCTAssertTrue(js.contains("cfi: restingCFI ?? cfi"), "Se guarda el punto, no lo que quedó a la vista")
+        XCTAssertTrue(js.contains("window.addEventListener('resize', () => { pushed = false"), "Cambiar el tamaño no cuenta como moverlo")
+        // Todo lo que mueve el libro por ti pasa por userMoved(); un «moved = true» suelto no movería el punto.
+        XCTAssertEqual(js.components(separatedBy: "moved = true").count - 1, 1, "Solo userMoved() marca que lo moviste")
     }
 }

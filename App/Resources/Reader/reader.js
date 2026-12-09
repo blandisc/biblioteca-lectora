@@ -498,6 +498,14 @@ let navigation = null
 // Abrir el libro no es avanzar (UX-1e): la posición se guarda hasta que tú lo mueves
 // (pasar la hoja, saltar, deslizar en continuo). Antes, solo abrirlo ya decía «5 % leído».
 let moved = false
+// Tú moviste el libro desde el último aviso de dónde va (deslizar, pasar página, saltar). Lo que no
+// viene de ti (salir de la app, girar, cambiar la letra) no cambia dónde lo dejaste (8 dic 2026).
+let pushed = false
+const userMoved = () => { moved = true; pushed = true }
+// Lo que sigue deslizándose el texto después de soltarlo cuenta como tuyo.
+const momentumWindow = 3000
+// Si cambia el tamaño de la pantalla (salir de la app, girar), lo que se mueva después ya no es tuyo.
+window.addEventListener('resize', () => { pushed = false; touchedAt = 0 })
 let touchedAt = 0
 const touched = () => { touchedAt = Date.now() }
 
@@ -572,9 +580,10 @@ const postMarks = () => post('marks', { cfis: bookmarkCFIs.filter(isOnPage) })
 // Lectura guiada (LG-B): la guía del renglón y la hendidura (HE). La app
 // dibuja la penumbra; aquí se encuentran los renglones y se mueve el texto.
 let lastRange = null
-// Dónde lo dejaste, hasta que te mueves: si las marcas de pantalla se rehacen al abrir, se vuelve
-// a ese punto exacto y no a lo que quedó a la vista (el libro abría un poco antes, 8 dic 2026).
-let openingCFI = null
+// Dónde lo dejaste, y solo cambia cuando tú mueves el libro: si el texto se reacomoda solo, se vuelve
+// a ese punto exacto y se guarda ese, no lo que quedó a la vista. Al salir de la app iOS cambia el tamaño
+// de la pantalla un instante y en continuo cada salida lo regresaba un renglón o dos (8 dic 2026).
+let restingCFI = null
 let guide = null // { top, height, pending } — dónde está la guía, en puntos de la pantalla
 
 // Cuántas páginas se ven a la vez (dos en un pliego: el iPhone Duo abierto y acostado) y
@@ -786,10 +795,12 @@ const onRelocate = ({ detail }) => {
     // Solo se vuelve si el pasaje tiene dónde pararse: un rango sin renglones (la letra lo dejó vacío)
     // no mueve nada, no hay vuelta que lo avise y el libro se quedaba en «Abriendo…» (8 dic 2026).
     const back = [reading, range].find(r => hasLines(r))
-    if (moved) openingCFI = null
-    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && (openingCFI || back)) {
-        if (openingCFI) {
-            Promise.resolve(view.goTo(openingCFI)).catch(() => {})
+    const fromReader = pushed
+    pushed = false
+    if (fromReader) restingCFI = null
+    if (renderer?.scrolled && contents?.doc && markScreens(contents.doc, index) && (restingCFI || back)) {
+        if (restingCFI) {
+            Promise.resolve(view.goTo(restingCFI)).catch(() => {})
             return
         }
         lastRange = back
@@ -802,7 +813,7 @@ const onRelocate = ({ detail }) => {
     post('relocate', {
         // foliate da NaN en secciones de dos páginas (0 ÷ 0): no se manda.
         fraction: Number.isFinite(fraction) ? fraction : null,
-        cfi,
+        cfi: restingCFI ?? cfi,
         chapter: tocItem?.label ?? null,
         chapterHref: tocItem?.href ?? null,
         // La página de pantalla (desde 0, como la ubicación de foliate) y cuántas hay.
@@ -822,6 +833,7 @@ const onRelocate = ({ detail }) => {
     })
     navigation = null
     pageCFI = cfi
+    restingCFI ??= cfi
     postMarks()
 }
 
@@ -1274,7 +1286,8 @@ window.lectora = {
     async open(url, lastLocation, fraction) {
         moved = false
         lastRange = null
-        openingCFI = lastLocation || null
+        restingCFI = lastLocation || null
+        pushed = false
         screens = new Map()
         view?.close?.()
         view?.remove()
@@ -1288,7 +1301,7 @@ window.lectora = {
         try {
             await view.open(url)
             // En continuo, deslizar con el dedo (o la rueda en la Mac) es avanzar.
-            view.renderer?.addEventListener('scroll', () => { if (Date.now() - touchedAt < 1500) moved = true })
+            view.renderer?.addEventListener('scroll', () => { if (Date.now() - touchedAt < momentumWindow) userMoved() })
             // Tu letra y tus márgenes antes de la primera página: así no se dibuja dos veces.
             applyStyle()
             const atFraction = !lastLocation && fraction > 0 && fraction < 1
@@ -1311,8 +1324,8 @@ window.lectora = {
             post('error', { message: String(error?.message ?? error) })
         }
     },
-    next: () => { moved = true; return view?.next() },
-    prev: () => { moved = true; return view?.prev() },
+    next: () => { userMoved(); return view?.next() },
+    prev: () => { userMoved(); return view?.prev() },
 
     // Lectura guiada, el renglón. `anchor`: en continuo, a qué altura de la pantalla
     // (0 a 1) se queda la guía.
@@ -1407,7 +1420,7 @@ window.lectora = {
     slitGoTo(offset) {
         if (!slitStart) return
         slitStart.doc?.defaultView?.CSS?.highlights?.delete('lectora-slit')
-        moved = true
+        userMoved()
         const { index, pieces } = slitStart
         const piece = pieces.findLast(p => p.start <= offset) ?? pieces[0]
         if (!piece) return
@@ -1423,7 +1436,7 @@ window.lectora = {
         const renderer = view?.renderer
         if (!renderer) return false
         const before = pageCFI
-        moved = true
+        userMoved()
         const animated = renderer.hasAttribute('animated')
         renderer.removeAttribute('animated')
         const relocated = new Promise(resolve => {
@@ -1450,8 +1463,8 @@ window.lectora = {
         })
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     },
-    goTo: target => { navigation = 'jump'; moved = true; return view?.goTo(target) },
-    goToFraction: fraction => { navigation = 'jump'; moved = true; return view?.goToFraction(fraction) },
+    goTo: target => { navigation = 'jump'; userMoved(); return view?.goTo(target) },
+    goToFraction: fraction => { navigation = 'jump'; userMoved(); return view?.goToFraction(fraction) },
     // Busca en todo el libro y manda los resultados (con su capítulo y el texto alrededor).
     async search(query) {
         const token = ++searchToken
