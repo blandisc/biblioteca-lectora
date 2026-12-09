@@ -437,32 +437,42 @@ struct ComicReaderView: View {
         reader.fit(wide: wide)
     }
 
+    /// La página con sus gestos y su zoom (en partes: todo junto, el compilador de la CI no alcanzaba a revisarlo).
+    private func touchable(_ size: CGSize) -> some View {
+        stage(size)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.focus)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.page)
+        .contentShape(Rectangle())
+        .gesture(taps(width: size.width), isEnabled: reader.view != .scroll)
+        .simultaneousGesture(swipe, isEnabled: reader.view != .scroll)
+        .simultaneousGesture(pinch, isEnabled: reader.view != .scroll)
+        .onChange(of: reader.focus) { resetZoom() }
+        .onChange(of: reader.page) { resetZoom() }
+        .onChange(of: reader.wholePage) { resetZoom() }
+        .onAppear { fit(size) }
+        .onChange(of: size) { _, newSize in fit(newSize) }
+    }
+
+    /// Lo que VoiceOver dice y hace sobre la página.
+    private func accessible(_ page: some View) -> some View {
+        page
+        .accessibilityElement()
+        .accessibilityLabel(reader.wholePage ? "Página completa" : "Cuadro")
+        .accessibilityValue(reader.positionText)
+        .accessibilityHint(reader.wholePage ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro.")
+        .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
+        .accessibilityAdjustableAction { direction in
+            reader.move(forward: direction == .increment)
+        }
+        .accessibilityAction(named: reader.wholePage ? "Cuadro por cuadro" : "Página completa") {
+            withAnimation(Theme.Motion.comic(fades)) { reader.toggleWholePage() }
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            stage(size)
-            .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.focus)
-            .animation(Theme.Motion.unlessReduced(Theme.Motion.comic(fades), inkOn), value: reader.page)
-            .contentShape(Rectangle())
-            .gesture(taps(width: size.width), isEnabled: reader.view != .scroll)
-            .simultaneousGesture(swipe, isEnabled: reader.view != .scroll)
-            .simultaneousGesture(pinch, isEnabled: reader.view != .scroll)
-            .onChange(of: reader.focus) { resetZoom() }
-            .onChange(of: reader.page) { resetZoom() }
-            .onChange(of: reader.wholePage) { resetZoom() }
-            .onAppear { fit(size) }
-            .onChange(of: size) { _, newSize in fit(newSize) }
-            .accessibilityElement()
-            .accessibilityLabel(reader.wholePage ? "Página completa" : "Cuadro")
-            .accessibilityValue(reader.positionText)
-            .accessibilityHint(reader.wholePage ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro.")
-            .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
-            .accessibilityAdjustableAction { direction in
-                reader.move(forward: direction == .increment)
-            }
-            .accessibilityAction(named: reader.wholePage ? "Cuadro por cuadro" : "Página completa") {
-                withAnimation(Theme.Motion.comic(fades)) { reader.toggleWholePage() }
-            }
+            accessible(touchable(size))
         }
         .overlay(alignment: .top) { if reader.chrome, coachSeen { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) {
