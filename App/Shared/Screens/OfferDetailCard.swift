@@ -30,7 +30,10 @@ struct OfferDetailCard<Row: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // Con una sola edición, su fila va directo: un encabezado para un renglón sobraba.
                     if offers.count > 1 { SectionHeader("\(offers.count) ediciones") }
-                    ForEach(offers) { offer in row(resolved[offer.id] ?? offer) }
+                    ForEach(offers) { offer in
+                        if offer.id != offers[0].id { Hairline() }
+                        row(resolved[offer.id] ?? offer)
+                    }
                 }
             }
             .screenContent(card: true)

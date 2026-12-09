@@ -129,7 +129,8 @@ struct OfferRow: View {
             action
         }
         .padding(.vertical, Theme.Space.coverRowY)
-        .overlay(alignment: .bottom) { Hairline() }
+        // En la tarjeta del libro la raya va entre ediciones, no bajo la última (quedaba colgando).
+        .overlay(alignment: .bottom) { if !asEdition { Hairline() } }
         .accessibilityElement(children: .contain)
     }
 

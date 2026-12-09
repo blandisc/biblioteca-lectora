@@ -179,7 +179,8 @@ struct FindBooksPane: View {
         let free = groups.filter { $0.best.source.isFree }
         let account = groups.filter { !$0.best.source.isFree }
         if !free.isEmpty {
-            if !account.isEmpty { SectionHeader("Libres") }
+            // Aparte de la cuenta de arriba («20+ libros»): pegados se leían como un solo rótulo de dos pisos.
+            if !account.isEmpty { SectionHeader("Libres").padding(.top, Theme.Space.l) }
             LazyVStack(spacing: 0) { ForEach(free) { rowView($0, owned: owned) } }
         }
         if !account.isEmpty {
