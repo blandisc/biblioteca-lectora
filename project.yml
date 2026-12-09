@@ -9,6 +9,14 @@ options:
   # La app está en español: fechas, números y textos del sistema también.
   developmentLanguage: es
 
+# Dos ediciones (docs/buscar-libros.md): la personal, con Z-Library (Debug y Release), y la de la tienda (Debug Tienda y
+# Release Tienda), sin ella: ahí no se compila ni una línea de Z-Library y el programa no lleva ni su nombre.
+configs:
+  Debug: debug
+  Release: release
+  Debug Tienda: debug
+  Release Tienda: release
+
 packages:
   LectoraCore:
     path: Packages/LectoraCore
@@ -78,9 +86,15 @@ targets:
         # El color de lo elegido en la tabla y la barra lateral de la Mac: el verde de Gabinete,
         # con los mismos valores de Theme.Green (lo cuida testOneGreenForEverything).
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        # Z-Library (buscar libros): solo en la versión personal, en iPhone y en Mac. Para una versión que vaya a
-        # TestFlight o a la App Store, quita esta línea y Z-Library desaparece de la app: sin pantallas, cuenta ni descarga (docs/buscar-libros.md).
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) GABINETE_PERSONAL"
+        # Z-Library (buscar libros): solo en la edición personal, en iPhone y en Mac. El interruptor es esta variable: las
+        # configuraciones «Tienda» la dejan vacía y Z-Library desaparece de la app (`scripts/compilar-tienda.sh`).
+        GABINETE_EDICION: GABINETE_PERSONAL
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(GABINETE_EDICION)"
+      configs:
+        Debug Tienda:
+          GABINETE_EDICION: ""
+        Release Tienda:
+          GABINETE_EDICION: ""
     scheme: {}
 
   # Pruebas de la app (P3, 7 dic 2026): lo que vive en App/Shared (importar, borrar y recuperar,
@@ -102,6 +116,14 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Gabinete.app/Contents/MacOS/Gabinete"
         BUNDLE_LOADER: "$(TEST_HOST)"
+        # Las pruebas de la edición personal (AppTests/Personal) también se apagan con las configuraciones «Tienda».
+        GABINETE_EDICION: GABINETE_PERSONAL
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(GABINETE_EDICION)"
+      configs:
+        Debug Tienda:
+          GABINETE_EDICION: ""
+        Release Tienda:
+          GABINETE_EDICION: ""
 
 schemes:
   GabineteAppTests:

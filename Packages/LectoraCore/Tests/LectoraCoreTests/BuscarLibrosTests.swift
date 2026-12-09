@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import LectoraCore
 
-/// Buscar libros desde fuera y traerlos: las fuentes libres, la búsqueda juntas y el conector de Z-Library (que solo corre
-/// en la Mac, así que aquí se prueba con respuestas escritas a mano, nunca contra el servicio).
+/// Buscar libros desde fuera y traerlos: las fuentes libres, la búsqueda juntas, los filtros, las páginas y la revisión
+/// del archivo bajado. Z-Library no vive aquí: es de la edición personal y se prueba en `AppTests/Personal`.
 final class BuscarLibrosTests: XCTestCase {
     private let gutenbergFeed = """
     <?xml version="1.0" encoding="utf-8"?>
@@ -94,6 +94,18 @@ final class BuscarLibrosTests: XCTestCase {
         func search(_ query: String) async throws -> [BookOffer] { try result.get() }
     }
 
+    /// Una fuente con páginas y filtros propios: cada página trae dos libros y dice cuántos hay en total.
+    private struct Paged: BookSearching {
+        var source: BookOffer.Source = .internetArchive
+        var filterSupport: FilterSupport = []
+        var pages: Int = 3
+        func search(_ query: String) async throws -> [BookOffer] { [] }
+        func search(_ query: String, filters: SearchFilters, page: Int) async throws -> SearchPage {
+            let offers = (1...2).map { BookOffer(id: "p\(page)-\($0)", source: source, title: "t", language: page == 1 && $0 == 2 ? "fra" : "spa", reference: "r") }
+            return SearchPage(offers: offers, total: pages * 2, hasMore: page < pages)
+        }
+    }
+
     private func offer(_ id: String, _ source: BookOffer.Source) -> BookOffer {
         BookOffer(id: id, source: source, title: id, reference: id)
     }
@@ -139,131 +151,80 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertEqual(book.fileName, "Libro.epub")
     }
 
-    // MARK: Z-Library (solo la versión personal), con respuestas escritas a mano
+    // MARK: Filtros, páginas y diagnóstico
 
-    private let session = ZLibrarySession(userID: "42", userKey: "k3y", domain: "https://z-lib.gd")
-
-    private func client(_ responses: [(Int, String)], session: ZLibrarySession? = nil,
-                        onSession: @escaping @Sendable (ZLibrarySession) -> Void = { _ in }) -> (ZLibraryClient, FakeTransport) {
-        let transport = FakeTransport(responses)
-        return (ZLibraryClient(session: session ?? self.session, transport: transport,
-                               mirrors: ["https://z-lib.gd", "https://z-lib.gl", "https://zlib.bz"], onSession: onSession), transport)
+    func testLanguagesAreUnderstoodWhateverTheSourceCallsThem() {
+        for raw in ["spa", "ES", "Spanish", " español "] { XCTAssertEqual(BookLanguage.code(for: raw), "es", raw) }
+        XCTAssertEqual(BookLanguage.code(for: "fre"), "fr")
+        XCTAssertNil(BookLanguage.code(for: "klingon"))
+        XCTAssertEqual(BookLanguage.englishName(for: "es"), "spanish")
+        XCTAssertEqual(BookLanguage.label(for: "es"), "Español")
     }
 
-    private func form(_ request: URLRequest) -> String { String(decoding: request.httpBody ?? Data(), as: UTF8.self) }
-
-    func testZLibraryLoginSendsTheFormAndKeepsOnlyTheSession() async throws {
-        let transport = FakeTransport([(200, #"{"success":1,"user":{"id":42,"remix_userkey":"k3y"}}"#)])
-        let result = try await ZLibraryClient.login(email: " yo@correo.mx ", password: "p&ss word", transport: transport,
-                                                    mirrors: ["https://z-lib.gd"])
-        XCTAssertEqual(result, ZLibrarySession(userID: "42", userKey: "k3y", domain: "https://z-lib.gd"))
-        let request = try XCTUnwrap(transport.requests.first)
-        XCTAssertEqual(request.url?.absoluteString, "https://z-lib.gd/eapi/user/login")
-        XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(form(request), "email=yo%40correo.mx&password=p%26ss%20word")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "source"), "android")
-        XCTAssertNil(request.value(forHTTPHeaderField: "remix-userkey"))
+    func testFiltersOnlyHideWhatTheSourceDidNotFilterAndDoesNotKnow() {
+        let spanish = BookOffer(id: "a", source: .gutenberg, title: "t", year: 1990, language: "spa", format: .epub, reference: "a")
+        let french = BookOffer(id: "b", source: .gutenberg, title: "t", year: 1850, language: "fra", format: .pdf, reference: "b")
+        let unknown = BookOffer(id: "c", source: .gutenberg, title: "t", reference: "c")
+        let filters = SearchFilters(language: "es", format: .epub, yearFrom: 1900)
+        XCTAssertTrue(filters.matches(spanish, native: []))
+        XCTAssertFalse(filters.matches(french, native: []))
+        XCTAssertTrue(filters.matches(unknown, native: []), "lo que la fuente no dice no se esconde")
+        XCTAssertTrue(filters.matches(french, native: [.language, .format, .years]), "lo que la fuente ya filtró no se vuelve a filtrar")
+        XCTAssertEqual(filters.activeCount(), 3)
+        XCTAssertEqual(filters.activeCount(ignoring: "es"), 2)
     }
 
-    func testZLibraryWrongPasswordIsSaidInWords() async {
-        let transport = FakeTransport([(200, #"{"success":0,"error":"Incorrect email or password"}"#)])
-        do {
-            _ = try await ZLibraryClient.login(email: "a@b.c", password: "x", transport: transport, mirrors: ["https://z-lib.gd"])
-            XCTFail("debía rechazarlo")
-        } catch {
-            XCTAssertEqual(error as? AcquireError, .badLogin)
-        }
+    func testTheFinderFiltersWhatASourceCannotAndCountsTheRest() async {
+        let finder = BookFinder(sources: [Paged()])
+        let outcome = await finder.search("dune", filters: SearchFilters(language: "es"))
+        XCTAssertEqual(outcome.offers.map(\.id), ["p1-1"], "el libro en francés se quita")
+        XCTAssertEqual(outcome.total, 1)
+        XCTAssertTrue(outcome.hasMore)
     }
 
-    func testZLibrarySearchReadsBooksWhateverTheTypes() async throws {
-        let body = """
-        {"success":1,"books":[
-          {"id":115,"hash":"e9f","title":"Dune","author":"Frank Herbert; Otro","year":"1965","language":"spanish","extension":"epub","filesize":2100000,"cover":"https://covers.example/dune.jpg"},
-          {"id":"7","hash":"aa","title":"Dune 2","author":"Frank Herbert","year":0,"extension":"PDF","filesizeString":"3.5 MB","cover":"/covers/2.jpg"},
-          {"id":9,"hash":"bb","title":"Solo mobi","extension":"mobi"},
-          {"id":10,"title":"Sin hash","extension":"epub"}]}
-        """
-        let (zlib, transport) = client([(200, body)])
-        let offers = try await zlib.search("dune & más")
-        XCTAssertEqual(offers.map(\.id), ["zlibrary:115:e9f", "zlibrary:7:aa"])
-        XCTAssertEqual(offers[0].authors, ["Frank Herbert", "Otro"])
-        XCTAssertEqual(offers[0].year, 1965)
-        XCTAssertEqual(offers[0].sizeBytes, 2_100_000)
-        XCTAssertEqual(offers[1].format, .pdf)
-        XCTAssertEqual(offers[1].sizeBytes, 3_500_000)
-        XCTAssertNil(offers[1].year)
-        XCTAssertEqual(offers[1].coverURL?.absoluteString, "https://z-lib.gd/covers/2.jpg")
-        let request = try XCTUnwrap(transport.requests.first)
-        XCTAssertEqual(request.url?.path, "/eapi/book/search")
-        XCTAssertEqual(form(request), "message=dune%20%26%20m%C3%A1s&page=1&limit=20&extensions%5B%5D=epub&extensions%5B%5D=pdf")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "remix-userid"), "42")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "remix-userkey"), "k3y")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "source"), "android")
+    func testMoreResultsAddTheNextPageUntilThereIsNone() async {
+        let finder = BookFinder(sources: [Paged(filterSupport: [.language])])
+        var outcome = await finder.search("dune", filters: SearchFilters())
+        XCTAssertEqual(outcome.offers.count, 2)
+        XCTAssertEqual(outcome.total, 6)
+        outcome = await finder.more(outcome)
+        outcome = await finder.more(outcome)
+        XCTAssertEqual(outcome.offers.map(\.id), ["p1-1", "p1-2", "p2-1", "p2-2", "p3-1", "p3-2"])
+        XCTAssertFalse(outcome.hasMore)
+        let again = await finder.more(outcome)
+        XCTAssertEqual(again.offers.count, 6, "sin más páginas no se pide nada")
     }
 
-    func testZLibraryTriesAnotherMirrorAndRemembersIt() async throws {
-        final class Box: @unchecked Sendable { var saved: ZLibrarySession? }
-        let box = Box()
-        let (zlib, transport) = client([(513, ""), (200, "<html><title>Just a moment</title></html>"), (200, #"{"success":1,"books":[]}"#)],
-                                       onSession: { box.saved = $0 })
-        _ = try await zlib.search("dune")
-        XCTAssertEqual(transport.requests.map { $0.url?.host }, ["z-lib.gd", "z-lib.gl", "zlib.bz"])
-        XCTAssertEqual(box.saved?.domain, "https://zlib.bz")
+    func testADiagnosedFailureTravelsWithItsAdviceAndReport() async {
+        let diagnosis = Diagnosis(source: .gutenberg, cause: .antiBot, headline: "Pide verificar.", advice: ["Espera 5 minutos."],
+                                  steps: [.init("Hay internet", .ok)], details: ["a.example · 517"], report: "informe")
+        let finder = BookFinder(sources: [Stub(source: .gutenberg, result: .failure(AcquireError.diagnosed(diagnosis)))])
+        let outcome = await finder.search("dune")
+        XCTAssertEqual(outcome.diagnoses, [diagnosis])
+        XCTAssertEqual(outcome.failureLines, ["Pide verificar. Espera 5 minutos."])
+        XCTAssertEqual(diagnosis.health, .down)
+        XCTAssertFalse(diagnosis.needsSignIn)
+        XCTAssertTrue(Diagnosis(source: .gutenberg, cause: .sessionExpired, headline: "").needsSignIn)
     }
 
-    func testZLibraryWithEveryMirrorClosedSaysItIsDown() async {
-        let (zlib, _) = client([(513, ""), (517, ""), (200, "<html></html>")])
-        do {
-            _ = try await zlib.search("dune")
-            XCTFail("debía fallar")
-        } catch {
-            XCTAssertEqual(error as? AcquireError, .mirrorDown)
-        }
-    }
-
-    func testZLibraryExpiredSessionAndSpentQuotaAreDifferentMessages() async {
-        let (expired, _) = client([(400, #"{"success":0,"error":"Invalid credentials"}"#)])
-        do { _ = try await expired.search("dune"); XCTFail() } catch { XCTAssertEqual(error as? AcquireError, .notSignedIn) }
-        let (spent, _) = client([(200, #"{"success":0,"error":"Daily limit reached"}"#)])
-        do { _ = try await spent.search("dune"); XCTFail() } catch { XCTAssertEqual(error as? AcquireError, .quotaSpent) }
-    }
-
-    func testZLibraryNeverSendsTheSessionToAnUnknownHost() async {
-        let strange = ZLibrarySession(userID: "42", userKey: "k3y", domain: "https://z-lib.gd.evil.example")
-        let (zlib, transport) = client([(200, #"{"success":1,"books":[]}"#)], session: strange)
-        _ = try? await zlib.search("dune")
-        XCTAssertEqual(transport.requests.map { $0.url?.host }, ["z-lib.gd"])
-        XCTAssertTrue(ZLibraryMirrors.allows(URL(string: "https://dl.z-lib.gd/x")!))
-        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "http://z-lib.gd")!))
-        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "https://z-lib.gd.evil.example")!))
-        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "https://evil.example/z-lib.gd")!))
-        XCTAssertFalse(ZLibraryMirrors.allows(URL(string: "https://z-lib.gd:8443")!))
-    }
-
-    func testZLibraryFileLinkAndWhoGetsTheSessionWhenDownloading() async throws {
-        let (zlib, transport) = client([(200, #"{"success":1,"file":{"downloadLink":"https://cdn.example/file/dune.epub?sig=1"}}"#),
-                                        (200, #"{"success":1,"file":{"downloadLink":"/dl/dune.epub"}}"#)])
-        let book = BookOffer(id: "zlibrary:115:e9f", source: .zlibrary, title: "Dune", format: .epub, reference: "115:e9f")
-        let cdn = try await zlib.fileLink(for: book)
-        XCTAssertEqual(transport.requests.first?.url?.path, "/eapi/book/115/e9f/file")
-        XCTAssertEqual(transport.requests.first?.httpMethod, "GET")
-        XCTAssertEqual(cdn.host, "cdn.example")
-        let own = try await zlib.fileLink(for: book)
-        XCTAssertEqual(own.absoluteString, "https://z-lib.gd/dl/dune.epub")
-        // A la red de entrega no se le manda la sesión; al espejo mismo, sí.
-        let toCDN = await zlib.downloadHeaders(for: cdn)
-        XCTAssertNil(toCDN["Cookie"])
-        let toMirror = await zlib.downloadHeaders(for: own)
-        XCTAssertEqual(toMirror["Cookie"], "remix_userid=42; remix_userkey=k3y")
-    }
-
-    func testZLibraryDownloadsLeftIsNilWhenUnknown() async {
-        let (known, _) = client([(200, #"{"success":1,"user":{"downloads_today":2,"downloads_limit":10}}"#)])
-        let (unknown, _) = client([(200, #"{"success":1,"user":{"downloads_today":0}}"#)])
-        let a = await known.remainingDownloads()
-        let b = await unknown.remainingDownloads()
-        XCTAssertEqual(a, 8)
-        XCTAssertNil(b)
+    func testAFileThatIsNotABookIsRefusedAndAHashMismatchIsOnlyReported() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gabinete-revision-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let epub = folder.appendingPathComponent("a.epub"), page = folder.appendingPathComponent("b.epub"), pdf = folder.appendingPathComponent("c.pdf")
+        try Data([0x50, 0x4B, 0x03, 0x04, 1, 2, 3]).write(to: epub)
+        try Data("<html>Just a moment</html>".utf8).write(to: page)
+        try Data("%PDF-1.7 ...".utf8).write(to: pdf)
+        let ok = try DownloadedFileCheck.inspect(epub, format: .epub, expectedSHA256: nil)
+        XCTAssertTrue(ok.looksLikeBook)
+        XCTAssertNil(ok.hashMatches)
+        XCTAssertEqual(ok.sha256.count, 64)
+        XCTAssertEqual(try DownloadedFileCheck.inspect(epub, format: .epub, expectedSHA256: ok.sha256.uppercased()).hashMatches, true)
+        XCTAssertEqual(try DownloadedFileCheck.inspect(epub, format: .epub, expectedSHA256: String(repeating: "0", count: 64)).hashMatches, false)
+        XCTAssertFalse(try DownloadedFileCheck.inspect(page, format: .epub, expectedSHA256: nil).looksLikeBook)
+        XCTAssertFalse(try DownloadedFileCheck.inspect(epub, format: .pdf, expectedSHA256: nil).looksLikeBook, "un zip no es un PDF")
+        XCTAssertTrue(try DownloadedFileCheck.inspect(pdf, format: .pdf, expectedSHA256: nil).looksLikeBook)
+        XCTAssertTrue(try DownloadedFileCheck.inspect(pdf, format: nil, expectedSHA256: nil).looksLikeBook)
     }
 
     /// Contra los servicios de verdad, solo a mano: `LIVE_SEARCH=1 swift test --filter testLive`.
@@ -276,13 +237,6 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertFalse(found.isEmpty)
         let resolved = try await archive.resolve(try XCTUnwrap(found.first))
         XCTAssertNotNil(resolved.fileURL)
-        // Z-Library sin cuenta: lo que se puede saber es si algún espejo contesta como la API (y no con el filtro anti-bots).
-        do {
-            let found = try await ZLibraryClient(session: nil).search("dune")
-            print("LIVE zlibrary sin sesión:", found.count, "resultados;", found.prefix(3).map { "\($0.title) [\($0.format?.label ?? "?") \($0.sizeBytes ?? 0)]" })
-        } catch {
-            print("LIVE zlibrary sin sesión:", error.localizedDescription)
-        }
         print("LIVE gutenberg:", gutenberg.prefix(3).map(\.title), "archive:", found.prefix(3).map(\.title), resolved.fileURL as Any)
     }
 }

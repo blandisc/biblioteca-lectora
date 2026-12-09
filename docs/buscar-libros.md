@@ -10,33 +10,64 @@ cualquier libro (`LibraryStore.importFiles`: duplicados, datos, portada); no hay
 |---|---|---|
 | Project Gutenberg | todos | Su catálogo OPDS (`GutenbergSearch`) |
 | Internet Archive | todos | Búsqueda + metadatos (`InternetArchiveSearch`); sin libros de préstamo ni con impresión adaptada |
-| Z-Library | **solo la versión personal** (iPhone y Mac) | La propia app habla con su API (`ZLibraryClient`), con tu cuenta (decisión L3, 8 dic 2026) |
+| Z-Library | **solo la edición personal** (iPhone y Mac) | La propia app habla con su API (`ZLibraryClient`); **buscar no pide cuenta, bajar sí** |
 
-Una fuente que falla no esconde a las otras: lo que no respondió se dice en una línea sobre los resultados.
+Cada fuente dice qué filtros entiende (`FilterSupport`): lo que no sabe filtrar lo quita Gabinete de lo que llega, y un
+libro sin idioma, año o formato conocido nunca se esconde. Una fuente que falla no esconde a las otras: se explica con su
+causa y su salida (`DiagnosisNote`), y el punto de color junto a su nombre (`HealthDot`) dice cómo le fue.
+
+## Cómo se ve y se usa
+
+- Arriba, el campo; debajo, las fuentes con su punto de salud y el botón **Filtros · N (Español)** (idioma, formato, años,
+  frase exacta; el idioma del aparato viene puesto). Luego «N resultados» (o «500+») con su orden (relevancia o más
+  recientes) y los libros; «Ver más resultados» trae la página siguiente. Tocar un autor busca todo lo suyo.
+- Una fuente con cuenta se ve «sin cuenta» hasta conectarla: **«Bajar» con candado** abre la pantalla de la cuenta y, al
+  volver conectada, sigue sola con ese libro. Si el libro ya está en tu Gabinete (por ISBN) se dice antes de gastar una
+  descarga. Al terminar, el archivo se revisa (que sea un libro y no una página de error, que no esté cortado); una huella
+  distinta se avisa pero no bloquea.
+- Tocar el nombre de la fuente abre **«Estado de …»**: qué se probó, qué hacer, Reintentar, Copiar informe (sin correo,
+  contraseña ni sesión) y las últimas comprobaciones, guardadas solo en el aparato.
 
 ## Z-Library: personal, y la parte frágil
 
 Z-Library no es una biblioteca autorizada (riesgo legal y de App Store), y esto rompe a propósito el «solo libros propios
 sin DRM» de [arquitectura.md](arquitectura.md). Por eso:
 
-- **Solo la versión personal.** `project.yml` enciende `GABINETE_PERSONAL`; para TestFlight o la App Store se quita esa línea
-  y desaparecen las pantallas, la cuenta y la descarga (`#if GABINETE_PERSONAL`). El cliente de la API queda en
-  LectoraCore sin que nada lo llame.
-- **Tu contraseña se usa una sola vez**, para entrar (`/eapi/user/login`). Lo que se guarda es la sesión (`remix_userid` y
-  `remix_userkey`) en el Llavero de iCloud (`ZLibraryAccount`), como las llaves de Readwise y Hardcover.
-- **La sesión solo viaja a espejos conocidos** (`ZLibraryMirrors`, https, sin puerto). Al bajar, el enlace a la red de
-  entrega no lleva tu sesión; el del propio espejo, sí.
-- **Los espejos cambian** y a veces hay un filtro anti-bots (estados 513 y 517, o una página de reto). Gabinete prueba un
-  espejo tras otro, recuerda el que contestó y, si todos fallan, dice «Z-Library no responde hoy». No resuelve captchas.
-- Usa la misma API que [`zlib`](https://github.com/heartleo/zlib) (MIT): `POST /eapi/user/login`, `POST /eapi/book/search`,
-  `GET /eapi/book/{id}/{hash}/file`, `GET /eapi/user/profile`. Si Z-Library la cambia, se rompe aquí primero: ese
-  repositorio es el lugar donde mirar qué cambió.
+- **Sin cuenta se puede buscar y mirar, no bajar.** El endpoint del archivo responde «Please login» y el de descarga
+  directa va detrás de un filtro anti-bots; Gabinete no intenta saltarse ni la cuenta, ni el cupo diario, ni el filtro.
+- **Tu contraseña se usa una sola vez**, para entrar (`/eapi/user/login`), y solo a una dirección a la vez. Lo que se
+  guarda es la sesión (`remix_userid` y `remix_userkey`) en el Llavero de iCloud (`ZLibraryAccount`).
+- **La sesión solo viaja a espejos conocidos** (`ZLibraryMirrors`, https, sin puerto). Buscar no lleva sesión; al bajar, el
+  enlace a la red de entrega no la lleva y el del propio espejo, sí. Las direcciones que anuncia el directorio
+  (`/eapi/info/domains`) solo sirven para buscar.
+- **Los espejos cambian** y a veces hay un filtro anti-bots (513, 517 o una página de reto). Para buscar se prueban tres a la
+  vez (nada se gasta); para entrar o bajar, una a la vez. Gabinete recuerda la que contestó y, si todas fallan, lo dice con su
+  causa (sin internet, pide verificar, saturada, cambió el formato, sesión vencida, cupo agotado…). No resuelve captchas.
+- Usa la misma API que [`zlib`](https://github.com/heartleo/zlib) (MIT). Si Z-Library la cambia, se rompe aquí primero:
+  ese repositorio es el lugar donde mirar qué cambió.
 - Con cuenta no se pudo probar de punta a punta (iniciar sesión y bajar). Sí está probado contra el servicio real que la
-  búsqueda responde y se entiende (`LIVE_SEARCH=1`, sin sesión), y todo lo demás con respuestas escritas a mano.
+  búsqueda y el directorio responden y se entienden, y todo lo demás con respuestas escritas a mano.
+
+## Apagarla para la tienda (el interruptor)
+
+Todo lo de Z-Library vive en `App/Shared/Personal/` (y sus pruebas en `AppTests/Personal/`), cada archivo dentro de
+`#if GABINETE_PERSONAL`. Lo de afuera solo habla con `Edition` y el protocolo `PersonalSource` (`Library/Edition.swift`),
+así que sin la bandera no queda ni una línea ni un texto de Z-Library.
+
+- **Interruptor:** la variable `GABINETE_EDICION` de `project.yml` (`GABINETE_PERSONAL` por omisión). Las configuraciones
+  **Debug Tienda** y **Release Tienda** la dejan vacía.
+- **Compilar la de la tienda y comprobarla:** `scripts/compilar-tienda.sh` (Mac) o `scripts/compilar-tienda.sh ios`. Compila
+  en Release Tienda y falla si el programa todavía lleva `z-lib`, `zlibrary` o `remix_user` en cualquier archivo.
+- **Pruebas que lo vigilan** (`AppTests/EdicionTests`): todo archivo de `Personal/` empieza con `#if GABINETE_PERSONAL`;
+  nada fuera de ahí nombra Z-Library en código o textos; las configuraciones «Tienda» vacían la bandera.
+- Para subir a TestFlight o a la App Store: archivar con la configuración **Release Tienda** (no basta con quitar la bandera
+  a mano). Los textos de la guía para el App Review no deben prometer ninguna fuente personal.
 
 ## Pruebas
 
-- `swift test --package-path Packages/LectoraCore` (incluye `BuscarLibrosTests`).
+- `swift test --package-path Packages/LectoraCore` (incluye `BuscarLibrosTests`: fuentes libres, filtros, páginas,
+  diagnóstico y revisión del archivo).
+- `scripts/app-tests.sh` (incluye `ZLibraryTests`, con respuestas escritas a mano, y `EdicionTests`).
 - A mano, contra los servicios de verdad: `LIVE_SEARCH=1 swift test --filter testLive` y
   `TEST_RUNNER_LIVE_SEARCH=1 scripts/app-tests.sh` (baja un libro de Gutenberg y lo importa a un Gabinete de prueba).
-- Capturas: `-screenshot.screen findbooks -screenshot.findQuery quijote`, y `-screenshot.screen zlibrary` para la cuenta.
+- Capturas: `-screenshot.screen findbooks -screenshot.findQuery quijote`, y `-screenshot.screen fuente-personal` para la cuenta.

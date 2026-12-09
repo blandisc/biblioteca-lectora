@@ -67,7 +67,7 @@ struct RootView: View {
                 showsWelcome = (!welcomeSeen && !LaunchOptions.seed && model.library.books.isEmpty && !model.library.waitingForCloud)
                     || LaunchOptions.screen == "welcome"
                 // Capturas y pruebas: `-screenshot.screen findbooks` abre «Buscar libros».
-                if LaunchOptions.screen == "findbooks" || LaunchOptions.screen == "zlibrary" { model.findingBooks = true }
+                if LaunchOptions.screen == "findbooks" || LaunchOptions.screen == "fuente-personal" { model.findingBooks = true }
                 #if DEBUG
                 // Capturas: `-screenshot.screen summary` enseña «Sesión terminada» con una sesión de muestra.
                 if LaunchOptions.frozen { RecentSearches.freeze(LaunchOptions.frozenSearches) }

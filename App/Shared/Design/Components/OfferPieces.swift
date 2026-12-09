@@ -12,6 +12,23 @@ enum OfferState: Equatable {
     case failed(String)
 }
 
+/// Qué hace la acción de una fila: libros libres se agregan; los de una fuente con cuenta se bajan, y sin cuenta lo dicen
+/// con un candado (el candado avisa antes de tocar, no después).
+enum OfferVerb: Equatable {
+    case add
+    case download
+    case locked
+
+    var title: String { self == .add ? "Agregar" : "Bajar" }
+    var symbol: String {
+        switch self {
+        case .add: "plus"
+        case .download: "arrow.down"
+        case .locked: "lock"
+        }
+    }
+}
+
 /// Portada de un libro encontrado afuera, con la tipográfica mientras carga o si la fuente no trae.
 struct OfferCover: View {
     let offer: BookOffer
@@ -37,16 +54,19 @@ struct OfferRow: View {
     let state: OfferState
     /// Por qué no se puede agregar ahora (bajando tu biblioteca de iCloud); nil si se puede.
     var blocked: String? = nil
+    var verb: OfferVerb = .add
+    /// Tocar el autor busca más de él; `nil` si no hay autor o no se puede.
+    var searchAuthor: (() -> Void)? = nil
     let add: () -> Void
 
-    private var detail: String {
-        let parts: [String?] = [offer.authorLine, offer.year.map(String.init)]
-        return parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    private var detail: [String] {
+        [offer.authorLine, offer.year.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
     }
 
     private var facts: String {
         let size: String? = offer.sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
-        let parts: [String?] = [offer.format?.label, size, offer.source.title]
+        let language = offer.language.flatMap(BookLanguage.code(for:)).map(BookLanguage.label(for:))
+        let parts: [String?] = [offer.format?.label, size, language, offer.source.title]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -60,7 +80,7 @@ struct OfferRow: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(Theme.Size.labelLines)
                     if !detail.isEmpty {
-                        WordTailText(detail, lines: Theme.Size.summaryLines).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                        detailLine
                     }
                     Text(facts).font(.caption).foregroundStyle(Theme.tertiaryInk)
                 }
@@ -73,12 +93,25 @@ struct OfferRow: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Autor y año en un renglón (o cada uno en el suyo, sin un «·» colgando). Con el autor tocable, busca más de él.
+    @ViewBuilder private var detailLine: some View {
+        if let searchAuthor, !offer.authors.isEmpty {
+            Button(action: searchAuthor) { DotLine(parts: detail).font(.footnote).foregroundStyle(Theme.secondaryInk) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Busca más libros de este autor")
+        } else {
+            DotLine(parts: detail).font(.footnote).foregroundStyle(Theme.secondaryInk)
+        }
+    }
+
     @ViewBuilder private var action: some View {
         switch state {
         case .idle, .failed:
-            TextAction(title: state == .idle ? "Agregar" : "Intentar de nuevo", systemImage: "plus", action: add)
+            TextAction(title: state == .idle ? verb.title : "Intentar de nuevo", systemImage: verb.symbol, action: add)
                 .disabled(blocked != nil)
-                .accessibilityLabel("Agregar «\(offer.title)» a mi Gabinete")
+                .accessibilityLabel(verb == .add ? "Agregar «\(offer.title.isolated)» a mi Gabinete"
+                                    : verb == .download ? "Bajar «\(offer.title.isolated)» a mi Gabinete"
+                                    : "Bajar «\(offer.title.isolated)»: pide conectar tu cuenta")
         case .fetching(let done):
             if let done {
                 Text(done.formatted(.percent.precision(.fractionLength(0))))

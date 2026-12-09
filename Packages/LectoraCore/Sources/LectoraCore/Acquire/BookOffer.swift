@@ -5,21 +5,21 @@ import Foundation
 /// Es solo lo que hace falta para elegir (título, autor, formato) y para traerlo (de dónde). Al llegar, el libro entra
 /// por la misma puerta que cualquier archivo que agregas tú, así que sus datos se limpian y se completan como siempre.
 public struct BookOffer: Identifiable, Hashable, Sendable {
-    /// De dónde viene. Cada fuente dice en palabras cómo se llama y si es de libros libres.
-    public enum Source: String, Sendable, CaseIterable, Hashable {
-        case gutenberg
-        case internetArchive
-        /// Solo en la versión personal y solo en la Mac (`ZLibraryCLI`).
-        case zlibrary
-
+    /// De dónde viene. Cada fuente se llama a sí misma; las de la edición personal se definen fuera de este paquete,
+    /// así que ni su nombre viaja en la edición de la tienda.
+    public struct Source: Hashable, Sendable {
+        public let id: String
         /// Cómo se llama en la pantalla.
-        public var title: String {
-            switch self {
-            case .gutenberg: "Project Gutenberg"
-            case .internetArchive: "Internet Archive"
-            case .zlibrary: "Z-Library"
-            }
+        public let title: String
+        /// Libros libres (dominio público, licencias abiertas) que se leen y guardan sin pedir permiso.
+        public let isFree: Bool
+
+        public init(id: String, title: String, isFree: Bool = true) {
+            self.id = id; self.title = title; self.isFree = isFree
         }
+
+        public static let gutenberg = Source(id: "gutenberg", title: "Project Gutenberg")
+        public static let internetArchive = Source(id: "internetArchive", title: "Internet Archive")
     }
 
     public enum Format: String, Sendable, Hashable {
@@ -28,7 +28,7 @@ public struct BookOffer: Identifiable, Hashable, Sendable {
         /// «EPUB» o «PDF», como se lee en la fila.
         public var label: String { rawValue.uppercased() }
 
-        init?(extension ext: String) {
+        public init?(extension ext: String) {
             self.init(rawValue: ext.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". ")))
         }
     }
@@ -47,15 +47,23 @@ public struct BookOffer: Identifiable, Hashable, Sendable {
     public var coverURL: URL?
     /// El archivo, si ya se sabe de dónde bajarlo. En Z-Library no hay enlace: lo baja el conector.
     public var fileURL: URL?
-    /// Lo que la fuente necesita para traerlo: el identificador del Archive, o `id:hash` de Z-Library.
+    /// Lo que la fuente necesita para traerlo: el identificador del Archive, o lo que pida su conector.
     public var reference: String
+    /// Los ISBN que la fuente dice (sin guiones), para saber si ya lo tienes antes de bajarlo.
+    public var isbns: [String]
+    /// La huella SHA-256 del archivo, en hexadecimal, si la fuente la da.
+    public var sha256: String?
+    public var publisher: String?
+    public var pages: Int?
 
     public init(id: String, source: Source, title: String, authors: [String] = [], year: Int? = nil,
                 language: String? = nil, format: Format? = nil, sizeBytes: Int64? = nil, coverURL: URL? = nil,
-                fileURL: URL? = nil, reference: String) {
+                fileURL: URL? = nil, reference: String, isbns: [String] = [], sha256: String? = nil,
+                publisher: String? = nil, pages: Int? = nil) {
         self.id = id; self.source = source; self.title = title; self.authors = authors; self.year = year
         self.language = language; self.format = format; self.sizeBytes = sizeBytes; self.coverURL = coverURL
         self.fileURL = fileURL; self.reference = reference
+        self.isbns = isbns; self.sha256 = sha256; self.publisher = publisher; self.pages = pages
     }
 
     /// «Miguel de Cervantes Saavedra», o «Varios autores» si hay más de dos, o vacío.
@@ -82,10 +90,10 @@ public enum AcquireError: LocalizedError, Equatable, Sendable {
     case offline
     case sourceDown(String)
     case nothingToDownload
-    case badLogin
-    case notSignedIn
-    case mirrorDown
-    case quotaSpent
+    /// Una fuente que sabe explicar por qué falló: causa, qué hacer y un informe que se copia.
+    case diagnosed(Diagnosis)
+    /// Lo que bajó no es un libro que Gabinete lea (una página de error, un archivo cortado).
+    case corrupt
     case failed(String)
 
     public var errorDescription: String? {
@@ -93,10 +101,8 @@ public enum AcquireError: LocalizedError, Equatable, Sendable {
         case .offline: "No hay internet. Cuando vuelva, intenta de nuevo."
         case .sourceDown(let name): "\(name) no respondió. Intenta de nuevo en un rato."
         case .nothingToDownload: "Este libro no trae un archivo que se pueda bajar."
-        case .badLogin: "Z-Library no aceptó tu correo o tu contraseña. Revísalos e intenta de nuevo."
-        case .notSignedIn: "Tu sesión de Z-Library ya no sirve. Vuelve a conectar tu cuenta en Buscar libros."
-        case .mirrorDown: "Z-Library no responde hoy. Sus direcciones cambian seguido: prueba más tarde."
-        case .quotaSpent: "Ya no te quedan descargas de Z-Library hoy."
+        case .diagnosed(let diagnosis): diagnosis.summary
+        case .corrupt: "Lo que bajó no es un libro completo, así que no lo guardé. Intenta de nuevo."
         case .failed(let message): message
         }
     }

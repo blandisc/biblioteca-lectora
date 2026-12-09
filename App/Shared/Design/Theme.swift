@@ -415,6 +415,8 @@ enum Theme {
         static let countLines = 2
         /// Filo del punto de estado hueco.
         static let statusDotLine: CGFloat = 1
+        /// El lugar de la marca (✓, ✗, número) antes de un paso en «Estado de…»: los pasos empiezan a la misma distancia.
+        static let statusMark: CGFloat = 18
         /// Alto de las barras del ecualizador (audio sonando).
         static let equalizerHeight: CGFloat = 12
         /// Alto de botones; ancho de botones redondos.

@@ -2,8 +2,8 @@
 import Foundation
 import LectoraCore
 
-/// Tu cuenta de Z-Library en la versión personal: se guarda solo la sesión (nunca la contraseña) en el Llavero,
-/// que viaja por iCloud a tus otros aparatos, como las llaves de Readwise y Hardcover.
+/// Tu cuenta de Z-Library en la edición personal: se guarda solo la sesión (nunca la contraseña) en el Llavero, que
+/// viaja por iCloud a tus otros aparatos, como las llaves de Readwise y Hardcover.
 enum ZLibraryAccount {
     private static let keychainAccount = "zlibrary.session"
 
@@ -17,9 +17,10 @@ enum ZLibraryAccount {
 
     static var isConnected: Bool { session != nil }
 
-    /// El cliente con tu sesión; recuerda el espejo que contesta para empezar por él la próxima vez.
-    static func client() -> ZLibraryClient? {
-        session.map { ZLibraryClient(session: $0, onSession: { session = $0 }) }
+    /// El cliente: con tu sesión si la hay (para pedir archivos y leer tu perfil) y sin ella para buscar. Recuerda la
+    /// dirección que contesta para empezar por ella la próxima vez.
+    static func client() -> ZLibraryClient {
+        ZLibraryClient(session: session, onSession: { session = $0 })
     }
 
     /// Entra con tu correo y contraseña, que solo se usan aquí; lo que queda guardado es la sesión.

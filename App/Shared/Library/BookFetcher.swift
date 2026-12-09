@@ -16,21 +16,24 @@ final class BookFetcher {
     func fetch(_ offer: BookOffer, progress: @escaping @MainActor (Double?) -> Void) async throws -> URL {
         let folder = work.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // fuera del Gabinete (temporal)
-        switch offer.source {
-        case .zlibrary:
-            #if GABINETE_PERSONAL
-            guard let zlib = ZLibraryAccount.client() else { throw AcquireError.notSignedIn }
-            let link = try await zlib.fileLink(for: offer)
-            return try await download(link, as: offer.fileName, into: folder, headers: await zlib.downloadHeaders(for: link),
-                                      progress: progress)
-            #else
-            throw AcquireError.nothingToDownload
-            #endif
-        case .gutenberg, .internetArchive:
+        let file: URL
+        if offer.source.isFree {
             let ready = offer.source == .internetArchive ? try await archive.resolve(offer) : offer
             guard let url = ready.fileURL else { throw AcquireError.nothingToDownload }
-            return try await download(url, as: ready.fileName, into: folder, progress: progress)
+            file = try await download(url, as: ready.fileName, into: folder, progress: progress)
+        } else {
+            guard let personal = Edition.personalSource(for: offer.source) else { throw AcquireError.nothingToDownload }
+            let remote = try await personal.fileSource(for: offer)
+            file = try await download(remote.url, as: offer.fileName, into: folder, headers: remote.headers, progress: progress)
         }
+        // Un libro de verdad antes de que entre al Gabinete: una página de error con nombre de libro no pasa.
+        let verdict = try DownloadedFileCheck.inspect(file, format: offer.format, expectedSHA256: offer.sha256)
+        if !verdict.looksLikeBook {
+            try? FileManager.default.removeItem(at: folder)
+            throw AcquireError.corrupt
+        }
+        Edition.personalSource(for: offer.source)?.noteDownload(of: offer, hashMatched: verdict.hashMatches)
+        return file
     }
 
     /// Quita lo que quedó en la carpeta de trabajo (después de importar).
@@ -49,7 +52,7 @@ final class BookFetcher {
             guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else {
                 throw AcquireError.sourceDown("La fuente")
             }
-            if (response.mimeType ?? "").contains("html"), !name.lowercased().hasSuffix(".html") { throw AcquireError.mirrorDown }
+            if (response.mimeType ?? "").contains("html"), !name.lowercased().hasSuffix(".html") { throw AcquireError.corrupt }
             let total = response.expectedContentLength > 0 ? Double(response.expectedContentLength) : nil
             let target = folder.appendingPathComponent(name)
             FileManager.default.createFile(atPath: target.path, contents: nil)
@@ -67,7 +70,10 @@ final class BookFetcher {
                 }
             }
             try handle.write(contentsOf: buffer)
-            guard (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 > 0 else { throw AcquireError.nothingToDownload }
+            let size = (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size > 0 else { throw AcquireError.nothingToDownload }
+            // Un archivo cortado a la mitad no es un libro (solo se compara si el servidor no lo comprimió).
+            if let total, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Encoding") == nil, Double(size) < total { throw AcquireError.corrupt }
             return target
         } catch let error as URLError where error.code == .notConnectedToInternet {
             throw AcquireError.offline

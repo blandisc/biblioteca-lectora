@@ -248,6 +248,10 @@ struct FieldRow: View {
     @Binding var text: String
     /// Una contraseña: lo escrito se oculta (en el mismo campo que los demás).
     var secret = false
+    /// Un correo o usuario: iOS lo rellena con tus contraseñas guardadas.
+    var username = false
+    /// Con la contraseña, el ojo que la enseña un momento.
+    @State private var revealed = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -258,8 +262,12 @@ struct FieldRow: View {
             // Con su fondo de campo: sin él, la pista («Pega tu clave») se leía como el valor de la fila de
             // al lado («Open Library», ronda 6, A49). Lo escrito, en tinta, como en toda ficha.
             Group {
-                if secret {
+                if secret && !revealed {
                     SecureField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk)).textContentType(.password)
+                } else if secret {
+                    TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk)).textContentType(.password)
+                } else if username {
+                    TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk)).textContentType(.username)
                 } else {
                     TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(Theme.tertiaryInk))
                 }
@@ -271,9 +279,20 @@ struct FieldRow: View {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+                .padding(.trailing, secret && !text.isEmpty ? Theme.Size.tapTarget : 0)
                 .padding(.horizontal, Theme.Space.s)
                 .padding(.vertical, Theme.Space.xs)
                 .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                .overlay(alignment: .trailing) {
+                    if secret && !text.isEmpty {
+                        Button { revealed.toggle() } label: {
+                            Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Theme.secondaryInk)
+                                .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(revealed ? "Ocultar la contraseña" : "Mostrar la contraseña")
+                    }
+                }
         }
         .font(.body)
         .frame(minHeight: Theme.Size.row)
