@@ -4,8 +4,14 @@ import SwiftUI
 /// Lo que pasa con un libro encontrado afuera mientras lo traes.
 enum OfferState: Equatable {
     case idle
+    /// Averiguando qué archivo es y cuánto pesa.
+    case preparing
+    /// Esperando tu respuesta (pesa mucho o estás con datos).
+    case asking
     /// Bajando; `nil` si la fuente no dice cuánto pesa.
     case fetching(Double?)
+    /// Ya bajó; entrando a tu Gabinete.
+    case importing
     case added
     /// Ya estaba en tu Gabinete.
     case had
@@ -57,6 +63,13 @@ struct OfferRow: View {
     var verb: OfferVerb = .add
     /// Tocar el autor busca más de él; `nil` si no hay autor o no se puede.
     var searchAuthor: (() -> Void)? = nil
+    /// Cuántas ediciones más del mismo libro hay en otras fuentes.
+    var otherEditions = 0
+    /// Tocar el libro abre su detalle.
+    var open: (() -> Void)? = nil
+    /// Abrir el libro ya agregado; `nil` si no se sabe cuál es.
+    var read: (() -> Void)? = nil
+    var cancel: (() -> Void)? = nil
     let add: () -> Void
 
     private var detail: [String] {
@@ -66,7 +79,8 @@ struct OfferRow: View {
     private var facts: String {
         let size: String? = offer.sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
         let language = offer.language.flatMap(BookLanguage.code(for:)).map(BookLanguage.label(for:))
-        let parts: [String?] = [offer.format?.label, size, language, offer.source.title]
+        let more = otherEditions > 0 ? "\(otherEditions.counted("edición", "ediciones")) más" : nil
+        let parts: [String?] = [offer.format?.label, size, language, offer.source.title, more]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -75,10 +89,7 @@ struct OfferRow: View {
             HStack(alignment: .top, spacing: Theme.Space.rowGap) {
                 OfferCover(offer: offer, width: Theme.Size.coverRow)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    WholeWordsText(offer.title)
-                        .font(.rowTitle)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(Theme.Size.labelLines)
+                    titleBlock
                     if !detail.isEmpty {
                         detailLine
                     }
@@ -93,6 +104,21 @@ struct OfferRow: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// El título abre el detalle: ahí se ve completo, con su sinopsis y sus otras ediciones.
+    @ViewBuilder private var titleBlock: some View {
+        let title = WholeWordsText(offer.title)
+            .font(.rowTitle)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(Theme.Size.labelLines)
+        if let open {
+            Button(action: open) { title.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(offer.title.isolated), ver el detalle")
+        } else {
+            title
+        }
+    }
+
     /// Autor y año en un renglón (o cada uno en el suyo, sin un «·» colgando). Con el autor tocable, busca más de él.
     @ViewBuilder private var detailLine: some View {
         if let searchAuthor, !offer.authors.isEmpty {
@@ -104,6 +130,7 @@ struct OfferRow: View {
         }
     }
 
+    /// Lo que hay a la derecha. Cada estado lleva su palabra (nunca solo un círculo girando) y, mientras baja, su salida.
     @ViewBuilder private var action: some View {
         switch state {
         case .idle, .failed:
@@ -112,19 +139,27 @@ struct OfferRow: View {
                 .accessibilityLabel(verb == .add ? "Agregar «\(offer.title.isolated)» a mi Gabinete"
                                     : verb == .download ? "Bajar «\(offer.title.isolated)» a mi Gabinete"
                                     : "Bajar «\(offer.title.isolated)»: pide conectar tu cuenta")
+        case .preparing, .asking:
+            progress(label: state == .asking ? "Esperando tu respuesta" : "Preparando…", fraction: nil)
         case .fetching(let done):
-            if let done {
-                Text(done.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.subheadline).monospacedDigit().foregroundStyle(Theme.secondaryInk)
-            } else {
-                ProgressView()
+            progress(label: done?.percentText ?? "Bajando…", fraction: done)
+        case .importing:
+            progress(label: "Añadiendo…", fraction: nil, cancellable: false)
+        case .added, .had:
+            VStack(alignment: .trailing, spacing: 0) {
+                Label(state == .added ? "En tu Gabinete" : "Ya lo tenías", systemImage: "checkmark")
+                    .font(.subheadlineMedium).foregroundStyle(Theme.secondaryInk)
+                if let read { TextAction(title: "Abrir el libro", systemImage: "book", action: read) }
             }
-        case .added:
-            Label("En tu Gabinete", systemImage: "checkmark")
-                .font(.subheadlineMedium).foregroundStyle(Theme.secondaryInk)
-        case .had:
-            Label("Ya lo tenías", systemImage: "checkmark")
-                .font(.subheadlineMedium).foregroundStyle(Theme.secondaryInk)
         }
+    }
+
+    private func progress(label: String, fraction: Double?, cancellable: Bool = true) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(label).font(.subheadline).monospacedDigit().foregroundStyle(Theme.secondaryInk)
+            if let cancel, cancellable { TextAction(title: "Cancelar descarga", systemImage: "xmark", action: cancel) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(fraction?.percentText ?? "")
     }
 }

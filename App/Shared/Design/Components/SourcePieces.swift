@@ -77,8 +77,14 @@ struct SourceStrip: View {
 
     private func label(_ item: Item) -> some View {
         HStack(spacing: Theme.Space.xs) {
-            HealthDot(health: item.health)
+            // Sin buscar todavía no hay nada que decir: un punto gris hueco parecía un botón apagado.
+            if item.health != nil { HealthDot(health: item.health) }
             Text(item.title).font(.footnote).foregroundStyle(Theme.secondaryInk).lineLimit(1)
+            // El color nunca va solo: lo que no anda lo dice con palabras.
+            if let health = item.health, health != .ok {
+                Text("· " + HealthDot.words(health)).font(.footnote).foregroundStyle(health == .down ? Theme.danger : Theme.secondaryInk)
+                    .lineLimit(1)
+            }
         }
         .frame(minHeight: Theme.Size.tapTarget)
         .contentShape(Rectangle())

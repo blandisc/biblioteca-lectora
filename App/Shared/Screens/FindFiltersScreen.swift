@@ -14,6 +14,8 @@ struct FindFiltersScreen: View {
                 Picker("Idioma", selection: $filters.language) {
                     Text("Todos").tag(String?.none)
                     ForEach(BookLanguage.common, id: \.self) { Text(BookLanguage.label(for: $0)).tag(Optional($0)) }
+                    Divider()
+                    ForEach(BookLanguage.all.dropFirst(BookLanguage.common.count), id: \.self) { Text(BookLanguage.label(for: $0)).tag(Optional($0)) }
                 }
                 Picker("Formato", selection: $filters.format) {
                     Text("EPUB y PDF").tag(BookOffer.Format?.none)

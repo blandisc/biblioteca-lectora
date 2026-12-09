@@ -23,7 +23,7 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertEqual(offers.map(\.id), ["gutenberg:2000", "gutenberg:996"])
         let first = try XCTUnwrap(offers.first)
         XCTAssertEqual(first.title, "Don Quijote")
-        XCTAssertEqual(first.language, "spa")
+        XCTAssertEqual(first.language, "es")
         XCTAssertEqual(first.format, .epub)
         XCTAssertEqual(first.fileURL?.absoluteString, "https://www.gutenberg.org/ebooks/2000.epub3.images")
         XCTAssertEqual(offers[1].authors, ["Miguel de Cervantes Saavedra", "Jarvis, Charles"])
@@ -71,16 +71,17 @@ final class BuscarLibrosTests: XCTestCase {
 
     func testArchivePicksTheEpubThenThePDF() async throws {
         let files = """
-        {"files":[{"name":"a.pdf","size":"900","source":"original"},{"name":"a.epub","size":"300","source":"derivative"},
-                  {"name":"a b.epub","size":"500","source":"derivative"}]}
+        {"files":[{"name":"a.pdf","size":"900000","source":"original"},{"name":"a.epub","size":"300000","source":"derivative"},
+                  {"name":"a b.epub","size":"500000","source":"derivative"}]}
         """
         let offer = BookOffer(id: "internetArchive:a", source: .internetArchive, title: "A", reference: "a")
         let resolved = try await InternetArchiveSearch(transport: FakeTransport([(200, files)])).resolve(offer)
         XCTAssertEqual(resolved.format, .epub)
-        XCTAssertEqual(resolved.sizeBytes, 500)
-        XCTAssertEqual(resolved.fileURL?.absoluteString, "https://archive.org/download/a/a%20b.epub")
+        // El Archive publica varios EPUB del mismo libro: se baja el más ligero, no el más pesado (había uno de 70 MB).
+        XCTAssertEqual(resolved.sizeBytes, 300_000)
+        XCTAssertEqual(resolved.fileURL?.absoluteString, "https://archive.org/download/a/a.epub")
 
-        let onlyPDF = #"{"files":[{"name":"a.pdf","size":"900","source":"original"}]}"#
+        let onlyPDF = #"{"files":[{"name":"a.pdf","size":"900000","source":"original"}]}"#
         let pdf = try await InternetArchiveSearch(transport: FakeTransport([(200, onlyPDF)])).resolve(offer)
         XCTAssertEqual(pdf.format, .pdf)
     }

@@ -262,7 +262,7 @@ struct LibraryScreen: View {
     /// Cuenta lo que ves: con un filtro, los libros de ese filtro (antes decía «9 libros»
     /// con «Leyendo» elegido y uno solo a la vista, UX-2a).
     private func summary(_ shown: [ShelfBook]) -> String {
-        if let line = model.library.progressLine { return line }
+        if let line = model.library.progressLine ?? OfferDownloads.shared.summaryLine { return line }
         if !model.library.identifying.isEmpty {
             return "Buscando datos en internet…"
         }

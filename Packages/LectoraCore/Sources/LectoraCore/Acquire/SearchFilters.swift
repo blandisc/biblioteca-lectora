@@ -74,15 +74,36 @@ public enum BookLanguage {
         "cat": "ca", "lat": "la", "rus": "ru", "chi": "zh", "zho": "zh", "jpn": "ja",
     ]
 
-    /// «spa», «ES», «Spanish», «español» → «es»; nil si no se reconoce.
+    /// «spa», «ES», «Spanish», «español» → «es»; nil si no se reconoce. Entiende todos los idiomas del estándar ISO
+    /// (no solo los que se ofrecen para elegir): un libro en finés no se hace pasar por uno sin idioma.
     public static func code(for raw: String) -> String? {
         let text = raw.trimmingCharacters(in: .whitespaces).lowercased()
-        if text.count == 2, names[text] != nil { return text }
+        guard !text.isEmpty else { return nil }
+        if text.count == 2, Locale.LanguageCode(text).isISOLanguage { return text }
         if let code = threeLetters[text] { return code }
+        if text.count == 3, let two = Locale.LanguageCode(text).identifier(.alpha2) { return two }
         if let found = names.first(where: { $0.value == text }) { return found.key }
         let spanish = ["español": "es", "inglés": "en", "francés": "fr", "alemán": "de", "italiano": "it", "portugués": "pt",
                        "catalán": "ca", "latín": "la"]
-        return spanish[text]
+        if let code = spanish[text] { return code }
+        return byEnglishName[text]
+    }
+
+    /// «hungarian» → «hu», con los nombres en inglés de todos los idiomas ISO (así los escribe Project Gutenberg).
+    private static let byEnglishName: [String: String] = {
+        let english = Locale(identifier: "en")
+        var map: [String: String] = [:]
+        for language in Locale.LanguageCode.isoLanguageCodes {
+            let id = language.identifier
+            guard id.count == 2, let name = english.localizedString(forLanguageCode: id)?.lowercased() else { continue }
+            map[name] = id
+        }
+        return map
+    }()
+
+    /// El código de un nombre de idioma en inglés («Hungarian» → «hu»); nil si no es un idioma.
+    public static func code(forEnglishName name: String) -> String? {
+        byEnglishName[name.trimmingCharacters(in: .whitespaces).lowercased()]
     }
 
     /// El nombre en inglés que usan las fuentes que filtran por nombre («spanish»).
@@ -91,6 +112,12 @@ public enum BookLanguage {
     /// «Español», en el idioma de la app.
     public static func label(for code: String) -> String {
         Locale(identifier: "es").localizedString(forLanguageCode: code)?.capitalizedFirst ?? code.uppercased()
+    }
+
+    /// Todos los idiomas que se pueden elegir: los comunes primero y luego el resto, por orden alfabético.
+    public static var all: [String] {
+        let rest = Set(byEnglishName.values).subtracting(common)
+        return common + rest.sorted { label(for: $0).localizedStandardCompare(label(for: $1)) == .orderedAscending }
     }
 
     /// El idioma del aparato, si es uno de los que se ofrecen.

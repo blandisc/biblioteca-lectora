@@ -32,6 +32,34 @@ public extension BookSearching {
     }
 }
 
+/// El mismo libro tal como lo ofrecen varias fuentes: una fila con la mejor edición y, debajo, las demás.
+public struct OfferGroup: Identifiable, Sendable {
+    /// La que se baja al tocar «Añadir»: la libre antes que la no autorizada, y entre iguales la más ligera.
+    public let best: BookOffer
+    public let editions: [BookOffer]
+    public var id: String { best.id }
+    public var others: [BookOffer] { editions.filter { $0.id != best.id } }
+
+    public static func group(_ offers: [BookOffer]) -> [OfferGroup] {
+        var order: [String] = []
+        var buckets: [String: [BookOffer]] = [:]
+        for offer in offers {
+            // Sin autor no se puede afirmar que dos libros sean el mismo: cada uno va solo.
+            let key = offer.authors.isEmpty ? "solo:" + offer.id : offer.editionKey
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(offer)
+        }
+        return order.compactMap { key in
+            guard let list = buckets[key], let best = list.min(by: { preference($0) < preference($1) }) else { return nil }
+            return OfferGroup(best: best, editions: list)
+        }
+    }
+
+    private static func preference(_ offer: BookOffer) -> (Int, Int64) {
+        (offer.source.isFree ? 0 : 1, offer.sizeBytes ?? .max)
+    }
+}
+
 /// Busca en todas las fuentes a la vez y junta lo que respondan.
 ///
 /// Si una fuente falla, las demás siguen: el resultado trae lo que sí llegó y, aparte, qué fuentes no respondieron para
@@ -49,6 +77,9 @@ public struct BookFinder: Sendable {
         public var next: [BookOffer.Source: Int] = [:]
         /// Lo que cada fuente contestó bien (para saber de cuáles hay punto verde).
         public var answered: Set<BookOffer.Source> = []
+
+        /// Lo mismo, con las ediciones del mismo libro juntas (una por fuente): en la lista sale una sola fila.
+        public var groups: [OfferGroup] { OfferGroup.group(offers) }
 
         public var hasMore: Bool { !next.isEmpty }
         public var total: Int { max(totals.values.reduce(0, +), offers.count) }
@@ -113,7 +144,7 @@ public struct BookFinder: Sendable {
             switch result {
             case .success(let fetched):
                 let native = sources[index].filterSupport
-                let kept = fetched.offers.filter { filters.matches($0, native: native) }
+                let kept = fetched.offers.map { $0.tidied() }.filter { filters.matches($0, native: native) }
                 lists.append(kept)
                 outcome.answered.insert(source)
                 if let total = fetched.total {
@@ -126,7 +157,55 @@ public struct BookFinder: Sendable {
             }
         }
         var seen = Set(outcome.offers.map(\.id))
-        for offer in Self.interleave(lists) where seen.insert(offer.id).inserted { outcome.offers.append(offer) }
+        let batch = Self.rank(lists, query: query, order: filters.order)
+        for offer in batch where seen.insert(offer.id).inserted { outcome.offers.append(offer) }
+    }
+
+    /// Ordena lo que llegó. «Relevancia» es de verdad: el título que es justo lo que escribiste va primero, luego el que
+    /// lo empieza o lo contiene entero, luego el autor; a igualdad manda el lugar que le dio su propia fuente.
+    /// «Más reciente» pone primero el año más nuevo y al final lo que no dice su año.
+    static func rank(_ lists: [[BookOffer]], query: String, order: SearchFilters.Order) -> [BookOffer] {
+        let merged = interleave(lists)
+        switch order {
+        case .newest:
+            return merged.enumerated().sorted { a, b in
+                switch (a.element.year, b.element.year) {
+                case let (x?, y?) where x != y: return x > y
+                case (.some, nil): return true
+                case (nil, .some): return false
+                default: return a.offset < b.offset
+                }
+            }.map(\.element)
+        case .relevance:
+            return merged.enumerated().sorted { a, b in
+                let x = score(a.element, query: query), y = score(b.element, query: query)
+                return x != y ? x > y : a.offset < b.offset
+            }.map(\.element)
+        }
+    }
+
+    /// 0…100: qué tanto es este libro lo que se escribió.
+    static func score(_ offer: BookOffer, query: String) -> Int {
+        let wanted = Fold.text(query)
+        guard !wanted.isEmpty else { return 0 }
+        let title = Fold.text(offer.title)
+        let words = wanted.split(separator: " ").map(String.init)
+        var score = 0
+        if title == wanted { score = 100 }
+        else if title.hasPrefix(wanted + " ") { score = 80 }
+        else if title.contains(wanted) { score = 65 }
+        else if words.allSatisfy({ title.contains($0) }) { score = 50 }
+        else {
+            let hits = words.filter { title.contains($0) }.count
+            score = 20 * hits / max(words.count, 1)
+        }
+        let authors = offer.authors.map(Fold.text).joined(separator: " ")
+        if !authors.isEmpty {
+            if authors.contains(wanted) { score = max(score, 55) }
+            else if words.allSatisfy({ authors.contains($0) }) { score = max(score, 45) }
+            else if words.contains(where: { authors.contains($0) }) { score += 5 }
+        }
+        return score
     }
 
     /// Una de cada fuente por turno, para que ninguna tape a las demás.

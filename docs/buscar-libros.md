@@ -51,6 +51,32 @@ sin DRM» de [arquitectura.md](arquitectura.md). Por eso:
 - Con cuenta no se pudo probar de punta a punta (iniciar sesión y bajar). Sí está probado contra el servicio real que la
   búsqueda y el directorio responden y se entienden, y todo lo demás con respuestas escritas a mano.
 
+## Reglas de «Buscar libros» (lo que la persona nota)
+
+Cada una la vigila una prueba (`FuentesDeLibrosTests`, `DescargasDeLibrosTests`, `OfertaRellenaDatosTests`).
+
+1. **Una descarga no depende de la hoja.** Vive en `OfferDownloads`: cerrar la búsqueda no la corta, se cancela desde su
+   fila, avisa «Bajando 2 libros…» en la Biblioteca y el aparato la deja terminar un rato si sales de la app.
+2. **Nada pesado baja sin preguntar.** Desde 50 MB (o 20 MB con datos móviles) se pregunta con el peso; sin espacio se
+   dice antes de bajar; un archivo cortado se reanuda; lo que quedó a medias no se queda en el aparato.
+3. **Se baja el archivo más ligero que sea un libro**, nunca el cifrado (`_lcp`). El peso sale en el detalle.
+4. **Un libro es una fila.** Las ediciones de varias fuentes se juntan (`OfferGroup`); lo libre va antes que lo que pide
+   cuenta, en secciones aparte. Sin autor no se junta por título.
+5. **Un autor se dice igual en todas las fuentes** («Miguel de Cervantes Saavedra»), sin fechas ni «684 downloads».
+6. **«Relevancia» ordena de verdad** (el título justo primero; el autor pesa menos) y «Más reciente» re-busca.
+7. **Una fuente que cambió no es una fuente vacía:** se dice «cambió su servicio», no «Nada para…».
+8. **El idioma de fábrica se dice y se quita** («Solo en español · Ver en todos los idiomas»); un ISBN lo ignora.
+9. **Una búsqueda vieja nunca pisa a la nueva** (número de generación) y limpiar el campo detiene todo.
+10. **El Internet Archive deja subir cualquier cosa:** anuncios («New Message!») y nombres de archivo («lazarillo_de_tormes»)
+    se descartan o se leen como títulos.
+
+Las respuestas reales de las fuentes libres están grabadas en `FuentesGrabadas.swift` (recortadas). Para regrabarlas:
+`curl -A Gabinete 'https://www.gutenberg.org/ebooks/search.opds/?query=l.es+quijote'` y
+`curl -A Gabinete 'https://archive.org/advancedsearch.php?q=title:(quijote)+AND+mediatype:texts+AND+format:EPUB&rows=3&output=json&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&fl[]=language'`
+(y `https://archive.org/metadata/<id>`, dejando solo `files` .epub/.pdf y `description`). Cada lunes,
+`.github/workflows/fuentes-de-libros.yml` pregunta a las dos fuentes de verdad (`FuentesEnVivoTests`,
+`GABINETE_EN_VIVO=1`) y se pone en rojo si cambiaron.
+
 ## Apagarla para la tienda (el interruptor)
 
 Todo lo de Z-Library vive en `App/Shared/Personal/` (y sus pruebas en `AppTests/Personal/`), cada archivo dentro de

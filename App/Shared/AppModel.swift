@@ -60,6 +60,8 @@ final class AppModel: ObservableObject {
             self.library.$notDuplicates.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild() },
             // Lo demás de la biblioteca (avisos, «buscando…») solo se vuelve a dibujar.
             self.library.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            // «Bajando 2 libros…» en la Biblioteca: solo cuando cambia cuántas hay, no con cada punto de avance.
+            OfferDownloads.shared.$active.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() },
             self.library.positionSaved.sink { [weak self] id in self?.positionChanged(id) },
             // Un libro terminó de bajar o se quitó: cambian su nube y los filtros de descargados.
             NotificationCenter.default.publisher(for: DownloadCenter.changed)

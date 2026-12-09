@@ -1,0 +1,20 @@
+name: Fuentes de «Buscar libros»
+
+# Pregunta a Project Gutenberg y al Internet Archive de verdad, una vez por semana, si siguen contestando en la forma que
+# la app lee. Si una cambia su servicio, este flujo se pone en rojo antes de que alguien lo note buscando un libro.
+on:
+  schedule:
+    - cron: '17 13 * * 1'
+  workflow_dispatch:
+
+jobs:
+  fuentes:
+    name: Fuentes libres en vivo
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pruebas en vivo
+        env:
+          GABINETE_EN_VIVO: '1'
+        run: swift test --package-path Packages/LectoraCore --filter FuentesEnVivoTests
