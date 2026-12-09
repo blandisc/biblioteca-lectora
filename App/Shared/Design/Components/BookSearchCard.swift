@@ -8,6 +8,9 @@ struct BookSearchCard: View {
     @ObservedObject var controller: ReaderController
     let bookID: UUID?
     let height: CGFloat
+    /// Al escribir, la tarjeta se encoge sobre el teclado: así queda libro a la vista arriba.
+    let typingHeight: CGFloat
+    let close: () -> Void
     @State private var query = ""
     @FocusState private var focused: Bool
 
@@ -27,13 +30,18 @@ struct BookSearchCard: View {
                     withAnimation(Theme.Motion.standard) { reader.scrollTo(controller.searchResults[index].id, anchor: .center) }
                 }
             }
-            SearchField(prompt: SearchWording.inBook, shortPrompt: SearchWording.title, text: $query, focused: $focused,
-                        onSubmit: { controller.search(query); focused = false },
-                        onClear: { controller.clearSearch() })
+            HStack(spacing: Theme.Space.s) {
+                SearchField(prompt: SearchWording.inBook, shortPrompt: SearchWording.title, text: $query, focused: $focused,
+                            onSubmit: { controller.search(query); focused = false },
+                            onClear: { controller.clearSearch() })
+                // Cerrar a la vista, no solo deslizando: la misma ✕ que las demás herramientas del libro.
+                CloseButton(label: "Volver al libro", style: .plain, action: close)
+            }
                 .padding(.horizontal, Theme.Space.xl)
                 .padding(.top, Theme.Space.s)
         }
-        .frame(height: height)
+        .frame(height: focused ? typingHeight : height)
+        .animation(Theme.Motion.standard, value: focused)
         .onAppear {
             query = controller.searchedQuery
             if query.isEmpty { focused = true }

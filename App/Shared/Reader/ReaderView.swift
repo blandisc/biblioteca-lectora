@@ -815,9 +815,11 @@ extension ReaderView {
                     .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
                 if searchFloats {
-                    FloatingCard(close: { withAnimation(Theme.Motion.sheet) { tools = nil } }) {
+                    FloatingCard(close: closeSearchCard) {
                         BookSearchCard(controller: controller, bookID: bookID,
-                                       height: window.size.height * Theme.Reader.searchCardShare)
+                                       height: window.size.height * Theme.Reader.searchCardShare,
+                                       typingHeight: window.size.height * Theme.Reader.searchCardTypingShare,
+                                       close: closeSearchCard)
                     }
                     .padding(.horizontal, Theme.Space.s)
                     .padding(.bottom, Theme.Space.s)
@@ -857,6 +859,8 @@ extension ReaderView {
     private var panelTools: Binding<ReaderToolsSheet.Part?> {
         Binding(get: { searchFloats ? nil : tools }, set: { tools = $0 })
     }
+
+    private func closeSearchCard() { withAnimation(Theme.Motion.sheet) { tools = nil } }
 
     private var searchFloats: Bool { guideFloats && !window.isShort && tools == .search }
 

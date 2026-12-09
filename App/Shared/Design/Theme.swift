@@ -762,6 +762,8 @@ enum Theme {
         static let searchMinLetters = 3
         /// BU-A: la tarjeta de buscar sube a media pantalla, con el libro arriba a la vista.
         static let searchCardShare: CGFloat = 0.5
+        /// BU-A: con el teclado arriba, la tarjeta baja a esta parte de la ventana y el libro sigue a la vista.
+        static let searchCardTypingShare: CGFloat = 0.3
         /// BU-A: la raya verde junto al resultado que estás viendo.
         static let searchCurrentBar: CGFloat = 3
         /// Cuántas búsquedas recientes se guardan por libro.

@@ -906,6 +906,7 @@ final class DesignRulesTests: XCTestCase {
         let reader = file("App/Shared/Reader/ReaderView.swift")
         // BU-A: buscar en el libro sube como media tarjeta en lugar del pie; tocar un resultado no la cierra.
         let buCard = Self.piece("BookSearchCard")
+        XCTAssertTrue(buCard.contains("focused ? typingHeight : height") && buCard.contains("CloseButton("), "Al escribir la tarjeta se encoge y deja libro a la vista; tiene ✕ a la vista.")
         XCTAssertTrue(buCard.contains("marksCurrent: true"), "La tarjeta de buscar marca el resultado que estás viendo y se queda abierta.")
         let buReader = file("App/Shared/Reader/ReaderView.swift")
         XCTAssertTrue(buReader.contains("if searchFloats {") && buReader.contains("searchFloats ? nil : tools"),
