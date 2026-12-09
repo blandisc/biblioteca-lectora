@@ -46,7 +46,7 @@ final class AuditoriaCuatroTests: XCTestCase {
         XCTAssertTrue(body(of: "func tidy() async -> TidyReport {", in: store).contains("lock.begin(.tidying)"))
         XCTAssertTrue(body(of: "func move(toCabinet destination: URL) async throws {", in: store).contains("try takeLock(.moving)"))
         XCTAssertTrue(body(of: "func migrateFromCalibre(", in: store).contains("lock.begin(.migrating)"))
-        XCTAssertTrue(body(of: "func importFiles(_ urls: [URL]) async", in: store).contains("await self.waitForLock(.importing)"))
+        XCTAssertTrue(body(of: "func importFiles(_ urls: [URL], offers: [URL: BookOffer] = [:]) async", in: store).contains("await self.waitForLock(.importing)"))
         XCTAssertTrue(body(of: "func merge(keep keepID: UUID, others otherIDs: [UUID]) throws -> MergeReport {", in: store)
             .contains("try ensureIdle()"))
         XCTAssertTrue(body(of: "func use(cabinet destination: URL) throws {", in: store).contains("try ensureIdle()"))

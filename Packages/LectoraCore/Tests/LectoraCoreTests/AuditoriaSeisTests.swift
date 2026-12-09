@@ -34,7 +34,7 @@ final class AuditoriaSeisTests: XCTestCase {
 
     func testNothingComesInWhileDownloading() {
         // La biblioteca misma se niega, con su porqué, aunque algo se lo pida.
-        let importFiles = body(of: "func importFiles(_ urls: [URL]) async -> [Result<ImportOutcome, Error>] {", in: store)
+        let importFiles = body(of: "func importFiles(_ urls: [URL], offers: [URL: BookOffer] = [:]) async -> [Result<ImportOutcome, Error>] {", in: store)
         XCTAssertTrue(importFiles.contains("guard !waitingForCloud else { return urls.map { _ in .failure(LibraryError.downloadingFromCloud) } }"))
         XCTAssertTrue(importFiles.contains("if self.waitingForCloud {"), "También si empezó a bajar mientras esperaba su turno")
         let migrate = body(of: "func migrateFromCalibre(", in: store)
