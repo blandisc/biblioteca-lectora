@@ -271,15 +271,17 @@ struct SlitScreen: View {
                         VStack(spacing: 0) {
                             context(before: false)
                             Spacer(minLength: 0)
+                            stopCue
                         }
                     } else if !words.isEmpty {
                         // Aire entre la ranura y la columna: dos cosas distintas, no una pegada a la otra.
-                        column.padding(.top, Theme.Space.l)
+                        // La columna baja hasta la orilla, bajo los controles: deslizar ahí también la mueve.
+                        column(reach: bottomInset).padding(.top, Theme.Space.l)
                     } else {
                         Color.clear
                     }
                 }
-                .frame(height: max(Theme.Size.collapsed, geo.size.height - top - bandHeight - bottomInset))
+                .frame(height: max(Theme.Size.collapsed, geo.size.height - top - bandHeight - (playing ? bottomInset : 0)))
                 Spacer(minLength: 0)
             }
         }
@@ -359,9 +361,25 @@ struct SlitScreen: View {
     /// En pausa: las palabras del capítulo en una columna, una por renglón, como el selector de la hora
     /// (TX1). La banda del centro, marcada (MK1), elige; las de las orillas se apagan y se achican;
     /// entre oraciones queda un poco de aire. Tocar una palabra la centra.
-    private var column: some View {
+    /// Corriendo, abajo: una pausa apenas dibujada dice dónde tocar para parar (todo el hueco la para).
+    private var stopCue: some View {
+        Image(systemName: "pause.fill")
+            .font(.footnote)
+            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+            .overlay(Circle().strokeBorder(ink, lineWidth: Theme.Size.hairline))
+            .foregroundStyle(ink)
+            .opacity(inkMode ? Theme.Emphasis.slitContext : Theme.Emphasis.slitStopCue)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, Theme.Space.l)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// `reach`: lo que la columna sigue debajo de los controles, solo para el dedo (ahí no se ve).
+    private func column(reach: CGFloat) -> some View {
         GeometryReader { geo in
             let row = Theme.Reader.slitColumnRow
+            let visible = max(row, geo.size.height - reach)
             let edgeScale = Theme.Reader.slitColumnEdgeScale
             let edgeFade = Theme.Emphasis.slitColumnEdgeFade
             ScrollView(.vertical, showsIndicators: false) {
@@ -384,7 +402,7 @@ struct SlitScreen: View {
                             // La columna entera es un solo elemento que se ajusta con VoiceOver.
                             .accessibilityHidden(true)
                             .visualEffect { content, proxy in
-                                let height = proxy.bounds(of: .scrollView)?.height ?? 0
+                                let height = (proxy.bounds(of: .scrollView)?.height ?? 0) - reach
                                 let distance = abs(proxy.frame(in: .scrollView).minY + row / 2 - height / 2)
                                 let edge = min(1, distance / max(1, height / 2))
                                 return content
@@ -395,7 +413,8 @@ struct SlitScreen: View {
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.vertical, max(Theme.Size.collapsed, (geo.size.height - row) / 2), for: .scrollContent)
+            .contentMargins(.top, max(Theme.Size.collapsed, (visible - row) / 2), for: .scrollContent)
+            .contentMargins(.bottom, max(Theme.Size.collapsed, (visible - row) / 2) + reach, for: .scrollContent)
             // Todo el hueco bajo la ranura, hasta los controles, se desliza (CO1).
             .contentShape(Rectangle())
             .scrollTargetBehavior(.viewAligned)
@@ -404,10 +423,17 @@ struct SlitScreen: View {
             .background {
                 SlitColumnMark(height: row, tint: ink, inkMode: inkMode)
                     .padding(.horizontal, Theme.Reader.textMargin)
+                    .padding(.bottom, reach)
             }
             // Las palabras se desvanecen al llegar a la ranura y a los controles: nunca se cortan en seco.
-            .mask(LinearGradient(stops: Theme.Reader.slitColumnMask.map { .init(color: ink.opacity($0.opacity), location: $0.at) },
-                                 startPoint: .top, endPoint: .bottom))
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(stops: Theme.Reader.slitColumnMask.map { .init(color: ink.opacity($0.opacity), location: $0.at) },
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: visible)
+                    Color.clear
+                }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(current?.text ?? "")
             .accessibilityHint(unit == .phrase ? "Desliza hacia arriba o abajo con un dedo para elegir otra frase" : "Desliza hacia arriba o abajo con un dedo para elegir otra palabra")

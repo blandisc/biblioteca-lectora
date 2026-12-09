@@ -1043,6 +1043,8 @@ enum Theme {
         /// legibles, con una sola opacidad sobre todo el bloque; la marca de la palabra elegida (MK1).
         static let slitContext = 0.25
         static let slitFaint = 0.45
+        /// La pista de «toca aquí para parar» mientras corre: apenas se ve, no compite con la palabra.
+        static let slitStopCue = 0.22
         /// La banda elegida (VC1, 8 dic 2026): fondo apenas teñido y filo del verde pleno, para que se lea
         /// del mismo verde que la barra de avance y «Frase».
         /// Palabras no elegidas de la columna en pausa.
