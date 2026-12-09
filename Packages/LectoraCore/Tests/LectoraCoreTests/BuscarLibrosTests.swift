@@ -39,6 +39,15 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertEqual(GutenbergSearch.parse(Data(feed.utf8)).first?.title, "Moby Dick (or, The Whale)")
     }
 
+    /// Un libro sin autor trae «684 downloads» donde iría el autor: no es un autor.
+    func testGutenbergDoesNotTakeADownloadCountForAnAuthor() {
+        let feed = """
+        <feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://www.gutenberg.org/ebooks/9.opds</id>
+        <title>La Novela Picaresca (Spanish)</title><content>684 downloads</content></entry></feed>
+        """
+        XCTAssertEqual(GutenbergSearch.parse(Data(feed.utf8)).first?.authors, [])
+    }
+
     private let archiveJSON = """
     {"response":{"numFound":2,"docs":[
       {"identifier":"quijote1","title":"Don Quijote","creator":"Cervantes Saavedra, Miguel de, 1547-1616","year":1605,"language":["spa"]},

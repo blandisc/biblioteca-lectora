@@ -43,7 +43,9 @@ public struct GutenbergSearch: BookSearching {
                 }
             }
             guard !title.isEmpty else { return nil }
-            let authors = entry.content.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            // En un libro sin autor, Gutenberg pone ahí «684 downloads»: eso no es un autor.
+            let authors = entry.content.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && !Self.isDownloadCount($0) }
             return BookOffer(
                 id: "gutenberg:\(number)", source: .gutenberg, title: title, authors: authors,
                 language: language ?? "eng", format: .epub,
@@ -51,6 +53,10 @@ public struct GutenbergSearch: BookSearching {
                 fileURL: URL(string: "https://www.gutenberg.org/ebooks/\(number).epub3.images"),
                 reference: number)
         }
+    }
+
+    static func isDownloadCount(_ text: String) -> Bool {
+        text.range(of: #"^[\d.,]+ downloads?$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     static func bookNumber(from id: String) -> String? {
