@@ -430,6 +430,13 @@ struct ComicReaderView: View {
     }
     }
 
+    /// El cuadro se ajusta al ancho, y la página doble solo cuando la pantalla está acostada.
+    private func fit(_ size: CGSize) {
+        let wide: Bool = size.width > size.height
+        reader.fit(width: size.width)
+        reader.fit(wide: wide)
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
@@ -443,8 +450,8 @@ struct ComicReaderView: View {
             .onChange(of: reader.focus) { resetZoom() }
             .onChange(of: reader.page) { resetZoom() }
             .onChange(of: reader.wholePage) { resetZoom() }
-            .onAppear { reader.fit(width: size.width); reader.fit(wide: size.width > size.height) }
-            .onChange(of: size.width) { _, width in reader.fit(width: width); reader.fit(wide: width > size.height) }
+            .onAppear { fit(size) }
+            .onChange(of: size) { _, newSize in fit(newSize) }
             .accessibilityElement()
             .accessibilityLabel(reader.wholePage ? "Página completa" : "Cuadro")
             .accessibilityValue(reader.positionText)
