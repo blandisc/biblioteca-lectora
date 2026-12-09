@@ -1002,8 +1002,13 @@ const pickedWord = (doc, x, y) => {
         const node = caret?.startContainer
         if (node?.nodeType !== 3 || !/\S/.test(node.data)) continue
         let at = Math.min(caret.startOffset, node.data.length)
-        // Si cayó en un espacio, la palabra que sigue.
-        while (at < node.data.length && /\s/.test(node.data[at])) at++
+        // Justo detrás de una palabra («candor,|»: el dedo tocó su final o su coma), esa palabra; en un
+        // espacio entre dos, la que sigue. Antes, tocar el final de una palabra empezaba en la siguiente.
+        if (at > 0 && /\S/.test(node.data[at - 1])) {
+            while (at > 0 && !/[\p{L}\p{N}]/u.test(node.data[at - 1]) && /\S/.test(node.data[at - 1])) at--
+        } else {
+            while (at < node.data.length && /\s/.test(node.data[at])) at++
+        }
         while (at > 0 && /[\p{L}\p{N}'’-]/u.test(node.data[at - 1])) at--
         const range = doc.createRange()
         range.setStart(node, at)

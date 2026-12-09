@@ -384,6 +384,7 @@ final class AuditoriaMediosTests: XCTestCase {
     func testReopensWhereYouLeft() {
         let js = (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
         XCTAssertTrue(js.contains("openingCFI = lastLocation || null"))
+        XCTAssertTrue(js.contains("if (at > 0 && /\\S/.test(node.data[at - 1])) {"), "Tocar el final de una palabra empieza en esa palabra")
         XCTAssertTrue(js.contains("if (moved) openingCFI = null"))
         XCTAssertTrue(js.contains("Promise.resolve(view.goTo(openingCFI))"))
     }
