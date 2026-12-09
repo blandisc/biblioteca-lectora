@@ -113,8 +113,16 @@ public enum BookFields {
         authors.joined(separator: authorSeparator)
     }
 
+    /// Se separan con «&» o «;», y también con coma: la pista «Sepáralos con &» se esconde en cuanto hay texto y lo
+    /// natural es «Bram Stoker, Alberto Laiseca» (se guardaba como un solo autor, 8 dic 2026). La coma de «Stoker,
+    /// Bram» o «García Márquez, Gabriel» (apellido, nombre) sigue siendo un nombre.
     public static func authors(_ text: String) -> [String] {
-        text.components(separatedBy: "&").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        text.components(separatedBy: CharacterSet(charactersIn: "&;")).flatMap { piece -> [String] in
+            let parts = piece.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            // Solo si cada pieza es un nombre entero (dos palabras o más): «García Márquez, Gabriel» es uno.
+            return parts.count > 1 && parts.allSatisfy { $0.contains(" ") } ? parts : [piece]
+        }
+        .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     public static func tagsText(_ tags: [String]) -> String {

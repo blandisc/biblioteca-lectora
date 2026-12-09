@@ -252,4 +252,11 @@ final class TituloDeInternetTests: XCTestCase {
         XCTAssertTrue(DesignRulesTests.piece("LabeledField").contains(".autocorrectionDisabled()"),
                       "Un título o un autor no se autocorrige al escribirlo")
     }
+
+    func testAuthorsSplitWithCommaToo() {
+        XCTAssertEqual(BookFields.authors("Bram Stoker, Alberto Laiseca"), ["Bram Stoker", "Alberto Laiseca"])
+        XCTAssertEqual(BookFields.authors("Bram Stoker & Alberto Laiseca"), ["Bram Stoker", "Alberto Laiseca"])
+        XCTAssertEqual(BookFields.authors("Stoker, Bram"), ["Stoker, Bram"])
+        XCTAssertEqual(BookFields.authors("Bram Stoker"), ["Bram Stoker"])
+    }
 }

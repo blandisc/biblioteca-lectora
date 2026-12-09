@@ -71,7 +71,7 @@ struct MetadataEditorView: View {
                 // enseñaba la pista y, lleno, no decía qué era (UX-3a).
                 Section {
                     LabeledField(label: "Título", text: $draft.title)
-                    LabeledField(label: "Autores", prompt: "Sepáralos con &", text: $authors)
+                    LabeledField(label: "Autores", prompt: "Sepáralos con coma", text: $authors)
                     LabeledField(label: "Serie", text: Binding(
                         get: { draft.series ?? "" },
                         set: { draft.series = $0.isEmpty ? nil : $0 }
