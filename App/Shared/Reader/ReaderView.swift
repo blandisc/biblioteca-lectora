@@ -27,6 +27,7 @@ struct ReaderView: View {
     /// El panel de abajo subido (con el pie y la sesión) o solo la tira.
     /// Hoja de herramientas abierta (índice, buscar o subrayados).
     @State private var tools: ReaderToolsSheet.Part?
+    @State private var searchTyping = false
     /// Si las herramientas abiertas (o las que se están cerrando) son Buscar: al cerrar, `tools` ya es
     /// `nil` y el panel brincaba de la mitad de arriba a la de abajo mientras se desvanecía (ronda 9, C4).
     @State private var toolsTyping = false
@@ -819,10 +820,12 @@ extension ReaderView {
                         BookSearchCard(controller: controller, bookID: bookID,
                                        height: window.size.height * Theme.Reader.searchCardShare,
                                        typingHeight: window.size.height * Theme.Reader.searchCardTypingShare,
-                                       close: closeSearchCard)
+                                       close: closeSearchCard,
+                                       onTyping: { searchTyping = $0 })
                     }
                     .padding(.horizontal, Theme.Space.s)
-                    .padding(.bottom, Theme.Space.s)
+                    // Con el teclado, pegada a él: un margen dejaba asomar un renglón cortado del libro.
+                    .padding(.bottom, searchTyping ? 0 : Theme.Space.s)
                     .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                 }
                 if showsChrome && !cardCoversFooter {

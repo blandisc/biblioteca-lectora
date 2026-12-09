@@ -11,6 +11,8 @@ struct BookSearchCard: View {
     /// Al escribir, la tarjeta se encoge sobre el teclado: así queda libro a la vista arriba.
     let typingHeight: CGFloat
     let close: () -> Void
+    /// Avisa cuándo está el teclado: el lector pega la tarjeta a él para que no asome un renglón del libro.
+    var onTyping: (Bool) -> Void = { _ in }
     @State private var query = ""
     @FocusState private var focused: Bool
 
@@ -42,6 +44,7 @@ struct BookSearchCard: View {
         }
         .frame(height: focused ? typingHeight : height)
         .animation(Theme.Motion.standard, value: focused)
+        .onChange(of: focused) { _, now in onTyping(now) }
         .onAppear {
             query = controller.searchedQuery
             if query.isEmpty { focused = true }
