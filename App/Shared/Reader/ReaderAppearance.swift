@@ -479,7 +479,9 @@ struct ReaderAppearanceSheet: View {
                 letterSection; pageSection
                 // «Más ajustes» pegado a lo último: con el aire de una sección más su alto de toque quedaba
                 // a 35 puntos, el doble que todo lo demás (8 dic 2026).
-                VStack(alignment: .leading, spacing: Theme.Space.xs) { backgroundSection; moreRow }
+                // Una línea fina lo separa del texto de modo tinta: sin ella «Más ajustes» se leía como parte de
+                // esa explicación (9 dic 2026).
+                VStack(alignment: .leading, spacing: Theme.Space.s) { backgroundSection; Hairline(); moreRow }
             }
         }
         .transition(.opacity)
@@ -487,8 +489,8 @@ struct ReaderAppearanceSheet: View {
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.Space.xl)
         .padding(.top, Theme.Space.xl)
-        // La hoja ya deja el aire de la barra de inicio abajo: con xl encima sobraba un hueco (8 dic 2026).
-        .padding(.bottom, Theme.Space.s)
+        // La hoja ya no suma el aire de la barra de inicio (`readSheet`): cierra con su propio margen.
+        .padding(.bottom, Theme.Space.l)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
     }
 
@@ -797,7 +799,8 @@ struct InkModeControls: View {
     @AppStorage(InkMode.invertKey) private var inkInvert = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // El interruptor y lo que hace son una sola cosa (4); el de invertir, otra fila (8).
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Toggle(isOn: $inkOn) {
                 Label("Modo tinta", systemImage: "circle.lefthalf.filled.inverse")
             }

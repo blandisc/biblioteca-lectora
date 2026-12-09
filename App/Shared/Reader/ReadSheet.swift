@@ -24,6 +24,10 @@ private struct ReadSheet: ViewModifier {
     @State private var detent = PresentationDetent.height(Theme.Size.appearanceSheet)
     @State private var detents: Set<PresentationDetent> = [.height(Theme.Size.appearanceSheet)]
     @State private var measured = false
+    /// El aire de la barra de inicio que la hoja añade abajo. Lo de adentro ya cierra con su margen: si la
+    /// hoja cabe, se descuenta y la tarjeta baja hasta la orilla (9 dic 2026: quedaba espacio muerto abajo).
+    @State private var homeInset: CGFloat = 0
+    @State private var lastAsked: CGFloat = 0
 
     func body(content: Content) -> some View {
         if inPanel != nil {
@@ -59,6 +63,13 @@ private struct ReadSheet: ViewModifier {
             // Lo que se desplaza bajo la orilla se desvanece, como en las hojas de iOS, en vez de cortarse.
             .softScrollEdge()
             .frame(minHeight: Theme.Size.collapsed, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(.container, edges: tall ? [] : .bottom)
+            // Por fuera del `ignoresSafeArea`: por dentro siempre mide cero.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset in
+                guard inset > 0, homeInset == 0 else { return }
+                homeInset = inset
+                if measured, !tall { detent = .height(lastAsked - inset); detents = [detent] }
+            }
             .presentationDetents(detents, selection: $detent)
             .presentationDragIndicator(.visible)
             // Deslizar adentro mueve lo de adentro: antes la tarjeta brincaba a pantalla completa.
@@ -81,7 +92,8 @@ private struct ReadSheet: ViewModifier {
             try? "contenido \(Int(height)) visible \(Int(peek.height))\n".write(to: docs.appendingPathComponent("revision-tarjeta.txt"), atomically: true, encoding: .utf8)
         }
         #endif
-        let target = PresentationDetent.height(peek.height)
+        lastAsked = peek.height
+        let target = PresentationDetent.height(peek.height - (tall ? 0 : homeInset))
         // Más alta que su tope, también se puede subir a todo lo alto.
         let settled: Set<PresentationDetent> = tall ? [target, .large] : [target]
         // Ya la subiste a todo lo alto: se queda ahí.

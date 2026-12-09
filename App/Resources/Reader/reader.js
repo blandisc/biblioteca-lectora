@@ -911,6 +911,10 @@ const watchBookmarkDrag = doc => {
             // El área de toque es más grande que la cinta: el dedo cubre más que 10 puntos.
             if (Math.abs(t.clientX - spot.x) <= 22 && t.clientY >= spot.y - 12 && t.clientY <= spot.y + spot.h + 12) {
                 grab = { value, spot, startY: t.clientY, moving: false }
+                // Crece sobre sí misma, no sobre la esquina del dibujo: con el origen en la esquina, al
+                // levantarla la cinta brincaba a media pantalla y se salía (Fernando, 9 dic 2026).
+                spot.g.style.transformBox = 'fill-box'
+                spot.g.style.transformOrigin = 'center'
                 grab.timer = setTimeout(() => {
                     if (!grab || grab.moving || grab.value !== value) return
                     grab.pressed = true
@@ -926,7 +930,12 @@ const watchBookmarkDrag = doc => {
     }, { passive: true })
     doc.addEventListener('touchmove', event => {
         if (!grab) return
-        const dy = event.touches[0].clientY - grab.startY
+        // Nunca sale de la pantalla: se detiene en la orilla de arriba o de abajo.
+        // En continuo el capítulo entero es un solo marco: lo que se ve es la ventana de afuera.
+        const frame = doc.defaultView.frameElement?.getBoundingClientRect()
+        const seen = frame ? -frame.top : 0
+        const top = seen - grab.spot.y, bottom = seen + window.innerHeight - grab.spot.y - grab.spot.h
+        const dy = Math.min(bottom, Math.max(top, event.touches[0].clientY - grab.startY))
         if (!grab.moving && Math.abs(dy) < 6) return
         grab.moving = true
         clearTimeout(grab.timer)
