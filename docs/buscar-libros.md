@@ -25,6 +25,9 @@ causa y su salida (`DiagnosisNote`), y el punto de color junto a su nombre (`Hea
   volver conectada, sigue sola con ese libro. Si el libro ya está en tu Gabinete (por ISBN) se dice antes de gastar una
   descarga. Al terminar, el archivo se revisa (que sea un libro y no una página de error, que no esté cortado); una huella
   distinta se avisa pero no bloquea.
+- **Un libro de internet nunca entra sin autor si la fuente lo sabía.** Lo que la fuente dijo (autor, título, idioma, año)
+  rellena solo lo que el archivo no trae (`ExtractedMetadata.filled(from:)`); el Internet Archive entrega EPUB sin autor.
+  Lo vigila `OfertaRellenaDatosTests`.
 - Tocar el nombre de la fuente abre **«Estado de …»**: qué se probó, qué hacer, Reintentar, Copiar informe (sin correo,
   contraseña ni sesión) y las últimas comprobaciones, guardadas solo en el aparato.
 

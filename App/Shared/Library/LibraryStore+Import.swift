@@ -11,7 +11,7 @@ extension LibraryStore {
     // MARK: Importar
 
     @discardableResult
-    func importFiles(_ urls: [URL]) async -> [Result<ImportOutcome, Error>] {
+    func importFiles(_ urls: [URL], offers: [URL: BookOffer] = [:]) async -> [Result<ImportOutcome, Error>] {
         // Mientras bajo tu biblioteca de iCloud no añado nada, por ningún lado (auditoría 6).
         guard !waitingForCloud else { return urls.map { _ in .failure(LibraryError.downloadingFromCloud) } }
         let previous = lastImport
@@ -27,7 +27,7 @@ extension LibraryStore {
                 self.releaseLock(.importing)
                 return urls.map { _ -> Result<ImportOutcome, Error> in .failure(LibraryError.downloadingFromCloud) }
             }
-            let results = await self.runImport(urls)
+            let results = await self.runImport(urls, offers: offers)
             self.releaseLock(.importing)
             return results
         }
@@ -70,7 +70,7 @@ extension LibraryStore {
         return results
     }
 
-    private func runImport(_ urls: [URL]) async -> [Result<ImportOutcome, Error>] {
+    private func runImport(_ urls: [URL], offers: [URL: BookOffer]) async -> [Result<ImportOutcome, Error>] {
         progress = (0, urls.count)
         importCancelled = false
         defer { progress = nil; importCancelled = false }
@@ -83,7 +83,7 @@ extension LibraryStore {
                 continue
             }
             do {
-                let outcome = try await importFile(url)
+                let outcome = try await importFile(url, offer: offers[url])
                 if case .added(let book) = outcome { added.append(book) }
                 results.append(.success(outcome))
             } catch {
@@ -102,7 +102,8 @@ extension LibraryStore {
     }
 
     /// Lee el archivo, evita duplicados, limpia los datos y lo guarda ordenado.
-    func importFile(_ source: URL) async throws -> ImportOutcome {
+    /// `offer`: lo que la fuente de internet dijo del libro; rellena solo lo que el archivo no trae.
+    func importFile(_ source: URL, offer: BookOffer? = nil) async throws -> ImportOutcome {
         // Copia y huella fuera del hilo de la interfaz: un PDF de 300 MB no congela la app.
         let (staging, hash) = try await Task.detached(priority: .userInitiated) {
             let accessing = source.startAccessingSecurityScopedResource()
@@ -121,7 +122,8 @@ extension LibraryStore {
         // También los formatos que juntaste en otro libro (M4): ese archivo ya está aquí.
         if let existing = books.first(where: { $0.hasFile(hash: hash) }) { return .duplicate(existing) }
 
-        let extracted = (try? await extractor.extract(from: staging)) ?? ExtractedMetadata()
+        var extracted = (try? await extractor.extract(from: staging)) ?? ExtractedMetadata()
+        if let offer { extracted = extracted.filled(from: offer) }
         var book = MetadataCleaner.clean(Book(
             title: extracted.title ?? "",
             authors: extracted.authors,

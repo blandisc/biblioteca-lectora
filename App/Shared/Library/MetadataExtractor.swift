@@ -19,6 +19,25 @@ struct ExtractedMetadata: Sendable {
     var cover: Data?
 }
 
+extension ExtractedMetadata {
+    /// Lo que la fuente de internet dijo, solo donde el archivo no dice nada: un EPUB del Internet Archive suele venir
+    /// sin autor y con el título del nombre del archivo («Título - Autor»).
+    func filled(from offer: BookOffer) -> ExtractedMetadata {
+        var merged = self
+        if merged.authors.isEmpty { merged.authors = offer.authors }
+        let own = merged.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if own.isEmpty {
+            merged.title = offer.title
+        } else if let author = offer.authors.first, own.lowercased().hasSuffix(" - \(author.lowercased())") {
+            merged.title = String(own.dropLast(author.count + 3)).trimmingCharacters(in: .whitespaces)
+        }
+        if merged.language == nil { merged.language = offer.language }
+        if merged.publisher == nil { merged.publisher = offer.publisher }
+        if merged.published == nil, let year = offer.year { merged.published = String(year) }
+        return merged
+    }
+}
+
 /// Lee los datos de EPUB, MOBI, AZW3, FB2 y CBZ con el mismo motor del lector
 /// (foliate-js, en un WebView invisible) y los de PDF con PDFKit.
 @MainActor

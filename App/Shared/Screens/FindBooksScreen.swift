@@ -290,7 +290,7 @@ struct FindBooksScreen: View {
             var file: URL?
             do {
                 file = try await BookFetcher.shared.fetch(offer) { done in states[offer.id] = .fetching(done) }
-                let results = await model.library.importFiles([file!])
+                let results = await model.library.importFiles([file!], offers: [file!: offer])
                 switch results.first {
                 case .success(.added): states[offer.id] = .added
                 case .success(.duplicate): states[offer.id] = .had

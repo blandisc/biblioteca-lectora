@@ -34,7 +34,7 @@ struct FindFiltersScreen: View {
             }
             if filters != SearchFilters() {
                 Section {
-                    FormButton(systemImage: "xmark.circle") { filters = SearchFilters(); from = ""; to = "" } label: { Text("Quitar los filtros") }
+                    FormButton(systemImage: "arrow.counterclockwise") { filters = SearchFilters(); from = ""; to = "" } label: { Text("Quitar los filtros") }
                 }
             }
         }
