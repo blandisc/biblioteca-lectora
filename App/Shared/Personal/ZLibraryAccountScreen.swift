@@ -6,12 +6,14 @@ import SwiftUI
 /// hace, tus datos y cómo desconectarlo. La contraseña se usa una sola vez para entrar; lo que se guarda es la sesión,
 /// en tu Llavero de iCloud. Sin cuenta: una línea de para qué, los dos campos con su dibujo, «Entrar» y cómo registrarse.
 struct ZLibraryAccountScreen: View {
+    let close: () -> Void
     @Environment(\.foldDepth) private var depth
     @State private var email = ""
     @State private var password = ""
     @State private var connected = ZLibraryAccount.isConnected
     @State private var working = false
     @State private var problem: Diagnosis?
+    @State private var contentHeight: CGFloat = Theme.Size.collapsed
     @State private var confirmingRemove = false
     @State private var quotaLine: String?
     @State private var showsStatus = false
@@ -42,30 +44,42 @@ struct ZLibraryAccountScreen: View {
 
     // MARK: Sin cuenta
 
+    /// Un solo orden de aire: el encabezado, lo que es (`l`), los campos con su nota (`s` entre ellos), y la acción con
+    /// su alternativa (`xl` entre grupos, `l` dentro). El título dice qué es («Tu cuenta…») y el botón qué hace
+    /// («Entrar»): con «Entra a Z-Library» y «Entrar a Z-Library» se leía dos veces lo mismo. Abre a su alto.
     private var signIn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                Text("Entra para bajar libros a tu Gabinete. Para buscar no hace falta.")
-                    .font(.body)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: Theme.Space.s) {
-                    IconField(prompt: "Correo", systemImage: "envelope", text: $email, kind: .username)
-                    IconField(prompt: "Contraseña", systemImage: "lock", text: $password, kind: .password) { if canEnter { enter() } }
-                    // Habla de la contraseña: va pegado a su campo.
-                    Text("Uso tu contraseña una vez para entrar; guardo solo la sesión en tu Llavero de iCloud.")
-                        .font(.footnote)
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    ScreenHeading(title: "Tu cuenta de Z-Library") {
+                        CloseButton(label: "Cerrar la cuenta de Z-Library", style: .glass, action: close)
+                    }
+                    Text("Con ella bajas libros a tu Gabinete. Para buscar no hace falta.")
+                        .font(.body)
                         .foregroundStyle(Theme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Theme.Space.l)
+                }
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    IconField(prompt: "Correo", systemImage: "envelope", text: $email, kind: .username)
+                    IconField(prompt: "Contraseña", systemImage: "lock", text: $password, kind: .password) { if canEnter { enter() } }
+                    // Habla de la contraseña: va pegado a su campo, con su candado a la par del de arriba.
+                    Label {
+                        Text("Uso tu contraseña una vez para entrar; guardo solo la sesión en tu Llavero de iCloud.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "key").frame(width: Theme.Size.iconColumn)
+                    }
+                    .labelStyle(AlignedNoteStyle())
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .padding(.horizontal, Theme.Space.l)
                 }
                 VStack(spacing: Theme.Space.l) {
                     if working {
                         LoadingLine(text: "Entrando a tu cuenta…")
                             .frame(maxWidth: .infinity, minHeight: Theme.Size.control)
                     } else {
-                        PrimaryButton(title: "Entrar a Z-Library", fillsWidth: true) { enter() }
+                        PrimaryButton(title: "Entrar", fillsWidth: true) { enter() }
                             .disabled(!canEnter)
                     }
                     if let problem {
@@ -75,9 +89,11 @@ struct ZLibraryAccountScreen: View {
                 }
             }
             .screenContent()
+            .measuresSheet($contentHeight)
         }
+        .fitsSheet(content: contentHeight)
         .scrollDismissesKeyboard(.interactively)
-        .pushedScreen("Entra a Z-Library", sheet: true)
+        .pushedScreen(bar: false)
     }
 
     /// Quien no tiene cuenta: se abre en el navegador (la crea con Z-Library, no con Gabinete) y vuelve a entrar aquí.
@@ -142,6 +158,19 @@ struct ZLibraryAccountScreen: View {
     private func refresh() async {
         guard ZLibraryAccount.isConnected else { return }
         quotaLine = await ZLibrarySource().quotaLine()
+    }
+}
+#endif
+
+#if GABINETE_PERSONAL
+/// La nota bajo un campo con dibujo: su dibujo en la misma columna que el del campo y alineado con la primera línea
+/// (con `Label` a secas la llave quedaba centrada contra dos renglones).
+private struct AlignedNoteStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            configuration.icon
+            configuration.title.frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 #endif

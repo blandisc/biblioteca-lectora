@@ -39,6 +39,6 @@ struct ZLibrarySource: PersonalSource {
         ZLibraryMemoryStore.shared.update { $0.events.append(.init(date: Date(), ok: true, text: text)) }
     }
 
-    func accountScreen() -> AnyView { AnyView(ZLibraryAccountScreen()) }
+    func accountScreen(close: @escaping () -> Void) -> AnyView { AnyView(ZLibraryAccountScreen(close: close)) }
 }
 #endif

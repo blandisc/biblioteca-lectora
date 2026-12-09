@@ -108,13 +108,9 @@ struct FindBooksPane: View {
         case .detail(let id): detail(id)
         case .account(let id):
             if let source = personal(id) {
+                // La ✕ va en el renglón de su título (como Ajustes): en la barra quedaba sola arriba, lejos del título.
                 NavigationStack {
-                    source.accountScreen()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                CloseButton(label: "Cerrar la cuenta de \(source.source.title)", style: .bar) { self.card = nil }
-                            }
-                        }
+                    source.accountScreen { self.card = nil }
                 }
             }
         case .status(let id):
