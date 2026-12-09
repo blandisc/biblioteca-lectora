@@ -82,3 +82,4 @@ queda en el historial de git, antes de la consolidación RC1 (7 dic 2026).
 - 8 dic 2026: hoja Aa: la opción elegida va dentro de su riel con margen de un paso y esquinas paralelas (no roza); «Sin animación» pasa a «Directo» y los cuatro mosaicos caben en un renglón; «Más ajustes» y «Justificar» sin aire de más; Automático con dibujo de texto justificado.
 - 8 dic 2026: en continuo el libro abre exactamente donde lo cerraste: si las marcas de pantalla se rehacen al abrir, vuelve a tu punto guardado y no a lo que quedó a la vista.
 - 8 dic 2026: tocar el final de una palabra (o su coma) para empezar la lectura guiada empieza en esa palabra, no en la siguiente.
+- 8 dic 2026: el libro abre donde lo dejaste aunque salgas de la app: el punto guardado solo cambia cuando tú lo mueves; si el texto se reacomoda solo (iOS cambia el tamaño al salir, girar, la letra), vuelve a ese punto. En continuo, cada salida lo regresaba un renglón o dos.
