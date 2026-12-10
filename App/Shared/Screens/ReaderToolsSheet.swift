@@ -108,7 +108,7 @@ struct ReaderToolsSheet: View {
                     .buttonStyle(.plain)
                     .disabled(entry.href == nil)
                     // Sin destino no cierra la hoja ni finge moverte: se ve apagado (AU-1).
-                    .opacity(entry.href == nil ? Theme.Emphasis.folio : Theme.Emphasis.rest)
+                    .opacity(entry.href == nil ? Theme.Emphasis.folio : Theme.Emphasis.full)
                 }
             }
         }
