@@ -6,7 +6,7 @@ import Foundation
 /// los archivos de todos. Como nunca hay dos escritores sobre el mismo archivo,
 /// la nube (iCloud Drive, Google Drive…) no puede generar conflictos de edición.
 ///
-/// La coordinación con iCloud (`NSFileCoordinator`) vive en la capa de la app;
+/// La coordinación con iCloud (`NSFileCoordinator`) la pone la app en `LineFile.coordinator`;
 /// este tipo solo hace E/S de archivos para poder probarse en cualquier plataforma.
 public struct ChangeLog: Sendable {
     public let directory: URL
@@ -60,6 +60,48 @@ public struct ChangeLog: Sendable {
         try LineFile.append(data, to: ownFile)
     }
 
+    /// Desde cuántas líneas el registro propio se compacta (AU-3). Con años de uso crecía sin
+    /// tope y se leía entero en cada arranque.
+    public static let compactionThreshold = 20_000
+
+    /// Compacta el registro propio: deja, por cada campo, solo el cambio que gana (el de marca HLC
+    /// mayor; si empatan, el primero, como `LibraryState.apply`). Los demás nunca pueden ganar en
+    /// ningún aparato, porque el que se queda les gana a todos, así que la mezcla entre aparatos
+    /// da exactamente lo mismo. El formato no cambia: la versión vieja de la app lo sigue leyendo.
+    /// Solo se reescribe si se gana al menos la mitad. Devuelve cuántas líneas se quitaron.
+    @discardableResult
+    public func compactOwnLog(threshold: Int = ChangeLog.compactionThreshold) throws -> Int {
+        var removed = 0
+        try LineFile.coordinated(ownFile, replacing: true) { file in
+            guard let data = try? Data(contentsOf: file) else { return }
+            let lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
+            guard lines.count >= threshold else { return }
+            let decoder = JSONDecoder()
+            struct Key: Hashable { let entity: EntityKind; let id: UUID; let field: String }
+            var winners: [Key: (index: Int, hlc: HLC)] = [:]
+            var valid: [Int] = []
+            for (index, line) in lines.enumerated() {
+                // Una línea que no se lee (cortada, de una versión nueva) se deja tal cual.
+                guard let change = try? decoder.decode(Change.self, from: Data(line)) else { valid.append(index); continue }
+                let key = Key(entity: change.entity, id: change.entityID, field: change.field)
+                if let current = winners[key], current.hlc >= change.hlc { continue }
+                winners[key] = (index, change.hlc)
+            }
+            var keep = Set(valid)
+            for winner in winners.values { keep.insert(winner.index) }
+            guard keep.count * 2 <= lines.count else { return }
+            var compacted = Data()
+            for (index, line) in lines.enumerated() where keep.contains(index) {
+                compacted.append(contentsOf: line)
+                compacted.append(0x0A)
+            }
+            try compacted.write(to: file, options: .atomic)
+            removed = lines.count - keep.count
+        }
+        if removed > 0 { WriteJournal.shared.note(ownFile) }
+        return removed
+    }
+
     /// Resultado de leer todos los registros.
     public struct ReadResult: Sendable {
         public var changes: [Change]
@@ -97,6 +139,9 @@ public struct ChangeLog: Sendable {
                   !present.contains(name) else { return nil }
             return directory.appendingPathComponent(name)
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        // Antes de leer, el registro propio se compacta si ya creció mucho (AU-3): así no se
+        // lee ni se copia entero en cada arranque.
+        _ = try? compactOwnLog()
         var changes: [Change] = []
         var skipped = 0
         var skippedFiles: [URL] = notDownloaded
@@ -185,25 +230,71 @@ public enum ChangeLogError: Error, Equatable {
 
 /// Archivos de una línea por registro (`.jsonl`): el registro de cambios y el de sesiones.
 public enum LineFile {
+    /// Cómo escribir un archivo coordinado con la nube: la app pone aquí `NSFileCoordinator`
+    /// (`coordinate(writingItemAt:)`); el núcleo no lo conoce para poder probarse en cualquier
+    /// plataforma (AU-3, 9 dic 2026). Recibe el archivo, si se va a reemplazar entero (`true`) o
+    /// solo a agregar al final (`false`), y la escritura, que usa la dirección que le den.
+    public typealias Coordinator = @Sendable (_ file: URL, _ replacing: Bool, _ write: (URL) throws -> Void) throws -> Void
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var installed: Coordinator?
+
+    /// El coordinador de escrituras (por defecto, ninguno: escribe directo).
+    public static var coordinator: Coordinator? {
+        get { lock.lock(); defer { lock.unlock() }; return installed }
+        set { lock.lock(); defer { lock.unlock() }; installed = newValue }
+    }
+
+    /// Un solo escritor a la vez en este proceso: agregar y compactar no se pisan.
+    static let writing = NSRecursiveLock()
+
+    /// Corre `write` coordinado (si hay coordinador) y con el candado de escritura.
+    static func coordinated(_ file: URL, replacing: Bool, _ write: (URL) throws -> Void) throws {
+        writing.lock()
+        defer { writing.unlock() }
+        if let coordinator { try coordinator(file, replacing, write) } else { try write(file) }
+    }
+
     /// Agrega líneas al final. Si la última quedó cortada (la app se cerró a media escritura),
-    /// primero termina esa línea: así la rota se pierde sola y la nueva no se pega a ella.
+    /// primero la quita: así el archivo vuelve a ser solo líneas enteras y la nueva no se pega a
+    /// ella (AU-3: antes se terminaba con un salto y la rota se quedaba para siempre).
     public static func append(_ data: Data, to file: URL) throws {
         // Si estoy moviendo el Gabinete, la última pasada lo copia (auditoría 5).
         defer { WriteJournal.shared.note(file) }
-        guard FileManager.default.fileExists(atPath: file.path) else {
-            try data.write(to: file, options: .atomic)
-            return
+        try coordinated(file, replacing: false) { file in
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                try data.write(to: file, options: .atomic)
+                return
+            }
+            let handle = try FileHandle(forUpdating: file)
+            defer { try? handle.close() }
+            let end = try handle.seekToEnd()
+            if end > 0 {
+                try handle.seek(toOffset: end - 1)
+                if try handle.read(upToCount: 1) != Data([0x0A]) {
+                    try handle.truncate(atOffset: try tornTailStart(handle, end: end))
+                }
+                _ = try handle.seekToEnd()
+            }
+            try handle.write(contentsOf: data)
         }
-        let handle = try FileHandle(forUpdating: file)
-        defer { try? handle.close() }
-        let end = try handle.seekToEnd()
-        var payload = data
-        if end > 0 {
-            try handle.seek(toOffset: end - 1)
-            if try handle.read(upToCount: 1) != Data([0x0A]) { payload.insert(0x0A, at: 0) }
-            _ = try handle.seekToEnd()
+    }
+
+    /// Dónde empieza la línea cortada del final: justo después del último salto (o 0). Se busca
+    /// hacia atrás en tramos, sin leer el archivo entero.
+    private static func tornTailStart(_ handle: FileHandle, end: UInt64) throws -> UInt64 {
+        var cursor = end
+        let step: UInt64 = 64 * 1024
+        while cursor > 0 {
+            let start = cursor > step ? cursor - step : 0
+            try handle.seek(toOffset: start)
+            let chunk = try handle.read(upToCount: Int(cursor - start)) ?? Data()
+            if let newline = chunk.lastIndex(of: 0x0A) {
+                return start + UInt64(chunk.distance(from: chunk.startIndex, to: newline)) + 1
+            }
+            cursor = start
         }
-        try handle.write(contentsOf: payload)
+        return 0
     }
 }
 

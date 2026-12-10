@@ -117,7 +117,7 @@ final class AuditoriaMediosTests: XCTestCase {
         try log.append([Change(hlc: clock.tick(), entity: .book, entityID: book, field: "rating", value: .number(4))])
         let read = try log.readAll()
         XCTAssertEqual(read.changes.map(\.field), ["title", "rating"], "La línea nueva se lee entera")
-        XCTAssertEqual(read.skippedLines, 1, "Solo se pierde la línea cortada")
+        XCTAssertEqual(read.skippedLines, 0, "La línea cortada se quita al escribir la siguiente (AU-3)")
         XCTAssertTrue(source("Packages/LectoraCore/Sources/LectoraCore/Sessions", "SessionLog.swift").contains("LineFile.append("),
                       "El diario de sesiones escribe igual")
     }

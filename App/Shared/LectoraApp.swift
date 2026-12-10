@@ -27,6 +27,7 @@ struct LectoraApp: App {
     @StateObject private var model = AppModel()
 
     init() {
+        LibraryStore.coordinateLineFiles()
         #if os(iOS)
         // Títulos grandes (Ajustes, formularios) iguales a `Font.screenTitle`: New York
         // medium. Antes eran 34 en negrita y se veían distintos al resto de las pantallas.

@@ -260,6 +260,8 @@ extension LibraryStore {
         let saved = RecentlyDeleted.folder(for: bookID, in: root)
         if FileManager.default.fileExists(atPath: saved.path) { try Self.discard(saved) }
         try recordNow([Book.deletion(id: bookID, clock: clock)])
+        // Lo que este aparato recordaba del libro (vista, marcas, búsquedas) se va con él (AU-3).
+        BookPreferences.forget(bookID)
         books = state.books()
     }
 
