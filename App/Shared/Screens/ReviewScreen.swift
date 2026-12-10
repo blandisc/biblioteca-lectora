@@ -414,6 +414,16 @@ struct CandidatesScreen: View {
                     } else {
                         SectionHeader("Encontrados en internet")
                             .padding(.top, Theme.Space.xl)
+                        // Sin Google Books solo se pregunta a Open Library, que tiene poco en español (Fer, 10 dic
+                        // 2026): se dice aquí, junto a lo encontrado, y cómo tener más.
+                        if MetadataKeys.google == nil {
+                            Text("Solo busqué en Open Library, que tiene pocos libros en español. Conecta Google Books en Ajustes › Conexiones para encontrar más.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.bottom, Theme.Space.s)
+                                .accessibilityIdentifier("candidates.onlyOpenLibrary")
+                        }
                         LazyVStack(spacing: 0) {
                             ForEach(candidates) { candidate in
                                 Button { previewing = candidate } label: {

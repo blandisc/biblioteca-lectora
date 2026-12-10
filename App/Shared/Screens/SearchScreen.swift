@@ -156,8 +156,8 @@ struct SearchScreen: View {
                 // teclado se trababa un momento al empezar a escribir (Fer, 10 dic 2026).
                 Task { @MainActor in
                     await Task.yield()
+                    await model.annotations.warmAll()
                     _ = model.library.searchKeys()
-                    _ = model.annotations.allAnnotations()
                 }
                 #if DEBUG
                 // Capturas: `-screenshot.query palabra` escribe la búsqueda.

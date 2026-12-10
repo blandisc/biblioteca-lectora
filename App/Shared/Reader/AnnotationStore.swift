@@ -86,11 +86,24 @@ final class AnnotationStore: ObservableObject {
     /// se trababa al empezar a escribir (Fer, 10 dic 2026).
     func allAnnotations() -> [Annotation] {
         if let cached = allCache, cached.revision == revision, cached.stamp == stateStamp { return cached.list }
-        let list = state.ids(of: .annotation)
-            .compactMap { id in state.fields(of: .annotation, id: id).flatMap { Annotation(id: id, fields: $0) } }
-            .sorted { $0.createdAt > $1.createdAt }
+        let list = Self.sortedAnnotations(state)
         allCache = (revision, stateStamp, list)
         return list
+    }
+
+    /// Arma la lista de `allAnnotations()` fuera del hilo de la pantalla (revisión del 10 dic 2026): con miles de
+    /// subrayados, abrir Buscar ya no se detiene. Si algo cambió mientras, se descarta y se arma al pedirla.
+    func warmAll() async {
+        if let cached = allCache, cached.revision == revision, cached.stamp == stateStamp { return }
+        let snapshot = state, stamp = (revision, stateStamp)
+        let list = await Task.detached(priority: .userInitiated) { Self.sortedAnnotations(snapshot) }.value
+        if stamp == (revision, stateStamp) { allCache = (stamp.0, stamp.1, list) }
+    }
+
+    nonisolated private static func sortedAnnotations(_ state: LibraryState) -> [Annotation] {
+        state.ids(of: .annotation)
+            .compactMap { id in state.fields(of: .annotation, id: id).flatMap { Annotation(id: id, fields: $0) } }
+            .sorted { $0.createdAt > $1.createdAt }
     }
 
     private var allCache: (revision: Int, stamp: Int, list: [Annotation])?
