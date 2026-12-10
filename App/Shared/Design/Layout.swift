@@ -251,6 +251,12 @@ struct Spread<Leading: View, Trailing: View, Footer: View>: View {
         if window.isShort, !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
             return .sideBySide(first: (frame.width * Theme.Window.sideBySideShare).rounded())
         }
+        #else
+        // En la Mac sobra ancho: el libro que lees y tu semana lado a lado; una bajo otra, la semana quedaba
+        // abajo de la ventana (revisión 10 dic, MS-B).
+        if !typeSize.isAccessibilitySize, frame.width >= Theme.Window.minSideBySide {
+            return .sideBySide(first: (frame.width * Theme.Window.sideBySideShare).rounded())
+        }
         #endif
         return .stacked
     }
