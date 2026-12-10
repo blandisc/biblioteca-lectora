@@ -714,3 +714,72 @@ private struct DiagonalHalf: Shape {
         }
     }
 }
+
+/// ED (Fer, 10 dic 2026: «una combinación entre la sugerencia y el lado a lado»): bajo un campo de «Editar
+/// datos», lo que traía antes («Antes: …», para volver) y lo que dice internet («Internet: …», para usarlo).
+/// Sin cápsulas: renglones de texto con su flecha, como el resto de las acciones secundarias.
+struct FieldSuggestions: View {
+    /// Lo escrito ahora en el campo.
+    let current: String
+    /// Lo que tenía el libro al abrir la pantalla.
+    let original: String
+    /// Lo que dicen las opciones de internet, sin repetir.
+    let suggestions: [String]
+    let use: (String) -> Void
+
+    private func same(_ a: String, _ b: String) -> Bool {
+        // Un acento o una mayúscula cuentan: «Dracula» no es «Drácula».
+        a.trimmingCharacters(in: .whitespaces) == b.trimmingCharacters(in: .whitespaces)
+    }
+
+    private var offers: [String] {
+        var seen: [String] = []
+        for value in suggestions where !value.isEmpty && !same(value, current) && !seen.contains(where: { same($0, value) }) {
+            seen.append(value)
+        }
+        return Array(seen.prefix(Theme.Size.fieldSuggestions))
+    }
+
+    var body: some View {
+        let changed = !same(current, original)
+        if changed || !offers.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                if changed {
+                    line(prefix: "Antes", value: original.isEmpty ? "vacío" : original, symbol: "arrow.uturn.backward") { use(original) }
+                }
+                ForEach(offers, id: \.self) { value in
+                    line(prefix: "Internet", value: value, symbol: "arrow.up") { use(value) }
+                }
+            }
+        }
+    }
+
+    private func line(prefix: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(Theme.Motion.standard) { action() }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Image(systemName: symbol).foregroundStyle(Theme.accent)
+                Text("\(Text("\(prefix): ").foregroundStyle(Theme.secondaryInk))\(Text(value).foregroundStyle(Theme.ink))")
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .font(.footnote)
+            .frame(minHeight: Theme.Size.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(prefix == "Antes" ? "Volver a \(value)" : "Usar \(value), de internet")
+    }
+}
+
+extension View {
+    /// Un campo con sus sugerencias debajo, en el mismo renglón del formulario (sin raya entre los dos).
+    func suggesting(current: String, original: String, suggestions: [String], use: @escaping (String) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            self
+            FieldSuggestions(current: current, original: original, suggestions: suggestions, use: use)
+        }
+    }
+}

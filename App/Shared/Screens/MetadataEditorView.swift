@@ -21,6 +21,22 @@ struct MetadataEditorView: View {
     @State private var photo: PhotosPickerItem?
     @State private var choosingCoverFile = false
     @State private var saveError: String?
+    /// La portada de internet que elegiste aquí (para marcarla).
+    @State private var pickedCover: URL?
+
+    /// Lo que encontró internet para este libro, si ya se buscó: de ahí salen las sugerencias de cada campo.
+    private var web: [MetadataCandidate] { model.library.reviews[book.id] ?? [] }
+    private var webCovers: [URL] {
+        var seen: [URL] = []
+        for url in web.flatMap({ [$0.coverURL].compactMap { $0 } + ($0.coverAlternatives ?? []) }) where !seen.contains(url) { seen.append(url) }
+        return Array(seen.prefix(Theme.Size.editorWebCovers))
+    }
+
+    private func useCover(_ url: URL) async {
+        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+        newCover = data
+        pickedCover = url
+    }
 
     init(book: Book) {
         self.book = book
@@ -57,6 +73,19 @@ struct MetadataEditorView: View {
                                 Text("\(Image(systemName: "folder"))  Elegir archivo").multilineTextAlignment(.leading)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
+                            // Las portadas que trajo internet, aquí mismo (ED, 10 dic 2026): antes solo se podían
+                            // elegir en la vista previa de una opción.
+                            if !webCovers.isEmpty {
+                                Hairline()
+                                HStack(spacing: Theme.Space.s) {
+                                    ForEach(webCovers, id: \.self) { url in
+                                        CoverChoiceCell(option: .remote(url), selection: Binding(
+                                            get: { pickedCover.map { .remote($0) } },
+                                            set: { if case .remote(let picked)? = $0 { Task { await useCover(picked) } } }
+                                        ), label: "Internet", width: Theme.Size.editorWebCover)
+                                    }
+                                }
+                            }
                         }
                         .buttonStyle(.borderless)
                         .fixedSize(horizontal: false, vertical: true)
@@ -71,11 +100,16 @@ struct MetadataEditorView: View {
                 // enseñaba la pista y, lleno, no decía qué era (UX-3a).
                 Section {
                     LabeledField(label: "Título", text: $draft.title)
+                        .suggesting(current: draft.title, original: book.title, suggestions: web.map(\.title)) { draft.title = $0 }
                     LabeledField(label: "Autores", prompt: "Sepáralos con coma", text: $authors)
+                        .suggesting(current: authors, original: BookFields.authorsText(book.authors),
+                                     suggestions: web.map { BookFields.authorsText($0.authors.map(TextMatch.readableAuthor)) }) { authors = $0 }
                     LabeledField(label: "Serie", text: Binding(
                         get: { draft.series ?? "" },
                         set: { draft.series = $0.isEmpty ? nil : $0 }
                     ))
+                        .suggesting(current: draft.series ?? "", original: book.series ?? "",
+                                     suggestions: web.compactMap(\.series)) { draft.series = $0.isEmpty ? nil : $0 }
                     if draft.series != nil {
                         LabeledField(label: "Número en la serie", text: $seriesIndex)
                             #if os(iOS)
@@ -94,8 +128,14 @@ struct MetadataEditorView: View {
 
                 Section {
                     LabeledField(label: "Editorial", text: optional(\.publisher))
+                        .suggesting(current: draft.publisher ?? "", original: book.publisher ?? "",
+                                     suggestions: web.compactMap(\.publisher)) { draft.publisher = $0.isEmpty ? nil : $0 }
                     LabeledField(label: "Publicado", prompt: BookFields.publishedPrompt, text: optional(\.published))
+                        .suggesting(current: draft.published ?? "", original: book.published ?? "",
+                                     suggestions: web.compactMap(\.published)) { draft.published = $0.isEmpty ? nil : $0 }
                     LabeledField(label: "ISBN", text: $isbn)
+                        .suggesting(current: isbn, original: book.identifiers["isbn"] ?? "",
+                                     suggestions: web.compactMap(\.isbn)) { isbn = $0 }
                     LanguagePicker(code: Binding(
                         get: { draft.language ?? "" },
                         set: { draft.language = $0.isEmpty ? nil : $0 }

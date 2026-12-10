@@ -455,6 +455,11 @@ enum Theme {
         static let coverArrival: CGFloat = 64
         static let factLabel: CGFloat = 64
         static let coverEditor: CGFloat = 84
+        /// Sugerencias de internet bajo un campo de «Editar datos»: más se volvía otra lista.
+        static let fieldSuggestions = 2
+        /// Portadas de internet a elegir en «Editar datos».
+        static let editorWebCovers = 3
+        static let editorWebCover: CGFloat = 44
         /// Alto mínimo de un campo de texto largo (sinopsis).
         static let textEditor: CGFloat = 120
         /// Columnas de la cuadrícula de portadas.
