@@ -26,7 +26,36 @@ public enum MetadataMatcher {
         // Otra forma del libro (auditoría de medios): «Sapiens: A Graphic History», la novela
         // gráfica, la edición ilustrada, la trilogía en un tomo.
         "graphic", "grafica", "grafico", "illustrated", "ilustrada", "ilustrado", "trilogy", "comic", "comics",
+        // Varios libros en uno: «pack», «box set», «estuche».
+        "pack",
     ]
+
+    /// Frases de guías y de varios libros juntos (se buscan en el título ya sin acentos).
+    private static let derivativePhrases = [
+        "guia de lectura", "analisis", "estudio", "comentario", "study guide", "sparknotes", "resumen de",
+        "estuche", "obras completas", "pack", "boxed set", "box set", "trilogia completa", "coleccion completa",
+    ]
+
+    /// ¿Es un libro sobre el libro (guía, análisis) o varios en uno (estuche, «A / B»)?
+    /// Una guía la firma otro autor y suele llevar el nombre del autor del libro en el título:
+    /// «Rayuela, Julio Cortázar» de Gnutzmann.
+    static func isDerivative(_ candidate: MetadataCandidate, for book: Book, bookTitle: String) -> Bool {
+        let raw = [candidate.title, candidate.subtitle, candidate.workTitle].compactMap { $0 }
+        let bookWords = Set(TextMatch.words(bookTitle))
+        let words = Set(TextMatch.words(raw.joined(separator: " ")))
+        if !words.intersection(derivative).subtracting(bookWords).isEmpty { return true }
+        // Dos obras unidas con « / » («Dune / El mesías de Dune»), salvo que tu título también lo tenga.
+        if raw.contains(where: { $0.contains(" / ") }), !bookTitle.contains(" / ") { return true }
+        let folded = " " + raw.map { TextMatch.words($0).joined(separator: " ") }.joined(separator: " | ") + " "
+        let mine = " " + TextMatch.words(bookTitle).joined(separator: " ") + " "
+        if derivativePhrases.contains(where: { folded.contains(" \($0) ") && !mine.contains(" \($0) ") }) { return true }
+        // Otro autor y el nombre del autor del libro en el título: una guía o un estudio.
+        let otherAuthor = !book.authors.isEmpty && !candidate.authors.isEmpty
+            && TextMatch.sameAuthorScore(book.authors, candidate.authors) < 0.5
+        if otherAuthor, let surname = book.authors.first.flatMap({ TextMatch.nameParts($0).last }),
+           words.contains(surname), !bookWords.contains(surname) { return true }
+        return false
+    }
 
     public static func match(_ candidate: MetadataCandidate, for book: Book) -> Match {
         let bookTitle = SeriesParser.split(book.title)?.title ?? book.title
@@ -74,10 +103,7 @@ public enum MetadataMatcher {
                 notes.append(.conflictingISBN)
             }
         }
-        let candidateWords = Set(TextMatch.words([candidate.title, candidate.subtitle, candidate.workTitle]
-            .compactMap { $0 }.joined(separator: " ")))
-        let bookWords = Set(TextMatch.words(bookTitle))
-        if !candidateWords.intersection(derivative).subtracting(bookWords).isEmpty {
+        if isDerivative(candidate, for: book, bookTitle: bookTitle) {
             score -= 0.3
             notes.append(.notTheBook)
         }

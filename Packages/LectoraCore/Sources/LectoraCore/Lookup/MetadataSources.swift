@@ -33,7 +33,7 @@ public enum OpenLibrary {
         items.append(URLQueryItem(name: "limit", value: String(limit)))
         items.append(URLQueryItem(name: "fields", value: fields))
         // Open Library espera el código de dos letras («es»); con «spa» lo ignora (lo mostró el sondeo).
-        if let language, language.count == 2 { items.append(URLQueryItem(name: "lang", value: language)) }
+        if let language = language.flatMap(MetadataCleaner.cleanLanguage), language.count == 2 { items.append(URLQueryItem(name: "lang", value: language)) }
         components.queryItems = items
         return components.url!
     }
@@ -296,7 +296,9 @@ public enum GoogleBooks {
 /// pide clave ni gasta la cuota de la API moderna. Sirve sobre todo para lo
 /// que Open Library no tiene: sinopsis en español y portadas de editoriales.
 public enum GoogleFeed {
-    public static func searchURL(isbn: String?, title: String, author: String?) -> URL {
+    /// Con `language`, solo ediciones en ese idioma (`lr=lang_es`): sin él, para un libro
+    /// en español el feed devuelve ediciones en inglés o polaco.
+    public static func searchURL(isbn: String?, title: String, author: String?, language: String? = nil) -> URL {
         var components = URLComponents(string: "https://books.google.com/books/feeds/volumes")!
         let query: String
         if let isbn {
@@ -309,16 +311,25 @@ public enum GoogleFeed {
         }
         components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "max-results", value: "10"),
                                  URLQueryItem(name: "start-index", value: "1"), URLQueryItem(name: "min-viewability", value: "none")]
+        if let code = language.flatMap(MetadataCleaner.cleanLanguage), code.count == 2 {
+            components.queryItems?.append(URLQueryItem(name: "lr", value: "lang_" + code))
+        }
         return components.url!
     }
 
-    public static func candidates(from data: Data) -> [MetadataCandidate] {
+    /// - Parameter language: idioma del libro. Si se sabe, se quitan las entradas
+    ///   que dicen otro idioma (las que no dicen ninguno se quedan).
+    public static func candidates(from data: Data, language: String? = nil) -> [MetadataCandidate] {
         let reader = FeedReader()
         let parser = XMLParser(data: data)
         parser.delegate = reader
         parser.shouldProcessNamespaces = true
         guard parser.parse() else { return [] }
-        return reader.entries.compactMap(candidate)
+        let wanted = language.flatMap(MetadataCleaner.cleanLanguage)
+        return reader.entries.compactMap(candidate).filter { found in
+            guard let wanted, let theirs = found.language else { return true }
+            return theirs == wanted
+        }
     }
 
     static func candidate(from entry: [String: [String]]) -> MetadataCandidate? {

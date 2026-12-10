@@ -80,6 +80,22 @@ enum TextMatch {
         "first", "second", "third", "fourth", "fifth",
     ]
 
+    /// Tomo de un manga o cómic al final del título: «One Piece tomo 10» → («One Piece», 10);
+    /// «Berserk, Vol. 3» → («Berserk», 3). También la serie entre paréntesis que lee `SeriesParser`.
+    static func volume(in title: String) -> (title: String, number: Int)? {
+        if let parsed = SeriesParser.split(title), let index = parsed.index, index == index.rounded(), index >= 1 {
+            return (parsed.title, Int(index))
+        }
+        let pattern = #"(?i)^(.+?)[\s,:\-–]+(?:tomo|vol\.?|volumen|volume|n\.?\s?º|nº|no\.|#)\s*(\d{1,3})\s*$"#
+        guard let match = title.range(of: pattern, options: .regularExpression) else { return nil }
+        let regex = try? NSRegularExpression(pattern: pattern)
+        let ns = NSRange(match, in: title)
+        guard let found = regex?.firstMatch(in: title, range: ns),
+              let nameRange = Range(found.range(at: 1), in: title), let numberRange = Range(found.range(at: 2), in: title),
+              let number = Int(title[numberRange]), number >= 1 else { return nil }
+        return (String(title[nameRange]).trimmingCharacters(in: .whitespaces), number)
+    }
+
     static func isVolumeWord(_ word: String) -> Bool {
         if volumeWords.contains(word) || word.allSatisfy(\.isNumber) { return true }
         // Números romanos, salvo «i» (el pronombre de «I, Robot»).

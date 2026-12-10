@@ -46,9 +46,12 @@ public struct MetadataService: Sendable {
         guard book.title != MetadataCleaner.untitled else {
             return await search(book: book, isbn: isbn, title: "", author: nil)
         }
-        let title = TextMatch.mainTitle(SeriesParser.split(book.title)?.title ?? book.title)
+        // Manga y cómics: «One Piece tomo 10» se busca como «One Piece 10».
+        let volume = TextMatch.volume(in: book.title)
+        let title = TextMatch.mainTitle(volume?.title ?? SeriesParser.split(book.title)?.title ?? book.title)
         let author = book.authors.first.flatMap { TextMatch.nameParts($0).isEmpty ? nil : $0 }
-        return await search(book: book, isbn: isbn, title: title.isEmpty ? book.title : title, author: author)
+        return await search(book: book, isbn: isbn, title: title.isEmpty ? book.title : title, author: author,
+                            volume: volume?.number)
     }
 
     /// Búsqueda con otros datos («Buscar con otro título o autor»). El puntaje
@@ -59,59 +62,89 @@ public struct MetadataService: Sendable {
         query.authors = author.map { [$0] } ?? []
         query.identifiers["isbn"] = isbn
         let validISBN = isbn.flatMap(ISBN.normalized)
-        return await search(book: query, isbn: validISBN, title: title, author: author)
+        let volume = TextMatch.volume(in: title)
+        return await search(book: query, isbn: validISBN, title: volume?.title ?? title, author: author, volume: volume?.number)
     }
 
-    private func search(book: Book, isbn: String?, title: String, author: String?) async -> Result {
+    /// Lo que trajo una petición: candidatos y si se pudo preguntar.
+    private struct Answer: Sendable {
+        var candidates: [MetadataCandidate] = []
+        var asked = 0
+        var failed = 0
+        static let none = Answer()
+    }
+
+    private func ask(_ url: URL, parse: @Sendable (Data) -> [MetadataCandidate]) async -> Answer {
+        switch await fetcher.get(url) {
+        case .ok(let data): return Answer(candidates: parse(data), asked: 1)
+        case .notFound: return Answer(asked: 1)
+        case .failed: return Answer(asked: 1, failed: 1)
+        }
+    }
+
+    /// Google: con clave, la API; sin clave, el feed antiguo (como Calibre), en el idioma del libro.
+    private func askGoogle(book: Book, isbn: String?, title: String, author: String?) async -> Answer {
+        let language = book.language
+        if let key = googleKey {
+            return await ask(GoogleBooks.searchURL(isbn: isbn, title: title, author: author, language: isbn == nil ? language : nil,
+                                                   apiKey: key), parse: GoogleBooks.candidates)
+        }
+        return await ask(GoogleFeed.searchURL(isbn: isbn, title: title, author: author, language: isbn == nil ? language : nil)) {
+            GoogleFeed.candidates(from: $0, language: language)
+        }
+    }
+
+    private func search(book: Book, isbn: String?, title: String, author: String?, volume: Int? = nil) async -> Result {
         var found: [MetadataCandidate] = []
         var asked = 0, failed = 0
-
-        func ask(_ url: URL, parse: (Data) -> [MetadataCandidate]) async {
-            asked += 1
-            switch await fetcher.get(url) {
-            case .ok(let data): found += parse(data)
-            case .notFound: break
-            case .failed: failed += 1
+        // Se suman en orden fijo (Open Library y luego Google) aunque lleguen a la vez.
+        func add(_ answers: Answer...) {
+            for answer in answers {
+                found += answer.candidates
+                asked += answer.asked
+                failed += answer.failed
             }
         }
         func settled() -> Bool { MetadataMatcher.shouldAutoApply(MetadataMatcher.rank(found, for: book), for: book) }
-
-        // Google: con clave, la API; sin clave, el feed antiguo (como Calibre). Una vez por libro.
+        let language = book.language
+        // Un tomo se busca con su número y con más resultados: el tomo 10 está entre muchos.
+        let searchTitle = volume.map { "\(title) \($0)" } ?? title
+        let limit = volume == nil ? 8 : 20
         var askedGoogle = false
-        func askGoogle(isbn: String?) async {
-            askedGoogle = true
-            if let key = googleKey {
-                await ask(GoogleBooks.searchURL(isbn: isbn, title: title, author: author, language: isbn == nil ? book.language : nil,
-                                                apiKey: key), parse: GoogleBooks.candidates)
-            } else {
-                await ask(GoogleFeed.searchURL(isbn: isbn, title: title, author: author), parse: GoogleFeed.candidates)
-            }
-        }
 
         // 0. Ya se eligió antes (openlibrary: en el catálogo): esa obra, directo.
         if let work = book.identifiers["openlibrary"], work.hasPrefix("OL"), work.hasSuffix("W") {
-            await ask(OpenLibrary.searchURL(query: "key:/works/\(work)", language: book.language)) {
-                OpenLibrary.candidates(from: $0, language: book.language)
-            }
+            add(await ask(OpenLibrary.searchURL(query: "key:/works/\(work)", language: language)) {
+                OpenLibrary.candidates(from: $0, language: language)
+            })
         }
-        // 1. ISBN.
+        // 1. ISBN: Open Library y Google a la vez.
         if let isbn, !settled() {
-            await ask(OpenLibrary.searchURL(isbn: isbn)) { OpenLibrary.candidates(from: $0) }
-            await askGoogle(isbn: isbn)
+            async let openLibrary = ask(OpenLibrary.searchURL(isbn: isbn)) { OpenLibrary.candidates(from: $0) }
+            async let google = askGoogle(book: book, isbn: isbn, title: title, author: author)
+            add(await openLibrary, await google)
+            askedGoogle = true
         }
-        // 2. Título y autor.
+        // 2. Título y autor (Google a la vez, si aún no se le preguntó).
         let hasTitle = !title.trimmingCharacters(in: .whitespaces).isEmpty
         if hasTitle, !settled() {
-            let query = ([title] + (author.map { [$0] } ?? [])).joined(separator: " ")
-            await ask(OpenLibrary.searchURL(query: query, language: book.language)) { OpenLibrary.candidates(from: $0, language: book.language) }
-            if !askedGoogle { await askGoogle(isbn: nil) }
+            let query = ([searchTitle] + (author.map { [$0] } ?? [])).joined(separator: " ")
+            let needsGoogle = !askedGoogle
+            async let openLibrary = ask(OpenLibrary.searchURL(query: query, language: language, limit: limit)) {
+                OpenLibrary.candidates(from: $0, language: language)
+            }
+            async let google = needsGoogle ? askGoogle(book: book, isbn: nil, title: title, author: author) : Answer.none
+            add(await openLibrary, await google)
+            askedGoogle = true
         }
         // 3. Solo el título, por si el autor del archivo está mal.
         if hasTitle, !settled(), author != nil {
-            await ask(OpenLibrary.searchURL(query: title, language: book.language)) { OpenLibrary.candidates(from: $0, language: book.language) }
+            add(await ask(OpenLibrary.searchURL(query: searchTitle, language: language, limit: limit)) {
+                OpenLibrary.candidates(from: $0, language: language)
+            })
         }
         // Google completa lo que Open Library no tiene (sinopsis en tu idioma, portadas).
-        if hasTitle, !askedGoogle { await askGoogle(isbn: nil) }
+        if hasTitle, !askedGoogle { add(await askGoogle(book: book, isbn: nil, title: title, author: author)) }
 
         var ranked = MetadataMatcher.rank(found, for: book)
         if ranked.isEmpty {
@@ -180,13 +213,32 @@ public struct MetadataService: Sendable {
 public enum CoverCheck {
     public enum Verdict: Equatable { case good, small, unusable }
 
+    /// Desde esta altura una portada se ve bien en pantalla; debajo, solo de respaldo.
+    public static let goodHeight = 500
+
+    /// La imagen «sin portada» de Google: un PNG gris de 128×170 y 1269 bytes (bajada el
+    /// 10 dic 2026 de books.google.com con un id sin portada; la grande devuelve la misma).
+    static let googlePlaceholderSize = 1_269
+    /// Medidas de los avisos «image not available» de Google (chico, mediano y grande).
+    static let googlePlaceholderSizes: [(Int, Int)] = [(128, 170), (128, 200), (575, 750)]
+
     public static func evaluate(_ data: Data) -> Verdict {
-        guard data.count > 2_000 else { return .unusable }
+        guard data.count > 2_000, !isGooglePlaceholder(data) else { return .unusable }
         guard let size = ImageSize.read(data) else { return data.count > 15_000 ? .good : .small }
         let ratio = Double(size.width) / Double(size.height)
         // Una portada es vertical; algo cuadrado o apaisado es otra cosa (un logo, un aviso).
         guard size.height >= 120, ratio > 0.45, ratio < 0.9 else { return .unusable }
-        return size.height >= 300 ? .good : .small
+        return size.height >= goodHeight ? .good : .small
+    }
+
+    /// El aviso de Google: sus medidas exactas y un archivo pequeño (una imagen lisa
+    /// comprime a casi nada; una portada real de ese tamaño pesa mucho más).
+    static func isGooglePlaceholder(_ data: Data) -> Bool {
+        guard let size = ImageSize.read(data),
+              googlePlaceholderSizes.contains(where: { $0.0 == size.width && $0.1 == size.height }) else { return false }
+        if data.count == googlePlaceholderSize { return true }
+        let pixels = size.width * size.height
+        return data.count < max(4_000, pixels / 40)
     }
 }
 
