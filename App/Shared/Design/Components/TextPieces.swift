@@ -216,16 +216,55 @@ struct Hairline: View {
     }
 }
 
-/// Estado vacío: título, explicación y, si aplica, la acción para salir de él.
+/// Estado vacío: título, explicación y, si aplica, la acción para salir de él. Una sola pieza con su
+/// estilo: `.page` en el iPhone y el iPad (rótulo, texto y `PrimaryButton`), `.mac` en la Mac (la vista
+/// del sistema, con las mismas palabras de `EmptyCopy`). El vacío de la biblioteca (`init(library:)`)
+/// sigue a iCloud y lleva su dibujo.
 struct EmptyState: View {
+    enum Style { case page, mac }
+    /// El dibujo de arriba en la página: ninguno, el estante vacío o la espera de iCloud (esta va sola,
+    /// sin textos: mientras bajo tu biblioteca no hay nada que hacer).
+    enum Art { case none, shelf, cloudWaiting }
     let title: String
     let message: String
     var actionTitle: String? = nil
-    /// El símbolo de la acción, solo si dice lo mismo que ella («plus» para añadir; seguir leyendo no lleva).
+    /// En la página, el símbolo de la acción, solo si dice lo mismo que ella («plus» para añadir; seguir
+    /// leyendo no lleva). En la Mac, el del vacío (`books.vertical` si no se dice).
     var systemImage: String? = nil
     var action: (() -> Void)? = nil
+    /// Una salida callada debajo de la acción (`QuietButton` en la página, otro botón en la Mac).
+    var secondaryTitle: String? = nil
+    var secondaryAction: (() -> Void)? = nil
+    var art: Art = .none
+    var style: Style = .page
 
     var body: some View {
+        switch style {
+        case .page: page
+        case .mac: mac
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        if art == .none && secondaryTitle == nil {
+            text
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                switch art {
+                case .cloudWaiting: CloudShelfWaiting().padding(.top, Theme.Space.l)
+                case .shelf: EmptyShelfArt().padding(.top, Theme.Space.xxxl)
+                case .none: EmptyView()
+                }
+                if art != .cloudWaiting { text }
+                if let secondaryTitle, let secondaryAction {
+                    QuietButton(title: secondaryTitle, action: secondaryAction)
+                        .padding(.top, Theme.Space.s)
+                }
+            }
+        }
+    }
+
+    private var text: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             SectionHeader(title)
             Text(message)
@@ -239,6 +278,37 @@ struct EmptyState: View {
         .foregroundStyle(Theme.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Theme.Space.xxxl)
+    }
+
+    private var mac: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage ?? "books.vertical")
+        } description: {
+            Text(message)
+        } actions: {
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+            }
+            if let secondaryTitle, let secondaryAction {
+                Button(secondaryTitle, action: secondaryAction)
+            }
+        }
+    }
+}
+
+extension EmptyState {
+    /// El vacío de una biblioteca sin libros, que sigue a iCloud (`LibraryEmptyKind`): mientras bajo tu
+    /// biblioteca no ofrece «Añadir libros» (la Mesa lo ofrecía y se importaba dos veces).
+    init(library kind: LibraryEmptyKind, style: Style = .page, add: @escaping () -> Void, welcome: @escaping () -> Void) {
+        let mac = style == .mac
+        self.init(title: kind.copy.title, message: kind.copy.message,
+                  actionTitle: kind.offersAdd ? LibraryAction.addBooks.title : nil,
+                  systemImage: mac ? (kind == .downloading ? "icloud.and.arrow.down" : "books.vertical")
+                                   : LibraryAction.addBooks.symbol,
+                  action: kind.offersAdd ? add : nil,
+                  secondaryTitle: kind == .cloudGaveUp ? EmptyCopy.openWelcome : nil,
+                  secondaryAction: kind == .cloudGaveUp ? welcome : nil,
+                  art: kind == .downloading ? .cloudWaiting : .shelf, style: style)
     }
 }
 
@@ -329,7 +399,7 @@ struct LetterJumpMenu: View {
             // Entero, nunca partido con guion (ronda 4, A11): en un renglón y, si no cabe, un poco más
             // chico; con ancho fijo se salía de la orilla con la letra más grande (ronda 5, C9).
             .lineLimit(1)
-            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+            .minimumScaleFactor(Theme.Scale.labelMin)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }

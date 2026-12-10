@@ -421,11 +421,7 @@ struct ReaderAppearanceSheet: View {
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-                    .strokeBorder(item == font ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
-            }
+            .tileSurface(selected: item == font)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.name)
@@ -536,7 +532,7 @@ struct ReaderAppearanceSheet: View {
                 VStack(spacing: 0) {
                     if turnsShown && showsTurnsHere {
                         TurnStylePicker(selection: $turnStyle, entering: opened)
-                            .opacity(turnsFaded ? 0 : Theme.Emphasis.rest)
+                            .opacity(turnsFaded ? 0 : Theme.Emphasis.full)
                             .transition(.identity)
                     }
                 }
@@ -744,7 +740,7 @@ private struct TurnStylePicker: View {
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel("Pasar la hoja: \(item.name)")
                 .accessibilityAddTraits(item == selection ? .isSelected : [])
-                .opacity(appeared ? Theme.Emphasis.rest : 0)
+                .opacity(appeared ? Theme.Emphasis.full : 0)
                 .offset(y: appeared ? 0 : Theme.Space.s)
                 .animation(Theme.Motion.sheet.delay(Theme.Motion.cascade(index)),
                            value: appeared)
@@ -816,7 +812,7 @@ private struct LineSpacingGlyph: View {
     var body: some View {
         VStack(alignment: .leading, spacing: gap) {
             ForEach(0..<3, id: \.self) { _ in
-                Capsule().frame(height: Theme.Size.quoteRule)
+                Capsule().frame(height: Theme.Size.quoteRule) // ds-exception: forma del lector
             }
         }
         .frame(width: Theme.Space.l)

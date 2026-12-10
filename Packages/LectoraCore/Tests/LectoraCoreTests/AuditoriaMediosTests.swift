@@ -369,10 +369,10 @@ final class AuditoriaMediosTests: XCTestCase {
             (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent(path), encoding: .utf8)) ?? ""
         }
         let theme = app("App/Shared/Design/Theme.swift")
-        XCTAssertTrue(theme.contains("static let tile: CGFloat = 16") && theme.contains("static let chosen: CGFloat = inset") && theme.contains("static let inset: CGFloat = 12")
+        XCTAssertTrue(theme.contains("static let tile: CGFloat = 16") && theme.contains("static let inset: CGFloat = 12")
                       && theme.contains("static let xs: CGFloat = 4"), "Radio de la opción = radio del riel − su margen")
         let buttons = app("App/Shared/Design/Components/Buttons.swift")
-        XCTAssertTrue(buttons.contains("RoundedRectangle(cornerRadius: Theme.Radius.chosen, style: .continuous)\n                                    .fill(Theme.chosen)")
+        XCTAssertTrue(buttons.contains("RoundedRectangle(cornerRadius: Theme.Radius.inset, style: .continuous)\n                                    .fill(Theme.chosen)")
                       && buttons.contains(".padding(Theme.Space.xs)\n        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile"),
                       "La opción elegida no roza las esquinas del riel y es más clara que él")
         let look = app("App/Shared/Reader/ReaderAppearance.swift")

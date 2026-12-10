@@ -96,7 +96,7 @@ struct ReadingArt: View {
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondaryInk)
-                    .opacity(counter ? Theme.Emphasis.rest : 0)
+                    .opacity(counter ? Theme.Emphasis.full : 0)
             }
             .padding(Theme.Space.l)
             .frame(width: Theme.Size.artPage.width, height: Theme.Size.artPage.height, alignment: .topLeading)
@@ -128,7 +128,7 @@ struct ReadingArt: View {
                 // quedaba cortada (ronda 5, A20).
                 .padding(.bottom, Theme.Space.s)
                 .offset(x: Theme.Size.artSummaryShift, y: summary ? 0 : Theme.Size.artPage.height)
-                .opacity(summary ? Theme.Emphasis.rest : 0)
+                .opacity(summary ? Theme.Emphasis.full : 0)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             // La hoja y su resumen se centran juntos: la tarjeta sobresale a la derecha y dejaba un hueco a la izquierda.
@@ -165,8 +165,8 @@ struct BookDataArt: View {
                 }
                 .frame(width: Theme.Size.artArrow)
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Capsule().fill(Theme.onAccent.opacity(Theme.Emphasis.folioMuted)).frame(height: Theme.Size.ghostLine)
-                    Capsule().fill(Theme.onAccent.opacity(Theme.Emphasis.folioMuted)).frame(height: Theme.Size.ghostLine)
+                    Capsule().fill(Theme.onAccent.opacity(Theme.Emphasis.muted)).frame(height: Theme.Size.ghostLine)
+                    Capsule().fill(Theme.onAccent.opacity(Theme.Emphasis.muted)).frame(height: Theme.Size.ghostLine)
                         .padding(.trailing, Theme.Space.l)
                 }
                 .padding(Theme.Space.s)
@@ -220,7 +220,7 @@ struct ConnectionsArt: View {
                 // El riel va del centro del primero al del último.
                 .overlay(alignment: .top) {
                     Rectangle()
-                        .fill(Theme.secondaryInk.opacity(Theme.Emphasis.folioMuted))
+                        .fill(Theme.secondaryInk.opacity(Theme.Emphasis.muted))
                         .frame(height: Theme.Size.hairline)
                         .padding(.horizontal, Theme.Size.artNodeRadius)
                 }
@@ -241,7 +241,7 @@ struct ConnectionsArt: View {
 
     private func wire(_ on: Bool) -> some View {
         Rectangle()
-            .fill(on ? Theme.accent : Theme.secondaryInk.opacity(Theme.Emphasis.folioMuted))
+            .fill(on ? Theme.accent : Theme.secondaryInk.opacity(Theme.Emphasis.muted))
             .frame(width: Theme.Size.hairline, height: Theme.Space.s)
     }
 

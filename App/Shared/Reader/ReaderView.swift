@@ -267,7 +267,7 @@ struct ReaderView: View {
                 .padding(.top, flow == .scrolled ? Theme.Space.joined : pageTop)
                 .ignoresSafeArea(edges: [.top, .bottom, .horizontal])
                 .animation(Theme.Motion.standard, value: controller.guideBand == nil)
-                .opacity(controller.isSettled ? Theme.Emphasis.rest : 0)
+                .opacity(controller.isSettled ? Theme.Emphasis.full : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.
             if !controller.isSettled && controller.errorMessage == nil, !download.waitingWiFi, let size = download.size {
                 FirstDownloadArt(text: download.text(size), tone: palette.textColor)
@@ -384,7 +384,7 @@ struct ReaderView: View {
                         .onToolsPage(toolsPage)
                         // Entra donde estaba la tarjeta, creciendo apenas desde abajo; se va bajando.
                         .transition(Theme.Motion.slide(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: Theme.Emphasis.pressedScale, anchor: .bottom))
+                            insertion: .opacity.combined(with: .scale(scale: Theme.Scale.pressed, anchor: .bottom))
                                 .animation(Theme.Motion.sheet.delay(Theme.Motion.exitDuration)),
                             removal: .move(edge: .bottom).combined(with: .opacity))))
                 }
@@ -1327,7 +1327,7 @@ private struct BottomPanel: View {
             }
                 .font(.footnote)
                 .monospacedDigit()
-                .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
+                .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
                 .lineLimit(1)
                 .layoutPriority(2)
             tools
@@ -1343,7 +1343,7 @@ private struct BottomPanel: View {
             AdaptiveStack(spacing: Theme.Space.s) {
             Button(action: onContents) {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    SectionLabel(text: heading.eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glassText))
+                    SectionLabel(text: heading.eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glass))
                     // Un capítulo largo cabe en dos renglones; si no, se achica un poco antes de cortarse,
                     // y el corte va al final («…»): el principio es lo que lo distingue.
                     Text(heading.title)
@@ -1421,7 +1421,7 @@ private struct BottomPanel: View {
             AdaptiveStack(spacing: 0) {
                 Text(position)
                     .monospacedDigit()
-                    .foregroundStyle(dragValue == nil ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.ink)
+                    .foregroundStyle(dragValue == nil ? Theme.ink.opacity(Theme.Emphasis.glass) : Theme.ink)
                     .contentTransition(.numericText())
                     .animation(Theme.Motion.press, value: position)
                     .lineLimit(1)

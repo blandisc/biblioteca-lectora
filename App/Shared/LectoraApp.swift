@@ -102,7 +102,7 @@ private struct CalibreWindow: View {
 
     var body: some View {
         CalibreMigrationScreen(finishTitle: "Ver mi biblioteca")
-            .environment(\.closePanel, PanelClose { dismissWindow(id: CalibreMigrationScreen.windowID) })
+            .environment(\.closePanel, CloseButton.Action { dismissWindow(id: CalibreMigrationScreen.windowID) })
     }
 }
 #endif

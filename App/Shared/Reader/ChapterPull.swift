@@ -40,9 +40,9 @@ struct ChapterPullHint: View {
             if shown {
                 VStack(spacing: Theme.Space.xs) {
                     // La raya: crece del centro; llena, verde.
-                    Capsule()
+                    Capsule() // ds-exception: forma del lector
                         .fill(pull.full ? Theme.action : Theme.ink)
-                        .frame(width: Theme.Size.chapterLine * min(Theme.Emphasis.rest, pull.progress), height: Theme.Size.quoteRule)
+                        .frame(width: Theme.Size.chapterLine * min(Theme.Emphasis.full, pull.progress), height: Theme.Size.quoteRule)
                         .frame(width: Theme.Size.chapterLine)
                     // El letrero no mueve el aviso: el lugar es el del más largo.
                     ZStack {
@@ -67,7 +67,7 @@ struct ChapterPullHint: View {
                     .padding(down ? .bottom : .top, -Theme.Space.xxl)
                     .padding(.horizontal, -Theme.Space.l)
                 }
-                .opacity(min(Theme.Emphasis.rest, pull.progress * Theme.Reader.pullFadeIn))
+                .opacity(min(Theme.Emphasis.full, pull.progress * Theme.Reader.pullFadeIn))
                 .transition(.opacity)
                 .accessibilityHidden(true)
             }

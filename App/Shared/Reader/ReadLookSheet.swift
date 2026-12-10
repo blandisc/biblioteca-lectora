@@ -53,15 +53,11 @@ struct ReadTabs: View {
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
-            .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-                    // Sin raya cuando no está elegida, como los mosaicos de abajo: dos bordes distintos en una hoja.
-                    .strokeBorder(on ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
-            }
+            // Sin raya cuando no está elegida, como los mosaicos de abajo: dos bordes distintos en una hoja.
+            .tileSurface(selected: on)
             .overlay {
                 if kind == .comic, let searching {
-                    RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous) // ds-exception: forma del lector
                         .trim(from: 0, to: searching)
                         .stroke(Theme.accent, lineWidth: Theme.Size.quoteRule)
                         .animation(Theme.Motion.standard, value: searching)
@@ -85,7 +81,7 @@ private struct TabIcon: View {
         let size = Theme.Size.lookTabIcon
         LookClock(active: active) { p in
             Canvas { c, s in
-                let line = Theme.Size.quoteRule, r = Theme.Radius.swatch
+                let line = Theme.Size.quoteRule, r = Theme.Radius.cover
                 let ink = GraphicsContext.Shading.color(Theme.ink)
                 if kind == .page {
                     // Se voltea un instante al final de cada vuelta.
@@ -198,7 +194,7 @@ struct ReadLookSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.s)
-        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        .tileSurface()
     }
 
     @ViewBuilder private var pageSections: some View {

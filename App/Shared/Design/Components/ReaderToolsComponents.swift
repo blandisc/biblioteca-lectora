@@ -143,7 +143,7 @@ struct SearchField: View {
                 .autocorrectionDisabled()
                 .onSubmit(onSubmit)
                 .frame(maxWidth: compact ? .zero : .infinity)
-                .opacity(compact ? Theme.Opacity.gone : Theme.Opacity.shown)
+                .opacity(compact ? Theme.Emphasis.gone : Theme.Emphasis.full)
             if !text.isEmpty && !compact {
                 Button { text = ""; onClear() } label: { Image(systemName: "xmark.circle.fill").sizeTarget() }
                     .buttonStyle(.plain)

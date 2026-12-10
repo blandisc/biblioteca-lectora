@@ -68,7 +68,7 @@ struct StatTrio: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                        .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+                        .minimumScaleFactor(Theme.Scale.labelMin)
                     // En un tercio de pantalla, la leyenda larga baja a otro renglón: antes
                     // «LIBROS TERMI…» se cortaba (UX-4c).
                     CapsText(text: item.label, lines: Theme.Size.labelLines)
@@ -113,11 +113,11 @@ struct StageLegend: View {
                 let time = seconds(stage)
                 if time >= 30 {
                     HStack(spacing: Theme.Space.xs) {
-                        RoundedRectangle(cornerRadius: Theme.Radius.swatch)
+                        RoundedRectangle(cornerRadius: Theme.Radius.cover)
                             .fill(Theme.stage(stage))
                             .frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
                             // «Interrumpida» es del color de las pistas: sin su filo no se veía (ronda 3, A53).
-                            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.swatch).stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
+                            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.cover).stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
                         Text("\(stage.title) \(ReadingFormat.duration(time))")
                     }
                 }

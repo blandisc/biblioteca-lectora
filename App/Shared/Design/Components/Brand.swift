@@ -18,7 +18,7 @@ struct BrandMark: View {
             .foregroundStyle(Theme.ink)
             // La marca es una palabra: si no cabe se achica un poco, nunca se parte.
             .lineLimit(1)
-            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+            .minimumScaleFactor(Theme.Scale.labelMin)
             .frame(maxWidth: .infinity, alignment: alignment)
             .accessibilityAddTraits(.isHeader)
             .dynamicTypeSize(...Theme.Letter.brandLargest)

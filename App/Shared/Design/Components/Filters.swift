@@ -105,7 +105,7 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
             // Entero, nunca partido con guion (ronda 4, A11): en un renglón y, si no cabe, un poco más
             // chico; con ancho fijo se salía de la orilla con la letra más grande (ronda 5, C9).
             .lineLimit(1)
-            .minimumScaleFactor(Theme.Emphasis.labelMinScale)
+            .minimumScaleFactor(Theme.Scale.labelMin)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }

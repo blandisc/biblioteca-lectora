@@ -579,7 +579,7 @@ struct ComicReaderView: View {
                 Button { showsAllPages = true } label: {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         SectionLabel(text: eyebrow,
-                                     tone: Theme.ink.opacity(Theme.Emphasis.glassText))
+                                     tone: Theme.ink.opacity(Theme.Emphasis.glass))
                         Text(reader.title)
                             .font(.rowTitle)
                             .lineLimit(Theme.Size.labelLines)
@@ -604,7 +604,7 @@ struct ComicReaderView: View {
             HStack {
                 Text(scrubPage.map { "Ir a la página \($0 + 1)" } ?? reader.positionText)
                     .monospacedDigit()
-                    .foregroundStyle(scrubPage == nil ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.ink)
+                    .foregroundStyle(scrubPage == nil ? Theme.ink.opacity(Theme.Emphasis.glass) : Theme.ink)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -657,7 +657,7 @@ struct ComicReaderView: View {
                 Text("Toca para empezar").font(.footnoteStrong).foregroundStyle(Theme.ink)
                     .padding(.horizontal, Theme.Space.l)
                     .frame(minHeight: Theme.Size.tapTarget)
-                    .background(Theme.paper, in: Capsule())
+                    .background(Theme.paper, in: Capsule()) // ds-exception: forma del lector
                     .padding(.bottom, Theme.Space.xxxl)
             }
         }
@@ -675,7 +675,7 @@ struct ComicReaderView: View {
         }
         .foregroundStyle(Theme.paper)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile).strokeBorder(Theme.paper.opacity(Theme.Reader.guideShade), style: StrokeStyle(lineWidth: Theme.Size.hairline, dash: [Theme.Space.xs])))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile).strokeBorder(Theme.paper.opacity(Theme.Reader.guideShade), style: StrokeStyle(lineWidth: Theme.Size.hairline, dash: [Theme.Space.xs]))) // ds-exception: forma del lector
     }
 
     /// Las dos páginas del pliego, en el orden en que se leen (manga: la siguiente a la izquierda).
@@ -796,12 +796,12 @@ private struct ComicThumb: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover)) // ds-exception: forma del lector
                 if reader.marks.contains(index) {
                     Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(Theme.accent)
                 }
             }
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.cover)
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.cover) // ds-exception: forma del lector
                 .strokeBorder(index == reader.page ? Theme.accent : .clear, lineWidth: Theme.Size.quoteRule))
         }
         .buttonStyle(.plain)

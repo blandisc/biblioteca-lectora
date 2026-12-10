@@ -49,7 +49,7 @@ struct MacBookInspector: View {
     var body: some View {
         Group {
             if books.isEmpty {
-                MacEmptyState(title: EmptyCopy.chooseBook.title, message: EmptyCopy.chooseBook.message, systemImage: "book.closed")
+                EmptyState(title: EmptyCopy.chooseBook.title, message: EmptyCopy.chooseBook.message, systemImage: "book.closed", style: .mac)
             } else if books.count == 1, let book = books.first {
                 single(book)
             } else {

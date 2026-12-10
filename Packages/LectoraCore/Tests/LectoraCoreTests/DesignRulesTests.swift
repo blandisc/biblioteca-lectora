@@ -356,7 +356,7 @@ final class DesignRulesTests: XCTestCase {
     func testScreensUseCatalogPieces() {
         let rules: [(String, String)] = [
             (#"\.pickerStyle\(\.segmented\)"#, "Opciones en texto: usa FilterBar"),
-            (#"ContentUnavailableView\("#, "Vacío: usa EmptyState (en la Mac, MacEmptyState)"),
+            (#"ContentUnavailableView\("#, "Vacío: usa EmptyState (en la Mac, con style: .mac)"),
             (#"\.buttonStyle\(\.(borderedProminent|bordered)\)"#, "Botón: usa PrimaryButton o SecondaryButton (en la Mac, .macMainAction())"),
             (#"DateFormatter\(\)"#, "Fechas: usa .formatted(…) o NoteRow.day"),
             (#"\b(RoundedRectangle\(|Capsule\(\)|Circle\(\)|Ellipse\(\))"#, "Forma a mano: es una pieza de Components.swift"),
@@ -480,20 +480,38 @@ final class DesignRulesTests: XCTestCase {
         check(problems, "Pieza sin fila en el catálogo de docs/sistema-diseno.md")
     }
 
-    /// Todo token de Theme se usa en algún lugar (si no, sobra).
+    /// Todo token de Theme se usa fuera de Theme.swift (si no, sobra; lo que solo arma otro token es
+    /// `fileprivate`), y se busca la palabra entera: `.ghost` ya no cuenta como uso de `.gho`. En las
+    /// escalas (esquinas, opacidades y tamaños relativos) una medida tiene un solo nombre: dos tokens del
+    /// mismo enum con el mismo número son uno (AU-4: había `panelShade` y `ghost`, ambos 0,12).
     func testEveryTokenIsUsed() {
         let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }
-        let all = Self.sources("App").map(\.text).joined(separator: "\n")
+        let all = Self.sources("App").filter { !$0.path.hasSuffix("Design/Theme.swift") }.map(\.text).joined(separator: "\n")
         let regex = try! NSRegularExpression(pattern: #"static (?:let|func) (\w+)"#)
         var problems: [String] = []
-        for line in theme?.lines ?? [] {
+        for line in theme?.lines ?? [] where !line.contains("private ") {
             let range = NSRange(line.startIndex..., in: line)
             guard let match = regex.firstMatch(in: line, range: range),
                   let nameRange = Range(match.range(at: 1), in: line) else { continue }
             let name = String(line[nameRange])
-            if all.components(separatedBy: ".\(name)").count < 2 { problems.append(name) }
+            let use = try! NSRegularExpression(pattern: "\\.\(name)\\b")
+            if use.firstMatch(in: all, range: NSRange(all.startIndex..., in: all)) == nil { problems.append(name) }
         }
-        check(problems, "Token sin uso: quítalo o úsalo")
+        // Un número, un nombre, en las escalas.
+        let scales = ["Radius", "Emphasis", "Scale"]
+        let value = try! NSRegularExpression(pattern: #"static let (\w+)(?::\s*\w+)?\s*=\s*([0-9.]+)\s*$"#)
+        var current: String?
+        var seen: [Double: String] = [:]
+        for line in theme?.lines ?? [] {
+            if let open = scales.first(where: { line.hasPrefix("    enum \($0) {") }) { current = open; seen = [:]; continue }
+            if line.hasPrefix("    }") { current = nil; continue }
+            guard let current, let match = value.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                  let name = Range(match.range(at: 1), in: line), let number = Range(match.range(at: 2), in: line),
+                  let amount = Double(line[number]) else { continue }
+            if let other = seen[amount] { problems.append("\(current).\(line[name]) mide lo mismo que \(other): deja uno") }
+            seen[amount] = String(line[name])
+        }
+        check(problems, "Token sin uso fuera de Theme, o dos nombres para la misma medida")
     }
 
     /// Toda excepción marcada en el código tiene su motivo en la tabla «Excepciones».
@@ -512,13 +530,18 @@ final class DesignRulesTests: XCTestCase {
         check(problems, "Excepción sin motivo en la tabla «Excepciones» de docs/sistema-diseno.md")
     }
 
-    /// RC1 (7 dic 2026): las reglas viven en una sola tabla, «Principios» de docs/sistema-diseno.md.
+    /// RC1 (7 dic 2026): las reglas viven en la tabla «Principios» de docs/sistema-diseno.md (lo que se
+    /// ve) y en la de docs/reglas-datos.md (datos, archivos y rapidez, AU-4).
     /// Cada prueba que nombra existe, cada principio tiene al menos una, y toda prueba de reglas (las
     /// de los archivos de abajo) está en alguna fila: así ninguna regla queda sin escribir ni sin prueba.
     func testEveryPrincipleNamesItsTests() {
-        let section = Self.doc.components(separatedBy: "## Principios").dropFirst().first?
-            .components(separatedBy: "\n## ").first ?? ""
-        let rows = section.components(separatedBy: "\n").filter { $0.hasPrefix("| ") && !$0.hasPrefix("| #") }
+        // Dos tablas con la misma forma: lo que se ve (sistema-diseno.md) y los datos (reglas-datos.md).
+        let data = (try? String(contentsOf: Self.root.appendingPathComponent("docs/reglas-datos.md"), encoding: .utf8)) ?? ""
+        let rows = [Self.doc, data].flatMap { text -> [String] in
+            let section = text.components(separatedBy: "## Principios").dropFirst().first?
+                .components(separatedBy: "\n## ").first ?? ""
+            return section.components(separatedBy: "\n").filter { $0.hasPrefix("| ") && !$0.hasPrefix("| #") }
+        }
         let tick = try! NSRegularExpression(pattern: "`(test\\w+|\\w+Tests)`")
         var named: [String] = []
         var problems: [String] = []
@@ -559,7 +582,12 @@ final class DesignRulesTests: XCTestCase {
         }
         problems += named.filter { !existing.contains($0) }.map { "`\($0)` no existe" }
         problems += guarded.subtracting(named).sorted().map { "`\($0)` no está en ningún principio" }
-        check(problems, "La tabla «Principios» de docs/sistema-diseno.md no cuadra con las pruebas")
+        // El nombre dice lo que notas, no cuándo se arregló: nada de rondas, fechas, auditorías ni «arreglos».
+        let when = try! NSRegularExpression(pattern: "Round(?!Trip|Up)|Ronda|Fixes|December|Auditoria")
+        problems += guarded.union(named.filter { $0.hasPrefix("test") }).sorted()
+            .filter { when.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil }
+            .map { "`\($0)`: el nombre dice una ronda o una fecha; di lo que nota quien usa la app" }
+        check(problems, "Las tablas «Principios» de docs/sistema-diseno.md y docs/reglas-datos.md no cuadran con las pruebas")
     }
 
     // MARK: Decisiones de diseño
@@ -624,7 +652,7 @@ final class DesignRulesTests: XCTestCase {
         XCTAssertTrue(dissolve.contains("Theme.Reader.flowOut") && dissolve.contains("Theme.Reader.flowIn"),
                       "Páginas ↔ continuo: la página de antes se va (flowOut) y luego llega la nueva (flowIn)")
         let preview = branch(components, "case .slide:\n            // Opaca", "case .none:")
-        XCTAssertTrue(preview.contains("TurnMotion.fadeOut") && !preview.contains("opacity(Theme.Emphasis.rest - p)\n"),
+        XCTAssertTrue(preview.contains("TurnMotion.fadeOut") && !preview.contains("opacity(Theme.Emphasis.full - p)\n"),
                       "La muestra de «Aa» se mueve igual que la hoja de verdad (TurnMotion)")
     }
 
@@ -715,24 +743,27 @@ final class DesignRulesTests: XCTestCase {
     }
 
     /// P3 (7 dic 2026): las esquinas caen en la escala de 4 (4, 8, 12, 16, 28) y no hay dos nombres
-    /// para la misma esquina (antes 3, 10, 14 y 2; `segment` era `control` y la portada tenía tres).
+    /// para la misma esquina (antes 3, 10, 14 y 2; `segment` era `control` y la portada tenía tres; en
+    /// AU-4 `chosen` era `inset` y `swatch` era `cover`): ni con el mismo número ni como alias.
     func testRadiiKeepTheScale() {
         let theme = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Theme.swift") }?.lines ?? []
-        let value = try! NSRegularExpression(pattern: #"static let (\w+): CGFloat = ([0-9.]+)\s*$"#)
+        let value = try! NSRegularExpression(pattern: #"static let (\w+): CGFloat = ([0-9.]+|[a-z]\w*)\s*$"#)
         let scale: Set<Double> = [4, 8, 12, 16, 28]
-        var problems: [String] = [], seen: [Double: String] = [:], inRadius = false
+        var problems: [String] = [], inRadius = false
         for (index, line) in theme.enumerated() {
             if line.contains("enum Radius {") { inRadius = true; continue }
             if inRadius, line.hasPrefix("    }") { break }
             guard inRadius, let match = value.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
-                  let name = Range(match.range(at: 1), in: line), let number = Range(match.range(at: 2), in: line),
-                  let amount = Double(line[number]) else { continue }
+                  let name = Range(match.range(at: 1), in: line), let number = Range(match.range(at: 2), in: line)
+            else { continue }
+            guard let amount = Double(line[number]) else {
+                problems.append("Theme.swift:\(index + 1): \(line[name]) es otro nombre de \(line[number]): usa ese")
+                continue
+            }
             if !scale.contains(amount) { problems.append("Theme.swift:\(index + 1): \(line[name]) = \(amount) fuera de la escala") }
-            if let other = seen[amount] { problems.append("Theme.swift:\(index + 1): \(line[name]) mide lo mismo que \(other): usa uno o hazlo alias") }
-            seen[amount] = String(line[name])
         }
         problems += hits(#"spineRadius|edgeRadius|Radius\.segment"#, in: Self.sources("App/Shared"))
-        check(problems, "Esquina fuera de la escala 4 · 8 · 12 · 16 · 28 o repetida con otro nombre")
+        check(problems, "Esquina fuera de la escala 4 · 8 · 12 · 16 · 28 o con dos nombres")
     }
 
     /// P3 (7 dic 2026): las medidas con nombre de `Theme.Space` (gutter, rowY, fold…) son alias de la
@@ -897,7 +928,7 @@ final class DesignRulesTests: XCTestCase {
     }
 
     /// 9 dic 2026, decisiones de Fer (LG-A, MK-A, TB-A, DS-A): lo elegido no se deshace sin querer.
-    func testNineDecemberDecisionsStay() {
+    func testChosenReadingToolsStay() {
         func file(_ path: String) -> String { (try? String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
         // BU-A: la tarjeta de buscar trae sus flechas, con la misma pieza que la barrita sobre la página.
         XCTAssertTrue(Self.piece("BookSearchCard").contains("StepArrow") && Self.piece("SearchStepper").contains("StepArrow"))
@@ -1005,7 +1036,7 @@ final class DesignRulesTests: XCTestCase {
         // deslizar una fila (`SwipeRowAction`) también: iOS lo dibuja del alto de la fila. El aviso de «Deshacer»
         // (`FloatingUndo`) se desliza entero hacia abajo: es todo el ancho de la pantalla. La tarjeta flotante (`FloatingCard`) se baja
         // arrastrándola entera.
-        let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "SaveShelfAlert", "NewShelfAlert", "RenameShelfAlert", "DeleteShelfConfirmation",
+        let bigByNature: Set = ["PageSwatchPicker", "CoverChoiceCell", "ShelfNameAlert", "DeleteShelfConfirmation",
                                 "BarButton", "BarMenu", "SwipeRowAction", "FloatingUndo", "FloatingCard"]
         let measure = #"tapTarget|sizeTarget|SettingsButton|accentButton|scrubberReach|Size\.control|Size\.row|IconTile|PrimaryButton|TextAction|QuietButton|CloseButton|roundInGlass"#
         for piece in pieces where !bigByNature.contains(piece.name) {
@@ -1454,7 +1485,7 @@ final class DesignRulesTests: XCTestCase {
         if !layout.contains(".accessibilityAddTraits(.isModal)") || !layout.contains(".accessibilityAction(.escape, close)") {
             duo.append("PanelPage: VoiceOver lee lo de atrás y el escape no lo cierra")
         }
-        if !layout.contains("Theme.shade.opacity(Theme.Emphasis.panelShade)") || layout.contains("ink.opacity(Theme.Emphasis.panelShade)") {
+        if !layout.contains("Theme.shade.opacity(Theme.Emphasis.ghost)") || layout.contains("ink.opacity(Theme.Emphasis.ghost)") {
             duo.append("El velo de la otra página no es Theme.shade")
         }
         if !layout.contains("paper?.color ?? Theme.paper") || !source("ReadSheet.swift").contains("ScrollView { content }") {
@@ -1944,7 +1975,7 @@ final class DesignRulesTests: XCTestCase {
         // a importar dos veces. Todo vacío de la biblioteca sale de `LibraryEmptyKind`, que sigue a
         // iCloud: bajando no ofrece añadir; si dejé de esperar, ofrece añadir y volver a la bienvenida.
         var empty = hits(#"EmptyCopy\.(noBooks|stillDownloading)"#, in: Self.screens)
-            .map { "\($0) — usa LibraryEmptyState o MacEmptyState(library:)" }
+            .map { "\($0) — usa EmptyState(library:)" }
         empty += hits(#"actionTitle: LibraryAction\.addBooks"#, in: Self.screens).map { "\($0) — «Añadir libros» de un vacío sale de LibraryEmptyKind" }
         for name in ["MesaScreen.swift", "LibraryScreen.swift", "MacBookTable.swift"] {
             let text = Self.screens.first { $0.path.hasSuffix(name) }?.text ?? ""
@@ -1952,9 +1983,9 @@ final class DesignRulesTests: XCTestCase {
                 empty.append("\(name): su vacío no sigue a iCloud")
             }
         }
-        let kind = Self.piece("LibraryEmptyState")
-        if !kind.contains("if kind.offersAdd") || !kind.contains("EmptyCopy.openWelcome") {
-            empty.append("LibraryEmptyState: ofrece añadir mientras bajo tu biblioteca o no ofrece volver a la bienvenida")
+        let kind = Self.piece("EmptyState")
+        if !kind.contains("kind.offersAdd ?") || !kind.contains("EmptyCopy.openWelcome") {
+            empty.append("EmptyState(library:): ofrece añadir mientras bajo tu biblioteca o no ofrece volver a la bienvenida")
         }
         let components = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("Components.swift") }?.text ?? ""
         if !components.contains("var offersAdd: Bool { self != .downloading }") {

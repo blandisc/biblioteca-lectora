@@ -408,7 +408,7 @@ struct PDFDocumentScreen: View {
                         // dibujos salían como negativos (Fernando, 6 dic 2026). Lo de alrededor queda negro.
                         // Solo la tinta invertida, que tú pediste, voltea la hoja: blanco sobre negro puro.
                         .colorMultiply(pageTint)
-                        .overlay { Theme.Reader.pdfWhite.opacity(inkInverted ? Theme.Emphasis.rest : 0).blendMode(.difference).allowsHitTesting(false) }
+                        .overlay { Theme.Reader.pdfWhite.opacity(inkInverted ? Theme.Emphasis.full : 0).blendMode(.difference).allowsHitTesting(false) }
                         .ignoresSafeArea()
                         .simultaneousGesture(TapGesture().onEnded {
                             guard model.selection == nil else { return }
@@ -528,7 +528,7 @@ struct PDFDocumentScreen: View {
                 Button { showingIndex = true } label: {
                     // Como la tarjeta de abajo del libro: rótulo en tinta de vidrio y su mismo aire.
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                        SectionLabel(text: eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glassText))
+                        SectionLabel(text: eyebrow, tone: Theme.ink.opacity(Theme.Emphasis.glass))
                             .lineLimit(1)
                         Text(chapter?.title ?? model.title)
                             .font(.rowTitle)
@@ -553,7 +553,7 @@ struct PDFDocumentScreen: View {
                          dragging: $scrubbing)
             Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
                 .font(.footnote.monospacedDigit())
-                .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
+                .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
                 .contentTransition(.numericText())
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

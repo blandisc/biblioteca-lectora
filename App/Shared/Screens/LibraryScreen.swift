@@ -146,7 +146,7 @@ struct LibraryScreen: View {
                             }
 
                             if model.shelf.isEmpty {
-                                LibraryEmptyState(kind: LibraryEmptyKind(waitingForCloud: model.library.waitingForCloud,
+                                EmptyState(library: LibraryEmptyKind(waitingForCloud: model.library.waitingForCloud,
                                                                          cloudGaveUp: model.library.cloudGaveUp),
                                                   add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
                             } else if books.isEmpty {

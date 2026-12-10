@@ -43,7 +43,7 @@ struct MesaScreen: View {
                                 .padding(.bottom, Theme.Space.xl)
                             // Con tu biblioteca todavía en iCloud no ofrezco añadir: la Biblioteca dice
                             // «Bajando tu biblioteca» y aquí también (auditoría 4).
-                            LibraryEmptyState(kind: LibraryEmptyKind(waitingForCloud: model.library.waitingForCloud,
+                            EmptyState(library: LibraryEmptyKind(waitingForCloud: model.library.waitingForCloud,
                                                                      cloudGaveUp: model.library.cloudGaveUp),
                                               add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
                         }

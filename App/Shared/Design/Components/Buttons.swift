@@ -30,7 +30,7 @@ struct IconTile<Icon: View>: View {
                 .lineLimit(Theme.Size.labelLines)
                 .multilineTextAlignment(large ? .leading : .center)
                 .fixedSize(horizontal: false, vertical: true)
-                .minimumScaleFactor(large ? Theme.Emphasis.rest : Theme.Emphasis.labelMinScale)
+                .minimumScaleFactor(large ? Theme.Emphasis.full : Theme.Scale.labelMin)
         }
         .foregroundStyle(prominent ? Theme.onInk : Theme.ink)
         // Los mosaicos de una fila miden lo mismo, con el ícono arriba a la misma altura, aunque un
@@ -39,11 +39,20 @@ struct IconTile<Icon: View>: View {
         // Su nombre nunca toca la orilla del mosaico («Sin animación», ronda 3, A23).
         .padding(.horizontal, large ? Theme.Space.l : Theme.Space.s)
         .padding(.vertical, Theme.Space.l)
-        .background(prominent ? Theme.ink : Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-                .strokeBorder(selected ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
-        }
+        .tileSurface(selected: selected, fill: prominent ? Theme.ink : Theme.field)
+    }
+}
+
+extension View {
+    /// La superficie de un mosaico (`IconTile`) para lo que se elige en una hoja: el campo con esquina
+    /// `tile` y, si está elegido, su raya de tinta. Las tarjetas de «Aa» y los mosaicos de «Letra» la usan
+    /// en vez de dibujar la forma a mano.
+    func tileSurface(selected: Bool = false, fill: Color = Theme.field) -> some View {
+        background(fill, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
+                    .strokeBorder(selected ? Theme.ink : .clear, lineWidth: Theme.Size.quoteRule)
+            }
     }
 }
 
@@ -130,11 +139,11 @@ struct TurnPreview: View {
         TimelineView(.animation(paused: !moving)) { timeline in
             let (p, odd) = moving ? progress(at: timeline.date) : (0, false)
             ZStack {
-                page(next: !odd, lines: style == .fade ? TurnMotion.fadeIn(p) : Theme.Emphasis.rest)
-                    .overlay { if style == .slide { Theme.ink.opacity(Theme.Reader.slideDim * (Theme.Emphasis.rest - p)) } }
+                page(next: !odd, lines: style == .fade ? TurnMotion.fadeIn(p) : Theme.Emphasis.full)
+                    .overlay { if style == .slide { Theme.ink.opacity(Theme.Reader.slideDim * (Theme.Emphasis.full - p)) } }
                 turned(page(next: odd), p, width: size.width)
             }
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
         }
         .frame(width: size.width, height: size.height)
         .accessibilityHidden(true)
@@ -182,19 +191,19 @@ struct TurnPreview: View {
             content.offset(x: -p * width)
                 .shadow(color: Theme.ink.opacity(Theme.Reader.previewShadow), radius: Theme.Size.hairline)
         case .fade:
-            content.opacity(Theme.Emphasis.rest - TurnMotion.fadeOut(p))
+            content.opacity(Theme.Emphasis.full - TurnMotion.fadeOut(p))
         case .none:
-            content.opacity(Theme.Emphasis.rest - p)
+            content.opacity(Theme.Emphasis.full - p)
         }
     }
 
     /// Una página con renglones; la siguiente empieza con sangría y termina corta.
     /// `lines`: qué tanto se ven los renglones (en el fundido llegan después del papel).
     private func page(next: Bool, lines: Double = 1) -> some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
+        RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
             .fill(Theme.paper)
             .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
                     .strokeBorder(Theme.secondaryInk, lineWidth: Theme.Size.hairline)
             }
             .overlay {
@@ -233,7 +242,7 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
                         .background {
                             if option == selection {
-                                RoundedRectangle(cornerRadius: Theme.Radius.chosen, style: .continuous)
+                                RoundedRectangle(cornerRadius: Theme.Radius.inset, style: .continuous)
                                     .fill(Theme.chosen)
                                     .matchedGeometryEffect(id: "marca", in: mark)
                             }
@@ -255,8 +264,8 @@ struct SegmentedChoice<Option: Hashable & Identifiable, Label: View>: View {
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? Theme.Emphasis.pressedScale : Theme.Emphasis.rest)
-            .opacity(configuration.isPressed ? Theme.Emphasis.pressed : Theme.Emphasis.rest)
+            .scaleEffect(configuration.isPressed ? Theme.Scale.pressed : Theme.Emphasis.full)
+            .opacity(configuration.isPressed ? Theme.Emphasis.pressed : Theme.Emphasis.full)
             .animation(Theme.Motion.press, value: configuration.isPressed)
     }
 }
@@ -286,7 +295,7 @@ struct PrimaryButton: View {
             .background(isEnabled ? Theme.action : Theme.field, in: Capsule())
             .overlay {
                 Capsule()
-                    .strokeBorder(Theme.ink.opacity(Theme.Emphasis.actionEdge), lineWidth: Theme.Size.hairline)
+                    .strokeBorder(Theme.ink.opacity(Theme.Emphasis.edge), lineWidth: Theme.Size.hairline)
             }
         }
         .buttonStyle(PressableStyle())

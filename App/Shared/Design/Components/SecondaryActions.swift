@@ -226,20 +226,49 @@ struct ReasonLine: View {
     }
 }
 
-/// Punto de estado: lleno en verde (conectado, pendiente) o hueco en gris.
+/// Punto de estado, una sola pieza. Con `on`: lleno en verde (conectado, pendiente) o hueco en gris.
+/// Con `health`, el de una fuente: verde lleno, contestó; verde hueco, anda a medias (saturada, sin
+/// cuenta, sin descargas); rojo, no contestó; gris hueco, todavía no se sabe. El color nunca va solo:
+/// quien lo pone dice el estado en palabras (`words`) para quien lee con VoiceOver.
 struct StatusDot: View {
-    let on: Bool
-    var size = Theme.Size.statusDot
+    private let stroke: Color
+    private let fill: Color
+    private let size: CGFloat
+
+    init(on: Bool, size: CGFloat = Theme.Size.statusDot) {
+        stroke = on ? Theme.accent : Theme.secondaryInk
+        fill = on ? Theme.accent : .clear
+        self.size = size
+    }
+
+    /// `nil`: todavía no se sabe.
+    init(health: Diagnosis.Health?) {
+        switch health {
+        case .ok?: stroke = Theme.accent; fill = Theme.accent
+        case .degraded?: stroke = Theme.accent; fill = .clear
+        case .down?: stroke = Theme.danger; fill = Theme.danger
+        case nil: stroke = Theme.secondaryInk; fill = .clear
+        }
+        size = Theme.Size.statusDot
+    }
 
     var body: some View {
         Circle()
-            .strokeBorder(on ? Theme.accent : Theme.secondaryInk, lineWidth: Theme.Size.statusDotLine)
-            .background(Circle().fill(on ? Theme.accent : .clear))
+            .strokeBorder(stroke, lineWidth: Theme.Size.statusDotLine)
+            .background(Circle().fill(fill))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
-}
 
+    static func words(_ health: Diagnosis.Health?) -> String {
+        switch health {
+        case .ok?: "responde"
+        case .degraded?: "responde a medias"
+        case .down?: "no responde"
+        case nil: "sin comprobar"
+        }
+    }
+}
 
 /// Campo de texto en una fila de libreta: el nombre a la izquierda y lo escrito a la derecha.
 struct FieldRow: View {

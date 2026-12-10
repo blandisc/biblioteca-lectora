@@ -13,20 +13,12 @@ extension EnvironmentValues {
     /// en la raíz de lo que ocupa toda la pantalla (las pestañas, el libro, la bienvenida).
     @Entry var windowLayout = WindowLayout()
     /// Dentro de un `SidePanel`: lo que lo cierra (las hojas lo usan por `SheetDismiss`).
-    @Entry var closePanel: PanelClose? = nil
+    @Entry var closePanel: CloseButton.Action? = nil
     /// El alto de la ventana que abrió la hoja (`sheetWindow`): una hoja que deja ver lo de atrás
     /// («Aa» sobre el libro) no pasa de una parte de ella.
     @Entry var openerHeight: CGFloat = 0
     /// El modo tinta (ET1) en el lector: el vidrio se vuelve papel liso.
     @Entry var plainSurfaces = false
-}
-
-/// Lo que cierra un `SidePanel`. Dos son iguales siempre: el panel solo cambia de visible a oculto,
-/// no de cierre, y así el entorno no rehace a sus hijos en cada vuelta.
-struct PanelClose: Equatable {
-    let action: () -> Void
-    func callAsFunction() { action() }
-    static func == (_: PanelClose, _: PanelClose) -> Bool { true }
 }
 
 extension View {
@@ -613,7 +605,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// su cierre y sin volver a subir lo que abra adentro.
     private var liftedContent: AnyView {
         AnyView(inside
-            .environment(\.closePanel, PanelClose(action: close))
+            .environment(\.closePanel, CloseButton.Action(action: close))
             .environment(\.inFoldDetail, false)
             .environment(\.bridgeBelow, nil)
             .environment(\.panelHost, nil)
@@ -790,22 +782,6 @@ private struct PanelFeed: View {
     }
 }
 
-/// La ✕ que cierra un panel o un pliego que ocupa la ventana: a la orilla de su página, a la altura del
-/// título, en su propio renglón (encima del contenido tapaba la segunda letra de «Aa»). Una sola receta
-/// para el panel y para Ajustes: el de Ajustes iba en otro lugar, sobre la hora, y se encimaba con «Tu
-/// Gabinete» (ronda 3 del Duo, B5 y C18).
-struct PanelCloseBar: View {
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        CloseButton(label: label, style: .glass, action: action)
-            .padding(.horizontal, Theme.Reader.chromeInset)
-            .padding(.top, Theme.Reader.chromeInset)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-}
-
 /// La página del panel y, si lo que lo abrió ocupa las dos, la otra atenuada (tocarla cierra).
 private struct PanelPage<Panel: View>: View {
     let frame: CGRect
@@ -851,7 +827,7 @@ private struct PanelPage<Panel: View>: View {
     /// El velo de la página de al lado: la sombra de la app (`Theme.shade`), que oscurece en los dos
     /// modos; con la tinta, en oscuro aclaraba.
     private var shade: some View {
-        Theme.shade.opacity(Theme.Emphasis.panelShade)
+        Theme.shade.opacity(Theme.Emphasis.ghost)
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture(perform: close)
@@ -861,7 +837,7 @@ private struct PanelPage<Panel: View>: View {
 
     private var sheet: some View {
         content()
-            .environment(\.closePanel, PanelClose(action: close))
+            .environment(\.closePanel, CloseButton.Action(action: close))
             // Lo de adentro se cierra con su botón, no con el «atrás» del pliego.
             .environment(\.inFoldDetail, false)
             .environment(\.inFoldList, false)
@@ -869,7 +845,7 @@ private struct PanelPage<Panel: View>: View {
             .modifier(KeepsOffWindowEdges())
             .background((paper?.color ?? Theme.paper).ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let closeLabel { PanelCloseBar(label: closeLabel, action: close) }
+                if let closeLabel { CloseButton(label: closeLabel, style: .panel, action: close) }
             }
             .environment(\.colorScheme, paper?.scheme ?? colorScheme)
             // Como una hoja para VoiceOver: lo de atrás no se lee, el foco va a lo primero de adentro
