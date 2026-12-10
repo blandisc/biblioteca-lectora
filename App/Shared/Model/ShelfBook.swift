@@ -41,10 +41,21 @@ struct ShelfBook: Identifiable, Hashable {
     var state: ReadingState = .toRead
     /// Parece estar dos veces en tu biblioteca (`DuplicateFinder`, como en la Mac): lleva su marca (UX-2d).
     var possibleDuplicate = false
+    /// Idioma tal como viene del libro y año de publicación: para las repisas de Explorar (EX-B).
+    var language: String? = nil
+    var year: Int? = nil
+    var authors: [String] = []
 
     var isReading: Bool { progress > 0 && progress < 1 }
     var isFinished: Bool { progress >= 1 }
     var isNew: Bool { addedDaysAgo < 7 && progress == 0 }
+
+    /// Lo que el motor de Explorar necesita de este libro.
+    var discoveryItem: Discovery.Item {
+        Discovery.Item(id: id, title: title, authors: authors.isEmpty ? [author] : authors, language: language, year: year,
+                       series: series, seriesIndex: seriesIndex,
+                       unopened: progress == 0 && lastReadAt == nil && state != .finished, finished: state == .finished || isFinished)
+    }
 
     /// Línea corta bajo la portada: «43 % · Cervantes», «Nuevo · Kahneman»…
     var caption: String {
@@ -110,6 +121,9 @@ extension ShelfBook {
             state: ReadingState(book.readingStatus, progress: progress)
         )
         inCloud = facts.inCloud
+        language = book.language
+        year = Discovery.year(from: book.published)
+        authors = book.authors
         // Leído aparte con lo demás del disco (`FileFacts`): en la pantalla abría cientos de marcadores
         // de iCloud al armar el estante (revisión 4 dic 2026).
         if inCloudOnly { cloudSize = facts.cloudSize }

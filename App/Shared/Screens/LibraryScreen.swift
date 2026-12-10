@@ -4,6 +4,11 @@ import SwiftUI
 /// Biblioteca: título con dos acciones, filtros en texto, conteo con el orden,
 /// y portadas (con series en pila) o lista con índice A–Z.
 struct LibraryScreen: View {
+    @State private var explore = ExploreState()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var exploreCanSkip = false
+    @State private var exploreDay = Discovery.day(Date())
+    @State private var exploreSkips = ExploreSkips.count(day: Discovery.day(Date()))
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Desde cuántos libros aparece el índice A–Z.
     static let letterIndexMinimum = 15
@@ -157,12 +162,18 @@ struct LibraryScreen: View {
                                 case .covers:
                                     InsideFold { inner, _ in
                                         // DS-A: en «Todos», las repisas arriba y la cuadrícula de siempre abajo.
-                                        let strips = filter == .all ? ShelfStrip.strips(from: model.shelf) : []
+                                        let explore = filter == .all ? explore : ExploreState()
+                                        // El libro de «Para hoy» no se repite en «Sin abrir» (EX-B).
+                                        let strips = filter == .all ? ShelfStrip.strips(from: model.shelf, excluding: explore.pick?.id) : []
                                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                                            if let pick = explore.pick {
+                                                TodayPick(book: pick, canSkip: exploreCanSkip) { skipToday() }
+                                            }
                                             ForEach(strips, id: \.title) { $0.equatable() }
-                                            if !strips.isEmpty { SectionHeader("Todos") }
+                                            ForEach(explore.shelves, id: \.title) { $0.equatable() }
+                                            if !strips.isEmpty || !explore.isEmpty { SectionHeader("Todos") }
                                         }
-                                        .padding(.top, strips.isEmpty ? 0 : Theme.Space.l)
+                                        .padding(.top, strips.isEmpty && explore.isEmpty ? 0 : Theme.Space.l)
                                         LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter)).equatable()
                                             .padding(.top, strips.isEmpty ? (inner.isShort ? Theme.Space.s : Theme.Space.l) : Theme.Space.l)
                                     }
@@ -198,6 +209,10 @@ struct LibraryScreen: View {
                 }
             }
             .onChange(of: model.libraryRequest) { _, request in openRequested(request) }
+            // Lo de hoy se arma aparte y solo cuando cambian los libros, el día o «Otro» (EX-B).
+            .task(id: ExploreKey(version: model.shelfVersion, day: exploreDay, skips: exploreSkips)) { await rebuildExplore() }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in refreshDay() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { refreshDay() } }
             // Si el filtro elegido se queda sin libros y desaparece, vuelve a «Todos».
             .onChange(of: LibraryFilter.options(for: model.shelf)) { _, options in
                 if !options.contains(filter) { filter = .all }
@@ -238,6 +253,41 @@ struct LibraryScreen: View {
     }
 
     /// La tarjeta de llegada (AL1) pide la ficha de un libro o «Por revisar».
+    // MARK: Explorar (EX-B)
+
+    private struct ExploreKey: Equatable { let version: Int; let day: Int; let skips: Int }
+
+    private func refreshDay() {
+        let today = Discovery.day(Date())
+        guard today != exploreDay else { return }
+        exploreDay = today
+        exploreSkips = ExploreSkips.count(day: today)
+    }
+
+    private func skipToday() {
+        exploreSkips = ExploreSkips.next(day: exploreDay)
+    }
+
+    private func rebuildExplore() async {
+        let books = model.shelf
+        guard books.count >= Theme.Size.shelfStripMinimumBooks else { explore = ExploreState(); return }
+        let items = books.map(\.discoveryItem)
+        let day = exploreDay, skips = exploreSkips
+        let year = Calendar.current.component(.year, from: Date())
+        // Con miles de libros, ordenar no traba la pantalla.
+        let (pickID, shelves, count) = await Task.detached(priority: .userInitiated) {
+            let pick = Discovery.pick(items, day: day, skips: skips)
+            return (pick?.id, Discovery.shelves(items, day: day, currentYear: year, excluding: pick?.id),
+                    Discovery.candidates(items, day: day).count)
+        }.value
+        guard !Task.isCancelled else { return }
+        let byID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let next = ExploreState(pick: pickID.flatMap { byID[$0] },
+                                shelves: shelves.map { ShelfStrip(title: $0.title, items: $0.ids.compactMap { byID[$0] }, showsTitles: $0.showsTitles) })
+        exploreCanSkip = count > 1
+        if next != explore { withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { explore = next } }
+    }
+
     private func openRequested(_ request: LibraryRequest?) {
         guard let request else { return }
         model.libraryRequest = nil
@@ -306,14 +356,18 @@ struct LibraryScreen: View {
 struct ShelfStrip: View, Equatable {
     let title: String
     let items: [ShelfBook]
+    /// El pie dice el título del libro en vez de su estado y autor (en la repisa de un autor, EX-B).
+    var showsTitles = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader(title)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: Theme.Space.l) {
+                // `HStack`, no la perezosa: esa medía su alto con el primer libro y un pie más largo
+                // («¿Duplicado?» bajo el tercero) se encimaba en el rótulo de la repisa de abajo. Son 12 a lo más.
+                HStack(alignment: .top, spacing: Theme.Space.l) {
                     ForEach(items) { book in
-                        FoldLink(value: book) { CoverCell(book: book, caption: book.caption) }
+                        FoldLink(value: book) { CoverCell(book: book, caption: showsTitles ? nil : book.caption) }
                             .buttonStyle(PressableStyle())
                             .frame(width: Theme.Size.shelfStripCover)
                     }
@@ -324,8 +378,9 @@ struct ShelfStrip: View, Equatable {
     }
 
     /// Las repisas de la Biblioteca, de lo que hay en ella: vacías no salen.
-    static func strips(from books: [ShelfBook]) -> [ShelfStrip] {
+    static func strips(from books: [ShelfBook], excluding pickID: String? = nil) -> [ShelfStrip] {
         guard books.count >= Theme.Size.shelfStripMinimumBooks else { return [] }
+        let books = books.filter { $0.id != pickID }
         let reading = books.filter(\.isReading)
             .sorted { ($0.lastReadAt ?? .distantPast) > ($1.lastReadAt ?? .distantPast) }
         let unopened = books.filter { $0.progress == 0 && $0.lastReadAt == nil && $0.state != .finished }

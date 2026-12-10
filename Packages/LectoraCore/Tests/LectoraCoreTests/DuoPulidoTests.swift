@@ -90,7 +90,7 @@ final class DuoPulidoTests: XCTestCase {
                       "La fila mide lo que su mosaico más alto")
         // El nombre de un libro bajo su portada, también: «Don Quijote de la…» con el Duo cerrado (1 dic 2026).
         let theme = source("Theme.swift")
-        XCTAssertTrue(theme.contains("static let coverCaptionLines = 3"), "Un título de cinco palabras cabe bajo su portada")
+        XCTAssertTrue(theme.contains("static let coverCaptionLines = 2"), "LB-A (10 dic 2026): dos renglones, con la letra un paso más chica")
         XCTAssertTrue(DesignRulesTests.piece("CoverCell").contains("Theme.Size.coverCaptionLines"))
     }
 

@@ -938,6 +938,12 @@ final class DesignRulesTests: XCTestCase {
         // no se encoge por un pie de tres renglones (9 dic 2026).
         let rows = Self.sources("App/Shared/Design").first { $0.text.contains("struct CoverCell") }?.text ?? ""
         XCTAssertTrue(rows.contains(".fixedSize(horizontal: false, vertical: true)"), "La portada de una celda se encoge por su texto")
+        // Y la repisa mide con su libro más alto: perezosa, medía con el primero y el pie de otro se encimaba
+        // en la repisa de abajo (10 dic 2026).
+        let strip = Self.sources("App/Shared/Screens").first { $0.text.contains("struct ShelfStrip") }?.text ?? ""
+        let stripBody = strip.components(separatedBy: "struct ShelfStrip").dropFirst().first ?? ""
+        XCTAssertFalse(stripBody.components(separatedBy: "static func strips").first?.contains("LazyHStack {") ?? true,
+                       "Una repisa perezosa mide su alto con el primer libro")
         // Quitar una marca del libro (marcador o subrayado, con su nota) se deshace: cada borrar del menú
         // de «Marcas» trae su «Deshacer» (AU-1, 9 dic 2026).
         let tools = Self.sources("App/Shared/Screens").first { $0.path.hasSuffix("ReaderToolsSheet.swift") }?.text ?? ""
@@ -958,8 +964,8 @@ final class DesignRulesTests: XCTestCase {
                       "En el iPhone, buscar sube como tarjeta en lugar del pie, no como hoja.")
 
         XCTAssertTrue(reader.contains("BookmarkMenu("), "MK-A: tocar la cinta pone «Mover» y «Quitar» a su lado")
-        XCTAssertTrue(Self.piece("CoverCell").contains(".font(.rowTitleMedium)"),
-                      "TB-A: el título bajo la portada va en New York de peso medio")
+        XCTAssertTrue(Self.piece("CoverCell").contains(".font(.coverTitle)"),
+                      "TB-A y LB-A: el título bajo la portada va en New York, un paso más chico (10 dic 2026)")
         XCTAssertTrue(file("App/Shared/Screens/LibraryScreen.swift").contains("ShelfStrip.strips("),
                       "DS-A: la Biblioteca lleva sus repisas arriba de la cuadrícula")
         XCTAssertTrue(reader.contains("showsChrome && !cardCoversFooter"),

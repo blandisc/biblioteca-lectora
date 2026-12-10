@@ -485,8 +485,13 @@ enum Theme {
         /// Renglones del nombre bajo una portada: tres, para que un título de cuatro o cinco palabras
         /// («Don Quijote de la Mancha») no termine en «…» con el Duo cerrado (1 dic 2026); con la letra
         /// más grande, cuatro. Los mosaicos de una fila igual miden lo mismo: la cuadrícula toma el más alto.
-        static let coverCaptionLines = 3
-        static let coverCaptionLinesLarge = 4
+        static let coverCaptionLines = 2
+        static let coverCaptionLinesLarge = 3
+        /// «Para hoy» (EX-B): la portada un poco más grande que las de las repisas, y su título hasta 3 renglones.
+        static let todayCover: CGFloat = 120
+        /// El alto de esa portada: «Otro» se queda a su pie aunque el título sea corto.
+        static let todayCoverHeight: CGFloat = todayCover * 3 / 2
+        static let todayTitleLines = 3
         /// Columnas de las letras en «Aa» (una sola con la letra más grande).
         static let fontColumns = 2
         /// La línea finísima que separa secciones; el grueso de la barra de avance y de la raya de una cita.
@@ -1252,6 +1257,9 @@ extension Font {
     /// La letra de un título de fila (New York) con peso: el primero de una lista que manda, un valor.
     static let rowTitleMedium = rowTitle.weight(.medium)
     static let rowTitleStrong = rowTitle.weight(.semibold)
+    /// El nombre de un libro bajo su portada: New York medio, un paso más chico que una fila (LB-A, 10 dic 2026),
+    /// para que en dos renglones quepa y una cuadrícula angosta no se vea pesada.
+    static let coverTitle = Font.system(.subheadline, design: .serif, weight: .medium)
     /// Un ícono de control con un poco más de trazo (saltar 30 s en el reproductor).
     static let iconMedium = icon.weight(.medium)
 }
