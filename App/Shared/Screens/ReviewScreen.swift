@@ -421,7 +421,7 @@ struct CandidatesScreen: View {
                                 .font(.footnote)
                                 .foregroundStyle(Theme.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .padding(.bottom, Theme.Space.s)
+                                .padding(.vertical, Theme.Space.s)
                                 .accessibilityIdentifier("candidates.onlyOpenLibrary")
                         }
                         LazyVStack(spacing: 0) {
