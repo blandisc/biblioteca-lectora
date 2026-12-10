@@ -111,7 +111,7 @@ extension ShelfBook {
             seriesCount: seriesCount,
             lastSentence: position?.excerpt,
             bookID: book.id,
-            coverImage: facts.hasCover ? library.coverFile(for: book) : nil,
+            coverImage: facts.hasCover ? library.coverFile(for: book).map { ShelfBook.versioned($0, library.coverWrites[book.id] ?? 0) } : nil,
             series: book.series,
             seriesIndex: book.seriesIndex,
             addedAt: book.addedAt,
@@ -189,5 +189,16 @@ struct FileFacts: Equatable, Sendable {
         return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: cloudOnly,
                          hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) || CloudFile.isPlaceholder($0) } ?? false,
                          cloudSize: cloudOnly ? file.flatMap(CloudFiles.size) : nil)
+    }
+}
+
+extension ShelfBook {
+    /// La portada nueva se escribe en el mismo `cover.jpg`: con la misma dirección, la pantalla seguía
+    /// enseñando la de antes hasta salir y volver (Fer, 10 dic 2026). La marca `#v2` la vuelve otra; el
+    /// archivo que se lee es el mismo (la marca no es parte de la ruta).
+    static func versioned(_ url: URL, _ writes: Int) -> URL {
+        guard writes > 0, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        parts.fragment = "v\(writes)"
+        return parts.url ?? url
     }
 }
