@@ -186,16 +186,16 @@ struct MacBookTable: View {
             Group {
                 if tableLayout.inspector {
                     Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $narrowColumns) {
-                        leadColumns
-                        stateColumns
+                        leadColumns(narrow: true)
+                        stateColumns(narrow: true)
                         extraColumns
                     }
                 } else {
                     Table(rows, selection: $selection, sortOrder: $sortOrder, columnCustomization: $columns) {
-                        leadColumns
+                        leadColumns(narrow: false)
                         Group {
                             lowColumns
-                            stateColumns
+                            stateColumns(narrow: false)
                             addedColumn
                         }
                         extraColumns
@@ -285,7 +285,7 @@ struct MacBookTable: View {
     }
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>
-    private var leadColumns: some TableColumnContent<MacBookRow, KeyPathComparator<MacBookRow>> {
+    private func leadColumns(narrow: Bool) -> some TableColumnContent<MacBookRow, KeyPathComparator<MacBookRow>> {
         TableColumn(Text(Image(systemName: "photo")), value: \MacBookRow.coverKey) { (row: MacBookRow) in
             CoverView(title: row.title, author: row.author, style: row.shelf.cover, image: row.shelf.coverImage)
                 .frame(width: Theme.Mac.rowCover.width, height: Theme.Mac.rowCover.height)
@@ -305,6 +305,9 @@ struct MacBookTable: View {
         TableColumn("Serie", value: \MacBookRow.seriesKey) { (row: MacBookRow) in MacCell(text: row.seriesLabel, role: .secondary) }
             .width(min: Theme.Mac.nameColumn, ideal: Theme.Mac.column, max: Theme.Mac.nameColumnMax)
             .customizationID("serie")
+            // Con la ficha abierta, Serie y Formato empiezan escondidas: casi siempre iban vacías o iguales
+            // y cortaban el título en «Una breve estan…» (revisión 10 dic). Se vuelven a poner desde el encabezado.
+            .defaultVisibility(narrow ? .hidden : .automatic)
     }
 
     /// Las columnas de a lado tienen ancho fijo, más en una tabla ancha: lo que sobra va al título,
@@ -321,13 +324,14 @@ struct MacBookTable: View {
     }
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>
-    private var stateColumns: some TableColumnContent<MacBookRow, KeyPathComparator<MacBookRow>> {
+    private func stateColumns(narrow: Bool) -> some TableColumnContent<MacBookRow, KeyPathComparator<MacBookRow>> {
         TableColumn("Estado", value: \MacBookRow.stateLabel) { (row: MacBookRow) in MacCell(text: row.stateLabel, role: .secondary) }
             .width(Theme.Mac.shortColumn)
             .customizationID("estado")
         TableColumn("Formato", value: \MacBookRow.format) { (row: MacBookRow) in MacCell(text: row.format, role: .secondary) }
             .width(Theme.Mac.shortColumn)
             .customizationID("formato")
+            .defaultVisibility(narrow ? .hidden : .automatic)
     }
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>
@@ -461,6 +465,8 @@ struct MacBookTable: View {
     ]
     /// Las que no tiene la tabla con la ficha abierta.
     private static let wideOnly: Set<String> = ["etiquetas", "avance", "agregado"]
+    /// Las que empiezan escondidas solo con la ficha abierta.
+    private static let narrowStartHidden: Set<String> = ["serie", "formato"]
     /// Las que empiezan escondidas (`defaultVisibility(.hidden)`).
     private static let startHidden: Set<String> = ["idioma", "valoracion", "editorial", "publicado", "isbn"]
 
@@ -472,6 +478,7 @@ struct MacBookTable: View {
         let visibility = customization[visibility: column.id]
         let hidden = (tableLayout.inspector && Self.wideOnly.contains(column.id)) || visibility == .hidden
             || (Self.startHidden.contains(column.id) && visibility != .visible)
+            || (tableLayout.inspector && Self.narrowStartHidden.contains(column.id) && visibility != .visible)
         guard hidden else { return nil }
         return "por \(column.name)" + (order.order == .reverse ? " (al revés)" : "")
     }
