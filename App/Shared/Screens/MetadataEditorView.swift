@@ -30,25 +30,11 @@ struct MetadataEditorView: View {
     @State private var webCovers: [URL] = []
 
     private func loadWebCovers() async {
-        var seen: [URL] = []
-        for url in web.flatMap({ [$0.coverURL].compactMap { $0 } + ($0.coverAlternatives ?? []) }) where !seen.contains(url) { seen.append(url) }
-        await model.library.rememberCovers(seen)
-        var urls = CoverImaging.distinct(seen)
-        if let current = model.library.coverURL(for: book), let data = try? Data(contentsOf: current) {
-            CoverImaging.remember(data, for: current)
-            let mine = CoverImaging.pixelHeight(current) ?? 0
-            urls = urls.filter { !CoverImaging.same($0, as: current) || (CoverImaging.pixelHeight($0) ?? 0) * 4 > mine * 5 }
-        }
-        webCovers = Array(urls.prefix(Theme.Size.editorWebCovers))
+        webCovers = await model.library.webCovers(for: book)
     }
 
     /// Una «serie» que en realidad es la colección de la editorial («Can Classico», «Biblioteca …»).
-    private var seriesLooksLikeCollection: Bool {
-        guard let series = draft.series?.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) else { return false }
-        if let publisher = draft.publisher?.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil),
-           !publisher.isEmpty, series.contains(publisher) || publisher.contains(series) { return true }
-        return ["classic", "clasico", "coleccion", "biblioteca", "collection"].contains { series.contains($0) }
-    }
+    private var seriesLooksLikeCollection: Bool { BookFields.seriesLooksLikeCollection(series: draft.series, publisher: draft.publisher) }
 
     private var coverChoice: Binding<CoverChoiceRow.Option?> {
         Binding(

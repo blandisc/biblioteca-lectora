@@ -110,6 +110,15 @@ public enum ReadingState: String, CaseIterable, Sendable {
 
 /// Los datos de un libro que se escriben como texto, iguales en los dos formularios (C2).
 public enum BookFields {
+    /// Una «serie» que en realidad es la colección de la editorial («Can Classico», «Biblioteca …»): el iPhone y la
+    /// Mac la avisan igual en Editar datos.
+    public static func seriesLooksLikeCollection(series: String?, publisher: String?) -> Bool {
+        guard let series = series?.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil), !series.isEmpty else { return false }
+        if let publisher = publisher?.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil),
+           !publisher.isEmpty, series.contains(publisher) || publisher.contains(series) { return true }
+        return ["classic", "clasico", "coleccion", "biblioteca", "collection"].contains { series.contains($0) }
+    }
+
     /// Los autores se separan con « & », como en Calibre: «García Márquez, Gabriel» es uno solo.
     public static let authorSeparator = " & "
     /// Las etiquetas, con comas.

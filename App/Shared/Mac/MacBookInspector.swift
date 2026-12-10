@@ -21,6 +21,11 @@ struct MacBookInspector: View {
     /// Cambiar la portada (MX-B): una imagen de tu Mac o una de internet, como en el iPhone.
     @State private var choosingCoverFile = false
     @State private var choosingInternetCover = false
+    /// Las portadas de internet de este libro, en fila bajo la portada, como en Editar datos del iPhone.
+    @State private var webCovers: [URL] = []
+    @State private var pickedCover: URL?
+    /// La portada que tenía antes de elegir una de internet: «Antes: tu portada» la regresa.
+    @State private var previousCover: Data?
     /// Una nota del libro abierta desde la ficha.
     @State private var openNote: NoteRef?
 
@@ -110,6 +115,23 @@ struct MacBookInspector: View {
                 }
                 // Acciones en tinta, no en verde (regla 1), en claro y en oscuro.
                 .tint(Theme.ink)
+                if !webCovers.isEmpty {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        Text("\(Image(systemName: "globe")) De internet")
+                            .font(.footnote).foregroundStyle(Theme.secondaryInk)
+                        HStack(spacing: Theme.Space.s) {
+                            ForEach(webCovers, id: \.self) { url in
+                                CoverChoiceCell(option: .remote(url), selection: coverChoice(for: book),
+                                                width: Theme.Size.editorWebCover, showsLabel: false)
+                            }
+                        }
+                        if pickedCover != nil, previousCover != nil {
+                            FieldAction(prefix: "Antes", value: "tu portada", symbol: "arrow.uturn.backward") {
+                                coverChoice(for: book).wrappedValue = nil
+                            }
+                        }
+                    }
+                }
             }
             annotations(of: book)
             if !book.formatOptions.isEmpty {
@@ -123,18 +145,36 @@ struct MacBookInspector: View {
                 }
             }
             Section(BookSection.book.rawValue) {
+                // Lo que trajo internet bajo cada campo, con «Antes» para volver, como en el iPhone.
+                let web = library.reviews[book.id] ?? []
                 TextField("Título", text: $draft.title).oneLine()
+                    .suggesting(current: draft.title, original: book.title, suggestions: web.map(\.title)) { draft.title = $0 }
                 TextField("Autores", text: $draft.authors, prompt: .fieldPrompt("Sepáralos con &")).oneLine()
-                TextField("Serie", text: $draft.series).oneLine()
+                    .suggesting(current: draft.authors, original: BookFields.authorsText(book.authors),
+                                suggestions: web.map { BookFields.authorsText($0.authors.map(TextMatch.readableAuthor)) }) { draft.authors = $0 }
+                VStack(alignment: .leading, spacing: 0) {
+                    TextField("Serie", text: $draft.series).oneLine()
+                        .suggesting(current: draft.series, original: book.series ?? "", suggestions: web.compactMap(\.series)) { draft.series = $0 }
+                    if BookFields.seriesLooksLikeCollection(series: draft.series, publisher: draft.publisher) {
+                        Text("Parece la colección de la editorial, no una serie de libros.")
+                            .font(.footnote).foregroundStyle(Theme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        FieldAction(value: "Quitar la serie", symbol: "xmark") { draft.series = "" }
+                    }
+                }
                 TextField("Número en la serie", text: $draft.seriesIndex).oneLine()
                 if SeriesIndexInput(draft.seriesIndex).isInvalid {
                     Text(SeriesIndexInput.hint).font(.fieldHint).foregroundStyle(Theme.secondaryInk)
                 }
             }
             Section(BookSection.edition.rawValue) {
+                let web = library.reviews[book.id] ?? []
                 TextField("Editorial", text: $draft.publisher).oneLine()
+                    .suggesting(current: draft.publisher, original: book.publisher ?? "", suggestions: web.compactMap(\.publisher)) { draft.publisher = $0 }
                 TextField("Publicado", text: $draft.published, prompt: .fieldPrompt(BookFields.publishedPrompt)).oneLine()
+                    .suggesting(current: draft.published, original: book.published ?? "", suggestions: web.compactMap(\.published)) { draft.published = $0 }
                 TextField("ISBN", text: $draft.isbn).oneLine()
+                    .suggesting(current: draft.isbn, original: book.identifiers["isbn"] ?? "", suggestions: web.compactMap(\.isbn)) { draft.isbn = $0 }
                 LanguagePicker(code: $draft.language)
             }
             Section(BookSection.reading.rawValue) {
@@ -152,6 +192,10 @@ struct MacBookInspector: View {
             buttons(count: 1)
         }
         .formScreen()
+        .task(id: book.id) {
+            pickedCover = nil; previousCover = nil
+            webCovers = await library.webCovers(for: book)
+        }
         #if DEBUG
         // Capturas: con un libro elegido (`-screenshot.pick Rayuela`), `-screenshot.inspector note`
         // abre su primera nota y `cover`, «Buscar portada en internet…», como el clic.
@@ -238,6 +282,30 @@ struct MacBookInspector: View {
                 }
             }
         }
+    }
+
+    /// Elegir una portada de internet la pone en el libro en el momento, como «Elegir una imagen…»; quitarla
+    /// regresa la que tenía.
+    private func coverChoice(for book: Book) -> Binding<CoverChoiceRow.Option?> {
+        Binding(
+            get: { pickedCover.map { .remote($0) } },
+            set: { choice in
+                switch choice {
+                case .remote(let url)?:
+                    Task {
+                        guard let (data, _) = try? await URLSession.shared.data(from: url),
+                              let current = library.book(id: book.id) else { return }
+                        if pickedCover == nil { previousCover = library.coverData(for: current) }
+                        do { _ = try library.update(current, cover: data); pickedCover = url }
+                        catch { errorMessage = error.localizedDescription }
+                    }
+                default:
+                    guard let previousCover, let current = library.book(id: book.id) else { return }
+                    do { _ = try library.update(current, cover: previousCover); pickedCover = nil; self.previousCover = nil }
+                    catch { errorMessage = error.localizedDescription }
+                }
+            }
+        )
     }
 
     /// La portada elegida de un archivo: se guarda en el libro como en el iPhone (`update(_:cover:)`).
