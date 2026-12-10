@@ -652,9 +652,10 @@ struct CandidatePreview: View {
             candidate = await model.library.details(for: candidate, bookID: bookID)
         }
         .task {
-            let urls = await model.library.coverOptions(for: candidate, bookID: bookID)
+            var urls = await model.library.coverOptions(for: candidate, bookID: bookID)
             let current = book.flatMap { model.library.coverURL(for: $0) }
             await model.library.rememberCovers(urls)
+            urls = CoverImaging.distinct(urls)
             coverOptions = (current.map { [.current($0)] } ?? []) + urls.map { .remote($0) }
             // Sin portada, la primera de internet; con portada, la tuya (salvo que sea muy probable).
             let keepsMine = current != nil && candidate.confidence < MetadataMatcher.autoApplyThreshold

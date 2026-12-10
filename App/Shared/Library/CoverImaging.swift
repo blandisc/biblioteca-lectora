@@ -106,7 +106,8 @@ enum CoverImaging {
         if let source = CGImageSourceCreateWithData(data as CFData, nil),
            let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
            let height = props[kCGImagePropertyPixelHeight] as? Int {
-            heightsLock.withLock { heights[url] = height }
+            let print = fingerprint(of: source)
+            heightsLock.withLock { heights[url] = height; prints[url] = print }
         }
         if cache.object(forKey: url as NSURL) == nil, let image = thumbnail(of: data) {
             keep(image, pixels: defaultPixels, for: url)
@@ -118,6 +119,40 @@ enum CoverImaging {
     // NSLock y no Mutex: la app de Mac también corre en macOS 14.
     private static let heightsLock = NSLock()
     nonisolated(unsafe) private static var heights: [URL: Int] = [:]
+    nonisolated(unsafe) private static var prints: [URL: UInt64] = [:]
+
+    /// De las portadas que se ven iguales (misma imagen en otro tamaño), solo la más grande, en el orden
+    /// de llegada (10 dic 2026: «Google 1 · grande» y «Google 2 · chica» eran la misma portada).
+    static func distinct(_ urls: [URL]) -> [URL] {
+        let (known, tall) = heightsLock.withLock { (prints, heights) }
+        var kept: [URL] = []
+        for url in urls {
+            guard let mine = known[url],
+                  let twin = kept.firstIndex(where: { known[$0].map { ($0 ^ mine).nonzeroBitCount <= 6 } ?? false }) else {
+                kept.append(url); continue
+            }
+            if (tall[url] ?? 0) > (tall[kept[twin]] ?? 0) { kept[twin] = url }
+        }
+        return kept
+    }
+
+    /// Huella de 64 bits (dHash): la imagen en 9×8 grises, cada bit dice si un punto es más claro que el de
+    /// al lado. Dos tamaños de la misma portada dan casi la misma huella.
+    private static func fingerprint(of source: CGImageSource) -> UInt64? {
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 64]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        var pixels = [UInt8](repeating: 0, count: 9 * 8)
+        guard let context = CGContext(data: &pixels, width: 9, height: 8, bitsPerComponent: 8, bytesPerRow: 9,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(origin: .zero, size: Theme.Size.coverPrint))
+        var hash: UInt64 = 0
+        for row in 0..<8 { for column in 0..<8 where pixels[row * 9 + column] > pixels[row * 9 + column + 1] {
+            hash |= 1 << UInt64(row * 8 + column)
+        } }
+        return hash
+    }
 
     static func remembered(_ url: URL) -> Data? {
         downloaded.object(forKey: url as NSURL) as Data?

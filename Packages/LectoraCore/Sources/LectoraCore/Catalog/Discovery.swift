@@ -36,8 +36,11 @@ public enum Discovery {
         public var showsTitles: Bool { kind == .author }
     }
 
-    /// Libros que hacen falta para armar una repisa.
+    /// Libros que hacen falta para armar una repisa: 3, o 2 en una biblioteca chica (10 dic 2026: con 22 libros
+    /// casi nunca se armaba ninguna y no se sabía por qué).
     public static let shelfMinimum = 3
+    public static let smallLibrary = 40
+    public static func minimum(forLibraryOf count: Int) -> Int { count < smallLibrary ? 2 : shelfMinimum }
     public static let shelfMaximum = 12
     /// Repisas que se muestran a la vez: más se volvía otra lista larga.
     public static let shelvesShown = 2
@@ -89,6 +92,7 @@ public enum Discovery {
     public static func shelves(_ items: [Item], day: Int, currentYear: Int, excluding pickID: String? = nil) -> [Shelf] {
         // Dos copias del mismo libro (mismo título y autor) salen una vez: la que ya empezaste (10 dic 2026).
         let pool = onePerBook(items.filter { $0.id != pickID })
+        let shelfMinimum = minimum(forLibraryOf: items.count)
         var options: [Shelf.Kind: [Shelf]] = [:]
 
         // De un autor: los que tienen varios libros. El nombre como lo escribiste, agrupado sin mayúsculas ni acentos.

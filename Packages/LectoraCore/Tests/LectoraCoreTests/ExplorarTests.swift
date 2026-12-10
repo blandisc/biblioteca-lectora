@@ -89,8 +89,11 @@ final class ExplorarTests: XCTestCase {
 
     // MARK: Repisas
 
+    /// Relleno sin autor repetido, año ni idioma: hace «grande» la biblioteca sin armar repisas.
+    private var filler: [Item] { (0..<Discovery.smallLibrary).map { book("f\($0)", "Relleno \($0)") } }
+
     func testAuthorShelfNeedsThreeBooksAndGroupsLooseSpellings() {
-        let two = [book("1", "Julio Cortázar"), book("2", "julio  cortazar")]
+        let two = [book("1", "Julio Cortázar"), book("2", "julio  cortazar")] + filler
         XCTAssertTrue(Discovery.shelves(two, day: 1, currentYear: 2026).isEmpty)
         let three = two + [book("3", "Julio Cortázar")]
         let shelf = Discovery.shelves(three, day: 1, currentYear: 2026).first
@@ -116,7 +119,7 @@ final class ExplorarTests: XCTestCase {
         let items = [book("q", year: 1605), book("d", year: 1897), book("f", year: 1926), book("n", year: 2001)]
         let shelf = Discovery.shelves(items, day: 1, currentYear: 2026).first { $0.kind == .century }
         XCTAssertEqual(Set(shelf?.ids ?? []), ["q", "d", "f"], "1926 cumple cien en 2026")
-        XCTAssertNil(Discovery.shelves(items, day: 1, currentYear: 2025).first { $0.kind == .century })
+        XCTAssertNil(Discovery.shelves(items + filler, day: 1, currentYear: 2025).first { $0.kind == .century })
     }
 
     func testDecadeShelfAndItsName() {
@@ -162,9 +165,10 @@ final class ExplorarTests: XCTestCase {
     }
 
     func testTodaysPickIsNotRepeatedInAShelf() {
-        let items = (0..<3).map { book("p\($0)", "Poe") }
+        let items = (0..<3).map { book("p\($0)", "Poe") } + filler
         let pick = Discovery.pick(items, day: 2)!.id
-        XCTAssertTrue(Discovery.shelves(items, day: 2, currentYear: 2026, excluding: pick).isEmpty, "Sin él quedan dos: no se arma")
+        let shelf = Discovery.shelves(items, day: 2, currentYear: 2026, excluding: pick).first { $0.kind == .author }
+        XCTAssertFalse(shelf?.ids.contains(pick) ?? false)
     }
 
     func testYearParsing() {
@@ -187,5 +191,12 @@ final class ExplorarTests: XCTestCase {
         items += [book("c1", "Julio Cortázar"), book("c2", "Julio Cortázar")]
         let shelf = Discovery.shelves(items, day: 1, currentYear: 2026).first { $0.kind == .author }
         XCTAssertEqual(Set(shelf?.ids ?? []), ["r2", "c1", "c2"])
+    }
+
+    func testSmallLibraryMakesShelvesWithTwoBooks() {
+        let items = [book("1", "Julio Cortázar"), book("2", "Julio Cortázar"), book("x", "Otro")]
+        let shelf = Discovery.shelves(items, day: 1, currentYear: 2026).first { $0.kind == .author }
+        XCTAssertEqual(Set(shelf?.ids ?? []), ["1", "2"], "Con pocos libros, dos de un autor ya son repisa")
+        XCTAssertEqual(Discovery.minimum(forLibraryOf: Discovery.smallLibrary), Discovery.shelfMinimum)
     }
 }

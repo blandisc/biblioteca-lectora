@@ -318,6 +318,8 @@ enum Theme {
     // MARK: Tamaño
 
     enum Size {
+        /// La huella para reconocer portadas iguales en otro tamaño: 9×8, ocho comparaciones por renglón.
+        static let coverPrint = CGSize(width: 9, height: 8)
         /// Lo que hay que bajar el aviso de «Deshacer» para quitarlo.
         static let undoDismiss: CGFloat = 32
         /// O un jalón rápido que lo llevaría hasta aquí.
