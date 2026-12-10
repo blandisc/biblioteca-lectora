@@ -58,9 +58,11 @@ public struct CatalogRename: Equatable, Sendable {
         }
     }
 
+    private static let spanish = Locale(identifier: "es")
+
     /// Para comparar nombres: sin mayúsculas, acentos ni espacios en las orillas.
     public static func key(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es"))
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: spanish)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

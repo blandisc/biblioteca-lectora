@@ -10,3 +10,4 @@
 - Leer y escribir archivos solo en `LibraryStore` o LectoraCore, nunca en una pantalla ni en `AppModel`.
 - Más: `docs/funciones.md` (cómo se comporta cada parte), `docs/arquitectura.md` (datos y decisiones), `docs/historial.md`.
 - Instalar en el iPhone: `scripts/instalar-iphone.sh <udid>`; cada instalación lleva su número de compilación (los commits de `main`) y sale en Ajustes, en el colofón («Versión 0.1.0 · 311»).
+- Ordenar una lista larga (la tabla de la Mac) no repite trabajo por cada comparación: la llave sin acentos se saca una vez al armar el renglón (`OrdenarSinRecalcularTests`).

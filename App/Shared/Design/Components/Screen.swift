@@ -129,7 +129,9 @@ extension View {
         #if os(iOS)
         if bar { screen.environment(\.headingBesideBack, title.isEmpty) } else { screen.toolbar(.hidden, for: .navigationBar) }
         #else
-        screen
+        // Sin título propio, la ventana de la Mac decía «Gabinete» en una nota abierta (revisión 10 dic):
+        // sale el nombre de lo que abriste.
+        if title.isEmpty, let name, !name.isEmpty { screen.navigationTitle(name) } else { screen }
         #endif
     }
 
