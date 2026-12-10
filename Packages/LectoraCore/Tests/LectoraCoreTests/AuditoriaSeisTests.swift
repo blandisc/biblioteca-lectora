@@ -311,7 +311,7 @@ final class AuditoriaSeisTests: XCTestCase {
 
     // MARK: BAJO de pantallas
 
-    func testSmallScreenFixes() {
+    func testSmallScreensKeepHeadersAndPaper() {
         XCTAssertTrue(DesignRulesTests.piece("SectionHeader").contains("if typeSize.isAccessibilitySize {"), "Con AX5 la raya va debajo")
         XCTAssertFalse(source("Components.swift").contains("\"Elige uno en la tabla"), "«Elige» no se repite")
         XCTAssertTrue(source("RulesScreen.swift").contains("\"Cambié \\(count.counted(\"libro\", \"libros\"))."))

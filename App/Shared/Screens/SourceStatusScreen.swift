@@ -33,7 +33,7 @@ struct SourceStatusScreen: View {
 
     private func headline(_ diagnosis: Diagnosis) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-            HealthDot(health: diagnosis.health)
+            StatusDot(health: diagnosis.health)
             Text(diagnosis.headline).font(.rowTitle).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

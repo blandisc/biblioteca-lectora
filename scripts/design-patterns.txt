@@ -19,3 +19,6 @@ Vidrio o material a mano: usa glassCircle, glassPanel o coverBadge de Theme	\b(u
 Medio paso o raya de un punto fuera de las piezas: Space.xxs y Space.hair solo viven en Design/ (entre bloques usa xs o más)	Theme\.Space\.(xxs|hair)\b	salvo:App/Shared/Design/
 Letra del sistema a mano en la Mac: usa una de Font (statusLine, fieldHint, prose, rowTitle…)	\.font\(\.(body|subheadline|footnote|caption|caption2)\)	solo:App/Shared/Mac/
 Letra de 11 pt (.caption2): lo más chico es .caption (12, SB-3), también en íconos	\.caption2\b
+Forma a mano: usa la pieza	(RoundedRectangle\(cornerRadius:|\bCapsule\(\))	solo:App/Shared/Screens/
+Forma a mano: usa la pieza	(RoundedRectangle\(cornerRadius:|\bCapsule\(\))	solo:App/Shared/Reader/
+Forma a mano: usa la pieza	(RoundedRectangle\(cornerRadius:|\bCapsule\(\))	solo:App/Shared/Mac/

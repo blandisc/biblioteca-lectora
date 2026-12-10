@@ -52,11 +52,11 @@ struct MacBookTable: View {
                 if rows.isEmpty {
                     if searchTerm.isEmpty {
                         if library.books.isEmpty {
-                            MacEmptyState(library: LibraryEmptyKind(waitingForCloud: library.waitingForCloud, cloudGaveUp: library.cloudGaveUp),
+                            EmptyState(library: LibraryEmptyKind(waitingForCloud: library.waitingForCloud, cloudGaveUp: library.cloudGaveUp), style: .mac,
                                           add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
                         } else {
-                            MacEmptyState(title: EmptyCopy.noMatch(section.title).title, message: EmptyCopy.noMatch(section.title).message,
-                                          actionTitle: EmptyCopy.showAll, action: showAll)
+                            EmptyState(title: EmptyCopy.noMatch(section.title).title, message: EmptyCopy.noMatch(section.title).message,
+                                          actionTitle: EmptyCopy.showAll, action: showAll, style: .mac)
                         }
                     } else {
                         ContentUnavailableView.search(text: searchTerm)

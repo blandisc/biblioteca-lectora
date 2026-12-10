@@ -30,7 +30,7 @@ struct FloatingCard<Content: View>: View {
                     withAnimation(Theme.Motion.standard) { drag = 0 }
                 }
         )
-        .environment(\.closePanel, PanelClose(action: close))
+        .environment(\.closePanel, CloseButton.Action(action: close))
         .accessibilityAction(.escape) { close() }
     }
 }

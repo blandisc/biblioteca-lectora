@@ -15,7 +15,7 @@ enum Theme {
         static let light: UInt32 = 0xF8F7F4
         static let dark: UInt32 = 0x161514
         static let inkLight: UInt32 = 0x1C1B19
-        static let inkDark: UInt32 = 0xECE9E2
+        fileprivate static let inkDark: UInt32 = 0xECE9E2
         /// Un color de aquí como color CSS, para lo que se dibuja dentro del libro.
         static func css(_ hex: UInt32) -> String { String(format: "#%06X", hex) }
     }
@@ -85,9 +85,9 @@ enum Theme {
     static func stage(_ stage: ReadingStage) -> Color {
         switch stage {
         case .interrupted: track
-        case .skimming: accent.opacity(Emphasis.stageSkim)
-        case .light: accent.opacity(Emphasis.stageLight)
-        case .active: accent.opacity(Emphasis.stageActive)
+        case .skimming: accent.opacity(Emphasis.whisper)
+        case .light: accent.opacity(Emphasis.half)
+        case .active: accent.opacity(Emphasis.strong)
         case .immersed: accent
         }
     }
@@ -301,22 +301,18 @@ enum Theme {
     enum Radius {
         /// La escala de esquinas (P3, 7 dic 2026): 4, 8, 12, 16 y 28, sobre la retícula de 4 como
         /// los espacios. Ninguna esquina se escribe fuera de ella (`testRadiiKeepTheScale`, SB-5).
-        /// Esquinas de una portada (las cuatro, lomo incluido) y de lo más chico.
+        /// Esquinas de una portada (las cuatro, lomo incluido) y de lo más chico (la muestra de una leyenda).
         static let cover: CGFloat = 4
-        /// Botones y campos, y la marca de la opción elegida dentro de un selector.
+        /// Botones y campos.
         static let control: CGFloat = 8
         /// Lo que va dentro de un panel a su orilla (16): el radio del panel menos esa orilla, para que las esquinas se vean concéntricas.
+        /// También la opción elegida dentro de un selector: el radio del riel (`tile`) menos su margen, así las
+        /// dos esquinas corren paralelas (con 8 dentro de 16 parecía tocar las del riel, 8 dic 2026).
         static let inset: CGFloat = 12
         /// Tarjetas pequeñas (opciones de la hoja «Aa»).
         static let tile: CGFloat = 16
-        /// La opción elegida dentro de un selector: el radio del riel menos su margen (`tile` − `Space.xs`),
-        /// así las dos esquinas corren paralelas. Con 8 dentro de 16 y 2 de margen, la opción parecía
-        /// tocar las esquinas del riel (Fernando, 8 dic 2026).
-        static let chosen: CGFloat = inset
         /// Paneles de vidrio del lector.
         static let panel: CGFloat = 28
-        /// Muestra de color de una leyenda: la esquina más chica, la de una portada.
-        static let swatch: CGFloat = cover
     }
 
     // MARK: Tamaño
@@ -462,13 +458,13 @@ enum Theme {
         /// Columnas de la cuadrícula de portadas.
         static let gridColumns = 3
         /// Con la letra más grande: dos columnas y el título bajo la portada en hasta tres renglones.
-        static let gridColumnsLarge = 2
+        fileprivate static let gridColumnsLarge = 2
         /// Lo más ancha que crece una portada de la cuadrícula (con la letra más grande,
         /// `coverCellWidestLarge`). En una pantalla ancha (el iPhone Duo abierto, un iPhone
         /// acostado) caben más columnas en vez de portadas enormes; en un iPhone de pie
         /// siguen siendo tres (o dos), porque ninguna llega a esta medida.
         static let coverCellWidest: CGFloat = 150
-        static let coverCellWidestLarge: CGFloat = 240
+        fileprivate static let coverCellWidestLarge: CGFloat = 240
 
         /// Columnas de la cuadrícula de portadas para un ancho: al menos las de siempre
         /// (`gridColumns`, o `gridColumnsLarge` con la letra más grande) y las que hagan falta para
@@ -538,7 +534,7 @@ enum Theme {
         /// Lo que se mueve el dedo antes de saber si arrastra la barra (de lado) o sube el panel.
         static let dragSlop: CGFloat = 6
         /// Alto de una fila de la gráfica de etapas, y de su marca.
-        static let stageRow: CGFloat = 26
+        fileprivate static let stageRow: CGFloat = 26
         /// La gráfica de etapas entera: una fila por etapa.
         static func stageChart(rows: Int) -> CGFloat { Size.stageRow * CGFloat(rows) }
         /// El lugar de la marca de color junto a cada etapa.
@@ -613,7 +609,7 @@ enum Theme {
         /// Proporción de toda portada: ancho entre alto (2 : 3).
         static let coverAspect: CGFloat = 2.0 / 3.0
         /// Niveles de sangría del índice del libro; más hondo ya no se mete.
-        static let indentLevels = 3
+        fileprivate static let indentLevels = 3
     }
 
     // MARK: Portada tipográfica (proporciones del ancho de la portada)
@@ -803,7 +799,9 @@ enum Theme {
         /// sistema base). Antes era 8 para empezar en la línea del texto del libro y la tarjeta se veía
         /// apretada: el título, la barra y los botones casi tocaban el vidrio (3 dic 2026).
         static let panelInset: CGFloat = Space.l
-        /// La posición se da por asentada cuando el libro lleva esto quieto (para guardarla).
+        /// La posición se da por asentada cuando el libro lleva esto quieto (para guardarla). Es a propósito
+        /// más corta que `Motion.positionSettle`: guardar dónde vas no debe perderse si cierras rápido; la
+        /// tabla de la Mac puede esperar más. Son dos esperas distintas, no la misma medida.
         static let positionSettle: Duration = .milliseconds(1500)
         /// La barra de avance con VoiceOver: cuánto mueve cada deslizar (1 %).
         static let scrubStep = 0.01
@@ -1037,65 +1035,61 @@ enum Theme {
     // MARK: Énfasis
 
     enum Emphasis {
+        /// La escala de opacidades: un nombre por valor (`testEveryTokenIsUsed`). Lo que pinta cada paso
+        /// se dice aquí; la pantalla elige el paso, no inventa uno.
+        /// Oculto del todo (lo que entra o sale fundiéndose).
+        static let gone: Double = 0
+        /// Un velo de la tinta del libro: la ranura de la hendidura como tarjeta (HP2) y su banda elegida.
+        static let veil = 0.06
+        /// Fondo de un botón redondo dentro del vidrio (buscar y letra en la tarjeta del lector).
+        static let tint = 0.1
+        /// Casi invisible: renglones insinuados, filo de la muestra del pie y la página de al lado
+        /// mientras un panel ocupa la otra (`SidePanel`).
+        static let ghost = 0.12
+        /// Filo finísimo de la acción principal: la despega del papel oscuro.
+        static let edge = 0.16
+        /// Apenas: la etapa de hojeo y la pista de «toca aquí para parar» de la hendidura.
+        static let whisper = 0.22
+        /// Tenue pero visible sobre el vidrio: el riel de la barra de avance y lo de antes y después en la
+        /// hendidura corriendo (CX1).
+        static let faint = 0.25
+        /// A media voz: la etapa de lectura ligera y los controles de la hendidura corriendo.
+        static let half = 0.45
+        /// El pie de una muestra que aún no tiene dato: más apagado que el folio.
+        static let muted = 0.55
+        /// Las palabras no elegidas de la columna en pausa, también en sus orillas (TX1).
+        static let soft = 0.6
+        /// Lo que se asoma alrededor de lo que lees: callado, pero se lee (con 0,3 no pasaba el contraste
+        /// mínimo de los grises sobre el papel, A29).
+        static let aside = 0.62
+        /// La etapa de lectura activa.
+        fileprivate static let strong = 0.72
+        /// Folio del lector (capítulo y porcentaje): el color del texto del libro, un poco apagado, para
+        /// que se lea sobre cualquier fondo sin competir.
+        static let folio = 0.74
         /// Texto secundario sobre la marca (tarjeta para compartir).
         static let secondary = 0.75
         /// Texto callado sobre el vidrio del lector: el gris fijo se pierde ahí.
-        static let glassText = 0.8
-        /// La página de al lado mientras un panel ocupa la otra (`SidePanel`): se sigue viendo.
-        static let panelShade = 0.12
-        /// Riel de la barra de avance: tinta tenue que sí se ve sobre el vidrio.
-        static let scrubberTrack = 0.25
-        /// Al tocar: se hunde un poco y se apaga apenas, sin cambiar de color.
-        static let pressedScale = 0.97
-        /// En reposo: tamaño y opacidad completos.
-        static let rest = 1.0
+        static let glass = 0.8
+        /// Al tocar: se apaga apenas, sin cambiar de color.
         static let pressed = 0.85
-        /// Folio del lector (capítulo y porcentaje): el color del texto del libro,
-        /// un poco apagado, para que se lea sobre cualquier fondo sin competir.
-        static let folio = 0.74
-        /// Renglones insinuados y filo de la muestra del pie: la tinta del libro, casi invisible.
-        static let ghost = 0.12
-        /// Fuerza del verde en cada etapa de lectura (hojeo, ligera, activa).
-        static let stageSkim = 0.22
-        static let stageLight = 0.45
-        static let stageActive = 0.72
-        /// Filo finísimo de la acción principal: la despega del papel oscuro.
-        static let actionEdge = 0.16
-        /// Fondo de un botón redondo dentro del vidrio (buscar y letra en la tarjeta del lector).
-        static let inGlass = 0.1
-        /// El pie de una muestra que aún no tiene dato: más apagado que el folio.
-        static let folioMuted = 0.55
-        /// Lo que se asoma alrededor de lo que lees (antes y después de la hendidura): callado, pero se
-        /// lee: con 0,3 no pasaba el contraste mínimo de los grises sobre el papel (ronda 4, A29).
-        static let aside = 0.62
-        /// Hendidura corriendo: lo de antes y lo de después, apenas (CX1); los controles, tenues pero
-        /// legibles, con una sola opacidad sobre todo el bloque; la marca de la palabra elegida (MK1).
-        static let slitContext = 0.25
-        static let slitFaint = 0.45
-        /// La pista de «toca aquí para parar» mientras corre: apenas se ve, no compite con la palabra.
-        static let slitStopCue = 0.22
-        /// La banda elegida (VC1, 8 dic 2026): fondo apenas teñido y filo del verde pleno, para que se lea
-        /// del mismo verde que la barra de avance y «Frase».
-        /// Palabras no elegidas de la columna en pausa.
-        static let slitColumnWord = 0.6
-        /// La ranura como tarjeta (HP2): un velo de la tinta del libro, sirve en cualquier papel.
-        static let slitCard = 0.06
-        /// Las palabras de la columna en pausa, en sus orillas: casi se van (TX1).
-        static let slitColumnEdgeFade = 0.6
+        /// En reposo: opacidad y tamaño completos.
+        static let full: Double = 1
+    }
+
+    /// Tamaños relativos (`scaleEffect`, `minimumScaleFactor`): el 1 de reposo es `Emphasis.full`.
+    enum Scale {
+        /// Al tocar: se hunde un poco.
+        static let pressed = 0.97
         /// La perilla de la barra de avance crece así al arrastrarla.
         static let knobGrow = 1.4
         /// Lo más bajo que llega una barra del ecualizador al moverse.
         static let equalizerLow = 0.4
         /// Una etiqueta corta se achica hasta este tamaño antes de cortarse.
-        static let labelMinScale: CGFloat = 0.8
+        static let labelMin: CGFloat = 0.8
     }
 
     // MARK: Movimiento
-
-    enum Opacity {
-        static let shown: Double = 1
-        static let gone: Double = 0
-    }
 
     enum Motion {
         /// Lo que dura «Deshacer» tras borrar un libro (B2): después sigue en «Borrados recientemente».
@@ -1105,7 +1099,8 @@ enum Theme {
         static let readingUndoWindow: Duration = .seconds(4)
         /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
         static let spotlightSettle: Duration = .seconds(2)
-        /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto.
+        /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto: más
+        /// que `Reader.positionSettle` (guardar), porque repintar la tabla en cada vuelta de página cuesta.
         static let positionSettle: Duration = .seconds(2)
         /// Cambios de estado (`standard`) y la respuesta al tocar (`press`).
         static let standard = Animation.snappy(duration: 0.25)
@@ -1120,7 +1115,7 @@ enum Theme {
         /// movimiento, en vez de viajar se funde con `standard`.
         /// Cada parada del libro que viaja en el dibujo de iCloud (`CloudTripArt`).
         static let artStep: Duration = .seconds(0.7)
-        static let comicGlide = Animation.smooth(duration: 0.33)
+        fileprivate static let comicGlide = Animation.smooth(duration: 0.33)
         static func comic(_ reduceMotion: Bool) -> Animation { reduceMotion ? Motion.standard : Motion.comicGlide }
         /// Elegir una opción: un resorte corto, con un rebote apenas visible.
         static let select = Animation.spring(response: 0.35, dampingFraction: 0.7)
@@ -1143,7 +1138,7 @@ enum Theme {
         /// La animación, o ninguna con Reducir movimiento.
         static func unlessReduced(_ animation: Animation, _ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).
-        static let stagger: Double = 0.04
+        fileprivate static let stagger: Double = 0.04
         /// Una hoja que cambia de alto: despacio y sin rebote.
         static let sheet = Animation.smooth(duration: 0.35)
         /// Cuántas veces se mueve una pista que enseña un gesto (el aparato de la bienvenida) antes de quedarse quieta.
@@ -1156,7 +1151,7 @@ enum Theme {
         static let exitDuration: Double = 0.12
         /// Lo que entra espera a que se abra su lugar, y queda quieto en `enterSettle`
         /// (lo que sigue, como la muestra de la hoja, empieza a moverse después).
-        static let enterDelay: Double = 0.1
+        fileprivate static let enterDelay: Double = 0.1
         static let enterSettle: Double = 0.55
         /// Cuándo entra el elemento `index` de una cascada: después de abrirse su lugar, uno tras otro.
         static func cascade(_ index: Int) -> Double { Motion.enterDelay + Motion.stagger * Double(index) }
@@ -1340,7 +1335,7 @@ extension View {
             // El círculo mide 44: con la letra más grande, «Aa» se volvía «…».
             .dynamicTypeSize(...Theme.Letter.fixedShapeLargest)
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
-            .background(Theme.ink.opacity(Theme.Emphasis.inGlass), in: Circle())
+            .background(Theme.ink.opacity(Theme.Emphasis.tint), in: Circle())
             .contentShape(Circle())
     }
 

@@ -40,7 +40,7 @@ final class LectorPulidoTests: XCTestCase {
         XCTAssertTrue(pull.contains("lastDown"), "Al soltar se va desde su orilla")
         // CB-1: tinta sobre el papel, sin caja; la raya crece y, llena, avisa con un toque.
         XCTAssertFalse(pull.contains("glassPanel"), "Sin caja de vidrio")
-        XCTAssertTrue(pull.contains("Theme.Size.chapterLine * min(Theme.Emphasis.rest, pull.progress)"), "La raya crece con lo que jalas")
+        XCTAssertTrue(pull.contains("Theme.Size.chapterLine * min(Theme.Emphasis.full, pull.progress)"), "La raya crece con lo que jalas")
         XCTAssertTrue(text("App/Shared/Reader/ReaderView.swift").contains("controller.pull.$dir.removeDuplicates()"), "Al jalar se esconden los controles: el aviso nunca queda sobre la barra")
         XCTAssertFalse(pull.contains(".scaleEffect("), "Nada cambia de tamaño")
     }

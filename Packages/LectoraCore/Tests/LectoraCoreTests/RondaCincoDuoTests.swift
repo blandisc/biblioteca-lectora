@@ -416,7 +416,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 6: lo que se abre desde Ajustes a la derecha del pliego conserva la ✕ de Ajustes (B6); el
     /// título de las herramientas del libro no va dentro de un botón (A5); cerrar el resumen no es el
     /// botón oscuro (A8); «Nº 11» sin espaciar (A10); con letra grande, el botón de la Mesa antes del avance (A2).
-    func testRoundSixKeepsExitsAndNames() {
+    func testSettingsExitsAndToolNamesStay() {
         let settings = source("SettingsScreen.swift")
         XCTAssertTrue(settings.contains("CloseButton(label: \"Cerrar Ajustes\", style: .bar) { closing() }"))
         let components = source("Components.swift")
@@ -479,7 +479,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// A medio abrir sobre la mesa, lo de arriba sigue siendo ventana baja y sus botones bajan todos a la
     /// franja: el de la ficha, la ✕ de Ajustes; sin botones abajo, la franja tampoco se llena; un panel no
     /// hereda la franja ni el título en la barra; la hora solo se resta arriba (ronda 7, C1 y C3 a C7, C14).
-    func testRoundSevenKeepsTheBridgeWhole() {
+    func testHalfOpenBridgeHoldsAllButtons() {
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains(".padding(.bottom, bridgeBelow + max(0, Theme.Size.bridgeBar - barInset))"),
                       "Sin botones abajo, la franja no se llena de contenido (C4)")
@@ -501,7 +501,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Abierto de pie, nada cae en el pliegue: el panel de abajo empieza después del lomo y un pliego va
     /// siempre una parte por mitad, aunque lo de arriba no quepa o la letra sea la más grande; y el libro no
     /// se mueve al mostrar sus controles (ronda 7, B1, B3, B6, B7, B9).
-    func testRoundSevenNothingOnTheFold() {
+    func testOpenDuoNothingFallsOnTheFold() {
         let layout = source("Layout.swift")
         // Lo que se escribe llega hasta el lomo, nunca encima (B1); «Aa» ya es hoja de iOS (7 dic 2026).
         XCTAssertTrue(layout.contains("sheet.frame(height: halves.top.height - window.spineHalf)"), "B1")
@@ -540,7 +540,7 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("Components.swift").contains("SearchHere.markBefore("), "A19: su prueba en PanelPlacementTests")
     }
     /// Ronda 8 del Duo cerrado: en una ventana baja, lo empujado lleva su nombre junto al «atrás» (A4).
-    func testRoundEightShortPushedScreensKeepTheirRows() {
+    func testShortWindowShowsNameBesideBack() {
         let heading = DesignRulesTests.piece("ScreenHeading")
         XCTAssertTrue(heading.contains("if besideBack && !title.isEmpty && window.isShort && !typeSize.isAccessibilitySize {"), "A4")
         XCTAssertTrue(heading.contains("ToolbarItem(placement: .topBarLeading) { barName }\n                    .sharedBackgroundVisibility(.hidden)"),
@@ -619,7 +619,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Ronda 8 del Duo cerrado: el título de la nota no queda a medio renglón al escribir (A1); con la
     /// letra más grande, «Empezar a leer» antes del avance también acostado (A2); un posible duplicado
     /// nunca se afirma (A11).
-    func testRoundEightClosedReadsWhole() {
+    func testClosedDuoNoteAndButtonsReadWhole() {
         XCTAssertTrue(source("NoteScreen.swift").contains(".fadesUnderTop()"), "A1")
         let mesa = source("MesaScreen.swift")
         XCTAssertTrue(mesa.contains("if typeSize.isAccessibilitySize && !window.tabletop { actions(book).padding(.top, Theme.Space.l) }"), "A2")
@@ -630,7 +630,7 @@ final class RondaCincoDuoTests: XCTestCase {
     }
     /// Duo abierto de pie, ronda 8: el calendario del mes va entero en la mitad de abajo, como en una
     /// ventana baja (B5); el libro abre con sus controles y solo se esconden cuando ya se acomodó (B4).
-    func testRoundEightOpenKeepsHalvesWhole() {
+    func testOpenDuoCalendarAndBookFitTheirHalf() {
         XCTAssertTrue(source("DiaryScreen.swift").contains("window.isShort || window.fold?.axis == .horizontal"), "B5")
         let reader = source("ReaderView.swift")
         XCTAssertTrue(reader.contains("@State private var showsChrome = true"), "B4")
@@ -655,7 +655,7 @@ final class RondaCincoDuoTests: XCTestCase {
     /// Duo cerrado, ronda 7: la pestaña elegida en verde en las dos barras; los avisos con sus botones en
     /// tinta; el conteo de Buscar como los demás; la ficha dice que su número es de ficha; ningún rótulo
     /// de cifra se parte en dos (A3, A12, A28, A32, A40).
-    func testRoundSevenClosedReadsTheSame() {
+    func testClosedDuoTabsAndNoticesReadTheSame() {
         XCTAssertTrue(flat(source("Layout.swift")).contains(flat("message: { message() }\n.tint(Theme.ink)")) || flat(source("Layout.swift")).contains("}.tint(Theme.ink)"), "A12, A7 de la ronda 8: quien presenta el aviso va en tinta")
         XCTAssertTrue(source("SearchScreen.swift").contains("CountLine(text: summary(found))"), "A40")
         XCTAssertTrue(source("BookDetailScreen.swift").contains("SectionLabel(text: \"Ficha Nº \\(number)\")"), "A32")
@@ -665,7 +665,7 @@ final class RondaCincoDuoTests: XCTestCase {
     }
     /// La nota corre en el renglón cómodo también acostada; el conteo de Biblioteca sin hueco debajo; las
     /// flechas del Diario en el margen (ronda 7, A16, A34, A37).
-    func testRoundSevenKeepsMarginsAndMeasure() {
+    func testNoteAndArrowsKeepTheirMargins() {
         let note = source("NoteScreen.swift")
         XCTAssertTrue(note.contains(".readingColumn(prose: true)") && note.contains(".screenContent(prose: true)"), "A16")
         XCTAssertTrue(source("Layout.swift").contains("let cap = prose ? measure : window.columnCap("), "A16")
@@ -736,7 +736,7 @@ final class RondaCincoDuoTests: XCTestCase {
     }
 
     /// Ronda 10, A3, A4, A6, A7: Ajustes en un solo margen y un solo papel; «Aa» con su ✕; lo apagado se lee.
-    func testRoundTenClosedDuo() {
+    func testSettingsHaveOneMarginAndOnePaper() {
         let card = DesignRulesTests.piece("SettingsCard")
         // Sin espacios: con otra sangría también falla (ronda 11, C16).
         let header = flat(card).components(separatedBy: "CapsText(text:title)").dropFirst().first?.prefix(80) ?? ""
@@ -826,7 +826,7 @@ final class RondaCincoDuoTests: XCTestCase {
     }
 
     /// Ronda 12: Duo cerrado (A) y a medio abrir o abierto (B).
-    func testRoundTwelve() {
+    func testBridgeAndScreensPaintTheirPaper() {
         let layout = flat(source("Layout.swift"))
         // B7: el «atrás» en la franja va a la izquierda, no solo al centro.
         XCTAssertTrue(layout.contains(flat("if below, #available(iOS 26.0, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }")), "B7")

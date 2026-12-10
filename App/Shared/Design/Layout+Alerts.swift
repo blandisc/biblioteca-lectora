@@ -234,7 +234,7 @@ struct CardShade: View {
     let close: () -> Void
 
     var body: some View {
-        Theme.shade.opacity(Theme.Emphasis.panelShade)
+        Theme.shade.opacity(Theme.Emphasis.ghost)
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture { if closesOutside { close() } }

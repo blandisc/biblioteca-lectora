@@ -31,9 +31,11 @@ struct LoadingLine: View {
 /// de vidrio; en una barra, sin círculo, porque la barra de iOS 26 ya le pone su vidrio (con el suyo
 /// quedaba vidrio sobre vidrio); dentro de una tarjeta de vidrio, en su círculo de tinta (`inGlass`).
 /// Una sola pieza: el «atrás» de un pliego (`FoldBack`) y la flecha que cierra un libro, un cómic o
-/// un PDF (`down`) son esta.
+/// un PDF (`down`) son esta. `.panel` es la de un panel o un pliego que ocupa la ventana: el círculo de
+/// vidrio a la orilla de su página, a la altura del título y en su propio renglón (encima del contenido
+/// tapaba la segunda letra de «Aa»; en Ajustes iba sobre la hora, ronda 3 del Duo, B5 y C18).
 struct CloseButton: View {
-    enum Style { case plain, glass, inGlass, bar }
+    enum Style { case plain, glass, inGlass, bar, panel }
     enum Mark { case close, back, down }
     let label: String
     var style: Style = .plain
@@ -41,7 +43,12 @@ struct CloseButton: View {
     let action: () -> Void
 
     var body: some View {
-        if style == .bar {
+        if style == .panel {
+            CloseButton(label: label, style: .glass, mark: mark, action: action)
+                .padding(.horizontal, Theme.Reader.chromeInset)
+                .padding(.top, Theme.Reader.chromeInset)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else if style == .bar {
             // En una barra, un `Label` con su nombre y su símbolo: así iOS la pone en la columna del Duo y
             // usa el nombre en su «•••» (guía de Apple para el Duo: título y símbolo en cada botón de barra).
             Button(action: action) { Label(label, systemImage: symbol) }
@@ -72,6 +79,16 @@ struct CloseButton: View {
         Image(systemName: symbol)
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
             .contentShape(Rectangle())
+    }
+}
+
+extension CloseButton {
+    /// Lo que cierra un `SidePanel`, en el entorno (`closePanel`). Dos son iguales siempre: el panel solo
+    /// cambia de visible a oculto, no de cierre, y así el entorno no rehace a sus hijos en cada vuelta.
+    struct Action: Equatable {
+        let action: () -> Void
+        func callAsFunction() { action() }
+        static func == (_: Action, _: Action) -> Bool { true }
     }
 }
 
@@ -124,7 +141,7 @@ struct ChoiceMark: View {
 }
 
 /// Lo que dice un vacío que existe en las dos plataformas: las mismas palabras en el iPhone
-/// (`EmptyState`) y en la Mac (`MacEmptyState`).
+/// (`EmptyState`, en la página o en la Mac).
 enum EmptyCopy {
     static let noBooks = (title: "Todavía no hay libros",
                           message: "Añade EPUB, PDF, MOBI o cómics. Leo sus datos, les busco portada y los guardo ordenados en una carpeta que Calibre también puede abrir.")
@@ -191,38 +208,6 @@ enum LibraryEmptyKind: Equatable {
     var offersAdd: Bool { self != .downloading }
 }
 
-/// El vacío de una biblioteca sin libros en el iPhone: sigue a iCloud (`LibraryEmptyKind`). Mientras
-/// bajo tu biblioteca no ofrece «Añadir libros» (la Mesa lo ofrecía y se importaba dos veces).
-struct LibraryEmptyState: View {
-    let kind: LibraryEmptyKind
-    let add: () -> Void
-    var welcome: () -> Void = {}
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if kind == .downloading {
-                CloudShelfWaiting()
-                    .padding(.top, Theme.Space.l)
-            } else {
-                EmptyShelfArt()
-                    .padding(.top, Theme.Space.xxxl)
-            }
-            if kind == .downloading {
-                EmptyView()
-            } else if kind.offersAdd {
-                EmptyState(title: kind.copy.title, message: kind.copy.message,
-                           actionTitle: LibraryAction.addBooks.title, systemImage: LibraryAction.addBooks.symbol, action: add)
-            } else {
-                EmptyState(title: kind.copy.title, message: kind.copy.message)
-            }
-            if kind == .cloudGaveUp {
-                QuietButton(title: EmptyCopy.openWelcome, action: welcome)
-                    .padding(.top, Theme.Space.s)
-            }
-        }
-    }
-}
-
 #if os(macOS)
 /// Una celda de la tabla de la Mac (MX-B): un renglón que se corta con «…» en vez de partirse
 /// o salirse (regla 9). El título del libro en New York, lo demás en la letra de la interfaz;
@@ -244,43 +229,6 @@ struct MacCell: View {
             .help(text)
     }
 }
-/// Un vacío en la Mac: la vista del sistema, con las mismas palabras que el iPhone (`EmptyCopy`).
-struct MacEmptyState: View {
-    let title: String
-    let message: String
-    var systemImage = "books.vertical"
-    var actionTitle: String? = nil
-    var action: (() -> Void)? = nil
-    var secondaryTitle: String? = nil
-    var secondaryAction: (() -> Void)? = nil
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            Text(message)
-        } actions: {
-            if let actionTitle, let action {
-                Button(actionTitle, action: action)
-            }
-            if let secondaryTitle, let secondaryAction {
-                Button(secondaryTitle, action: secondaryAction)
-            }
-        }
-    }
-}
-
-extension MacEmptyState {
-    /// El vacío de la biblioteca en la Mac, con la misma regla que el iPhone (`LibraryEmptyKind`).
-    init(library kind: LibraryEmptyKind, add: @escaping () -> Void, welcome: @escaping () -> Void) {
-        self.init(title: kind.copy.title, message: kind.copy.message,
-                  systemImage: kind == .downloading ? "icloud.and.arrow.down" : "books.vertical",
-                  actionTitle: kind.offersAdd ? LibraryAction.addBooks.title : nil, action: kind.offersAdd ? add : nil,
-                  secondaryTitle: kind == .cloudGaveUp ? EmptyCopy.openWelcome : nil,
-                  secondaryAction: kind == .cloudGaveUp ? welcome : nil)
-    }
-}
-
 extension View {
     /// Un control de la barra de la ventana en la Mac, en tinta (regla 1): el menú de filtros salía
     /// verde sin ningún filtro puesto. En verde solo cuando hay uno puesto: es «dónde estás» (auditoría 4).

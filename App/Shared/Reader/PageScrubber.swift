@@ -67,7 +67,7 @@ struct PageScrubber: View {
                 }
             }
             .frame(width: Theme.Reader.scrubThumb.width, height: Theme.Reader.scrubThumb.height)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)) // ds-exception: forma del lector
             Text("\(index + 1)")
                 .font(.footnoteMedium.monospacedDigit())
                 .foregroundStyle(Theme.ink)

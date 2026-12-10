@@ -151,7 +151,7 @@ struct SearchStepper: View {
                         .lineLimit(1)
                     Text("Toca para ver la lista")
                         .font(.caption)
-                        .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
+                        .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
                 }
                 .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
                 .contentShape(Rectangle())
@@ -187,7 +187,7 @@ struct StepArrow: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .opacity(enabled ? Theme.Emphasis.rest : Theme.Emphasis.folioMuted)
+        .opacity(enabled ? Theme.Emphasis.full : Theme.Emphasis.muted)
         .accessibilityLabel(label)
     }
 }
@@ -288,7 +288,7 @@ struct CloudTripArt: View {
             ZStack {
                 Image(systemName: "icloud").font(.artGlyph)
                 Image(systemName: "book.closed.fill").font(.footnote)
-                    .opacity(stop == .cloud ? Theme.Opacity.shown : Theme.Opacity.gone)
+                    .opacity(stop == .cloud ? Theme.Emphasis.full : Theme.Emphasis.gone)
             }
             .foregroundStyle(Theme.accent)
             Image(systemName: "arrow.right").foregroundStyle(Theme.secondaryInk)
@@ -314,7 +314,7 @@ struct CloudTripArt: View {
                 .foregroundStyle(Theme.ink)
             Image(systemName: "book.closed.fill").font(.footnote)
                 .foregroundStyle(Theme.accent)
-                .opacity(holds ? Theme.Opacity.shown : Theme.Opacity.gone)
+                .opacity(holds ? Theme.Emphasis.full : Theme.Emphasis.gone)
         }
     }
 }
@@ -340,7 +340,7 @@ struct CloudShelfWaiting: View {
                 ForEach(Array(Self.glyphs.enumerated()), id: \.offset) { index, glyph in
                     Image(systemName: glyph)
                         .foregroundStyle(index == Self.glyphs.count - 1 ? Theme.accent : Theme.secondaryInk)
-                        .opacity(index < shown ? Theme.Opacity.shown : Theme.Opacity.gone)
+                        .opacity(index < shown ? Theme.Emphasis.full : Theme.Emphasis.gone)
                 }
             }
             .font(.artGlyph)
@@ -389,7 +389,7 @@ struct EmptyShelfArt: View {
                 Image(systemName: "book.closed.fill")
                     .foregroundStyle(Theme.accent)
                     .offset(y: placed ? 0 : -Theme.Space.xl)
-                    .opacity(placed ? Theme.Opacity.shown : Theme.Opacity.gone)
+                    .opacity(placed ? Theme.Emphasis.full : Theme.Emphasis.gone)
             }
             .font(.artGlyph)
             Capsule().fill(Theme.ink).frame(width: Theme.Size.shelfArt, height: Theme.Size.quoteRule)
@@ -419,7 +419,7 @@ struct FirstDownloadArt: View {
                 Image(systemName: "icloud").font(.artGlyph).foregroundStyle(Theme.accent)
                 Image(systemName: "arrow.down")
                     .font(.icon)
-                    .foregroundStyle(tone.opacity(Theme.Emphasis.glassText))
+                    .foregroundStyle(tone.opacity(Theme.Emphasis.glass))
                     .offset(y: down ? Theme.Space.xs : 0)
                 Image(systemName: device.symbol).font(.artGlyph).foregroundStyle(tone)
             }

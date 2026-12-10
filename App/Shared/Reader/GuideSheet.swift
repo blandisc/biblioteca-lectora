@@ -124,7 +124,7 @@ struct GuideSheet: View {
             .padding(.horizontal, Theme.Space.l)
             .frame(minHeight: Theme.Size.row)
             .padding(.vertical, Theme.Space.s)
-            .background(chosen ? Theme.field : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+            .background(chosen ? Theme.field : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.inset)) // ds-exception: forma del lector
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -152,10 +152,10 @@ struct PickStartHint: View {
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.s)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.panel)) // ds-exception: forma del lector
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.panel)
-                .strokeBorder(Theme.ink.opacity(Theme.Emphasis.actionEdge), lineWidth: Theme.Size.hairline)
+            RoundedRectangle(cornerRadius: Theme.Radius.panel) // ds-exception: forma del lector
+                .strokeBorder(Theme.ink.opacity(Theme.Emphasis.edge), lineWidth: Theme.Size.hairline)
         }
         .padding(.horizontal, Theme.Space.gutter)
         .padding(.bottom, Theme.Space.l)
@@ -173,7 +173,7 @@ private struct GuideSample: View {
     var body: some View {
         ZStack {
             // Siempre mide lo mismo que los tres renglones: la hoja no brinca al cambiar de modo.
-            page.opacity(mode == .line ? Theme.Emphasis.rest : 0)
+            page.opacity(mode == .line ? Theme.Emphasis.full : 0)
             if mode != .line {
                 // Como en la lectura: la página se va y queda solo el pedazo, entre sus dos filos.
                 VStack(spacing: Theme.Space.s) {
@@ -188,7 +188,7 @@ private struct GuideSample: View {
         }
         .frame(maxWidth: .infinity)
         .padding(Theme.Space.l)
-        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.inset)) // ds-exception: forma del lector
         .animation(Theme.Motion.standard, value: mode)
         .accessibilityHidden(true)
     }
@@ -205,7 +205,7 @@ private struct GuideSample: View {
                     .padding(.horizontal, Theme.Space.xs)
                     .background {
                         if mode == .line && index == 1 {
-                            RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.track)
+                            RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.track) // ds-exception: forma del lector
                         }
                     }
             }

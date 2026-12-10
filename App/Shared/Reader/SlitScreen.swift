@@ -242,7 +242,7 @@ struct SlitScreen: View {
         }
         .padding(.horizontal, Theme.Reader.chromeInset)
         .padding(.top, chromeTop)
-        .opacity(showsControls ? Theme.Emphasis.rest : 0)
+        .opacity(showsControls ? Theme.Emphasis.full : 0)
         .allowsHitTesting(showsControls)
         .accessibilityHidden(!showsControls)
     }
@@ -348,7 +348,7 @@ struct SlitScreen: View {
     private func context(before: Bool) -> some View {
         Text(contextText(before: before))
             .font(.prose)
-            .foregroundStyle(ink.opacity(Theme.Emphasis.slitContext))
+            .foregroundStyle(ink.opacity(Theme.Emphasis.faint))
             .lineLimit(1)
             // Por frase, lo de antes y lo de después empiezan en la misma guía que la frase.
             .padding(.leading, unit == .word ? 0 : textWidth * phraseGuide)
@@ -367,7 +367,7 @@ struct SlitScreen: View {
             .font(.iconRing)
             .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
             .foregroundStyle(ink)
-            .opacity(inkMode ? Theme.Emphasis.slitContext : Theme.Emphasis.slitStopCue)
+            .opacity(inkMode ? Theme.Emphasis.faint : Theme.Emphasis.whisper)
             .frame(maxWidth: .infinity)
             .padding(.bottom, Theme.Space.l)
             .allowsHitTesting(false)
@@ -380,14 +380,14 @@ struct SlitScreen: View {
             let row = Theme.Reader.slitColumnRow
             let visible = max(row, geo.size.height - reach)
             let edgeScale = Theme.Reader.slitColumnEdgeScale
-            let edgeFade = Theme.Emphasis.slitColumnEdgeFade
+            let edgeFade = Theme.Emphasis.soft
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: 0) {
                     ForEach(words.indices, id: \.self) { position in
                         Text(words[position].text)
                             .font(.rowTitle)
                             // La frase ya se lee en la ranura: la columna solo sirve para elegir, va más tenue (RP2).
-                            .opacity(position == columnWord ? Theme.Emphasis.rest : Theme.Emphasis.slitColumnWord)
+                            .opacity(position == columnWord ? Theme.Emphasis.full : Theme.Emphasis.soft)
                             .lineLimit(1)
                             .minimumScaleFactor(Theme.Reader.slitPhraseShrink)
                             .multilineTextAlignment(.center)
@@ -405,8 +405,8 @@ struct SlitScreen: View {
                                 let distance = abs(proxy.frame(in: .scrollView).minY + row / 2 - height / 2)
                                 let edge = min(1, distance / max(1, height / 2))
                                 return content
-                                    .opacity(Theme.Emphasis.rest - edge * (Theme.Emphasis.rest - edgeFade))
-                                    .scaleEffect(Theme.Emphasis.rest - edge * (Theme.Emphasis.rest - edgeScale))
+                                    .opacity(Theme.Emphasis.full - edge * (Theme.Emphasis.full - edgeFade))
+                                    .scaleEffect(Theme.Emphasis.full - edge * (Theme.Emphasis.full - edgeScale))
                             }
                     }
                 }
@@ -469,7 +469,7 @@ struct SlitScreen: View {
         }
         .buttonStyle(.plain)
         // Corriendo, todo el bloque tenue con una sola opacidad: se lee sin competir (en tinta, pleno).
-        .opacity(playing && !inkMode ? Theme.Emphasis.slitFaint : Theme.Emphasis.rest)
+        .opacity(playing && !inkMode ? Theme.Emphasis.half : Theme.Emphasis.full)
     }
 
     /// La línea fina de lo que llevas del capítulo y lo que falta a este ritmo (AV1).
@@ -498,8 +498,8 @@ struct SlitScreen: View {
                 Button { pausedLarge.toggle() } label: {
                     // Dos «A», chica y grande: la que está puesta va encendida.
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-                        Text("A").font(.footnote).foregroundStyle(pausedLarge ? ink.opacity(Theme.Emphasis.slitFaint) : Theme.highlight)
-                        Text("A").font(.icon).foregroundStyle(pausedLarge ? Theme.highlight : ink.opacity(Theme.Emphasis.slitFaint))
+                        Text("A").font(.footnote).foregroundStyle(pausedLarge ? ink.opacity(Theme.Emphasis.half) : Theme.highlight)
+                        Text("A").font(.icon).foregroundStyle(pausedLarge ? Theme.highlight : ink.opacity(Theme.Emphasis.half))
                     }
                     .fixedSize(horizontal: true, vertical: false) // dentro de ViewThatFits: si no cabe, entra la versión corta
                     .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)

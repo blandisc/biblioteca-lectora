@@ -25,14 +25,14 @@ struct SessionLine: View {
             HStack(spacing: Theme.Space.s) {
                 // Sin punto: el verde solo en el dato, las palabras de esta sesión.
                 // En la tarjeta del lector, en gris como la página; en la hoja de la sesión, el dato en verde.
-                Text("\(Text(compact ? "" : "Esta sesión · "))\(Text(tracker.words.counted("palabra", "palabras", shown: ReadingFormat.words(tracker.words))).foregroundStyle(compact ? Theme.ink.opacity(Theme.Emphasis.glassText) : Theme.accent))")
+                Text("\(Text(compact ? "" : "Esta sesión · "))\(Text(tracker.words.counted("palabra", "palabras", shown: ReadingFormat.words(tracker.words))).foregroundStyle(compact ? Theme.ink.opacity(Theme.Emphasis.glass) : Theme.accent))")
                     .monospacedDigit()
                     .lineLimit(1)
                 if !compact { Spacer(minLength: 0) }
                 Image(systemName: "chevron.right").font(.captionMedium)
             }
             .font(compact ? .footnote : .footnoteMedium)
-            .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glassText))
+            .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
@@ -67,8 +67,8 @@ struct FooterPreview: View {
                 .font(.captionMedium)
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(Theme.Emphasis.labelMinScale)
-                .foregroundStyle(ink.opacity(available ? Theme.Emphasis.folio : Theme.Emphasis.folioMuted))
+                .minimumScaleFactor(Theme.Scale.labelMin)
+                .foregroundStyle(ink.opacity(available ? Theme.Emphasis.folio : Theme.Emphasis.muted))
                 .frame(maxWidth: .infinity)
                 .contentTransition(.numericText())
         }
@@ -201,7 +201,7 @@ struct SlitText: View {
         if text == Slit.marker {
             Text(paused ? Slit.marker + " nota · toca para abrirla" : Slit.marker)
                 .font(paused ? .prose : .bookTitle)
-                .foregroundStyle(Theme.accent.opacity(paused ? Theme.Emphasis.rest : Theme.Emphasis.aside))
+                .foregroundStyle(Theme.accent.opacity(paused ? Theme.Emphasis.full : Theme.Emphasis.aside))
                 .frame(maxWidth: .infinity)
         } else if let focus, focus < text.count {
             let characters = Array(text)
@@ -255,7 +255,7 @@ extension View {
     /// La ranura de la hendidura como tarjeta (HP2): un velo de la tinta del libro, sin rayas.
     /// En modo tinta (solo blanco y negro) un velo se pierde: lleva un filo fino de tinta.
     func slitCard(_ color: Color, ink: Bool = false) -> some View {
-        background(color.opacity(ink ? 0 : Theme.Emphasis.slitCard), in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
+        background(color.opacity(ink ? 0 : Theme.Emphasis.veil), in: RoundedRectangle(cornerRadius: Theme.Radius.inset))
             .overlay {
                 if ink { RoundedRectangle(cornerRadius: Theme.Radius.inset).strokeBorder(color, lineWidth: Theme.Size.hairline) }
             }
@@ -283,8 +283,8 @@ struct SlitColumnMark: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.Radius.inset)
-            .fill(tint.opacity(inkMode ? 0 : Theme.Emphasis.slitCard))
-            .strokeBorder(tint.opacity(inkMode ? Theme.Emphasis.rest : 0), lineWidth: Theme.Reader.slitMarkEdge)
+            .fill(tint.opacity(inkMode ? 0 : Theme.Emphasis.veil))
+            .strokeBorder(tint.opacity(inkMode ? Theme.Emphasis.full : 0), lineWidth: Theme.Reader.slitMarkEdge)
             .frame(height: height)
             .accessibilityHidden(true)
     }
@@ -332,7 +332,7 @@ struct ScrubberBar: View {
             let width = geometry.size.width
             let clamped = min(max(value, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.ink.opacity(Theme.Emphasis.scrubberTrack)).frame(height: Theme.Size.stageBarThin)
+                Capsule().fill(Theme.ink.opacity(Theme.Emphasis.faint)).frame(height: Theme.Size.stageBarThin)
                 Capsule().fill(Theme.ink).frame(width: max(width * clamped, Theme.Size.stageBarThin), height: Theme.Size.stageBarThin)
                 ForEach(marks.indices, id: \.self) { index in
                     Capsule().fill(Theme.highlight)
@@ -341,7 +341,7 @@ struct ScrubberBar: View {
                 }
                 Circle().fill(Theme.ink)
                     .frame(width: Theme.Size.scrubberKnob, height: Theme.Size.scrubberKnob)
-                    .scaleEffect(dragging ? Theme.Emphasis.knobGrow : Theme.Emphasis.rest)
+                    .scaleEffect(dragging ? Theme.Scale.knobGrow : Theme.Emphasis.full)
                     .offset(x: (width - Theme.Size.scrubberKnob) * clamped)
                     .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: dragging)
             }
@@ -378,7 +378,7 @@ struct ScrubberBar: View {
             }
         }
         .frame(height: Theme.Size.scrubberHeight)
-        .opacity(enabled ? Theme.Emphasis.rest : Theme.Emphasis.pressed)
+        .opacity(enabled ? Theme.Emphasis.full : Theme.Emphasis.pressed)
         .accessibilityElement()
         .accessibilityAdjustableAction { direction in
             let step = Theme.Reader.scrubStep
@@ -440,7 +440,7 @@ struct EqualizerBars: View {
                 Capsule()
                     .fill(Theme.accent)
                     .frame(width: Theme.Size.equalizerBar, height: Theme.Size.equalizerHeight * height)
-                    .phaseAnimator([Theme.Emphasis.rest, Theme.Emphasis.equalizerLow]) { bar, phase in
+                    .phaseAnimator([Theme.Emphasis.full, Theme.Scale.equalizerLow]) { bar, phase in
                         bar.scaleEffect(y: phase, anchor: .bottom)
                     } animation: { _ in Theme.Motion.equalizer(height) }
             }

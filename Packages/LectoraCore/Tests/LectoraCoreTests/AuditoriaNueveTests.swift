@@ -213,7 +213,7 @@ final class AuditoriaNueveTests: XCTestCase {
 
     // MARK: Lo demás: B1, B5, B7, B9, B10
 
-    func testSmallerFixes() {
+    func testBooksAndBatchesSayWhatHappened() {
         // B1: el libro que cambió de carpeta mientras bajaba se abre de su carpeta de ahora.
         let reader = source("ReaderView.swift", in: "App/Shared/Reader")
         guard let wait = reader.range(of: "await CloudFiles.ensureDownloaded(file)"),
