@@ -59,7 +59,7 @@ final class AppModel: ObservableObject {
             // descartaste), no con cada aviso de la biblioteca: «buscando datos», el avance de un lote
             // o una búsqueda pendiente rehacían mil libros (revisión de rendimiento, 7 dic 2026).
             self.library.$books.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild() },
-            self.library.$notDuplicates.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            self.library.$notDuplicates.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild(full: true) },
             // Lo demás de la biblioteca (avisos, «buscando…») solo se vuelve a dibujar.
             self.library.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
             // «Bajando 2 libros…» en la Biblioteca: solo cuando cambia cuántas hay, no con cada punto de avance.
@@ -70,7 +70,7 @@ final class AppModel: ObservableObject {
                 .sink { [weak self] _ in
                     // Lo del disco se vuelve a leer: el libro es el mismo, pero ya no está igual.
                     self?.factsKey = []
-                    self?.scheduleShelfRebuild()
+                    self?.scheduleShelfRebuild(full: true)
                 },
             self.annotations.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
             self.notes.objectWillChange.sink { [weak self] _ in
@@ -96,7 +96,14 @@ final class AppModel: ObservableObject {
 
     /// Todos los libros, en el orden del catálogo.
     @Published private(set) var shelf: [ShelfBook] = [] {
-        didSet { sortedShelves = [:]; authorShortcutsCache = nil; shelfVersion &+= 1 }
+        didSet {
+            // Lo ordenado antes se queda a la vista mientras se ordena lo nuevo aparte (AU-2).
+            previousSorted.merge(sortedShelves) { $1 }
+            sortedShelves = [:]
+            sortTasks.values.forEach { $0.cancel() }
+            sortTasks = [:]
+            authorShortcutsCache = nil; shelfVersion &+= 1
+        }
     }
     /// Cambia con cada estante nuevo: comparar esto es gratis; comparar mil libros, no.
     private(set) var shelfVersion = 0
@@ -105,27 +112,83 @@ final class AppModel: ObservableObject {
     private var recent: [ShelfBook] = []
 
     private var shelfRebuildPending = false
+    /// Algo que no son los libros (los descartes, el disco) pidió rehacer el estante entero.
+    private var shelfRebuildFull = false
 
     /// Muchos cambios seguidos (un lote, una página que se asienta) rehacen la estantería una sola vez.
-    private func scheduleShelfRebuild() {
+    /// Si solo cambiaron unos libros (editar uno), se ponen al día esos (AU-2, `updateShelf`).
+    private func scheduleShelfRebuild(full: Bool = false) {
+        shelfRebuildFull = shelfRebuildFull || full
         guard !shelfRebuildPending else { return }
         shelfRebuildPending = true
         DispatchQueue.main.async { [weak self] in
-            self?.shelfRebuildPending = false
-            self?.rebuildShelf()
+            guard let self else { return }
+            shelfRebuildPending = false
+            let full = shelfRebuildFull
+            shelfRebuildFull = false
+            if !full, case .some(let ids) = library.takeBookChanges() {
+                updateShelf(ids)
+            } else {
+                rebuildShelf()
+            }
         }
+    }
+
+    /// Pone al día solo los libros que cambiaron, en su lugar (`shelfIndex`), sin rehacer los demás.
+    private func updateShelf(_ ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        Perf.begin("Poner al día el estante")
+        defer { Perf.end("Poner al día el estante") }
+        var updated = shelf
+        for id in ids {
+            guard let index = shelfIndex[id.uuidString], index < updated.count,
+                  let book = library.book(id: id) else { return rebuildShelf() }
+            var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[id] ?? .unknown)
+            shelfBook.possibleDuplicate = duplicateIDs.contains(id)
+            updated[index] = shelfBook
+            shelfByID[shelfBook.id] = shelfBook
+            pendingPositions.remove(id)
+        }
+        shelf = updated
+        recent = LibrarySort.recent.sorted(shelf)
+        recomputeDesk()
+        scheduleSpotlight()
+        refreshFileFacts()
+        refreshDuplicates()
     }
 
     /// El estante filtrado y ordenado, guardado hasta que el estante cambie: la biblioteca lo pedía en
     /// cada dibujo y ordenar mil libros por título cuesta (revisión 4 dic 2026).
+    /// AU-2: con cinco mil libros, ordenar de nuevo se hace aparte; mientras, se queda el orden de
+    /// antes (`previousSorted`). Solo la primera vez, sin nada que enseñar, se ordena aquí.
     func shelf(sortedBy sort: LibrarySort, filter: LibraryFilter) -> [ShelfBook] {
         let key = "\(sort)|\(filter)"
         if let kept = sortedShelves[key] { return kept }
+        if let previous = previousSorted[key] {
+            sortAside(sort, filter: filter, key: key)
+            return previous
+        }
         let sorted = sort.sorted(shelf.filter(filter.includes))
         sortedShelves[key] = sorted
         return sorted
     }
     private var sortedShelves: [String: [ShelfBook]] = [:]
+    /// Lo último ordenado de cada clave, del estante anterior: lo que se ve mientras se ordena el nuevo.
+    private var previousSorted: [String: [ShelfBook]] = [:]
+    private var sortTasks: [String: Task<Void, Never>] = [:]
+
+    /// Ordena fuera del hilo de la pantalla y, si el estante no cambió mientras, lo pone y redibuja.
+    private func sortAside(_ sort: LibrarySort, filter: LibraryFilter, key: String) {
+        guard sortTasks[key] == nil else { return }
+        let books = shelf, version = shelfVersion
+        sortTasks[key] = Task { [weak self] in
+            let sorted = await OffMain.run(priority: .userInitiated) { sort.sorted(books.filter(filter.includes)) }
+            guard let self, !Task.isCancelled, version == shelfVersion else { return }
+            sortTasks[key] = nil
+            sortedShelves[key] = sorted
+            objectWillChange.send()
+        }
+    }
 
     /// En portadas, cada serie se ve como una sola pila con su número de libros, en el lugar de su
     /// libro más reciente según el orden elegido. Guardado como `shelf(sortedBy:filter:)`: la misma
@@ -134,6 +197,8 @@ final class AppModel: ObservableObject {
         let key = "portadas|\(sort)|\(filter)"
         if let kept = sortedShelves[key] { return kept }
         let books = shelf(sortedBy: sort, filter: filter)
+        // Lo de abajo aún se ordena aparte: se quedan las pilas de antes y no se guarda nada a medias.
+        if sortedShelves["\(sort)|\(filter)"] == nil, let previous = previousSorted[key] { return previous }
         let groups = Dictionary(grouping: books.filter { $0.series != nil }) { SeriesRef($0)! }
         var seen = Set<SeriesRef>()
         let items: [ShelfBook] = books.compactMap { book in
@@ -143,7 +208,7 @@ final class AppModel: ObservableObject {
             stack.seriesCount = members.count
             return stack
         }
-        sortedShelves[key] = items
+        if sortedShelves["\(sort)|\(filter)"] != nil { sortedShelves[key] = items }
         return items
     }
 
@@ -188,6 +253,8 @@ final class AppModel: ObservableObject {
         Perf.begin("Armar estante")
         defer { Perf.end("Armar estante") }
         pendingPositions = []
+        // Todo se rehace: lo que esperaba por libro ya va incluido.
+        _ = library.takeBookChanges()
         let duplicates = duplicateIDs
         shelf = library.books.map { book in
             var shelfBook = ShelfBook(book: book, library: library, facts: fileFacts[book.id] ?? .unknown)
@@ -219,9 +286,10 @@ final class AppModel: ObservableObject {
         duplicatesInput = (books, dismissed)
         duplicatesTask?.cancel()
         duplicatesTask = Task { [weak self] in
-            let ids = await Task.detached(priority: .utility) {
+            // `OffMain`: al cancelar, se deja de buscar (con `Task.detached` seguía hasta el final, AU-2).
+            let ids = await OffMain.run(priority: .utility) {
                 Set(DuplicateFinder.groups(books, dismissed: dismissed).joined().map(\.id))
-            }.value
+            }
             guard let self, !Task.isCancelled, ids != duplicateIDs else { return }
             duplicateIDs = ids
             rebuildShelf()
@@ -245,14 +313,16 @@ final class AppModel: ObservableObject {
         factsKey = key
         factsTask?.cancel()
         factsTask = Task { [weak self] in
-            let fresh = await Task.detached(priority: .utility) {
+            // `OffMain` lleva la cancelación adentro: `factsTask?.cancel()` ya detiene la lectura del
+            // disco (con `Task.detached`, `Task.isCancelled` de adentro nunca se prendía, AU-2).
+            let fresh = await OffMain.run(priority: .utility) {
                 var facts: [UUID: FileFacts] = [:]
                 for book in wanted {
                     if Task.isCancelled { return facts }
                     facts[book.id] = FileFacts.read(file: book.file, cover: book.cover)
                 }
                 return facts
-            }.value
+            }
             guard let self, !Task.isCancelled, fresh != fileFacts else { return }
             fileFacts = fresh
             rebuildShelf()

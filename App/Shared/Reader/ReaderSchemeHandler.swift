@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UniformTypeIdentifiers
 import WebKit
 
@@ -74,23 +75,38 @@ final class ReaderSchemeHandler: NSObject, WKURLSchemeHandler {
                     "Cache-Control": "no-store",
                 ]
             )
-            var started = false
-            while true {
+            // AU-2: cada parte se entrega sin esperar al hilo de la pantalla (`main.sync` lo trababa y,
+            // si la pantalla esperaba a WebKit, se quedaban esperándose los dos). Para no leer el libro
+            // entero a memoria, a lo más `chunksInFlight` partes esperan su turno: el lector espera un
+            // lugar libre, nunca a la pantalla. El orden se respeta: la fila de la pantalla es una sola.
+            let slots = DispatchSemaphore(value: Self.chunksInFlight)
+            let stopped = OSAllocatedUnfairLock(initialState: false)
+            var first = true
+            while !stopped.withLock({ $0 }) {
                 let chunk = (try? handle.read(upToCount: Self.chunkBytes)) ?? nil
                 let last = chunk == nil || chunk?.isEmpty == true || (chunk?.count ?? 0) < Self.chunkBytes
-                let alive = DispatchQueue.main.sync { [weak self] () -> Bool in
-                    guard let self, self.running.contains(id) else { return false }
-                    if !started, let response { urlSchemeTask.didReceive(response); started = true }
+                let sendsResponse = first
+                first = false
+                slots.wait()
+                DispatchQueue.main.async { [weak self] in
+                    defer { slots.signal() }
+                    guard let self, self.running.contains(id) else {
+                        stopped.withLock { $0 = true }
+                        return
+                    }
+                    if sendsResponse, let response { urlSchemeTask.didReceive(response) }
                     if let chunk, !chunk.isEmpty { urlSchemeTask.didReceive(chunk) }
                     if last { self.running.remove(id); urlSchemeTask.didFinish() }
-                    return true
                 }
-                if !alive || last { return }
+                if last { return }
             }
         }
     }
 
     private static let chunkBytes = 2 * 1024 * 1024
+    /// Partes leídas que pueden esperar a la vez su entrega a WebKit (AU-2): tope de memoria de
+    /// `chunksInFlight × chunkBytes` y la lectura nunca se adelanta de más.
+    private static let chunksInFlight = 3
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
         running.remove(ObjectIdentifier(urlSchemeTask))

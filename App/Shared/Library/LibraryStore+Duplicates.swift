@@ -31,9 +31,10 @@ extension LibraryStore {
 
     func persistNotDuplicates(_ added: Set<DuplicateFinder.Pair>) {
         let table = Dictionary(uniqueKeysWithValues: notDuplicates.map { ($0, true) })
-        notDuplicates = Set(persist(table, keys: added, to: notDuplicatesURL,
-                                    read: { (try? JSONDecoder().decode([DuplicateFinder.Pair].self, from: $0)).map { Dictionary($0.map { ($0, true) }, uniquingKeysWith: { a, _ in a }) } },
-                                    write: { try? JSONEncoder().encode(Array($0.keys)) }).keys)
+        persist(table, keys: added, to: notDuplicatesURL,
+                read: { (try? JSONDecoder().decode([DuplicateFinder.Pair].self, from: $0)).map { Dictionary($0.map { ($0, true) }, uniquingKeysWith: { a, _ in a }) } },
+                write: { try? JSONEncoder().encode(Array($0.keys)) },
+                adopt: { [weak self] in self?.adopt(\.notDuplicates, Set($0.keys)) })
     }
 
     struct MergeReport {

@@ -116,6 +116,8 @@ struct RootView: View {
                     sessions.refreshFromCloud()
                     ConnectorsStore.shared.start()
                 } else if phase == .background {
+                    // Lo que esperaba su turno en `.lectora/` se escribe ya: en el fondo la app puede cerrarse (AU-2).
+                    model.library.flushWrites()
                     ConnectorsStore.shared.stop()
                 }
             }

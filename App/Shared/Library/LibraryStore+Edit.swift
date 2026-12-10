@@ -228,9 +228,10 @@ extension LibraryStore {
     }
 
     func persistRules(_ changed: some Sequence<String>) {
-        rules = MetadataRules(keyed: persist(rules.keyed, keys: changed, to: rulesURL,
-                                               read: { (try? JSONDecoder().decode(MetadataRules.self, from: $0)).map(\.keyed) },
-                                               write: { try? JSONEncoder().encode(MetadataRules(keyed: $0)) }))
+        persist(rules.keyed, keys: changed, to: rulesURL,
+                read: { (try? JSONDecoder().decode(MetadataRules.self, from: $0)).map(\.keyed) },
+                write: { try? JSONEncoder().encode(MetadataRules(keyed: $0)) },
+                adopt: { [weak self] in self?.adopt(\.rules, MetadataRules(keyed: $0)) })
     }
 
     /// Aplica las reglas a toda la biblioteca. Devuelve cuántos libros cambiaron.

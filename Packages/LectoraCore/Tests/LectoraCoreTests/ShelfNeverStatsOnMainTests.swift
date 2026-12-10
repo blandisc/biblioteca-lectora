@@ -11,7 +11,8 @@ final class ShelfNeverStatsOnMainTests: XCTestCase {
     func testShelfUsesFactsReadInBackground() {
         let model = source("App/Shared/AppModel.swift")
         XCTAssertTrue(model.contains("fileFacts[book.id] ?? .unknown"), "Armar el estante usa lo ya leído, no el disco")
-        XCTAssertTrue(model.contains("Task.detached(priority: .utility)"), "Lo de los archivos se lee aparte")
+        // AU-2: `OffMain.run` (aparte y se detiene al cancelar) en lugar de `Task.detached`.
+        XCTAssertTrue(model.contains("OffMain.run(priority: .utility)"), "Lo de los archivos se lee aparte")
     }
 
     func testPathsNeverAskTheDisk() {
