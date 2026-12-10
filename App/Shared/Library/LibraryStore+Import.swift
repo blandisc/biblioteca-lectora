@@ -105,9 +105,16 @@ extension LibraryStore {
     /// `offer`: lo que la fuente de internet dijo del libro; rellena solo lo que el archivo no trae.
     func importFile(_ source: URL, offer: BookOffer? = nil) async throws -> ImportOutcome {
         // Copia y huella fuera del hilo de la interfaz: un PDF de 300 MB no congela la app.
+        let library = root
         let (staging, hash) = try await Task.detached(priority: .userInitiated) {
             let accessing = source.startAccessingSecurityScopedResource()
             defer { if accessing { source.stopAccessingSecurityScopedResource() } }
+            // ¿Cabe? La copia de trabajo y la del Gabinete ocupan el doble del archivo (AU-3): con el
+            // aparato lleno, antes fallaba a medias con un error del sistema.
+            if let missing = StorageCheck.shortfall(needed: 2 * StorageCheck.size(of: source),
+                                                    available: StorageCheck.available(at: library)) {
+                throw LibraryError.notEnoughSpace(missing: missing)
+            }
             let staging = FileManager.default.temporaryDirectory
                 .appendingPathComponent(UUID().uuidString)
                 .appendingPathExtension(source.pathExtension.lowercased())

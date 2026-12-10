@@ -17,13 +17,54 @@ public struct ComicArchive: Sendable {
 
     static let imageKinds: Set<String> = ["jpg", "jpeg", "png", "gif", "webp", "heic", "avif", "bmp"]
 
-    let data: Data
+    /// De dónde salen los bytes: un archivo se lee por tramos (AU-3). Antes se abría entero con
+    /// `.mappedIfSafe`; un CBZ de 1 GB en iCloud (que no se puede mapear) se cargaba completo en
+    /// memoria y la app se cerraba.
+    enum Bytes: Sendable {
+        case memory(Data)
+        case file(URL, length: Int)
+
+        var count: Int {
+            switch self {
+            case .memory(let data): data.count
+            case .file(_, let length): length
+            }
+        }
+
+        /// Los bytes de `range`, sin leer lo demás.
+        func read(_ range: Range<Int>) throws -> Data {
+            guard range.lowerBound >= 0, range.upperBound <= count else { throw Failure.damaged }
+            switch self {
+            case .memory(let data):
+                return data.subdata(in: data.startIndex + range.lowerBound..<data.startIndex + range.upperBound)
+            case .file(let url, _):
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                try handle.seek(toOffset: UInt64(range.lowerBound))
+                let read = try handle.read(upToCount: range.count) ?? Data()
+                guard read.count == range.count else { throw Failure.damaged }
+                return read
+            }
+        }
+    }
+
+    let bytes: Bytes
     /// Las imágenes del cómic, ya en orden de páginas.
     public let pages: [Entry]
 
     public init(data: Data) throws {
-        self.data = data
-        let entries = try Self.directory(of: data)
+        try self.init(bytes: .memory(data))
+    }
+
+    /// Lee solo el índice; cada página se lee después, por su posición en el archivo.
+    public init(url: URL) throws {
+        let length = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        try self.init(bytes: .file(url, length: length))
+    }
+
+    init(bytes: Bytes) throws {
+        self.bytes = bytes
+        let entries = try Self.directory(of: bytes)
         pages = entries
             .filter { entry in
                 let name = (entry.name as NSString).lastPathComponent
@@ -33,19 +74,17 @@ public struct ComicArchive: Sendable {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    public init(url: URL) throws {
-        try self.init(data: Data(contentsOf: url, options: .mappedIfSafe))
-    }
-
     /// Los bytes de la imagen de la página `index`.
     public func image(at index: Int) throws -> Data {
         guard pages.indices.contains(index) else { throw Failure.damaged }
         let entry = pages[index]
         let local = entry.headerOffset
-        guard data.count >= local + 30, data.uint32(at: local) == 0x04034b50 else { throw Failure.damaged }
-        let start = local + 30 + Int(data.uint16(at: local + 26)) + Int(data.uint16(at: local + 28))
-        guard start + entry.compressedSize <= data.count else { throw Failure.damaged }
-        let stored = data.subdata(in: start..<start + entry.compressedSize)
+        guard bytes.count >= local + 30 else { throw Failure.damaged }
+        let header = try bytes.read(local..<local + 30)
+        guard header.uint32(at: 0) == 0x04034b50 else { throw Failure.damaged }
+        let start = local + 30 + Int(header.uint16(at: 26)) + Int(header.uint16(at: 28))
+        guard start + entry.compressedSize <= bytes.count else { throw Failure.damaged }
+        let stored = try bytes.read(start..<start + entry.compressedSize)
         switch entry.method {
         case 0: return stored
         case 8: return try Self.inflate(stored, size: entry.size)
@@ -54,17 +93,28 @@ public struct ComicArchive: Sendable {
     }
 
     static func directory(of data: Data) throws -> [Entry] {
+        try directory(of: .memory(data))
+    }
+
+    /// El índice del ZIP: se leen solo el final del archivo y el directorio central.
+    static func directory(of bytes: Bytes) throws -> [Entry] {
         // El final del índice está en los últimos 64 KB (más el comentario del ZIP).
-        let floor = max(0, data.count - 22 - 0xFFFF)
+        guard bytes.count >= 22 else { throw Failure.notAZip }
+        let tailStart = max(0, bytes.count - 22 - 0xFFFF)
+        let tail = try bytes.read(tailStart..<bytes.count)
         var end: Int? = nil
-        var i = data.count - 22
-        while i >= floor {
-            if data.uint32(at: i) == 0x06054b50 { end = i; break }
+        var i = tail.count - 22
+        while i >= 0 {
+            if tail.uint32(at: i) == 0x06054b50 { end = i; break }
             i -= 1
         }
         guard let end else { throw Failure.notAZip }
-        let count = Int(data.uint16(at: end + 10))
-        var offset = Int(data.uint32(at: end + 16))
+        let count = Int(tail.uint16(at: end + 10))
+        let directorySize = Int(tail.uint32(at: end + 12))
+        let directoryStart = Int(tail.uint32(at: end + 16))
+        guard directoryStart + directorySize <= bytes.count else { throw Failure.damaged }
+        let data = try bytes.read(directoryStart..<directoryStart + directorySize)
+        var offset = 0
         var entries: [Entry] = []
         for _ in 0..<count {
             guard offset + 46 <= data.count, data.uint32(at: offset) == 0x02014b50 else { throw Failure.damaged }
@@ -72,7 +122,7 @@ public struct ComicArchive: Sendable {
             let extra = Int(data.uint16(at: offset + 30))
             let comment = Int(data.uint16(at: offset + 32))
             guard offset + 46 + nameLength <= data.count else { throw Failure.damaged }
-            let nameData = data.subdata(in: offset + 46..<offset + 46 + nameLength)
+            let nameData = data.subdata(in: data.startIndex + offset + 46..<data.startIndex + offset + 46 + nameLength)
             let name = String(data: nameData, encoding: .utf8) ?? String(decoding: nameData, as: UTF8.self)
             entries.append(Entry(name: name, method: data.uint16(at: offset + 10),
                                  compressedSize: Int(data.uint32(at: offset + 20)), size: Int(data.uint32(at: offset + 24)),

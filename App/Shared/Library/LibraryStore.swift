@@ -33,8 +33,11 @@ final class LibraryStore: ObservableObject {
         case downloadingFromCloud
         /// Algo falló a medias y unos archivos no regresaron a su lugar (P1): quedan en `folder`.
         case leftBehind(files: [String], folder: String)
+        /// No cabe en el aparato (AU-3): cuántos bytes faltan.
+        case notEnoughSpace(missing: Int64)
         var errorDescription: String? {
             switch self {
+            case .notEnoughSpace(let missing): StorageCheck.addBookMessage(missing: missing)
             case .busy(let work): work.reason
             case .downloadingFromCloud: EmptyCopy.addWhileDownloading
             case .stillDownloading(let title):
@@ -161,6 +164,8 @@ final class LibraryStore: ObservableObject {
 
     /// Carpeta de la biblioteca (`Gabinete/Biblioteca`): cambia si eliges otra.
     @Published private(set) var root: URL
+    /// Ya se quitaron en este arranque las preferencias de libros borrados (AU-3).
+    private var sweptBookPreferences = false
     /// Moviendo la biblioteca a otra carpeta.
     var moving: Bool { lock.current == .moving }
     /// Un trabajo de toda la biblioteca a la vez (auditoría 4): mientras «Ordenar», mover el
@@ -314,8 +319,11 @@ final class LibraryStore: ObservableObject {
         /// Tu biblioteca sigue bajando de iCloud (auditoría 8, A2): moverla copiaría una lista a
         /// medias, y cambiar de carpeta dejaría a medias lo que baja.
         case downloadingLibrary
+        /// La copia no cabe en el aparato (AU-3): cuántos bytes faltan.
+        case notEnoughSpace(missing: Int64)
         var errorDescription: String? {
             switch self {
+            case .notEnoughSpace(let missing): StorageCheck.moveCabinetMessage(missing: missing)
             case .occupied(let folder):
                 "Esa carpeta ya tiene una carpeta «\(folder.isolated)». Para no tocarla, elige otra carpeta o crea una nueva para tu Gabinete."
             case .insideItself:
@@ -381,6 +389,11 @@ final class LibraryStore: ObservableObject {
         do {
             let incomplete = try await Task.detached(priority: .userInitiated) { () -> (copied: Int, expected: Int)? in
                 let manager = FileManager.default
+                // ¿Cabe la copia? Antes de empezar, no a media copia (AU-3).
+                let needed = topFolders.reduce(Int64(0)) { $0 + StorageCheck.size(of: source.appendingPathComponent($1)) }
+                if let missing = StorageCheck.shortfall(needed: needed, available: StorageCheck.available(at: destination)) {
+                    throw LocationError.notEnoughSpace(missing: missing)
+                }
                 try manager.createDirectory(at: destination, withIntermediateDirectories: true)
                 // Lo que dejó ahí un movimiento anterior que no terminó, antes de copiar (auditoría 7).
                 StagedMove.removeLeftovers(in: destination, folders: topFolders, mine: earlier)
@@ -626,6 +639,21 @@ final class LibraryStore: ObservableObject {
         return waiting.count
     }
 
+    /// Las escrituras de los registros (`LineFile`) pasan por NSFileCoordinator (AU-3): agregar
+    /// al final con `.forMerging` y compactar con `.forReplacing`, así iCloud no sube ni baja el
+    /// archivo a media escritura. Se pone una vez al arrancar la app.
+    nonisolated static func coordinateLineFiles() {
+        LineFile.coordinator = { file, replacing, write in
+            var coordinationError: NSError?
+            var writeError: Error?
+            NSFileCoordinator().coordinate(writingItemAt: file, options: replacing ? .forReplacing : .forMerging,
+                                           error: &coordinationError) { url in
+                do { try write(url) } catch { writeError = error }
+            }
+            if let error = coordinationError ?? writeError { throw error }
+        }
+    }
+
     /// Copia con NSFileCoordinator: iCloud sabe que se está escribiendo. Nunca
     /// reemplaza: si el destino ya existe, falla sin tocarlo.
     nonisolated static func coordinatedCopy(from source: URL, to destination: URL) throws {
@@ -769,7 +797,20 @@ final class LibraryStore: ObservableObject {
         loadReviews()
         // B2: lo que cumplió 30 días en «Borrados recientemente» se vacía, solo con todo el registro
         // leído (un registro sin bajar podría traer que lo recuperaste en otro aparato).
-        if notDownloaded.isEmpty, changes != nil { purgeExpiredDeletions() }
+        if notDownloaded.isEmpty, changes != nil {
+            purgeExpiredDeletions()
+            sweepBookPreferences()
+        }
+    }
+
+    /// Una vez por arranque, con todo el registro leído: lo que este aparato recordaba de libros
+    /// borrados para siempre (la vista del cómic, cómo se ve el PDF, lo que buscaste) se quita
+    /// (AU-3). Solo los que tienen lápida en este Gabinete: los de otro Gabinete no se tocan.
+    private func sweepBookPreferences() {
+        guard !sweptBookPreferences else { return }
+        sweptBookPreferences = true
+        let state = state
+        BookPreferences.sweep { state.isDeleted(.book, id: $0) }
     }
 
     func book(id: UUID) -> Book? { booksByID[id] }
