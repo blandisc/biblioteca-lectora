@@ -140,7 +140,7 @@ public enum MetadataMatcher {
     /// al menos probable.
     public static func rank(_ candidates: [MetadataCandidate], for book: Book) -> [MetadataCandidate] {
         var scored: [MetadataCandidate] = []
-        for candidate in candidates {
+        for candidate in mergeSources(candidates, for: book) {
             let result = match(candidate, for: book)
             guard result.confidence >= minimumShown else { continue }
             var copy = candidate
@@ -158,12 +158,127 @@ public enum MetadataMatcher {
                 result.append(candidate)
             }
         }
-        return result
+        // El desempate va después de juntar duplicados: la obra de verdad se queda como base.
+        return tieBroken(result, for: book)
     }
 
     private static func isMoreLikely(_ a: MetadataCandidate, _ b: MetadataCandidate) -> Bool {
         if a.confidence != b.confidence { return a.confidence > b.confidence }
         return (a.editionCount ?? 0) > (b.editionCount ?? 0)
+    }
+
+    // MARK: Desempate (en el orden de Calibre)
+
+    /// Hasta esta diferencia de confianza dos candidatos se ordenan por el desempate; más
+    /// allá, manda la confianza.
+    static let tieWindow = 0.05
+
+    /// Ordena de nuevo: de los que quedan, el primero es el mejor por desempate entre los que
+    /// están a `tieWindow` del más seguro. Así nunca sube uno claramente menos probable.
+    static func tieBroken(_ sorted: [MetadataCandidate], for book: Book) -> [MetadataCandidate] {
+        var rest = sorted, result: [MetadataCandidate] = []
+        while let top = rest.first {
+            let window = rest.indices.filter { rest[$0].confidence >= top.confidence - tieWindow }
+            var pick = window[0]
+            for index in window.dropFirst() where goesFirst(rest[index], rest[pick], for: book) { pick = index }
+            result.append(rest.remove(at: pick))
+        }
+        return result
+    }
+
+    /// Como Calibre: tu ISBN, con portada, menos datos faltantes, tu idioma, el título exacto
+    /// y una sinopsis al menos 10 % más larga. Si todo empata, la confianza.
+    static func goesFirst(_ a: MetadataCandidate, _ b: MetadataCandidate, for book: Book) -> Bool {
+        let bookISBN = book.identifiers["isbn"].flatMap(ISBN.normalized)
+        func hasISBN(_ c: MetadataCandidate) -> Int { bookISBN.map { c.knownISBNs.contains($0) || c.isbn == $0 } == true ? 1 : 0 }
+        func hasCover(_ c: MetadataCandidate) -> Int { c.covers.isEmpty ? 0 : 1 }
+        func complete(_ c: MetadataCandidate) -> Int {
+            -[c.publisher == nil, c.published == nil, c.summary == nil, c.language == nil].filter { $0 }.count
+        }
+        func language(_ c: MetadataCandidate) -> Int {
+            guard let mine = book.language, let theirs = c.language else { return 1 }
+            return mine == theirs ? 2 : 0
+        }
+        let bookTitle = TextMatch.words(SeriesParser.split(book.title)?.title ?? book.title)
+        func exact(_ c: MetadataCandidate) -> Int { TextMatch.words(c.title) == bookTitle ? 1 : 0 }
+        for key in [hasISBN, hasCover, complete, language, exact] where key(a) != key(b) { return key(a) > key(b) }
+        let (left, right) = (a.summary?.count ?? 0, b.summary?.count ?? 0)
+        if left * 10 >= right * 11, left > right { return true }
+        if right * 10 >= left * 11, right > left { return false }
+        return isMoreLikely(a, b)
+    }
+
+    // MARK: Unir fuentes (como Calibre)
+
+    /// Un mismo libro en Open Library y en Google se vuelve un solo candidato: por ISBN-13 en
+    /// común o, sin él, por título y apellido del primer autor.
+    static func mergeSources(_ candidates: [MetadataCandidate], for book: Book) -> [MetadataCandidate] {
+        var result: [MetadataCandidate] = []
+        for candidate in candidates {
+            if let index = result.firstIndex(where: { sameAcrossSources($0, candidate) }) {
+                result[index] = combine(result[index], candidate, for: book)
+            } else {
+                result.append(candidate)
+            }
+        }
+        return result
+    }
+
+    static func sameAcrossSources(_ a: MetadataCandidate, _ b: MetadataCandidate) -> Bool {
+        guard a.source != b.source else { return false }
+        let left = a.knownISBNs.union([a.isbn].compactMap { $0 }), right = b.knownISBNs.union([b.isbn].compactMap { $0 })
+        // Con ISBN en los dos, solo el ISBN decide (dos ediciones distintas no se mezclan).
+        if !left.isEmpty, !right.isEmpty { return !left.isDisjoint(with: right) }
+        return groupKey(a).map { $0 == groupKey(b) } ?? false
+    }
+
+    /// Título principal sin acentos más el apellido del primer autor.
+    static func groupKey(_ c: MetadataCandidate) -> String? {
+        let title = TextMatch.words(TextMatch.mainTitle(c.title)).joined(separator: " ")
+        guard !title.isEmpty, let surname = c.authors.first.flatMap({ TextMatch.nameParts($0).last }) else { return nil }
+        return title + "|" + surname
+    }
+
+    /// Las reglas de Calibre: el título más corto (en tu idioma si se sabe), la lista de autores
+    /// más larga, la sinopsis más larga en tu idioma, la fecha más antigua, todos los
+    /// identificadores y todas las portadas (Open Library primero).
+    static func combine(_ a: MetadataCandidate, _ b: MetadataCandidate, for book: Book) -> MetadataCandidate {
+        let (first, second) = b.source == .googleBooks ? (a, b) : (b, a)
+        var result = first
+        result.source = .openLibraryAndGoogle
+
+        let fits = [first, second].filter { book.language == nil || $0.language == nil || $0.language == book.language }
+        if let titled = (fits.isEmpty ? [first, second] : fits).min(by: { $0.title.count < $1.title.count }) {
+            result.title = titled.title
+            result.subtitle = titled.subtitle
+        }
+        if second.authors.count > first.authors.count { result.authors = second.authors }
+
+        var pool: [String] = []
+        for text in [first.summary, second.summary].compactMap({ $0 }) + first.otherSummaries + second.otherSummaries
+        where !pool.contains(text) { pool.append(text) }
+        let inLanguage = pool.filter { book.language == nil || TextMatch.language(of: $0) == book.language }
+        result.summary = (inLanguage.isEmpty ? pool : inLanguage).max { $0.count < $1.count }
+        result.otherSummaries = pool.filter { $0 != result.summary }
+
+        result.published = [first.published, second.published].compactMap { $0 }.min { $0.prefix(4) < $1.prefix(4) }
+        result.publisher = first.publisher ?? second.publisher
+        result.language = first.language ?? second.language
+        if result.series == nil { result.series = second.series; result.seriesIndex = second.seriesIndex }
+        if result.subjects.isEmpty { result.subjects = second.subjects }
+        result.workKey = first.workKey ?? second.workKey
+        result.workTitle = first.workTitle ?? second.workTitle
+        result.editionCount = max(first.editionCount ?? 0, second.editionCount ?? 0)
+        result.knownISBNs = first.knownISBNs.union(second.knownISBNs)
+        let bookISBN = book.identifiers["isbn"].flatMap(ISBN.normalized)
+        result.isbn = bookISBN.flatMap { result.knownISBNs.contains($0) ? $0 : nil } ?? first.isbn ?? second.isbn
+        result.extraIdentifiers = second.identifiers.merging(first.identifiers) { mine, _ in mine }
+
+        var covers = first.covers
+        for url in second.covers where !covers.contains(url) { covers.append(url) }
+        result.coverURL = covers.first
+        result.coverAlternatives = Array(covers.dropFirst())
+        return result
     }
 
     /// «Completar los muy probables» en «Por revisar» (UX-5): la mejor opción es «Muy probable»

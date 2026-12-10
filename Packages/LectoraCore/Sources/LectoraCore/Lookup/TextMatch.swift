@@ -122,6 +122,39 @@ enum TextMatch {
         return Set(tokens(mainTitle(long))) == short ? .same : .otherSubtitle
     }
 
+    // MARK: Consultas (como get_title_tokens y get_author_tokens de Calibre)
+
+    /// Palabras vacías que se quitan solo de las búsquedas aproximadas, nunca de las exactas.
+    static let queryStopWords: Set<String> = ["el", "la", "los", "las", "de", "del", "y", "un", "una",
+                                              "a", "an", "the", "and"]
+
+    /// El título listo para buscar: sin «(2010)», «(Spanish Edition)», «[ebook]», «(Paperback)»
+    /// ni paréntesis de edición, y «1,000» como «1000».
+    static func queryTitle(_ title: String) -> String {
+        let noise = #"\s*[\(\[](?:\d{4}|e-?book|paperback|hardcover|tapa blanda|tapa dura|[^\)\]]*(?:edic|edition)[^\)\]]*)[\)\]]"#
+        var clean = title.replacingOccurrences(of: noise, with: "", options: [.regularExpression, .caseInsensitive])
+        clean = clean.replacingOccurrences(of: #"(\d),(\d{3})"#, with: "$1$2", options: .regularExpression)
+        clean = clean.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        return clean.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Las palabras de una búsqueda aproximada, sin artículos ni «de»; si no queda nada, todas.
+    static func fuzzyQuery(_ text: String) -> String {
+        let all = text.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+        let kept = all.filter { !queryStopWords.contains(fold($0)) }
+        return (kept.isEmpty ? all : kept).joined(separator: " ")
+    }
+
+    /// El autor listo para buscar: «Cortázar, Julio» → «Julio Cortázar»; «Autor desconocido»
+    /// y «Unknown» no se buscan.
+    static func queryAuthor(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !["autor desconocido", "desconocido", "unknown", "anonimo"].contains(fold(trimmed)), !trimmed.isEmpty else { return nil }
+        let parts = trimmed.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return trimmed }
+        return parts[1] + " " + parts[0]
+    }
+
     // MARK: Personas
 
     /// Palabras que identifican a una persona: sin iniciales ni partículas.

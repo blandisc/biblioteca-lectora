@@ -339,13 +339,13 @@ final class MetadataLookupTests: XCTestCase {
     }
 
     func testServiceTriesTitleAloneWhenTheAuthorIsWrong() async throws {
-        // Con autor equivocado no hay nada; solo con el título aparece Vargas Llosa: a revisar.
+        // Con autor equivocado no hay nada (la consulta aproximada va sin «la», «y», «los»); solo con el título aparece Vargas Llosa: a revisar.
         let empty = Data(#"{"numFound":0,"docs":[]}"#.utf8)
         let byTitle = Data(#"""
         {"docs":[{"key":"/works/OL1W","title":"La ciudad y los perros","author_name":["Mario Vargas Llosa"],
           "edition_count":90,"first_publish_year":1963}]}
         """#.utf8)
-        let fetcher = FakeFetcher(responses: ["Garc%C3%ADa": .ok(empty), "q=La%20ciudad%20y%20los%20perros&": .ok(byTitle)])
+        let fetcher = FakeFetcher(responses: ["Garc%C3%ADa": .ok(empty), "q=ciudad%20perros&": .ok(byTitle)])
         let book = Book(title: "La ciudad y los perros", authors: ["Gabriel García Márquez"], language: "es")
         let result = await MetadataService(fetcher: fetcher).lookup(book)
         XCTAssertEqual(result.decision, .review)

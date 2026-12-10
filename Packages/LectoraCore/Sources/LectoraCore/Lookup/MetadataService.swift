@@ -33,9 +33,18 @@ public struct MetadataService: Sendable {
 
     private let fetcher: MetadataFetching
     private let googleKey: String?
+    private let wikidata: Bool
 
-    public init(fetcher: MetadataFetching = HTTPFetcher(), googleKey: String? = nil) {
+    /// Wikidata para llenar huecos, apagado: guarda pocos ISBN de ediciones en español, su
+    /// servicio SPARQL tarda o corta seguido y un hueco mal llenado es peor que uno vacío.
+    public static let wikidataEnabled = false
+    /// Cuánto se espera a Wikidata antes de seguir sin él.
+    static let wikidataTimeout: TimeInterval = 4
+
+    public init(fetcher: MetadataFetching = HTTPFetcher(), googleKey: String? = nil,
+                wikidata: Bool = MetadataService.wikidataEnabled) {
         self.fetcher = fetcher
+        self.wikidata = wikidata
         self.googleKey = googleKey.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
     }
 
@@ -48,8 +57,9 @@ public struct MetadataService: Sendable {
         }
         // Manga y cómics: «One Piece tomo 10» se busca como «One Piece 10».
         let volume = TextMatch.volume(in: book.title)
-        let title = TextMatch.mainTitle(volume?.title ?? SeriesParser.split(book.title)?.title ?? book.title)
-        let author = book.authors.first.flatMap { TextMatch.nameParts($0).isEmpty ? nil : $0 }
+        // Sin «(Spanish Edition)», «[ebook]» ni el año entre paréntesis (como Calibre).
+        let title = TextMatch.mainTitle(TextMatch.queryTitle(volume?.title ?? SeriesParser.split(book.title)?.title ?? book.title))
+        let author = book.authors.first.flatMap(TextMatch.queryAuthor).flatMap { TextMatch.nameParts($0).isEmpty ? nil : $0 }
         return await search(book: book, isbn: isbn, title: title.isEmpty ? book.title : title, author: author,
                             volume: volume?.number)
     }
@@ -63,7 +73,9 @@ public struct MetadataService: Sendable {
         query.identifiers["isbn"] = isbn
         let validISBN = isbn.flatMap(ISBN.normalized)
         let volume = TextMatch.volume(in: title)
-        return await search(book: query, isbn: validISBN, title: volume?.title ?? title, author: author, volume: volume?.number)
+        let cleanTitle = TextMatch.queryTitle(volume?.title ?? title)
+        return await search(book: query, isbn: validISBN, title: cleanTitle.isEmpty ? title : cleanTitle,
+                            author: author.flatMap(TextMatch.queryAuthor), volume: volume?.number)
     }
 
     /// Lo que trajo una petición: candidatos y si se pudo preguntar.
@@ -108,7 +120,7 @@ public struct MetadataService: Sendable {
         func settled() -> Bool { MetadataMatcher.shouldAutoApply(MetadataMatcher.rank(found, for: book), for: book) }
         let language = book.language
         // Un tomo se busca con su número y con más resultados: el tomo 10 está entre muchos.
-        let searchTitle = volume.map { "\(title) \($0)" } ?? title
+        func numbered(_ title: String) -> String { volume.map { "\(title) \($0)" } ?? title }
         let limit = volume == nil ? 8 : 20
         var askedGoogle = false
 
@@ -125,24 +137,32 @@ public struct MetadataService: Sendable {
             add(await openLibrary, await google)
             askedGoogle = true
         }
-        // 2. Título y autor (Google a la vez, si aún no se le preguntó).
-        let hasTitle = !title.trimmingCharacters(in: .whitespaces).isEmpty
-        if hasTitle, !settled() {
-            let query = ([searchTitle] + (author.map { [$0] } ?? [])).joined(separator: " ")
-            let needsGoogle = !askedGoogle
-            async let openLibrary = ask(OpenLibrary.searchURL(query: query, language: language, limit: limit)) {
-                OpenLibrary.candidates(from: $0, language: language)
+        // Pasos 2 y 3 con un título; sin artículos ni «de» (búsqueda aproximada, no exacta).
+        func byTitle(_ title: String) async {
+            let searchTitle = TextMatch.fuzzyQuery(numbered(title))
+            // 2. Título y autor (Google a la vez, si aún no se le preguntó).
+            if !settled() {
+                let query = ([searchTitle] + (author.map { [$0] } ?? [])).joined(separator: " ")
+                let needsGoogle = !askedGoogle
+                async let openLibrary = ask(OpenLibrary.searchURL(query: query, language: language, limit: limit)) {
+                    OpenLibrary.candidates(from: $0, language: language)
+                }
+                async let google = needsGoogle ? askGoogle(book: book, isbn: nil, title: title, author: author) : Answer.none
+                add(await openLibrary, await google)
+                askedGoogle = true
             }
-            async let google = needsGoogle ? askGoogle(book: book, isbn: nil, title: title, author: author) : Answer.none
-            add(await openLibrary, await google)
-            askedGoogle = true
+            // 3. Solo el título, por si el autor del archivo está mal.
+            if !settled(), author != nil {
+                add(await ask(OpenLibrary.searchURL(query: searchTitle, language: language, limit: limit)) {
+                    OpenLibrary.candidates(from: $0, language: language)
+                })
+            }
         }
-        // 3. Solo el título, por si el autor del archivo está mal.
-        if hasTitle, !settled(), author != nil {
-            add(await ask(OpenLibrary.searchURL(query: searchTitle, language: language, limit: limit)) {
-                OpenLibrary.candidates(from: $0, language: language)
-            })
-        }
+        let hasTitle = !title.trimmingCharacters(in: .whitespaces).isEmpty
+        if hasTitle { await byTitle(title) }
+        // Nada con el subtítulo: otra vez solo con el título principal.
+        let main = TextMatch.mainTitle(title)
+        if hasTitle, found.isEmpty, !main.isEmpty, main != title { await byTitle(main) }
         // Google completa lo que Open Library no tiene (sinopsis en tu idioma, portadas).
         if hasTitle, !askedGoogle { add(await askGoogle(book: book, isbn: nil, title: title, author: author)) }
 
@@ -152,8 +172,35 @@ public struct MetadataService: Sendable {
         }
         ranked = Array(ranked.prefix(6))
         ranked[0] = await withSummary(ranked[0], for: book)
+        if wikidata { ranked[0] = await withWikidata(ranked[0], for: book) }
         let decision: Decision = MetadataMatcher.shouldAutoApply(ranked, for: book) ? .apply : .review
         return Result(candidates: ranked, decision: decision)
+    }
+
+    /// Llena con Wikidata el año original o el autor que le falten al mejor candidato. Una sola
+    /// petición por ISBN-13; si tarda más de `wikidataTimeout`, se sigue sin ella.
+    func withWikidata(_ candidate: MetadataCandidate, for book: Book) async -> MetadataCandidate {
+        guard candidate.published == nil || candidate.authors.isEmpty,
+              let isbn = candidate.isbn.flatMap(ISBN.normalized) ?? book.identifiers["isbn"].flatMap(ISBN.normalized),
+              let url = Wikidata.sparqlURL(isbn: isbn) else { return candidate }
+        let fetcher = self.fetcher
+        let data: Data? = await withTaskGroup(of: Data?.self) { group in
+            group.addTask {
+                await fetcher.quickGet(url, userAgent: Wikidata.userAgent, timeout: Self.wikidataTimeout).data
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(Self.wikidataTimeout * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let data, let facts = Wikidata.facts(from: data) else { return candidate }
+        var result = candidate
+        if result.published == nil { result.published = facts.year }
+        if result.authors.isEmpty { result.authors = facts.authors }
+        return result
     }
 
     /// Sinopsis en el idioma del libro: si la que trae el candidato (p. ej. de

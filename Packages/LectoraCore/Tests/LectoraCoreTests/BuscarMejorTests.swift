@@ -148,8 +148,8 @@ final class BuscarMejorTests: XCTestCase {
     func testCacheSavesTextAndExpires() {
         let cache = tempCache()
         let url = URL(string: "https://openlibrary.org/search.json?q=rayuela")!
-        cache.write(Data(#"{"docs":[]}"#.utf8), for: url)
-        XCTAssertEqual(cache.read(url), Data(#"{"docs":[]}"#.utf8))
+        cache.write(Data(#"{"docs":[{"t":1}]}"#.utf8), for: url)
+        XCTAssertEqual(cache.read(url), Data(#"{"docs":[{"t":1}]}"#.utf8))
         XCTAssertNil(cache.read(url, now: Date().addingTimeInterval(31 * 24 * 3600)), "A los 30 días ya no sirve")
         XCTAssertNil(cache.read(url), "Y se borra")
         let image = URL(string: "https://covers.openlibrary.org/b/id/1-L.jpg")!
@@ -172,9 +172,9 @@ final class BuscarMejorTests: XCTestCase {
     func testFetcherAnswersFromTheCacheWithoutNetwork() async {
         let cache = tempCache()
         let url = URL(string: "https://lectora.invalid/search.json?q=x")!
-        cache.write(Data(#"{"docs":[]}"#.utf8), for: url)
+        cache.write(Data(#"{"docs":[{"t":1}]}"#.utf8), for: url)
         let result = await HTTPFetcher(retries: 0, cache: cache).get(url)
-        XCTAssertEqual(result.data, Data(#"{"docs":[]}"#.utf8))
+        XCTAssertEqual(result.data, Data(#"{"docs":[{"t":1}]}"#.utf8))
     }
 
     // MARK: 6c. Portadas
@@ -196,5 +196,20 @@ final class BuscarMejorTests: XCTestCase {
         XCTAssertEqual(CoverCheck.evaluate(png(width: 128, height: 200, padding: 2_500)), .unusable)
         XCTAssertEqual(CoverCheck.evaluate(png(width: 128, height: 170, padding: 1_269 - 24)), .unusable, "El de 1269 bytes")
         XCTAssertEqual(CoverCheck.evaluate(png(width: 575, height: 750, padding: 90_000)), .good, "Una portada real de esa medida")
+    }
+
+    func testEmptyAndErrorAnswersAreNotKept() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let cache = ResponseCache(directory: dir)
+        let url = URL(string: "https://openlibrary.org/search.json?q=nuevo")!
+        cache.write(Data(#"{"numFound": 0, "start": 0, "docs": []}"#.utf8), for: url)
+        XCTAssertNil(cache.read(url), "«Nada» no se guarda: mañana quizá sí está")
+        cache.write(Data(#"{"error": {"code": 429}}"#.utf8), for: url)
+        XCTAssertNil(cache.read(url))
+        cache.write(Data("<?xml version='1.0'?><feed></feed>".utf8), for: url)
+        XCTAssertNil(cache.read(url))
+        cache.write(Data(#"{"numFound": 1, "docs": [{"title": "X"}]}"#.utf8), for: url)
+        XCTAssertNotNil(cache.read(url))
+        try? FileManager.default.removeItem(at: dir)
     }
 }

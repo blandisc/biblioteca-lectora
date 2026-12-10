@@ -241,7 +241,7 @@ public enum GoogleBooks {
         if let isbn {
             query = "isbn:\(isbn)"
         } else {
-            query = "intitle:\(title)" + (author.map { " inauthor:\($0)" } ?? "")
+            query = "intitle:\(TextMatch.fuzzyQuery(title))" + (author.map { " inauthor:\($0)" } ?? "")
         }
         var items = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "maxResults", value: "8"),
                      URLQueryItem(name: "printType", value: "books"), URLQueryItem(name: "key", value: apiKey)]
@@ -305,7 +305,10 @@ public enum GoogleFeed {
             query = "isbn:\(isbn)"
         } else {
             // Como Calibre: palabras del título con intitle: y del autor con inauthor:.
-            let titleWords = TextMatch.words(TextMatch.mainTitle(title)).filter { $0.count > 1 }.map { "intitle:\($0)" }
+            // Sin artículos ni «de» (búsqueda aproximada); si el título es solo eso, se deja entero.
+            let all = TextMatch.words(TextMatch.mainTitle(title)).filter { $0.count > 1 }
+            let kept = all.filter { !TextMatch.queryStopWords.contains($0) }
+            let titleWords = (kept.isEmpty ? all : kept).map { "intitle:\($0)" }
             let authorWords = (author.map { TextMatch.nameParts($0) } ?? []).map { "inauthor:\($0)" }
             query = (titleWords + authorWords).joined(separator: " ")
         }
@@ -398,5 +401,67 @@ public enum GoogleFeed {
             let isDublinCore = namespaceURI?.contains("purl.org/dc") == true
             current?[isDublinCore ? "dc:" + name : name, default: []].append(value)
         }
+    }
+}
+
+/// Wikidata, sin clave: solo para llenar huecos (año original, nombre del autor) por ISBN-13.
+/// Wikidata guarda el ISBN con guiones («978-84-376-0494-7») y los guiones dependen de rangos
+/// que cambian por país y editorial; en vez de cargar esa tabla se prueban todas las formas
+/// posibles (25) en una sola consulta, que se resuelve por índice.
+public enum Wikidata {
+    public static let userAgent = "Gabinete/1.0 (lector de libros)"
+
+    /// Lo que se sacó: año de la primera publicación y autores con su nombre de siempre.
+    public struct Facts: Equatable, Sendable {
+        public var year: String?
+        public var authors: [String]
+    }
+
+    /// Todas las formas con guiones de un ISBN-13: prefijo, grupo (1–5), editorial y título.
+    static func hyphenations(_ isbn: String) -> [String] {
+        let digits = Array(isbn)
+        guard digits.count == 13 else { return [] }
+        let prefix = String(digits[0..<3]), body = Array(digits[3..<12]), check = String(digits[12])
+        var forms: [String] = []
+        for group in 1...5 {
+            for publisher in 1...7 where group + publisher < 9 {
+                let parts = [String(body[0..<group]), String(body[group..<group + publisher]),
+                             String(body[(group + publisher)...])]
+                forms.append(([prefix] + parts + [check]).joined(separator: "-"))
+            }
+        }
+        return forms
+    }
+
+    /// Una sola petición SPARQL: la edición con ese ISBN (P212), su obra (P629), la fecha (P577)
+    /// y los autores (P50), en español o inglés.
+    public static func sparqlURL(isbn: String) -> URL? {
+        let values = hyphenations(isbn).map { "\"\($0)\"" }.joined(separator: " ")
+        guard !values.isEmpty else { return nil }
+        let query = """
+        SELECT ?date ?authorLabel WHERE { VALUES ?isbn { \(values) } ?edition wdt:P212 ?isbn . \
+        OPTIONAL { ?edition wdt:P629 ?w } BIND(COALESCE(?w, ?edition) AS ?work) \
+        OPTIONAL { ?work wdt:P577 ?date } OPTIONAL { ?work wdt:P50 ?author } \
+        SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". } } LIMIT 20
+        """
+        var components = URLComponents(string: "https://query.wikidata.org/sparql")!
+        components.queryItems = [URLQueryItem(name: "format", value: "json"), URLQueryItem(name: "query", value: query)]
+        return components.url
+    }
+
+    /// Lee la respuesta: el año más antiguo y los autores sin repetir. Una etiqueta que es solo
+    /// el código («Q12345») no es un nombre.
+    public static func facts(from data: Data) -> Facts? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let bindings = (root["results"] as? [String: Any])?["bindings"] as? [[String: Any]] else { return nil }
+        func value(_ row: [String: Any], _ key: String) -> String? { (row[key] as? [String: Any])?["value"] as? String }
+        let years = bindings.compactMap { value($0, "date").flatMap(OpenLibrary.year) }
+        var authors: [String] = []
+        for name in bindings.compactMap({ value($0, "authorLabel") })
+        where !authors.contains(name) && name.range(of: #"^Q\d+$"#, options: .regularExpression) == nil {
+            authors.append(name)
+        }
+        let facts = Facts(year: years.min(), authors: authors)
+        return facts.year == nil && facts.authors.isEmpty ? nil : facts
     }
 }

@@ -9,6 +9,8 @@ public struct MetadataCandidate: Identifiable, Hashable, Codable, Sendable {
     public enum Source: String, Codable, Sendable, CaseIterable {
         case openLibrary = "Open Library"
         case googleBooks = "Google Books"
+        /// El mismo libro en las dos fuentes, unido en un solo candidato (como Calibre).
+        case openLibraryAndGoogle = "Open Library + Google"
     }
 
     /// Por qué se parece (o no) a tu libro; se muestra al elegir.
@@ -50,6 +52,8 @@ public struct MetadataCandidate: Identifiable, Hashable, Codable, Sendable {
     public var editionCount: Int?
     public var coverAlternatives: [URL]?
     public var notes: [Note]?
+    /// Identificadores de la otra fuente al unir dos candidatos («google» de uno con Open Library).
+    public var extraIdentifiers: [String: String]?
 
     /// Todos los ISBN conocidos de la edición (para reconocer el tuyo); no se guarda.
     public var knownISBNs: Set<String> = []
@@ -59,6 +63,7 @@ public struct MetadataCandidate: Identifiable, Hashable, Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, source, title, subtitle, authors, publisher, published, summary, isbn, language, subjects
         case series, seriesIndex, coverURL, confidence, workKey, workTitle, editionCount, coverAlternatives, notes
+        case extraIdentifiers
     }
 
     public init(id: String, source: Source, title: String, subtitle: String? = nil, authors: [String] = [],
@@ -91,14 +96,12 @@ public struct MetadataCandidate: Identifiable, Hashable, Codable, Sendable {
     /// Identificadores para el catálogo y el `metadata.opf` (como los guarda
     /// Calibre): `openlibrary` («OL46125W») o `google` (id del volumen).
     public var identifiers: [String: String] {
-        switch source {
-        case .openLibrary:
-            guard let key = workKey?.components(separatedBy: "/").last, !key.isEmpty else { return [:] }
-            return ["openlibrary": key]
-        case .googleBooks:
-            guard id.hasPrefix("gb:") else { return [:] }
-            return ["google": String(id.dropFirst(3))]
+        var result = extraIdentifiers ?? [:]
+        if let key = workKey?.components(separatedBy: "/").last, !key.isEmpty, source != .googleBooks {
+            result["openlibrary"] = key
         }
+        if id.hasPrefix("gb:") { result["google"] = String(id.dropFirst(3)) }
+        return result
     }
 
     /// Portadas a probar, en orden.
