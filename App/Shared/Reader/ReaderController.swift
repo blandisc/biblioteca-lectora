@@ -136,7 +136,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private var saveUnsaved: ((Location) -> Void)?
 
     /// Guarda ya la posición que esperaba a asentarse (al cerrar el libro o salir de la app):
-    /// antes se perdía si te ibas en menos de `positionSettle`.
+    /// antes se perdía si te ibas en menos de `Reader.saveSettle`.
     func flushPosition() {
         settleTask?.cancel()
         settleTask = nil
@@ -198,7 +198,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// Abre un libro (copia local) y, si existe, vuelve a la última posición.
     func open(bookFile: URL, bookID: UUID? = nil, lastCFI: String? = nil, fraction: Double? = nil) {
         Perf.begin("Abrir libro")
-        // Saltar de A a B en menos de `positionSettle`: la última página de A se guarda en A.
+        // Saltar de A a B en menos de `Reader.saveSettle`: la última página de A se guarda en A.
         flushPosition()
         schemeHandler.bookFile = bookFile
         isSettled = false
@@ -804,7 +804,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
                 unsavedLocation = location
                 saveUnsaved = onPositionSettled
                 settleTask = Task { [weak self] in
-                    try? await Task.sleep(for: Theme.Reader.positionSettle)
+                    try? await Task.sleep(for: Theme.Reader.saveSettle)
                     guard !Task.isCancelled else { return }
                     self?.flushPosition()
                 }

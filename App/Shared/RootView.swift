@@ -115,10 +115,11 @@ struct RootView: View {
                     model.annotations.refreshFromCloud()
                     sessions.refreshFromCloud()
                     ConnectorsStore.shared.start()
-                } else if phase == .background {
-                    // Lo que esperaba su turno en `.lectora/` se escribe ya: en el fondo la app puede cerrarse (AU-2).
+                } else {
+                    // Lo que esperaba su turno en `.lectora/` se escribe ya: al abrir el selector de apps (inactiva)
+                    // ya se puede cerrar a la fuerza, así que no esperamos al fondo (AU-2, 9 dic 2026).
                     model.library.flushWrites()
-                    ConnectorsStore.shared.stop()
+                    if phase == .background { ConnectorsStore.shared.stop() }
                 }
             }
             .fileImporter(isPresented: $model.importing, allowedContentTypes: LibraryStore.importableTypes,

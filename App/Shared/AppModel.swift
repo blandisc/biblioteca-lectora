@@ -224,7 +224,7 @@ final class AppModel: ObservableObject {
         guard openBook == nil else { return }
         positionTask?.cancel()
         positionTask = Task { [weak self] in
-            try? await Task.sleep(for: Theme.Motion.positionSettle)
+            try? await Task.sleep(for: Theme.Motion.macTableSettle)
             guard !Task.isCancelled else { return }
             self?.flushPositions()
         }

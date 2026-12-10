@@ -800,9 +800,9 @@ enum Theme {
         /// apretada: el título, la barra y los botones casi tocaban el vidrio (3 dic 2026).
         static let panelInset: CGFloat = Space.l
         /// La posición se da por asentada cuando el libro lleva esto quieto (para guardarla). Es a propósito
-        /// más corta que `Motion.positionSettle`: guardar dónde vas no debe perderse si cierras rápido; la
+        /// más corta que `Motion.macTableSettle`: guardar dónde vas no debe perderse si cierras rápido; la
         /// tabla de la Mac puede esperar más. Son dos esperas distintas, no la misma medida.
-        static let positionSettle: Duration = .milliseconds(1500)
+        static let saveSettle: Duration = .milliseconds(1500)
         /// La barra de avance con VoiceOver: cuánto mueve cada deslizar (1 %).
         static let scrubStep = 0.01
         /// El texto normal de iOS con el tamaño de siempre: lo que crezca sobre esto
@@ -1103,8 +1103,8 @@ enum Theme {
         /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
         static let spotlightSettle: Duration = .seconds(2)
         /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto: más
-        /// que `Reader.positionSettle` (guardar), porque repintar la tabla en cada vuelta de página cuesta.
-        static let positionSettle: Duration = .seconds(2)
+        /// que `Reader.saveSettle` (guardar), porque repintar la tabla en cada vuelta de página cuesta.
+        static let macTableSettle: Duration = .seconds(2)
         /// Los JSON de `.lectora/` se escriben cuando la ráfaga de cambios lleva esto quieta (AU-2):
         /// «Por revisar» de un lote de cien libros es una escritura, no cien. En segundos (`CoalescingWriter`).
         static let sideFileSettle: TimeInterval = 0.5
