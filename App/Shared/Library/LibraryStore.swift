@@ -1067,9 +1067,9 @@ final class LibraryStore: ObservableObject {
         let generation = (writeGeneration[name] ?? 0) &+ 1
         writeGeneration[name] = generation
         let pendingWrites = pendingWrites, folder = root
-        sideWriter.schedule(name) {
+        sideWriter.schedule(name) { [weak self] in
             let result = SideFile.persist(mine, keys: changed, at: url, pending: pendingWrites, decode: read, encode: write)
-            Task { @MainActor [weak self] in
+            Task { @MainActor [self] in
                 self?.finishWrite(name, folder: folder, generation: generation, written: result.written,
                                   aside: result.aside, adopt: { adopt(result.table) })
             }

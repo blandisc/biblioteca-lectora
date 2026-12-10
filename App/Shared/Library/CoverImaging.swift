@@ -1,4 +1,3 @@
-import Synchronization
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -107,7 +106,7 @@ enum CoverImaging {
         if let source = CGImageSourceCreateWithData(data as CFData, nil),
            let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
            let height = props[kCGImagePropertyPixelHeight] as? Int {
-            heights.withLock { $0[url] = height }
+            heightsLock.withLock { heights[url] = height }
         }
         if cache.object(forKey: url as NSURL) == nil, let image = thumbnail(of: data) {
             keep(image, pixels: defaultPixels, for: url)
@@ -115,8 +114,10 @@ enum CoverImaging {
     }
 
     /// El alto en píxeles de una portada bajada, para decir si es grande al elegirla (10 dic 2026).
-    static func pixelHeight(_ url: URL) -> Int? { heights.withLock { $0[url] } }
-    private static let heights = Mutex<[URL: Int]>([:])
+    static func pixelHeight(_ url: URL) -> Int? { heightsLock.withLock { heights[url] } }
+    // NSLock y no Mutex: la app de Mac también corre en macOS 14.
+    private static let heightsLock = NSLock()
+    nonisolated(unsafe) private static var heights: [URL: Int] = [:]
 
     static func remembered(_ url: URL) -> Data? {
         downloaded.object(forKey: url as NSURL) as Data?

@@ -11,14 +11,14 @@ final class BuscarComoCalibreTests: XCTestCase {
         private var agents: [String] = []
         let answer: (URL) -> FetchResult
         init(_ answer: @escaping (URL) -> FetchResult) { self.answer = answer }
-        var urls: [URL] { lock.lock(); defer { lock.unlock() }; return stored }
-        var userAgents: [String] { lock.lock(); defer { lock.unlock() }; return agents }
+        var urls: [URL] { lock.withLock { stored } }
+        var userAgents: [String] { lock.withLock { agents } }
         func get(_ url: URL) async -> FetchResult {
-            lock.lock(); stored.append(url); lock.unlock()
+            lock.withLock { stored.append(url) }
             return answer(url)
         }
         func quickGet(_ url: URL, userAgent: String, timeout: TimeInterval) async -> FetchResult {
-            lock.lock(); agents.append(userAgent); lock.unlock()
+            lock.withLock { agents.append(userAgent) }
             return await get(url)
         }
     }

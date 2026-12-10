@@ -4,7 +4,7 @@
 - Nombre visible: **Gabinete**. El código interno conserva «Lectora» (`LectoraCore`, `Lectora.xcodeproj`, `.lectora/`).
 - Los principios viven en `docs/sistema-diseno.md` § Principios; uno nuevo solo si no cabe en uno existente y con su prueba.
 - Antes de decir «listo»: `docs/entrega.md`.
-- Antes de subir: `swift test` en `Packages/LectoraCore`, `scripts/lint-design.sh` y `scripts/app-tests.sh`.
+- Antes de subir: `swift test -Xswiftc -warnings-as-errors` en `Packages/LectoraCore` (GitHub trata los avisos como errores; sin la bandera se sube en rojo, 10 dic 2026), `scripts/lint-design.sh` y `scripts/app-tests.sh`. Lo que solo exista en sistemas nuevos (como `Mutex`) no va en código que comparte la app de Mac.
 - Sin advertencias de Xcode: CI las trata como errores; se arreglan, no se apagan.
 - Pruebas con fechas: arma las fechas con `Calendar.current`, nunca supongas UTC (CI corre también con `TZ=America/Mexico_City`).
 - Leer y escribir archivos solo en `LibraryStore` o LectoraCore, nunca en una pantalla ni en `AppModel`.

@@ -18,7 +18,7 @@ final class BuscarMejorTests: XCTestCase {
         let answer: (URL) -> FetchResult
         init(_ answer: @escaping (URL) -> FetchResult) { self.answer = answer }
         func get(_ url: URL) async -> FetchResult {
-            lock.lock(); urls.append(url); lock.unlock()
+            lock.withLock { urls.append(url) }
             return answer(url)
         }
     }
