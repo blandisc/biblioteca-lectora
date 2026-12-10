@@ -20,6 +20,9 @@ struct CalibreMigrationReport {
     var withoutFiles: [String] = []
     /// Libros que no se pudieron copiar, con el porqué.
     var failed: [(title: String, reason: String)] = []
+    /// La detuviste: lo que ya llegó se queda; estos no se trajeron (vuelve a traerlos cuando quieras).
+    var stopped = false
+    var notBrought = 0
 }
 
 extension LibraryStore {
@@ -64,6 +67,13 @@ extension LibraryStore {
         deferBooks()
         defer { resumeBooks() }
         for (index, entry) in plan.toImport.enumerated() {
+            // «Detener» corta entre un libro y otro: el que se estaba copiando termina entero y lo
+            // traído se queda; volver a traer salta lo que ya está.
+            if Task.isCancelled {
+                report.stopped = true
+                report.notBrought = plan.toImport.count - index
+                break
+            }
             if index % Self.tidyChunk == Self.tidyChunk - 1 { books = state.books() }
             var book = rules.apply(to: entry.book)
             var calibreID = entry.book.calibreID ?? lastID + 1
@@ -133,7 +143,7 @@ extension LibraryStore {
             }
             progress = (index + 1, plan.toImport.count)
         }
-        for addition in plan.newFormats {
+        for addition in plan.newFormats where !report.stopped && !Task.isCancelled {
             do {
                 report.formatsAdded += try await addFormats(addition, from: source)
             } catch {

@@ -26,6 +26,7 @@ final class ReadingStateTests: XCTestCase {
         XCTAssertEqual(LibraryAction.findData(count: 1), "Buscar datos en internet")
         XCTAssertEqual(LibraryAction.findData(count: 3), "Buscar datos de 3 libros")
         XCTAssertEqual(1.counted("libro", "libros"), "1 libro")
+        XCTAssertEqual(312.of(4000), "312 de 4,000")
         XCTAssertEqual(Set(SelectionAction.allCases.map(\.symbol)).count, SelectionAction.allCases.count)
     }
 
