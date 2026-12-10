@@ -120,6 +120,10 @@ struct MacBookTable: View {
                 }
                 // Se elige cuando ya hay filas (auditoría 7): `rows` era la lista del primer momento,
                 // vacía si la biblioteca aún no llegaba, y no quedaba nada elegido.
+                // `-screenshot.bench 5000`: cronometra ordenar por título N renglones, con la llave guardada y con
+                // la de antes (quitar acentos en cada comparación). Escribe el resultado en la salida.
+                let bench = UserDefaults.standard.integer(forKey: "screenshot.bench")
+                if bench > 0 { Self.benchSort(await loadedRows(), count: bench) }
                 if let pick = UserDefaults.standard.string(forKey: "screenshot.pick") {
                     let found = await loadedRows().filter { $0.title.localizedCaseInsensitiveContains(pick) }
                     selection = Set(found.map(\.id))
@@ -162,6 +166,23 @@ struct MacBookTable: View {
     }
 
     #if DEBUG
+    private static func benchSort(_ base: [MacBookRow], count: Int) {
+        guard !base.isEmpty else { return }
+        let rows = (0..<count).map { base[$0 % base.count] }
+        let spanish = Locale(identifier: "es")
+        func ms(_ work: () -> Void) -> Double {
+            let start = ContinuousClock.now; work()
+            let d = ContinuousClock.now - start
+            return Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15
+        }
+        let now = ms { _ = rows.sorted(using: [KeyPathComparator(\MacBookRow.titleKey)]) }
+        let before = ms { _ = rows.sorted { a, b in
+            a.book.sortTitle.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es"))
+                < b.book.sortTitle.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es")) } }
+        _ = spanish
+        NSLog("%@", String(format: "BENCH ordenar %d renglones por título en la app: antes %.0f ms, ahora %.0f ms", count, before, now))
+    }
+
     /// Las filas en cuanto hay (hasta 10 s): para elegir libros en las capturas.
     private func loadedRows() async -> [MacBookRow] {
         // Primero, que la ventana se acomode (una hoja abierta antes no salía).
