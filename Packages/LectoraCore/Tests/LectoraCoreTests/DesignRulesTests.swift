@@ -936,7 +936,7 @@ final class DesignRulesTests: XCTestCase {
         XCTAssertTrue(Self.piece("BookSearchCard").contains("compact: stepping"), "Con las flechas, el campo se vuelve la lupa")
         // En una repisa todas las portadas miden lo mismo y su texto empieza a la misma altura: la portada
         // no se encoge por un pie de tres renglones (9 dic 2026).
-        let rows = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("BookRows.swift") }?.text ?? ""
+        let rows = Self.sources("App/Shared/Design").first { $0.text.contains("struct CoverCell") }?.text ?? ""
         XCTAssertTrue(rows.contains(".fixedSize(horizontal: false, vertical: true)"), "La portada de una celda se encoge por su texto")
         // Quitar una marca del libro (marcador o subrayado, con su nota) se deshace: cada borrar del menú
         // de «Marcas» trae su «Deshacer» (AU-1, 9 dic 2026).
