@@ -899,6 +899,8 @@ final class DesignRulesTests: XCTestCase {
     /// 9 dic 2026, decisiones de Fer (LG-A, MK-A, TB-A, DS-A): lo elegido no se deshace sin querer.
     func testNineDecemberDecisionsStay() {
         func file(_ path: String) -> String { (try? String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+        // BU-A: la tarjeta de buscar trae sus flechas, con la misma pieza que la barrita sobre la página.
+        XCTAssertTrue(Self.piece("BookSearchCard").contains("StepArrow") && Self.piece("SearchStepper").contains("StepArrow"))
         let guide = Self.piece("GuideShade")
         XCTAssertTrue(guide.contains("Theme.accent") && guide.contains("Theme.Reader.guideLine"),
                       "LG-A: la lectura guiada es una raya verde fina bajo el renglón")

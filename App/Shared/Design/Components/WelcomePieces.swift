@@ -167,12 +167,25 @@ struct SearchStepper: View {
     }
 
     private func arrow(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        StepArrow(symbol: symbol, label: label, enabled: enabled, action: action)
+    }
+}
+
+/// Una flecha de anterior/siguiente entre resultados: la misma en la barrita sobre la página y en la tarjeta de buscar.
+struct StepArrow: View {
+    let symbol: String
+    let label: String
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.bodyMedium)
                 .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? Theme.Emphasis.rest : Theme.Emphasis.folioMuted)
         .accessibilityLabel(label)
