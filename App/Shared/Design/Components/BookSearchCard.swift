@@ -73,13 +73,13 @@ struct BookSearchCard: View {
             StepArrow(symbol: "chevron.left", label: "Resultado anterior", enabled: back >= 0) { controller.goToResult(back) }
             Text(index.map { "\($0 + 1) de \(count)" } ?? "\(count)")
                 .font(.subheadlineMedium).monospacedDigit().lineLimit(1)
-                // El contador nunca se corta («4 de…»): cede el campo, que ya dice qué buscas.
-                .fixedSize()
                 .foregroundStyle(Theme.secondaryInk)
                 .accessibilityHidden(true)
             StepArrow(symbol: "chevron.right", label: "Resultado siguiente", enabled: forward < count) { controller.goToResult(forward) }
         }
         .foregroundStyle(Theme.ink)
+        // El contador nunca se corta («4 de…»): cede el campo, que ya dice qué buscas.
+        .layoutPriority(1)
         .transition(.opacity)
     }
 }
