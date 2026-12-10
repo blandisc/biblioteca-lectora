@@ -35,6 +35,9 @@ struct CalibreMigrationScreen: View {
     @State private var step: Step = .choose
     @State private var choosing = false
     @State private var errorMessage: String?
+    /// La importación en curso: «Detener» la cancela entre un libro y otro.
+    @State private var migration: Task<Void, Never>?
+    @State private var stopping = false
 
     var body: some View {
         NavigationStack {
@@ -49,8 +52,13 @@ struct CalibreMigrationScreen: View {
                                    cloudIncomplete: model.library.cloudGaveUp) { migrate(source: source, plan: plan) }
                     case .migrating:
                         let done = model.library.progress
-                        progress(title: done.map { "Trayendo \($0.done.counted("libro", "libros")) de \($0.total)…" } ?? "Trayendo…",
+                        progress(title: done.map { "Trayendo tus libros: \($0.done.of($0.total))" } ?? "Trayendo…",
                                  value: model.library.progressFraction)
+                        SecondaryButton(title: stopping ? "Deteniendo…" : "Detener", systemImage: "stop") {
+                            stopping = true
+                            migration?.cancel()
+                        }
+                        .disabled(stopping)
                     case .done(let report): SummaryStep(report: report, finishTitle: finishTitle) { dismiss() }
                     }
                 }
@@ -118,8 +126,10 @@ struct CalibreMigrationScreen: View {
 
     private func migrate(source: URL, plan: CalibreMigrationPlan) {
         step = .migrating
-        Task {
+        stopping = false
+        migration = Task {
             let report = await model.library.migrateFromCalibre(source, plan: plan, annotations: model.annotations)
+            migration = nil
             step = .done(report)
         }
     }
@@ -201,9 +211,12 @@ private struct SummaryStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            SectionHeader("Terminé")
+            SectionHeader(report.stopped ? "Detuve la importación" : "Terminé")
             Text("\(report.imported == 1 ? "Llegó" : "Llegaron") \(report.imported.counted("libro", "libros")) a tu Gabinete.")
                 .font(.bookTitle)
+            if report.stopped {
+                ReasonLine("Lo que ya llegó se queda. Faltaron \(report.notBrought.counted("libro", "libros")): vuelve a traer tu biblioteca y sigo con esos.")
+            }
             VStack(spacing: 0) {
                 FactRow(label: "Subrayados", value: "\(report.annotations)")
                 FactRow(label: "Ya estaban", value: "\(report.alreadyHere)")

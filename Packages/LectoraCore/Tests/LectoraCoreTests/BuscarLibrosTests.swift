@@ -143,6 +143,26 @@ final class BuscarLibrosTests: XCTestCase {
         let finder = BookFinder(sources: [Stub(source: .gutenberg, result: .failure(URLError(.notConnectedToInternet)))])
         let outcome = await finder.search("dune")
         XCTAssertEqual(outcome.failures.first?.error, .offline)
+        XCTAssertTrue(outcome.isOffline)
+    }
+
+    /// Sin internet se dice una vez «Sin conexión»; si una fuente sí contestó o falló por otra cosa, no.
+    func testOfflineOnlyWhenNoSourceAnswered() async {
+        let allOffline = await BookFinder(sources: [
+            Stub(source: .gutenberg, result: .failure(URLError(.notConnectedToInternet))),
+            Stub(source: .internetArchive, result: .failure(URLError(.dataNotAllowed))),
+        ]).search("dune")
+        XCTAssertTrue(allOffline.isOffline)
+        let oneDown = await BookFinder(sources: [
+            Stub(source: .gutenberg, result: .failure(URLError(.notConnectedToInternet))),
+            Stub(source: .internetArchive, result: .failure(URLError(.timedOut))),
+        ]).search("dune")
+        XCTAssertFalse(oneDown.isOffline)
+        let oneAnswered = await BookFinder(sources: [
+            Stub(source: .gutenberg, result: .failure(URLError(.notConnectedToInternet))),
+            Stub(source: .internetArchive, result: .success([offer("a", .internetArchive)])),
+        ]).search("dune")
+        XCTAssertFalse(oneAnswered.isOffline)
     }
 
     func testTooShortASearchIsNotSent() async {

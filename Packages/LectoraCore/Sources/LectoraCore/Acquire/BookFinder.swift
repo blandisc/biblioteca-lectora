@@ -88,6 +88,17 @@ public struct BookFinder: Sendable {
 
         /// «Project Gutenberg no respondió. Intenta de nuevo en un rato.», una línea por fuente.
         public var failureLines: [String] { failures.map { $0.error.errorDescription ?? "" } }
+        /// Ninguna fuente contestó porque no hay internet: la pantalla dice «Sin conexión» con su «Reintentar» en vez de
+        /// una lista de avisos, uno por fuente, que dicen lo mismo.
+        public var isOffline: Bool {
+            offers.isEmpty && !failures.isEmpty && failures.allSatisfy { failure in
+                switch failure.error {
+                case .offline: true
+                case .diagnosed(let diagnosis): diagnosis.cause == .offline
+                default: false
+                }
+            }
+        }
         public var diagnoses: [Diagnosis] {
             failures.compactMap { if case .diagnosed(let diagnosis) = $0.error { diagnosis } else { nil } }
         }

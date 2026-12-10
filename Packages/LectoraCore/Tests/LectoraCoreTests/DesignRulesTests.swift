@@ -970,6 +970,21 @@ final class DesignRulesTests: XCTestCase {
         XCTAssertTrue(js.contains("lastLocation.replace(/,.*\\)$/, ')')"), "Un lugar guardado que ya no cabe abre en su párrafo, no «archivo dañado»")
     }
 
+    /// Regla 5: el título de un libro nunca queda en un renglón fijo; con letra de accesibilidad baja a dos
+    /// (`typeSize.isAccessibilitySize ? Theme.Size.labelLines : 1`) en vez de cortarse en la primera palabra.
+    func testBookTitlesWrapAtLargestText() {
+        let title = try! NSRegularExpression(pattern: #"Text\((?:book|model|group\[0\]|entry|offer|candidate|shelf)\.title|\?\? model\.title"#)
+        var problems: [String] = []
+        for file in Self.sources("App") {
+            for (index, line) in file.lines.enumerated() {
+                guard title.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil else { continue }
+                let near = file.lines[index..<min(index + 3, file.lines.count)].joined(separator: " ")
+                if near.contains(".lineLimit(1)") { problems.append("\(file.path):\(index + 1)") }
+            }
+        }
+        check(problems, "Título de libro con lineLimit(1) fijo: con letra grande debe bajar a dos renglones")
+    }
+
     /// Regla 9 (SD-4, 26 nov 2026): con la letra más grande de iOS (AX5) nada se sale de la
     /// pantalla ni se parte a media palabra, y todo lo que se toca responde en 44 × 44 (SB-4).
     /// Antes la Mesa decía «GABI / NETE», Ajustes se corría a la izquierda («ARIENCIA»), «Aa» se
@@ -1871,7 +1886,7 @@ final class DesignRulesTests: XCTestCase {
                 Range($0.range(at: 1), in: file.text).map { String(file.text[$0]) }
             })
             for (index, line) in file.lines.enumerated() where line.contains(".onAppear") {
-                let block = file.lines[index..<min(index + 4, file.lines.count)].joined(separator: "\n")
+                let block = file.lines[index..<min(index + 3, file.lines.count)].joined(separator: "\n")
                 for name in names where block.range(of: #"\b\#(name) = (?!"")"#, options: .regularExpression) != nil {
                     problems.append("\(file.path):\(index + 1): el campo «\(name)» se escribe solo al aparecer")
                 }

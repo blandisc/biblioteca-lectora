@@ -11,6 +11,12 @@ extension Int {
         "\(shown ?? formatted(.number.locale(Locale(identifier: "es_MX")))) \(self == 1 ? one : many)"
     }
 
+    /// «312 de 4,000»: en qué va un trabajo largo, con las cifras como en toda la app.
+    public func of(_ total: Int) -> String {
+        let locale = Locale(identifier: "es_MX")
+        return "\(formatted(.number.locale(locale))) de \(total.formatted(.number.locale(locale)))"
+    }
+
     /// Lo mismo, o nada si es cero: para unir partes («1 libro · 4 subrayados»).
     public func countedIfAny(_ one: String, _ many: String) -> String? {
         self == 0 ? nil : counted(one, many)

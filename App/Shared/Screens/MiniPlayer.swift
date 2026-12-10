@@ -24,6 +24,8 @@ struct MiniPlayerAccessory: ViewModifier {
 struct MiniPlayer: View {
     let book: ShelfBook
     @State private var playing = true
+    /// Un título de libro: con letra de accesibilidad baja a dos renglones en vez de cortarse en uno.
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let chapterProgress = 0.38
 
     var body: some View {
@@ -33,7 +35,7 @@ struct MiniPlayer: View {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 WholeWordsText(book.title)
                     .font(.rowTitleMedium)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.labelLines : 1)
                 HStack(spacing: Theme.Space.s) {
                     if playing { EqualizerBars() }
                     Text("Cap. VII · quedan 18 min")
