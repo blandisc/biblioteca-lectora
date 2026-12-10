@@ -351,11 +351,18 @@ public struct FoldCourtesy<Stack: Equatable> {
     }
 
     /// Empezaste a hacer algo en esa página (editar sus datos, abrir una hoja): ya es tuya.
-    public mutating func adopt() { stack = nil }
+    public mutating func adopt() { stack = nil; working = true }
 
-    /// Al salir del pliego: `true` si hay que quitar lo abierto (sigue tal cual lo dejó la cortesía).
-    public mutating func leave(_ current: Stack) -> Bool {
-        defer { stack = nil }
-        return stack != nil && current == stack
+    /// Escribes o editas en la página derecha: eso no se quita al doblar.
+    public private(set) var working = false
+
+    /// Al salir del pliego: `true` si hay que quitar lo abierto. Se quita lo que abrió la cortesía y también
+    /// una sola ficha que solo mirabas desde la lista: en un pliego, tocar un libro de la lista es asomarse,
+    /// no ir a él. Al doblar y volver a la app, Fer encontraba la ficha de un libro en lugar de su
+    /// Biblioteca (9 dic 2026). Se queda si fuiste más adentro (`depth` > 1) o si escribías ahí.
+    public mutating func leave(_ current: Stack, depth: Int = 1) -> Bool {
+        defer { stack = nil; working = false }
+        if stack != nil && current == stack { return true }
+        return depth == 1 && !working
     }
 }

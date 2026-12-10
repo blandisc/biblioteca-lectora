@@ -1170,7 +1170,7 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
                 opens(&path.wrappedValue)
                 keep.courtesy.opened(path.wrappedValue)
             }
-        } else if keep.courtesy.leave(path) {
+        } else if keep.courtesy.leave(path, depth: path.count) {
             path = NavigationPath()
         }
     }

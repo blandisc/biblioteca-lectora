@@ -113,7 +113,10 @@ final class RondaCuatroDuoTests: XCTestCase {
 
         courtesy.opened(["Rayuela"])
         courtesy.changed(to: ["Bestiario"])
-        XCTAssertFalse(courtesy.leave(["Bestiario"]), "Tocaste otro libro (misma cantidad de pantallas): es tuyo")
+        XCTAssertTrue(courtesy.leave(["Bestiario"]), "Una ficha que solo mirabas desde la lista: al doblar vuelves a la lista (9 dic 2026)")
+        courtesy.opened(["Rayuela"])
+        courtesy.changed(to: ["Rayuela", "Sesión"])
+        XCTAssertFalse(courtesy.leave(["Rayuela", "Sesión"], depth: 2), "Fuiste más adentro: se queda")
 
         courtesy.opened(["Rayuela"])
         courtesy.adopt()
@@ -122,10 +125,10 @@ final class RondaCuatroDuoTests: XCTestCase {
         courtesy.opened(["Rayuela"])
         courtesy.changed(to: ["Rayuela", "Sesión"])
         courtesy.changed(to: ["Rayuela"])
-        XCTAssertFalse(courtesy.leave(["Rayuela"]), "Ya anduviste por ahí: es tuyo aunque vuelvas")
+        XCTAssertTrue(courtesy.leave(["Rayuela"]), "De vuelta a una sola ficha: al doblar vuelves a la lista")
 
         var never = FoldCourtesy<[String]>()
-        XCTAssertFalse(never.leave([]), "Sin cortesía, nada que quitar")
+        XCTAssertFalse(never.leave([], depth: 0), "Sin nada abierto, nada que quitar")
     }
 
     // MARK: A38, B13 · Un botón de solo dibujo apagado se ve apagado

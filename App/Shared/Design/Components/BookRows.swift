@@ -72,11 +72,16 @@ struct CoverCell: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if let count = book.seriesCount, count > 1 {
-                SeriesStack(book: book)
-            } else {
-                ShelfCover(book: book)
+            Group {
+                if let count = book.seriesCount, count > 1 {
+                    SeriesStack(book: book)
+                } else {
+                    ShelfCover(book: book)
+                }
             }
+            // La portada nunca se encoge para darle lugar al texto: en una repisa, el libro con tres renglones
+            // abajo quedaba más chico y su línea de abajo no se alineaba con la de los demás (Fer, 9 dic 2026).
+            .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 if let caption {
                     // «Nuevo · Kahneman» en un renglón si cabe; si no, el estado arriba y el autor

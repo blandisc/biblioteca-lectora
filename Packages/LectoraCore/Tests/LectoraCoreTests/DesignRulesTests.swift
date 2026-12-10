@@ -934,6 +934,10 @@ final class DesignRulesTests: XCTestCase {
         XCTAssertTrue(Self.piece("BookSearchCard").contains("StepArrow") && Self.piece("SearchStepper").contains("StepArrow"))
         // CB-B (9 dic 2026): junto a «‹ 5 de 68 ›» el campo queda en su lupa; antes se leía «cr…».
         XCTAssertTrue(Self.piece("BookSearchCard").contains("compact: stepping"), "Con las flechas, el campo se vuelve la lupa")
+        // En una repisa todas las portadas miden lo mismo y su texto empieza a la misma altura: la portada
+        // no se encoge por un pie de tres renglones (9 dic 2026).
+        let rows = Self.sources("App/Shared/Design").first { $0.path.hasSuffix("BookRows.swift") }?.text ?? ""
+        XCTAssertTrue(rows.contains(".fixedSize(horizontal: false, vertical: true)"), "La portada de una celda se encoge por su texto")
         // Quitar una marca del libro (marcador o subrayado, con su nota) se deshace: cada borrar del menú
         // de «Marcas» trae su «Deshacer» (AU-1, 9 dic 2026).
         let tools = Self.sources("App/Shared/Screens").first { $0.path.hasSuffix("ReaderToolsSheet.swift") }?.text ?? ""
@@ -1515,7 +1519,7 @@ final class DesignRulesTests: XCTestCase {
         //     La página derecha de lista | detalle: lo que se abre de cortesía se quita al dejar el
         //     pliegue; su raíz no trae «atrás» y el «atrás» dice a dónde vuelve; los títulos de las dos
         //     páginas a la misma altura (la lista lleva barra en el pliego, como la derecha).
-        if !layout.contains("keep.courtesy.leave(path)") { duo.append("NativeSplit: lo abierto de cortesía se queda en la pila del iPhone") }
+        if !layout.contains("keep.courtesy.leave(path, depth: path.count)") { duo.append("NativeSplit: lo abierto de cortesía se queda en la pila del iPhone") }
         if !layout.contains("trail == nil || place > 1") || !layout.contains("Volver a «") {
             duo.append("FoldBack: «atrás» en la raíz de la página derecha o sin decir a dónde")
         }
