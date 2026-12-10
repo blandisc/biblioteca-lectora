@@ -58,6 +58,13 @@ public struct ChangeLog: Sendable {
             data.append(0x0A)
         }
         try LineFile.append(data, to: ownFile)
+        // La copia de este aparato también: es lo que se enseña al abrir la app. Sin esto, un libro
+        // recién bajado no salía al volver a abrirla hasta que iCloud terminaba de leer, y parecía
+        // borrado (Fer, 10 dic 2026, lo bajó dos veces).
+        if let copy = cacheDirectory?.appendingPathComponent(ownFile.lastPathComponent),
+           FileManager.default.fileExists(atPath: copy.path) {
+            try? LineFile.append(data, to: copy)
+        }
     }
 
     /// Desde cuántas líneas el registro propio se compacta (AU-3). Con años de uso crecía sin

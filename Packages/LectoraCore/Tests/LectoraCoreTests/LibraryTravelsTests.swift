@@ -25,6 +25,21 @@ final class LibraryTravelsTests: XCTestCase {
         XCTAssertFalse(offline.isComplete, "Y se vuelve a leer cuando iCloud la abra")
     }
 
+    /// Fer, 10 dic 2026: bajó un libro, la app se cerró y al abrirla el libro no estaba (la copia de
+    /// este aparato era de antes): lo bajó otra vez y quedó repetido.
+    func testWhatYouAddIsInThisDevicesCopyRightAway() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = base.appendingPathComponent("registro"), cache = base.appendingPathComponent("copia")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let phone = ChangeLog(directory: folder, deviceID: "PHONE", cacheDirectory: cache)
+        let change = { (n: Int) in Change(hlc: HLC(wallMillis: Int64(n), counter: 0, node: "PHONE"), entity: .book, entityID: UUID(), field: "title", value: .string("L\(n)")) }
+        try phone.append([change(1)])
+        _ = try phone.readAll() // deja la copia
+        try phone.append([change(2)])
+        XCTAssertEqual(phone.readCachedCopies().changes.count, 2, "El libro nuevo sale al abrir, sin esperar a iCloud")
+    }
+
     func testHighlightsLiveInTheCabinet() {
         let store = DesignRulesTests.sources("App").first { $0.path == "App/Shared/Reader/AnnotationStore.swift" }?.lines.joined(separator: "\n") ?? ""
         XCTAssertTrue(store.contains(".lectora/subrayados"))
