@@ -670,6 +670,16 @@ struct CandidateCover: View {
 
 /// Dato propuesto frente al que tienes: el nuevo a la derecha y, si cambia,
 /// el tuyo debajo («Antes: …»). Para la vista previa de un candidato.
+/// La marca de «se usa el de internet» / «se queda el tuyo» al elegir datos (Fer, 10 dic 2026).
+struct ChoiceMark: View {
+    let taken: Bool
+    var body: some View {
+        Image(systemName: taken ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(taken ? Theme.accent : Theme.tertiaryInk)
+            .accessibilityHidden(true)
+    }
+}
+
 struct CompareRow: View {
     let label: String
     let new: String?
@@ -705,11 +715,7 @@ struct CompareRow: View {
 
     private var row: some View {
         HStack(alignment: .firstTextBaseline) {
-            if chosen != nil {
-                Image(systemName: taken ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(taken ? Theme.accent : Theme.tertiaryInk)
-                    .accessibilityHidden(true)
-            }
+            if chosen != nil { ChoiceMark(taken: taken) }
             Text(label).foregroundStyle(Theme.secondaryInk)
             Spacer(minLength: Theme.Space.l)
             VStack(alignment: .trailing, spacing: Theme.Space.xxs) {
