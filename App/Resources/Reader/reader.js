@@ -976,6 +976,36 @@ const watchBookmarkDrag = doc => {
     }, { passive: true })
 }
 
+
+// Libros convertidos de un PDF (Fer, 10 dic 2026): cada renglón de la página impresa quedó como un
+// párrafo, y se leía como una lista. Si más de la mitad de los párrafos de un capítulo terminan a media
+// oración, se enseñan seguidos: el que no termina en punto sigue en el mismo renglón; el que termina
+// abre párrafo, salvo que el siguiente empiece en minúscula. Sin tocar el texto: las marcas y el avance
+// (que cuentan párrafos) no se mueven.
+const sentenceEnd = /[.!?…:;»"”’)\]]$/u
+const joinBrokenLines = doc => {
+    const ps = [...doc.body.querySelectorAll('p')].filter(p => !p.querySelector('img, svg, table'))
+    const texts = ps.map(p => p.textContent.replace(/\s+/g, ' ').trim())
+    const lines = texts.filter(Boolean)
+    if (lines.length < 20) return
+    const cut = lines.filter(t => !sentenceEnd.test(t)).length
+    if (cut / lines.length < 0.5) return
+    ps.forEach((p, i) => {
+        const text = texts[i]
+        if (!text) { p.classList.add('gabinete-gap'); return }
+        p.classList.add('gabinete-line')
+        const next = texts.slice(i + 1).find(Boolean) ?? ''
+        if (sentenceEnd.test(text) && !/^\p{Ll}/u.test(next)) p.classList.add('gabinete-end')
+    })
+    const css = doc.createElement('style')
+    css.textContent = `p.gabinete-line { display: inline; margin: 0; text-indent: 0 }
+p.gabinete-line::after { content: " " }
+p.gabinete-line.gabinete-end::after { content: "\\A"; white-space: pre; display: block; height: 0.6em }
+p.gabinete-gap { display: none }`
+    doc.head.append(css)
+    doc.body.dataset.gabineteJoined = '1'
+}
+
 let pullOutside = false
 const onLoad = ({ detail: { doc, index } }) => {
     // El idioma correcto activa la separación silábica en español o inglés.
@@ -983,6 +1013,7 @@ const onLoad = ({ detail: { doc, index } }) => {
         const lang = view.book.metadata.language
         doc.documentElement.lang = Array.isArray(lang) ? lang[0] : lang
     }
+    joinBrokenLines(doc)
     watchPull(doc)
     watchBookmarkDrag(doc)
     // Bajo un capítulo corto queda pantalla vacía fuera del capítulo: también ahí se jala.
