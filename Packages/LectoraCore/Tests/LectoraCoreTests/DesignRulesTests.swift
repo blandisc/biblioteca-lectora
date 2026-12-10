@@ -901,6 +901,8 @@ final class DesignRulesTests: XCTestCase {
         func file(_ path: String) -> String { (try? String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
         // BU-A: la tarjeta de buscar trae sus flechas, con la misma pieza que la barrita sobre la página.
         XCTAssertTrue(Self.piece("BookSearchCard").contains("StepArrow") && Self.piece("SearchStepper").contains("StepArrow"))
+        // CB-B (9 dic 2026): junto a «‹ 5 de 68 ›» el campo queda en su lupa; antes se leía «cr…».
+        XCTAssertTrue(Self.piece("BookSearchCard").contains("compact: stepping"), "Con las flechas, el campo se vuelve la lupa")
         let guide = Self.piece("GuideShade")
         XCTAssertTrue(guide.contains("Theme.accent") && guide.contains("Theme.Reader.guideLine"),
                       "LG-A: la lectura guiada es una raya verde fina bajo el renglón")

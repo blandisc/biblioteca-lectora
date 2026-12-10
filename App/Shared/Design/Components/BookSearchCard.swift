@@ -35,9 +35,9 @@ struct BookSearchCard: View {
             HStack(spacing: Theme.Space.s) {
                 SearchField(prompt: SearchWording.inBook, shortPrompt: SearchWording.title, text: $query, focused: $focused,
                             onSubmit: { controller.search(query); focused = false },
-                            onClear: { controller.clearSearch() })
+                            onClear: { controller.clearSearch() }, compact: stepping)
                 // Sin teclado, anterior y siguiente a un toque: el libro salta y la lista marca cuál ves.
-                if !focused && !controller.searchResults.isEmpty { stepper }
+                if stepping { stepper }
                 // Cerrar a la vista, no solo deslizando: la misma ✕ que las demás herramientas del libro.
                 CloseButton(label: "Volver al libro", style: .plain, action: close)
             }
@@ -56,6 +56,9 @@ struct BookSearchCard: View {
 
     /// Sin resultado elegido, el primero que sigue a donde vas (el de «Aquí vas»): las flechas parten de ahí, no del
     /// principio del libro.
+    /// Sin teclado y con resultados: el campo queda en su lupa y la fila es del contador.
+    private var stepping: Bool { !focused && !controller.searchResults.isEmpty }
+
     private var ahead: Int {
         let results = controller.searchResults
         guard let here = controller.location?.fraction else { return 0 }
@@ -80,6 +83,8 @@ struct BookSearchCard: View {
         .foregroundStyle(Theme.ink)
         // El contador nunca se corta («4 de…»): cede el campo, que ya dice qué buscas.
         .layoutPriority(1)
+        // Ocupa lo que la lupa deja: la fila queda de orilla a orilla, sin hueco a la izquierda.
+        .frame(maxWidth: .infinity)
         .transition(.opacity)
     }
 }

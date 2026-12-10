@@ -110,6 +110,9 @@ struct SearchField: View {
     var focused: FocusState<Bool>.Binding
     let onSubmit: () -> Void
     var onClear: () -> Void = {}
+    /// Solo la lupa (CB-B, Fer, 9 dic 2026): junto a «‹ 5 de 68 ›» el campo no cabía y se leía «cr…».
+    /// Tocarla abre el campo con lo que buscabas. El campo sigue ahí, sin ancho, para recibir el foco.
+    var compact = false
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Lo que mide la pista larga y lo que hay para ella: si no cabe, la corta. Antes solo con la letra
     /// más grande, y en el Duo cerrado se leía «Buscar en libros, subrayados y no…» (ronda 1).
@@ -123,7 +126,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiaryInk)
+            Image(systemName: "magnifyingglass").foregroundStyle(compact ? Theme.secondaryInk : Theme.tertiaryInk)
             TextField(prompt, text: $text, prompt: Text(shownPrompt).foregroundStyle(Theme.tertiaryInk))
                 .labelsHidden()
                 // Con AX5 lo escrito no cabía y se leía «Cortá…» (ronda 3 del Duo, A31).
@@ -139,7 +142,9 @@ struct SearchField: View {
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .onSubmit(onSubmit)
-            if !text.isEmpty {
+                .frame(maxWidth: compact ? 0 : .infinity)
+                .opacity(compact ? 0 : 1)
+            if !text.isEmpty && !compact {
                 Button { text = ""; onClear() } label: { Image(systemName: "xmark.circle.fill").sizeTarget() }
                     .buttonStyle(.plain)
                     // Se toca en 44; el dibujo queda en su lugar, junto a la orilla del campo.
@@ -151,6 +156,11 @@ struct SearchField: View {
         .padding(.horizontal, Theme.Space.l)
         .frame(minHeight: Theme.Size.control)
         .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .onTapGesture { if compact { focused.wrappedValue = true } }
+        .accessibilityElement(children: compact ? .ignore : .contain)
+        .accessibilityLabel(compact ? "Buscar «\(text)»" : prompt)
+        .accessibilityAddTraits(compact ? .isButton : [])
     }
 }
 
