@@ -276,7 +276,6 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `SourceStrip` | Las fuentes donde se busca, en una fila (punto y nombre); las que explican su estado se tocan y abren su hoja | Buscar libros |
 | `DiagnosisNote` | Lo que pasó con una fuente que falló, en tres líneas: qué pasó, lo primero que puedes hacer y «Ver qué pasó» / «Volver a entrar» | Buscar libros, cuenta de una fuente |
 | `CompareRow` | Dato nuevo frente al tuyo («Antes: …»), con «Deshacer» o una marca para elegir (`chosen`) | Vista previa, lo completado |
-| `ChoiceMark` | Marca de elegir un dato: verde si entra el de internet, vacía si se queda el tuyo | Vista previa (CompareRow, sinopsis) |
 | `NoteRow` | Nota: título serif, dos líneas sin su marcado (también el pasaje encontrado al buscar), fecha y libros enlazados en `accent` | Cuaderno › Notas, ficha › Notas, «Llevar a una nota» |
 | `NoteBody` | Nota leída: título, párrafos `.prose`, citas con raya `accent`; `[[Libro]]` y «ir al pasaje» como enlaces | Nota |
 | `PressableStyle`, `TrailingIconLabelStyle` | Respuesta al toque; etiqueta con el ícono después («Recientes ⇅») | Todo botón del sistema; órdenes |

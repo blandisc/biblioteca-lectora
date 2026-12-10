@@ -588,7 +588,7 @@ struct CandidatePreview: View {
                     if let summary = candidate.summary {
                         Button { take(.summary).wrappedValue.toggle() } label: {
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                                ChoiceMark(taken: !keeping.contains(.summary))
+                                ChoiceMark(selected: !keeping.contains(.summary))
                                 QuoteBlock(label: keeping.contains(.summary) ? "Sinopsis · se queda la tuya" : "Sinopsis",
                                            text: MetadataCleaner.readableSummary(summary))
                                     .opacity(keeping.contains(.summary) ? Theme.Emphasis.folio : Theme.Emphasis.full)
