@@ -134,7 +134,8 @@ public enum Discovery {
     /// «2004» o «2004-05-01» → 2004. Lo que no empiece con un año creíble, nada.
     public static func year(from published: String?) -> Int? {
         guard let text = published?.trimmingCharacters(in: .whitespaces), text.count >= 4,
-              let year = Int(text.prefix(4)), (1...9999).contains(year) else { return nil }
+              let year = Int(text.prefix(4)), (1450...9999).contains(year) else { return nil }
+        // Calibre pone «0101-01-01» cuando no sabe la fecha: antes de la imprenta no es un año creíble.
         return year
     }
 

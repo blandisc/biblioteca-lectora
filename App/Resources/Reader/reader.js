@@ -983,6 +983,8 @@ const watchBookmarkDrag = doc => {
 // abre párrafo, salvo que el siguiente empiece en minúscula. Sin tocar el texto: las marcas y el avance
 // (que cuentan párrafos) no se mueven.
 const sentenceEnd = /[.!?…:;»"”’)\]]$/u
+// «Sr.», «etc.», «pág.»: el punto no cierra la oración.
+const abbreviation = /(?:^|\s)(?:Sr|Sra|Srta|Dr|Dra|Ud|Uds|etc|pág|cap|núm|vol|St|Mr|Mrs)\.$/iu
 const joinBrokenLines = doc => {
     const ps = [...doc.body.querySelectorAll('p')].filter(p => !p.querySelector('img, svg, table'))
     const texts = ps.map(p => p.textContent.replace(/\s+/g, ' ').trim())
@@ -990,18 +992,24 @@ const joinBrokenLines = doc => {
     if (lines.length < 20) return
     const cut = lines.filter(t => !sentenceEnd.test(t)).length
     if (cut / lines.length < 0.5) return
+    // Un poema, una canción o una obra en verso también termina sin punto, pero en renglones cortos y sin
+    // palabra a medias: solo se junta si los renglones son largos y casi todos cortan en minúscula, coma o guion.
+    const sorted = lines.map(t => t.length).sort((a, b) => a - b)
+    if (sorted[Math.floor(sorted.length / 2)] < 45) return
+    const midWord = lines.filter(t => /[\p{Ll},\-–]$/u.test(t)).length
+    if (midWord / lines.length < 0.4) return
     ps.forEach((p, i) => {
         const text = texts[i]
         if (!text) { p.classList.add('gabinete-gap'); return }
         p.classList.add('gabinete-line')
         const next = texts.slice(i + 1).find(Boolean) ?? ''
-        if (sentenceEnd.test(text) && !/^\p{Ll}/u.test(next)) p.classList.add('gabinete-end')
+        if (sentenceEnd.test(text) && !abbreviation.test(text) && !/^\p{Ll}/u.test(next)) p.classList.add('gabinete-end')
     })
     const css = doc.createElement('style')
     css.textContent = `p.gabinete-line { display: inline; margin: 0; text-indent: 0 }
 p.gabinete-line::after { content: " " }
 p.gabinete-line.gabinete-end::after { content: "\\A"; white-space: pre; display: block; height: 0.6em }
-p.gabinete-gap { display: none }`
+p.gabinete-gap { display: block; height: 1em; margin: 0 }`
     doc.head.append(css)
     doc.body.dataset.gabineteJoined = '1'
 }

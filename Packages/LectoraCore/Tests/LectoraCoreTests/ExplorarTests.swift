@@ -173,6 +173,7 @@ final class ExplorarTests: XCTestCase {
         XCTAssertNil(Discovery.year(from: "s.f."))
         XCTAssertNil(Discovery.year(from: "0000-01-01"))
         XCTAssertNil(Discovery.year(from: nil))
+        XCTAssertNil(Discovery.year(from: "0101-01-01T00:00:00+00:00"), "Sin fecha en Calibre no es «más de cien años»")
     }
 
     func testBigLibraryIsFast() {
