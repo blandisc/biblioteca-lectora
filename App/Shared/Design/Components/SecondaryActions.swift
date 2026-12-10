@@ -748,7 +748,7 @@ struct FieldSuggestions: View {
                     line(prefix: "Antes", value: original.isEmpty ? "vacío" : original, symbol: "arrow.uturn.backward") { use(original) }
                 }
                 ForEach(offers, id: \.self) { value in
-                    line(prefix: "Internet", value: value, symbol: "arrow.up") { use(value) }
+                    line(prefix: "Internet", value: value, symbol: "globe") { use(value) }
                 }
             }
         }

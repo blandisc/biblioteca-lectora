@@ -26,10 +26,28 @@ struct MetadataEditorView: View {
 
     /// Lo que encontró internet para este libro, si ya se buscó: de ahí salen las sugerencias de cada campo.
     private var web: [MetadataCandidate] { model.library.reviews[book.id] ?? [] }
-    private var webCovers: [URL] {
+    /// Las portadas de internet distintas entre sí y de la tuya (la misma imagen dos veces no es elección).
+    @State private var webCovers: [URL] = []
+
+    private func loadWebCovers() async {
         var seen: [URL] = []
         for url in web.flatMap({ [$0.coverURL].compactMap { $0 } + ($0.coverAlternatives ?? []) }) where !seen.contains(url) { seen.append(url) }
-        return Array(seen.prefix(Theme.Size.editorWebCovers))
+        await model.library.rememberCovers(seen)
+        var urls = CoverImaging.distinct(seen)
+        if let current = model.library.coverURL(for: book), let data = try? Data(contentsOf: current) {
+            CoverImaging.remember(data, for: current)
+            let mine = CoverImaging.pixelHeight(current) ?? 0
+            urls = urls.filter { !CoverImaging.same($0, as: current) || (CoverImaging.pixelHeight($0) ?? 0) * 4 > mine * 5 }
+        }
+        webCovers = Array(urls.prefix(Theme.Size.editorWebCovers))
+    }
+
+    /// Una «serie» que en realidad es la colección de la editorial («Can Classico», «Biblioteca …»).
+    private var seriesLooksLikeCollection: Bool {
+        guard let series = draft.series?.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) else { return false }
+        if let publisher = draft.publisher?.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil),
+           !publisher.isEmpty, series.contains(publisher) || publisher.contains(series) { return true }
+        return ["classic", "clasico", "coleccion", "biblioteca", "collection"].contains { series.contains($0) }
     }
 
     private func useCover(_ url: URL) async {
@@ -82,7 +100,7 @@ struct MetadataEditorView: View {
                                         CoverChoiceCell(option: .remote(url), selection: Binding(
                                             get: { pickedCover.map { .remote($0) } },
                                             set: { if case .remote(let picked)? = $0 { Task { await useCover(picked) } } }
-                                        ), label: "Internet", width: Theme.Size.editorWebCover)
+                                        ), width: Theme.Size.editorWebCover)
                                     }
                                 }
                             }
@@ -104,14 +122,25 @@ struct MetadataEditorView: View {
                     LabeledField(label: "Autores", prompt: "Sepáralos con coma", text: $authors)
                         .suggesting(current: authors, original: BookFields.authorsText(book.authors),
                                      suggestions: web.map { BookFields.authorsText($0.authors.map(TextMatch.readableAuthor)) }) { authors = $0 }
+                    VStack(alignment: .leading, spacing: 0) {
                     LabeledField(label: "Serie", text: Binding(
                         get: { draft.series ?? "" },
                         set: { draft.series = $0.isEmpty ? nil : $0 }
                     ))
                         .suggesting(current: draft.series ?? "", original: book.series ?? "",
                                      suggestions: web.compactMap(\.series)) { draft.series = $0.isEmpty ? nil : $0 }
+                    if seriesLooksLikeCollection {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Parece la colección de la editorial, no una serie de libros.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                            TextAction(title: "Quitar la serie", systemImage: "xmark") { withAnimation(Theme.Motion.standard) { draft.series = nil } }
+                        }
+                    }
+                    }
                     if draft.series != nil {
-                        LabeledField(label: "Número en la serie", text: $seriesIndex)
+                        LabeledField(label: "Número en la serie", prompt: "Por ejemplo, 3", text: $seriesIndex)
                             #if os(iOS)
                             .keyboardType(.decimalPad)
                             #endif
@@ -186,6 +215,7 @@ struct MetadataEditorView: View {
             }
             .errorAlert("No pude guardar los datos", message: $saveError, back: "Volver a los datos")
             // Lo que llevas editado sobrevive a doblar o girar el Duo con la hoja abierta (`PanelDraft`).
+            .task { await loadWebCovers() }
             .keepsDraft($draft, as: "datos")
             .keepsDraft($authors, as: "autores")
             .keepsDraft($tags, as: "etiquetas")
