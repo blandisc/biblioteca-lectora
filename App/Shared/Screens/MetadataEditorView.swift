@@ -119,7 +119,7 @@ struct MetadataEditorView: View {
                                     }
                                     // Ya elegida una de internet, el camino de vuelta, como «Antes» en los campos.
                                     if pickedCover != nil {
-                                        TextAction(title: "Volver a la tuya", systemImage: "arrow.uturn.backward") { coverChoice.wrappedValue = nil }
+                                        FieldAction(prefix: "Antes", value: "tu portada", symbol: "arrow.uturn.backward") { coverChoice.wrappedValue = nil }
                                     }
                                 }
                             }
@@ -154,10 +154,11 @@ struct MetadataEditorView: View {
                                 .font(.footnote)
                                 .foregroundStyle(Theme.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
-                            TextAction(title: "Quitar la serie", systemImage: "xmark") { draft.series = nil }
+                            FieldAction(value: "Quitar la serie", symbol: "xmark") { draft.series = nil }
                         }
                     }
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     if draft.series != nil {
                         LabeledField(label: "Número en la serie", prompt: "Por ejemplo, 3", text: $seriesIndex)
                             #if os(iOS)

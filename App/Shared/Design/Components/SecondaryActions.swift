@@ -756,14 +756,35 @@ struct FieldSuggestions: View {
     }
 
     private func line(prefix: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button {
+        FieldAction(prefix: prefix, value: value, symbol: symbol) {
             withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { action() }
-        } label: {
+        }
+        .accessibilityLabel(prefix == "Antes" ? "Volver a \(value)" : "Usar \(value), de internet")
+    }
+}
+
+/// Una acción chica bajo un dato de un formulario («Internet: …», «Antes: …», «Quitar la serie», «Volver a la
+/// tuya»): todas con el mismo ícono verde, la misma letra y el mismo aire. Antes convivían dos estilos en un
+/// mismo renglón (10 dic 2026).
+struct FieldAction: View {
+    var prefix: String? = nil
+    let value: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Image(systemName: symbol).foregroundStyle(Theme.accent)
-                Text("\(Text("\(prefix): ").foregroundStyle(Theme.secondaryInk))\(Text(value).foregroundStyle(Theme.ink))")
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    if let prefix {
+                        Text("\(Text("\(prefix): ").foregroundStyle(Theme.secondaryInk))\(Text(value).foregroundStyle(Theme.ink))")
+                    } else {
+                        Text(value).foregroundStyle(Theme.ink)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .font(.footnote)
@@ -771,7 +792,6 @@ struct FieldSuggestions: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(prefix == "Antes" ? "Volver a \(value)" : "Usar \(value), de internet")
     }
 }
 
@@ -782,5 +802,7 @@ extension View {
             self
             FieldSuggestions(current: current, original: original, suggestions: suggestions, use: use)
         }
+        // La raya de abajo en la orilla del texto, como en los demás renglones (el ícono de la acción la corría).
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 }
