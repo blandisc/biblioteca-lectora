@@ -118,7 +118,7 @@ struct MacBookInspector: View {
                 if !webCovers.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         Text("\(Image(systemName: "globe")) De internet")
-                            .font(.footnote).foregroundStyle(Theme.secondaryInk)
+                            .font(.fieldHint).foregroundStyle(Theme.secondaryInk)
                         HStack(spacing: Theme.Space.s) {
                             ForEach(webCovers, id: \.self) { url in
                                 CoverChoiceCell(option: .remote(url), selection: coverChoice(for: book),
@@ -157,7 +157,7 @@ struct MacBookInspector: View {
                         .suggesting(current: draft.series, original: book.series ?? "", suggestions: web.compactMap(\.series)) { draft.series = $0 }
                     if BookFields.seriesLooksLikeCollection(series: draft.series, publisher: draft.publisher) {
                         Text("Parece la colección de la editorial, no una serie de libros.")
-                            .font(.footnote).foregroundStyle(Theme.secondaryInk)
+                            .font(.fieldHint).foregroundStyle(Theme.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                         FieldAction(value: "Quitar la serie", symbol: "xmark") { draft.series = "" }
                     }
