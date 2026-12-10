@@ -749,6 +749,9 @@ struct CoverChoiceRow: View {
     /// «Google · grande», «Open Library 2»: dos portadas de internet ya no se llaman igual (10 dic 2026).
     static func label(_ option: Option, in options: [Option]) -> String {
         guard case .remote(let url) = option else { return "La actual" }
+        // La tuya en más grande: lo que importa es eso, no de dónde viene.
+        if let mine = options.lazy.compactMap({ if case .current(let u) = $0 { return u }; return nil }).first,
+           CoverImaging.same(url, as: mine) { return "La tuya, más grande" }
         let source = sourceName(url)
         let same = options.filter { if case .remote(let other) = $0 { return sourceName(other) == source }; return false }
         var name = source

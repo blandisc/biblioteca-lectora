@@ -136,6 +136,13 @@ enum CoverImaging {
         return kept
     }
 
+    /// Si dos portadas ya bajadas son la misma imagen (en cualquier tamaño).
+    static func same(_ a: URL, as b: URL) -> Bool {
+        let known = heightsLock.withLock { prints }
+        guard let x = known[a], let y = known[b] else { return false }
+        return (x ^ y).nonzeroBitCount <= 6
+    }
+
     /// Huella de 64 bits (dHash): la imagen en 9×8 grises, cada bit dice si un punto es más claro que el de
     /// al lado. Dos tamaños de la misma portada dan casi la misma huella.
     private static func fingerprint(of source: CGImageSource) -> UInt64? {

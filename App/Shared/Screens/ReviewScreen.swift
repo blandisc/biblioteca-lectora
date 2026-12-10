@@ -587,8 +587,9 @@ struct CandidatePreview: View {
                         .padding(.top, Theme.Space.xl)
                     if loadingCovers {
                         LoadingLine(text: "Buscando portadas…").padding(.vertical, Theme.Space.l)
-                    } else if coverOptions.isEmpty {
-                        Text("No encontré portadas en internet.")
+                    } else if coverOptions.allSatisfy({ if case .current = $0 { return true }; return false }) {
+                        // Nada que elegir: con portada, lo dice; sin ella, que no hubo.
+                        Text(coverOptions.isEmpty ? "No encontré portadas en internet." : "Se queda la tuya: internet no trae una mejor.")
                             .font(.subheadline)
                             .foregroundStyle(Theme.secondaryInk)
                             .padding(.top, Theme.Space.xs)
@@ -656,6 +657,13 @@ struct CandidatePreview: View {
             let current = book.flatMap { model.library.coverURL(for: $0) }
             await model.library.rememberCovers(urls)
             urls = CoverImaging.distinct(urls)
+            // La misma portada que ya tienes solo vale si es bastante más grande (10 dic 2026: «La actual» y
+            // «Google · grande» eran idénticas).
+            if let current, let data = try? Data(contentsOf: current) {
+                CoverImaging.remember(data, for: current)
+                let mine = CoverImaging.pixelHeight(current) ?? 0
+                urls = urls.filter { !CoverImaging.same($0, as: current) || (CoverImaging.pixelHeight($0) ?? 0) * 4 > mine * 5 }
+            }
             coverOptions = (current.map { [.current($0)] } ?? []) + urls.map { .remote($0) }
             // Sin portada, la primera de internet; con portada, la tuya (salvo que sea muy probable).
             let keepsMine = current != nil && candidate.confidence < MetadataMatcher.autoApplyThreshold
