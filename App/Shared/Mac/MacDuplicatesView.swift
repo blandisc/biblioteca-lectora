@@ -6,6 +6,8 @@ import SwiftUI
 /// «Juntar en uno» le pasa los formatos que no tenía, sus datos, subrayados y marcadores;
 /// «No son el mismo» no lo vuelve a proponer.
 struct MacDuplicatesView: View {
+    /// Un título de libro: con letra de accesibilidad baja a dos renglones en vez de cortarse en uno.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject var library: LibraryStore
     /// El que se queda en cada grupo (por omisión, el que tiene subrayados o avance, luego EPUB).
     @State private var keep: [UUID: UUID] = [:]
@@ -26,7 +28,8 @@ struct MacDuplicatesView: View {
                 Section {
                     ForEach(group) { book in row(book, in: group) }
                 } header: {
-                    Text(group[0].title).font(.rowTitle).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
+                    Text(group[0].title).font(.rowTitle).foregroundStyle(Theme.ink)
+                        .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.labelLines : 1).truncationMode(.tail)
                 } footer: {
                     HStack {
                         Spacer()

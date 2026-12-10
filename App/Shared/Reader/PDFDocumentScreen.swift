@@ -349,6 +349,8 @@ struct PDFDocumentScreen: View {
     /// Lo que ya se sabe de cada cómic (sus cuadros); las pruebas pasan uno en una carpeta temporal.
     private let plans: ComicPlanStore
     @Environment(\.dismiss) private var dismiss
+    /// Un título de libro: con letra de accesibilidad baja a dos renglones en vez de cortarse en uno.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var searching = false
     @FocusState private var searchFocused: Bool
     @State private var controlsShown = true
@@ -532,7 +534,7 @@ struct PDFDocumentScreen: View {
                             .lineLimit(1)
                         Text(chapter?.title ?? model.title)
                             .font(.rowTitle)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.labelLines : 1)
                     }
                     .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
                     .contentShape(Rectangle())
