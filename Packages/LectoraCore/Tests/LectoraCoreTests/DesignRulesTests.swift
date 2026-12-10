@@ -903,6 +903,12 @@ final class DesignRulesTests: XCTestCase {
         XCTAssertTrue(Self.piece("BookSearchCard").contains("StepArrow") && Self.piece("SearchStepper").contains("StepArrow"))
         // CB-B (9 dic 2026): junto a «‹ 5 de 68 ›» el campo queda en su lupa; antes se leía «cr…».
         XCTAssertTrue(Self.piece("BookSearchCard").contains("compact: stepping"), "Con las flechas, el campo se vuelve la lupa")
+        // Quitar una marca del libro (marcador o subrayado, con su nota) se deshace: cada borrar del menú
+        // de «Marcas» trae su «Deshacer» (AU-1, 9 dic 2026).
+        let tools = Self.sources("App/Shared/Screens").first { $0.path.hasSuffix("ReaderToolsSheet.swift") }?.text ?? ""
+        XCTAssertGreaterThanOrEqual(tools.components(separatedBy: ".undoNotice(").count,
+                                    tools.components(separatedBy: "role: .destructive").count,
+                                    "Un borrar en las marcas del libro sin su «Deshacer»")
         let guide = Self.piece("GuideShade")
         XCTAssertTrue(guide.contains("Theme.accent") && guide.contains("Theme.Reader.guideLine"),
                       "LG-A: la lectura guiada es una raya verde fina bajo el renglón")

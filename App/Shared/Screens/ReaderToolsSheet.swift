@@ -19,6 +19,10 @@ struct ReaderToolsSheet: View {
     /// Cierra la hoja o, en un pliego, su panel (`SidePanel`).
     private let dismiss = SheetDismiss()
     @State private var query = ""
+    /// Lo que acabas de quitar desde aquí, mientras «Deshacer» sigue a la vista (AU-1, 9 dic 2026): antes un
+    /// toque equivocado en el menú se llevaba el marcador o el subrayado, nota incluida, sin vuelta.
+    @State private var removedMark: Bookmark?
+    @State private var removedLoose: Annotation?
     @FocusState private var searchFocused: Bool
     @Environment(\.windowLayout) private var window
     /// Lo que buscabas y la parte elegida sobreviven a doblar o girar con el panel abierto.
@@ -79,6 +83,9 @@ struct ReaderToolsSheet: View {
                 if done, window.size.height < Theme.Window.roomyHeight, !controller.searchResults.isEmpty { searchFocused = false }
             }
         }
+        .undoNotice($removedMark, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
+        .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
+        .undoNotice($removedLoose, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { try? annotations.restore($0) }
         .presentationDetents([.large])
     }
 
@@ -92,13 +99,16 @@ struct ReaderToolsSheet: View {
             LazyVStack(spacing: 0) {
                 ForEach(controller.contents) { entry in
                     Button {
-                        if let href = entry.href { controller.goTo(target: href) }
+                        guard let href = entry.href else { return }
+                        controller.goTo(target: href)
                         dismiss()
                     } label: {
                         ContentsRow(label: entry.label, depth: entry.depth, isCurrent: isCurrent(entry))
                     }
                     .buttonStyle(.plain)
                     .disabled(entry.href == nil)
+                    // Sin destino no cierra la hoja ni finge moverte: se ve apagado (AU-1).
+                    .opacity(entry.href == nil ? Theme.Emphasis.folio : Theme.Emphasis.rest)
                 }
             }
         }
@@ -154,7 +164,10 @@ struct ReaderToolsSheet: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button(role: .destructive) { library.removeBookmark(id: mark.id) } label: {
+                                Button(role: .destructive) {
+                                    library.removeBookmark(id: mark.id)
+                                    withAnimation(Theme.Motion.standard) { removedMark = mark }
+                                } label: {
                                     Label("Quitar marcador", systemImage: "bookmark.slash")
                                 }
                             }
@@ -165,23 +178,33 @@ struct ReaderToolsSheet: View {
                     VStack(alignment: .leading, spacing: Theme.Space.l) {
                         SectionHeader("Subrayados")
                         ForEach(highlights) { highlight in
-                            Button {
-                                if let cfi = highlight.cfi {
+                            if let cfi = highlight.cfi {
+                                Button {
                                     controller.goTo(target: cfi)
                                     dismiss()
+                                } label: {
+                                    QuoteBlock(label: label(for: highlight), text: highlight.quote, note: highlight.note)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
                                 }
-                            } label: {
-                                QuoteBlock(label: label(for: highlight), text: highlight.quote, note: highlight.note)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                if let cfi = highlight.cfi {
+                                .buttonStyle(.plain)
+                                .contextMenu {
                                     Button(role: .destructive) { controller.removeHighlight(cfi: cfi) } label: {
                                         Label("Borrar subrayado", systemImage: "trash")
                                     }
                                 }
+                            } else {
+                                // Sin lugar en este libro no lleva a ningún lado: no parece botón (antes un toque no
+                                // hacía nada) y su rótulo dice por qué. Se puede borrar igual (AU-1).
+                                QuoteBlock(label: label(for: highlight), text: highlight.quote, note: highlight.note)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .opacity(Theme.Emphasis.folio)
+                                    .contentShape(Rectangle())
+                                    .contextMenu {
+                                        Button(role: .destructive) { removeLoose(highlight) } label: {
+                                            Label("Borrar subrayado", systemImage: "trash")
+                                        }
+                                    }
                             }
                         }
                     }
@@ -190,6 +213,11 @@ struct ReaderToolsSheet: View {
             // El primer rótulo a la misma altura que la primera entrada del Índice.
             .padding(.top, Theme.Space.rowY)
         }
+    }
+
+    private func removeLoose(_ highlight: Annotation) {
+        guard (try? annotations.delete(id: highlight.id)) != nil else { return }
+        withAnimation(Theme.Motion.standard) { removedLoose = highlight }
     }
 
     /// «12 nov», y de dónde vino si no se encontró su lugar en este libro.
