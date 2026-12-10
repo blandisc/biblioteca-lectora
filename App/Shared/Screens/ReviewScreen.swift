@@ -465,7 +465,7 @@ struct CandidatesScreen: View {
             guard !Task.isCancelled else { return }
             show(await run(ask), asked: ask)
         }
-        .sidePanel(isPresented: $connectingGoogle) {
+        .sidePanel(isPresented: $connectingGoogle, typing: true) {
             NavigationStack {
                 DataSourcesScreen()
                     .toolbar {
