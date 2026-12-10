@@ -153,6 +153,13 @@ struct FindBooksPane: View {
     @ViewBuilder private var content: some View {
         if searching {
             LoadingLine(text: "Buscando «\(term.isolated)» en \(sourceNames)…").padding(.top, Theme.Space.xl)
+        } else if let outcome, outcome.isOffline {
+            // Sin internet, una sola vez y con su salida (como en Revisar), no un aviso por fuente.
+            EmptyState(title: "Sin conexión",
+                       message: "No pude buscar en internet. Revisa tu conexión y vuelve a intentarlo.")
+                .padding(.top, Theme.Space.xl)
+            SecondaryButton(title: "Reintentar", systemImage: "arrow.clockwise") { search() }
+                .padding(.top, Theme.Space.l)
         } else if let outcome {
             failures(outcome)
             let groups = outcome.groups
