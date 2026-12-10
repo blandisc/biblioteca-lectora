@@ -341,7 +341,7 @@ struct LabeledField: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(Theme.secondaryInk)
-            TextField(label, text: $text, prompt: Text(prompt ?? label).foregroundStyle(Theme.tertiaryInk))
+            TextField(label, text: $text, prompt: Text(prompt ?? "").foregroundStyle(Theme.tertiaryInk))
                 .labelsHidden()
                 // Son nombres y títulos: el corrector cambiaba «clasico» por «Classico» al dar Intro (prueba del 8 dic).
                 .autocorrectionDisabled()
@@ -726,6 +726,7 @@ struct FieldSuggestions: View {
     /// Lo que dicen las opciones de internet, sin repetir.
     let suggestions: [String]
     let use: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func same(_ a: String, _ b: String) -> Bool {
         // Un acento o una mayúscula cuentan: «Dracula» no es «Drácula».
@@ -756,7 +757,7 @@ struct FieldSuggestions: View {
 
     private func line(prefix: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button {
-            withAnimation(Theme.Motion.standard) { action() }
+            withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { action() }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Image(systemName: symbol).foregroundStyle(Theme.accent)

@@ -791,6 +791,8 @@ struct CoverChoiceCell: View {
     @Binding var selection: CoverChoiceRow.Option?
     var label: String? = nil
     var width: CGFloat = Theme.Size.coverEditor
+    /// Sin el pie: en una fila chica «Open Library · grande» se partía en dos renglones y no decía nada nuevo.
+    var showsLabel = true
 
     private var selected: Bool { selection == option }
 
@@ -804,9 +806,11 @@ struct CoverChoiceCell: View {
                         RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
                             .stroke(selected ? Theme.ink : .clear, lineWidth: Theme.Size.selection)
                     }
-                Text(shownLabel)
-                    .font(.caption)
-                    .foregroundStyle(selected ? Theme.ink : Theme.tertiaryInk)
+                if showsLabel {
+                    Text(shownLabel)
+                        .font(.caption)
+                        .foregroundStyle(selected ? Theme.ink : Theme.tertiaryInk)
+                }
             }
         }
         .buttonStyle(PressableStyle())

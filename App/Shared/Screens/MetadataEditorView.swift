@@ -50,6 +50,18 @@ struct MetadataEditorView: View {
         return ["classic", "clasico", "coleccion", "biblioteca", "collection"].contains { series.contains($0) }
     }
 
+    private var coverChoice: Binding<CoverChoiceRow.Option?> {
+        Binding(
+            get: { pickedCover.map { .remote($0) } },
+            set: { choice in
+                switch choice {
+                case .remote(let url)?: Task { await useCover(url) }
+                default: newCover = nil; pickedCover = nil
+                }
+            }
+        )
+    }
+
     private func useCover(_ url: URL) async {
         guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
         newCover = data
@@ -95,12 +107,19 @@ struct MetadataEditorView: View {
                             // elegir en la vista previa de una opción.
                             if !webCovers.isEmpty {
                                 Hairline()
-                                HStack(spacing: Theme.Space.s) {
-                                    ForEach(webCovers, id: \.self) { url in
-                                        CoverChoiceCell(option: .remote(url), selection: Binding(
-                                            get: { pickedCover.map { .remote($0) } },
-                                            set: { if case .remote(let picked)? = $0 { Task { await useCover(picked) } } }
-                                        ), width: Theme.Size.editorWebCover)
+                                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                    Text("\(Image(systemName: "globe")) De internet")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.secondaryInk)
+                                    HStack(spacing: Theme.Space.s) {
+                                        ForEach(webCovers, id: \.self) { url in
+                                            CoverChoiceCell(option: .remote(url), selection: coverChoice,
+                                                            width: Theme.Size.editorWebCover, showsLabel: false)
+                                        }
+                                    }
+                                    // Ya elegida una de internet, el camino de vuelta, como «Antes» en los campos.
+                                    if pickedCover != nil {
+                                        TextAction(title: "Volver a la tuya", systemImage: "arrow.uturn.backward") { coverChoice.wrappedValue = nil }
                                     }
                                 }
                             }
@@ -135,7 +154,7 @@ struct MetadataEditorView: View {
                                 .font(.footnote)
                                 .foregroundStyle(Theme.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
-                            TextAction(title: "Quitar la serie", systemImage: "xmark") { withAnimation(Theme.Motion.standard) { draft.series = nil } }
+                            TextAction(title: "Quitar la serie", systemImage: "xmark") { draft.series = nil }
                         }
                     }
                     }
