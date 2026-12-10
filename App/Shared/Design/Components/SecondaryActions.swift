@@ -600,6 +600,9 @@ struct HelpText: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     var more: String? = nil
+    /// En letra de cuerpo: la ayuda que es lo primero que hay que entender de la pantalla (Por revisar en la
+    /// Mac, revisión 10 dic: en letra chica se perdía).
+    var prominent = false
     @State private var expanded = false
 
     var body: some View {
@@ -618,7 +621,7 @@ struct HelpText: View {
                 Text(text)
             }
         }
-        .font(.footnote)
+        .font(prominent ? .body : .footnote)
         .foregroundStyle(Theme.secondaryInk)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Theme.Space.s)

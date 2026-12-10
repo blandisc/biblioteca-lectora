@@ -55,7 +55,11 @@ struct ReviewScreen: View {
                         HelpText(text: "Los que elijas se quedan con los datos que tienen ahora.")
                     } else {
                         let parts = Self.split(intro)
+                        #if os(macOS)
+                        HelpText(text: parts.first, more: parts.rest, prominent: true)
+                        #else
                         HelpText(text: parts.first, more: parts.rest)
+                        #endif
                     }
                 }
                 if let lastBatch, !batchWithFilled {
