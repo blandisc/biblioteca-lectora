@@ -15,8 +15,8 @@ enum LibrarySort: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .recent: "Agregados hace poco"
-        case .lastRead: "Leídos hace poco"
+        case .recent: "Recién llegados"
+        case .lastRead: "Últimos leídos"
         case .title: "Título"
         case .author: "Autor"
         case .series: "Serie"

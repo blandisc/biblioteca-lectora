@@ -3,7 +3,7 @@ import Foundation
 /// Comparar títulos y nombres como lo haría una persona: sin acentos, sin
 /// artículos, sin subtítulos ni series, y tolerando transliteraciones
 /// («Dostoievski» / «Dostoyevsky») y apellidos dobles («Cervantes Saavedra»).
-enum TextMatch {
+public enum TextMatch {
     private static let stopWords: Set<String> = [
         "el", "la", "los", "las", "lo", "un", "una", "unos", "unas", "de", "del", "y", "e", "o", "en", "a", "al",
         "the", "an", "of", "and", "to", "in", "on", "for", "le", "les", "des", "du", "et",
@@ -147,6 +147,9 @@ enum TextMatch {
 
     /// El autor listo para buscar: «Cortázar, Julio» → «Julio Cortázar»; «Autor desconocido»
     /// y «Unknown» no se buscan.
+    /// Para enseñar: «Stoker, Bram» → «Bram Stoker»; lo demás, igual.
+    public static func readableAuthor(_ name: String) -> String { queryAuthor(name) ?? name }
+
     static func queryAuthor(_ name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !["autor desconocido", "desconocido", "unknown", "anonimo"].contains(fold(trimmed)), !trimmed.isEmpty else { return nil }

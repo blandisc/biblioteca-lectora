@@ -180,4 +180,12 @@ final class ExplorarTests: XCTestCase {
         let items = (0..<5_000).map { book("\($0)", "Autor \($0 % 300)", year: 1800 + $0 % 220, lang: ["es", "en", "fr"][$0 % 3]) }
         measure { _ = Discovery.shelves(items, day: 7, currentYear: 2026); _ = Discovery.pick(items, day: 7, skips: 3) }
     }
+
+    func testTwoCopiesOfTheSameBookShowOnceKeepingTheStartedOne() {
+        var items = [Item(id: "r1", title: "Rayuela", authors: ["Julio Cortázar"], unopened: true),
+                     Item(id: "r2", title: "rayuela", authors: ["Julio  Cortazar"], unopened: false)]
+        items += [book("c1", "Julio Cortázar"), book("c2", "Julio Cortázar")]
+        let shelf = Discovery.shelves(items, day: 1, currentYear: 2026).first { $0.kind == .author }
+        XCTAssertEqual(Set(shelf?.ids ?? []), ["r2", "c1", "c2"])
+    }
 }

@@ -167,6 +167,17 @@ extension LibraryStore {
     // MARK: Portadas para elegir
 
     /// Portadas de internet para un candidato (las de sus ediciones primero).
+    /// Baja las portadas de la vista previa a la vez y las guarda: se dibujan sin bajarlas otra vez y se sabe
+    /// su tamaño para decirlo («Google · grande»).
+    func rememberCovers(_ urls: [URL]) async {
+        let service = service
+        await withTaskGroup(of: Void.self) { group in
+            for url in urls where CoverImaging.remembered(url) == nil {
+                group.addTask { if let data = await service.coverData(at: url) { CoverImaging.remember(data, for: url) } }
+            }
+        }
+    }
+
     func coverOptions(for candidate: MetadataCandidate, bookID: UUID) async -> [URL] {
         let book = book(id: bookID)
         return await service.coverOptions(for: candidate, language: book?.language, title: candidate.title, limit: 8)

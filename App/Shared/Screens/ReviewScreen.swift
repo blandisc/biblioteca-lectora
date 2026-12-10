@@ -175,7 +175,7 @@ struct ReviewScreen: View {
             Button {
                 if chosen.contains(id) { chosen.remove(id) } else { chosen.insert(id) }
             } label: {
-                BookRow(book: book, detail: detail(for: id)) { ChoiceMark(selected: chosen.contains(id)) }
+                BookRow(book: book, detail: detail(for: id)) { ChoiceMark(selected: chosen.contains(id), multiple: true) }
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(chosen.contains(id) ? .isSelected : [])
@@ -365,6 +365,7 @@ struct CandidatesScreen: View {
     @Kept private var editing: Bool
     @Kept private var searchingOther: Bool
     @State private var unreachable = false
+    @State private var connectingGoogle = false
     /// Lo encontré pero no lo pude guardar: otro trabajo corre (mover el Gabinete). No es «sin conexión».
     @State private var busyReason: String?
     /// Lo que vuelvo a buscar en cuanto termine el trabajo que corre.
@@ -417,12 +418,16 @@ struct CandidatesScreen: View {
                         // Sin Google Books solo se pregunta a Open Library, que tiene poco en español (Fer, 10 dic
                         // 2026): se dice aquí, junto a lo encontrado, y cómo tener más.
                         if MetadataKeys.google == nil {
-                            Text("Solo busqué en Open Library, que tiene pocos libros en español. Conecta Google Books en Ajustes › Conexiones para encontrar más.")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.secondaryInk)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.vertical, Theme.Space.s)
-                                .accessibilityIdentifier("candidates.onlyOpenLibrary")
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("Solo busqué en Open Library, que tiene pocos libros en español.")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.secondaryInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                // Lleva directo a donde se pone la clave; al volver con ella, busco otra vez.
+                                TextAction(title: "Conectar Google Books", systemImage: "link") { connectingGoogle = true }
+                            }
+                            .padding(.top, Theme.Space.s)
+                            .accessibilityIdentifier("candidates.onlyOpenLibrary")
                         }
                         LazyVStack(spacing: 0) {
                             ForEach(candidates) { candidate in
@@ -459,6 +464,21 @@ struct CandidatesScreen: View {
             await model.library.waitUntilIdle()
             guard !Task.isCancelled else { return }
             show(await run(ask), asked: ask)
+        }
+        .sidePanel(isPresented: $connectingGoogle) {
+            NavigationStack {
+                DataSourcesScreen()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            CloseButton(label: "Volver a los resultados", style: .bar) { connectingGoogle = false }
+                        }
+                    }
+            }
+            .environmentObject(model)
+        }
+        // Al volver con la clave puesta, busco otra vez: ahora también en Google.
+        .onChange(of: connectingGoogle) { _, open in
+            if !open, MetadataKeys.google != nil { Task { await research() } }
         }
         .sidePanel(item: $previewing) { candidate in
             CandidatePreview(bookID: bookID, candidate: candidate) { dismiss() }
@@ -551,7 +571,7 @@ struct CandidatePreview: View {
                         CandidateCover(candidate: candidate, width: Theme.Size.coverEditor)
                         VStack(alignment: .leading, spacing: Theme.Space.xs) {
                             WholeWordsText(candidate.title).font(.rowTitle).foregroundStyle(Theme.ink)
-                            Text(candidate.authors.first ?? "").font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                            Text(candidate.authors.first.map(TextMatch.readableAuthor) ?? "").font(.subheadline).foregroundStyle(Theme.secondaryInk)
                             DotLine(parts: [candidate.verdict, candidate.source.rawValue])
                                 .font(.caption)
                                 .foregroundStyle(Theme.tertiaryInk)
@@ -588,7 +608,7 @@ struct CandidatePreview: View {
                         }
                         let same = rows.filter { !$0.changes }.map(\.label)
                         if !same.isEmpty {
-                            Text("Sin cambios: \(same.joined(separator: ", ").lowercased())")
+                            Text("Sin cambios: \(same.map { $0 == "ISBN" ? $0 : $0.lowercased() }.joined(separator: ", "))")
                                 .font(.caption)
                                 .foregroundStyle(Theme.tertiaryInk)
                                 .padding(.top, Theme.Space.s)
@@ -597,11 +617,14 @@ struct CandidatePreview: View {
 
                     if let summary = candidate.summary {
                         Button { take(.summary).wrappedValue.toggle() } label: {
+                            // La marca en la misma columna que las de arriba, y el texto que se queda a la vista:
+                            // al desmarcar se ve tu sinopsis, no solo «se queda la tuya» (10 dic 2026).
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                                ChoiceMark(selected: !keeping.contains(.summary))
+                                ChoiceMark(selected: !keeping.contains(.summary), multiple: true)
                                 QuoteBlock(label: keeping.contains(.summary) ? "Sinopsis · se queda la tuya" : "Sinopsis",
-                                           text: MetadataCleaner.readableSummary(summary))
-                                    .opacity(keeping.contains(.summary) ? Theme.Emphasis.folio : Theme.Emphasis.full)
+                                           text: keeping.contains(.summary)
+                                               ? (book?.summary.map(MetadataCleaner.readableSummary) ?? "Sin sinopsis")
+                                               : MetadataCleaner.readableSummary(summary))
                             }
                             .contentShape(Rectangle())
                         }
@@ -612,8 +635,8 @@ struct CandidatePreview: View {
                         LoadingLine(text: "Buscando la sinopsis…").padding(.top, Theme.Space.xl)
                     }
 
-                    PrimaryButton(title: applying ? "Guardando…" : "Usar estos datos", fillsWidth: true) { apply() }
-                        .disabled(applying)
+                    PrimaryButton(title: applying ? "Guardando…" : applyTitle, fillsWidth: true) { apply() }
+                        .disabled(applying || applyTitle == Self.nothingToApply)
                         .padding(.top, Theme.Space.xl)
                 }
                 .screenContent()
@@ -631,6 +654,7 @@ struct CandidatePreview: View {
         .task {
             let urls = await model.library.coverOptions(for: candidate, bookID: bookID)
             let current = book.flatMap { model.library.coverURL(for: $0) }
+            await model.library.rememberCovers(urls)
             coverOptions = (current.map { [.current($0)] } ?? []) + urls.map { .remote($0) }
             // Sin portada, la primera de internet; con portada, la tuya (salvo que sea muy probable).
             let keepsMine = current != nil && candidate.confidence < MetadataMatcher.autoApplyThreshold
@@ -657,6 +681,21 @@ struct CandidatePreview: View {
              preview.seriesIndex.flatMap(ShelfBook.number).map { "\(name.isolated) · \($0)" } ?? name
          }, old: book?.series),
          Comparison(field: .tags, label: "Géneros", new: preview.tags.joined(separator: ", "), old: book?.tags.joined(separator: ", "))]
+    }
+
+    static let nothingToApply = "Nada que cambiar"
+
+    /// Dice qué va a hacer: «Cambiar 2 datos y la portada», «Cambiar solo la portada» (10 dic 2026).
+    private var applyTitle: String {
+        var count = preview.map { Self.comparison($0, book).filter { $0.changes && !keeping.contains($0.field) }.count } ?? 0
+        if candidate.summary != nil, candidate.summary != book?.summary, !keeping.contains(.summary) { count += 1 }
+        let cover: Bool = { if case .remote = coverChoice { return true }; return false }()
+        switch (count, cover) {
+        case (0, false): return Self.nothingToApply
+        case (0, true): return "Cambiar solo la portada"
+        case (1, _): return cover ? "Cambiar 1 dato y la portada" : "Cambiar 1 dato"
+        default: return cover ? "Cambiar \(count) datos y la portada" : "Cambiar \(count) datos"
+        }
     }
 
     /// El libro como quedaría (mismas reglas que al aplicar).

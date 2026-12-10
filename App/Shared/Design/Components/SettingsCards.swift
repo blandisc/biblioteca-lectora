@@ -601,7 +601,7 @@ struct CandidateRow: View {
     }
 
     private var detail: String {
-        [candidate.authors.first, candidate.year, candidate.publisher]
+        [candidate.authors.first.map(TextMatch.readableAuthor), candidate.year, candidate.publisher]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -660,7 +660,7 @@ struct CandidateCover: View {
         AsyncImage(url: candidate.coverURL) { image in
             FittedCover(image: image)
         } placeholder: {
-            CoverView(title: candidate.title, author: candidate.authors.first ?? "",
+            CoverView(title: candidate.title, author: candidate.authors.first.map(TextMatch.readableAuthor) ?? "",
                       style: .generated(for: candidate.title))
         }
         .frame(width: width, height: width / Theme.Size.coverAspect)
@@ -705,7 +705,7 @@ struct CompareRow: View {
 
     private var row: some View {
         HStack(alignment: .firstTextBaseline) {
-            if chosen != nil { ChoiceMark(selected: taken) }
+            if chosen != nil { ChoiceMark(selected: taken, multiple: true) }
             Text(label).foregroundStyle(Theme.secondaryInk)
             Spacer(minLength: Theme.Space.l)
             VStack(alignment: .trailing, spacing: Theme.Space.xxs) {
@@ -746,6 +746,27 @@ struct CoverChoiceRow: View {
         case remote(URL)
     }
 
+    /// «Google · grande», «Open Library 2»: dos portadas de internet ya no se llaman igual (10 dic 2026).
+    static func label(_ option: Option, in options: [Option]) -> String {
+        guard case .remote(let url) = option else { return "La actual" }
+        let source = sourceName(url)
+        let same = options.filter { if case .remote(let other) = $0 { return sourceName(other) == source }; return false }
+        var name = source
+        if same.count > 1, let index = same.firstIndex(of: option) { name += " \(index + 1)" }
+        if let height = CoverImaging.pixelHeight(url) {
+            name += height >= CoverCheck.goodHeight ? " · grande" : " · chica"
+        }
+        return name
+    }
+
+    static func sourceName(_ url: URL) -> String {
+        let host = url.host ?? ""
+        if host.contains("openlibrary") { return "Open Library" }
+        if host.contains("google") { return "Google" }
+        if host.contains("amazon") { return "Amazon" }
+        return "Internet"
+    }
+
     let options: [Option]
     @Binding var selection: Option?
 
@@ -753,7 +774,7 @@ struct CoverChoiceRow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: Theme.Space.l) {
                 ForEach(options, id: \.self) { option in
-                    CoverChoiceCell(option: option, selection: $selection)
+                    CoverChoiceCell(option: option, selection: $selection, label: Self.label(option, in: options))
                 }
             }
             .padding(.vertical, Theme.Space.xs)
@@ -765,6 +786,7 @@ struct CoverChoiceRow: View {
 struct CoverChoiceCell: View {
     let option: CoverChoiceRow.Option
     @Binding var selection: CoverChoiceRow.Option?
+    var label: String? = nil
     var width: CGFloat = Theme.Size.coverEditor
 
     private var selected: Bool { selection == option }
@@ -779,13 +801,13 @@ struct CoverChoiceCell: View {
                         RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
                             .stroke(selected ? Theme.ink : .clear, lineWidth: Theme.Size.selection)
                     }
-                Text(label)
+                Text(shownLabel)
                     .font(.caption)
                     .foregroundStyle(selected ? Theme.ink : Theme.tertiaryInk)
             }
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(label)
+        .accessibilityLabel(shownLabel)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -811,8 +833,5 @@ struct CoverChoiceCell: View {
         }
     }
 
-    private var label: String {
-        if case .current = option { return "La actual" }
-        return "Internet"
-    }
+    private var shownLabel: String { label ?? CoverChoiceRow.label(option, in: [option]) }
 }

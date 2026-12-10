@@ -132,9 +132,11 @@ extension TitleDetailRow where Trailing == EmptyView {
 /// la elegida, gris y hueca las demás.
 struct ChoiceMark: View {
     let selected: Bool
+    /// Se pueden marcar varios (elegir datos, elegir libros): palomita, no punto de «uno solo» (10 dic 2026).
+    var multiple = false
 
     var body: some View {
-        Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+        Image(systemName: selected ? (multiple ? "checkmark.circle.fill" : "largecircle.fill.circle") : "circle")
             .foregroundStyle(selected ? Theme.accent : Theme.secondaryInk)
             .accessibilityHidden(true)
     }

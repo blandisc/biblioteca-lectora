@@ -87,7 +87,8 @@ public enum Discovery {
     /// Las repisas de hoy (hasta `shelvesShown`), sin el libro de «Para hoy». Cada tipo entra con una sola
     /// repisa, la que le toca hoy entre las que se pueden armar; y el orden de los tipos también rota.
     public static func shelves(_ items: [Item], day: Int, currentYear: Int, excluding pickID: String? = nil) -> [Shelf] {
-        let pool = items.filter { $0.id != pickID }
+        // Dos copias del mismo libro (mismo título y autor) salen una vez: la que ya empezaste (10 dic 2026).
+        let pool = onePerBook(items.filter { $0.id != pickID })
         var options: [Shelf.Kind: [Shelf]] = [:]
 
         // De un autor: los que tienen varios libros. El nombre como lo escribiste, agrupado sin mayúsculas ni acentos.
@@ -154,6 +155,20 @@ public enum Discovery {
         let sorted = keyed.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : ($0.1 != $1.1 ? $0.1 < $1.1 : $0.2 < $1.2) }
         var seen = Set<String>()
         return sorted.map(\.2).filter { seen.insert($0).inserted }.prefix(shelfMaximum).map { $0 }
+    }
+
+    /// Una por libro: de las copias con el mismo título y primer autor, la más avanzada.
+    static func onePerBook(_ items: [Item]) -> [Item] {
+        func rank(_ item: Item) -> Int { item.finished ? 2 : (item.unopened ? 0 : 1) }
+        var best: [String: Item] = [:]
+        var order: [String] = []
+        for item in items {
+            let key = fold(clean(item.title)) + "|" + fold(clean(item.authors.first ?? ""))
+            if let kept = best[key] {
+                if rank(item) > rank(kept) || (rank(item) == rank(kept) && item.id < kept.id) { best[key] = item }
+            } else { best[key] = item; order.append(key) }
+        }
+        return order.compactMap { best[$0] }
     }
 
     private static func seriesKey(_ item: Item) -> String? {
