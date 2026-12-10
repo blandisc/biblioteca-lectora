@@ -467,7 +467,7 @@ struct CandidatesScreen: View {
         }
         .sidePanel(isPresented: $connectingGoogle, typing: true) {
             NavigationStack {
-                DataSourcesScreen()
+                DataSourcesScreen { connectingGoogle = false }
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             CloseButton(label: "Volver a los resultados", style: .bar) { connectingGoogle = false }

@@ -1100,6 +1100,8 @@ enum Theme {
     // MARK: Movimiento
 
     enum Motion {
+        /// «Conectado» a la vista antes de cerrar el panel de Google Books y buscar otra vez.
+        static let confirmLinger: Duration = .milliseconds(1200)
         /// Lo que dura «Deshacer» tras borrar un libro (B2): después sigue en «Borrados recientemente».
         static let undoWindow: Duration = .seconds(10)
         /// Lo que dura «Deshacer» mientras lees (un marcador, un subrayado): corto, para no tapar la página
