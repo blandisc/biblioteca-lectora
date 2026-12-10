@@ -142,8 +142,8 @@ struct SearchField: View {
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .onSubmit(onSubmit)
-                .frame(maxWidth: compact ? 0 : .infinity)
-                .opacity(compact ? 0 : 1)
+                .frame(maxWidth: compact ? .zero : .infinity)
+                .opacity(compact ? Theme.Opacity.gone : Theme.Opacity.shown)
             if !text.isEmpty && !compact {
                 Button { text = ""; onClear() } label: { Image(systemName: "xmark.circle.fill").sizeTarget() }
                     .buttonStyle(.plain)
@@ -161,6 +161,7 @@ struct SearchField: View {
         .accessibilityElement(children: compact ? .ignore : .contain)
         .accessibilityLabel(compact ? "Buscar «\(text)»" : prompt)
         .accessibilityAddTraits(compact ? .isButton : [])
+        .accessibilityAction { if compact { focused.wrappedValue = true } }
     }
 }
 
