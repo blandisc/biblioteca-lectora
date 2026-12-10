@@ -790,6 +790,9 @@ struct FieldAction: View {
             .font(.footnote)
             .frame(minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
+            // El dedo sigue teniendo `tapTarget`; el hueco de abajo ya no se veía más grande que el de cualquier
+            // renglón (10 dic 2026).
+            .padding(.vertical, -Theme.Space.fieldActionBleed)
         }
         .buttonStyle(.borderless)
     }

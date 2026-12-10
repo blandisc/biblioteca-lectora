@@ -75,7 +75,9 @@ Los fondos del lector (Papel, Blanco, Noche cálida, Negro) viven en `ReaderPale
 
 `xs 4 · s 8 · l 16 · xl 24 · xxl 32 · xxxl 48`, más `xxs 2` solo dentro de `Design/`. Cada medida con
 nombre (`gutter`, `rowY`, `fold`…) se escribe como su paso, nunca como un número nuevo, y nunca se
-suman tokens: si hace falta otra medida, se nombra en `Theme`.
+suman tokens: si hace falta otra medida, se nombra en `Theme`. Un renglón con acciones bajo su dato («Internet: …»,
+«Quitar la serie») deja el mismo hueco arriba de su raya que uno sin ellas: el área de toque no se ve como aire
+(`fieldActionBleed`; `EspacioBajoAccionesTests`).
 
 ### Radio (`Theme.Radius`)
 

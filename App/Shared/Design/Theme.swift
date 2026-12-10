@@ -235,6 +235,9 @@ enum Theme {
         static let hair: CGFloat = 1 // sistema-base: ignora separación de un punto entre las letras del índice A–Z
         /// Aire arriba y abajo de una fila de lista (libro, dato, sesión, resultado).
         static let rowY: CGFloat = s
+        /// Lo que el área de toque de una acción bajo un dato (`FieldAction`) se mete en su renglón: mide
+        /// `tapTarget` para el dedo, pero a la vista queda tan pegada a su dato y a la raya como un dato solo.
+        static let fieldActionBleed: CGFloat = s
         /// Aire arriba y abajo de una fila con portada: la portada y su sombra nunca tocan la raya de abajo
         /// («Don Quijote» en Buscar casi la pisaba, 1 dic 2026).
         static let coverRowY: CGFloat = l
