@@ -69,6 +69,7 @@ final class AnnotationStore: ObservableObject {
         fresh.apply(result.changes)
         if let latest = fresh.latest { clock.receive(latest) }
         state = fresh
+        stateStamp &+= 1
         revision += 1
     }
 
@@ -81,11 +82,20 @@ final class AnnotationStore: ObservableObject {
     }
 
     /// Todos los subrayados, del más reciente al más antiguo.
+    /// Se arma una vez por cambio: Buscar la pedía en cada letra y, con miles de subrayados, el teclado
+    /// se trababa al empezar a escribir (Fer, 10 dic 2026).
     func allAnnotations() -> [Annotation] {
-        state.ids(of: .annotation)
+        if let cached = allCache, cached.revision == revision, cached.stamp == stateStamp { return cached.list }
+        let list = state.ids(of: .annotation)
             .compactMap { id in state.fields(of: .annotation, id: id).flatMap { Annotation(id: id, fields: $0) } }
             .sorted { $0.createdAt > $1.createdAt }
+        allCache = (revision, stateStamp, list)
+        return list
     }
+
+    private var allCache: (revision: Int, stamp: Int, list: [Annotation])?
+    /// Cambia con cada `state` nuevo, también al leer el registro al arrancar (ahí `revision` no se mueve).
+    private var stateStamp = 0
 
     /// Avisa de cada cambio (antes, después) a quien lo necesite: los conectores
     /// mandan a Readwise las notas editadas y los borrados.

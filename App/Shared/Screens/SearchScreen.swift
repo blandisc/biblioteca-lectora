@@ -152,6 +152,13 @@ struct SearchScreen: View {
             .screen()
             .onAppear {
                 recents = RecentSearches.load(nil)
+                // Lo que la búsqueda necesita se arma al entrar, no con la primera letra: si no, el
+                // teclado se trababa un momento al empezar a escribir (Fer, 10 dic 2026).
+                Task { @MainActor in
+                    await Task.yield()
+                    _ = model.library.searchKeys()
+                    _ = model.annotations.allAnnotations()
+                }
                 #if DEBUG
                 // Capturas: `-screenshot.query palabra` escribe la búsqueda.
                 if let preset = UserDefaults.standard.string(forKey: "screenshot.query") { query = preset }
