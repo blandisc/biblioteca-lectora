@@ -1004,6 +1004,9 @@ enum Theme {
     enum Lists {
         /// La pila de la Mesa: lo fijado y lo último que abriste, sin el libro que lees.
         static let desk = 4
+        /// Libros editados de una vez que se ponen al día uno por uno en el estante (AU-2); con más,
+        /// se rehace entero (cuesta lo mismo).
+        static let incrementalShelf = 64
         /// Nombres en un aviso o un informe («Sin archivo: a, b, c…»).
         static let preview = 5
         /// Portadas apiladas en la tarjeta de llegada cuando añades varios (AL1).
@@ -1102,6 +1105,9 @@ enum Theme {
         /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto: más
         /// que `Reader.positionSettle` (guardar), porque repintar la tabla en cada vuelta de página cuesta.
         static let positionSettle: Duration = .seconds(2)
+        /// Los JSON de `.lectora/` se escriben cuando la ráfaga de cambios lleva esto quieta (AU-2):
+        /// «Por revisar» de un lote de cien libros es una escritura, no cien. En segundos (`CoalescingWriter`).
+        static let sideFileSettle: TimeInterval = 0.5
         /// Cambios de estado (`standard`) y la respuesta al tocar (`press`).
         static let standard = Animation.snappy(duration: 0.25)
         static let press = Animation.easeOut(duration: 0.15)

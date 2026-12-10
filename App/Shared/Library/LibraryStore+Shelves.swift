@@ -70,9 +70,10 @@ extension LibraryStore {
     }
 
     func persistShelves(_ changed: [UUID]) {
-        shelves = Self.ordered(persist(Self.shelfTable(shelves), keys: changed, to: shelvesURL,
-                                       read: { (try? JSONDecoder().decode([SavedShelf].self, from: $0)).map(Self.shelfTable) },
-                                       write: { try? JSONEncoder().encode(Self.ordered($0)) }))
+        persist(Self.shelfTable(shelves), keys: changed, to: shelvesURL,
+                read: { (try? JSONDecoder().decode([SavedShelf].self, from: $0)).map(Self.shelfTable) },
+                write: { try? JSONEncoder().encode(Self.ordered($0)) },
+                adopt: { [weak self] in self?.adopt(\.shelves, Self.ordered($0)) })
     }
 
     static func shelfTable(_ list: [SavedShelf]) -> [UUID: SavedShelf] {

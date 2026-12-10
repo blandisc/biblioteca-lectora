@@ -1,5 +1,6 @@
 import Foundation
 import LectoraCore
+import Observation
 import os
 import WebKit
 
@@ -63,12 +64,27 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     }
 
     @Published private(set) var contents: [ContentsEntry] = []
-    @Published private(set) var searchResults: [SearchResult] = []
+    /// Buscar en el libro vive aparte (`ReaderSearch`, AU-2): cada avance y cada capítulo con
+    /// resultados redibujaba el lector entero. Se lee por aquí, como antes.
+    let searchState = ReaderSearch()
+    private(set) var searchResults: [SearchResult] {
+        get { searchState.results }
+        set { searchState.results = newValue }
+    }
     /// Búsqueda en curso (0 a 1), o `nil`.
-    @Published private(set) var searchProgress: Double?
-    @Published private(set) var searchedQuery = ""
+    private(set) var searchProgress: Double? {
+        get { searchState.progress }
+        set { searchState.progress = newValue }
+    }
+    private(set) var searchedQuery: String {
+        get { searchState.query }
+        set { searchState.query = newValue }
+    }
     /// El resultado al que fuiste desde la lista: la barrita de la página sigue desde ahí.
-    @Published var searchIndex: Int?
+    var searchIndex: Int? {
+        get { searchState.index }
+        set { searchState.index = newValue }
+    }
     @Published private(set) var location: Location?
     /// El libro ya sabe en qué página estás: al abrir, foliate acomoda el libro y
     /// avisa varias páginas seguidas («Página 23», luego «Página 27»). Hasta que deja
@@ -922,4 +938,16 @@ struct SlitOpening: Equatable, Sendable {
     var chosen: Bool
     /// Lo que dice cada seña ✦ del texto, en orden (NP1): se abre al tocarla en pausa.
     var notes: [String] = []
+}
+
+/// Lo que se busca en el libro, aparte de `ReaderController` (AU-2, 9 dic 2026): con `@Published`
+/// en el lector, cada avance de la búsqueda redibujaba la página, el pie y los controles. Con
+/// `@Observable`, solo lo redibuja la vista que lo lee (la lista de resultados, la barrita).
+@MainActor
+@Observable
+final class ReaderSearch {
+    var results: [ReaderController.SearchResult] = []
+    var progress: Double?
+    var query = ""
+    var index: Int?
 }

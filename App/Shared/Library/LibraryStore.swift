@@ -2,9 +2,15 @@ import Combine
 import CryptoKit
 import Foundation
 import LectoraCore
+import Observation
 import os
 import PDFKit
 import UniformTypeIdentifiers
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
 
 /// La biblioteca: una carpeta con la misma forma que una de Calibre
 /// (`Autor/Título (id)/archivo + cover.jpg + metadata.opf`) y un catálogo en el
@@ -66,10 +72,29 @@ final class LibraryStore: ObservableObject {
     @Published var books: [Book] = [] {
         // Lo que se calcula sobre toda la biblioteca se recalcula solo cuando cambian los libros (RB, A8).
         didSet {
-            duplicatesCache = nil; incompleteCache = nil; searchKeysCache = nil; booksVersion &+= 1
-            booksByID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            duplicatesCache = nil; incompleteCache = nil; booksVersion &+= 1
+            // AU-2: si solo cambiaron unos libros (editar uno), se ponen al día esos y no los cinco mil.
+            if let changed = BookChanges.changed(from: oldValue, to: books, limit: Theme.Lists.incrementalShelf) {
+                for book in books where changed.contains(book.id) {
+                    booksByID[book.id] = book
+                    searchKeysCache?[book.id] = LibraryQuery.searchKey(book)
+                }
+                bookChanges = bookChanges.adding(.some(changed))
+            } else {
+                searchKeysCache = nil
+                booksByID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                bookChanges = .all
+            }
             if oldValue.isEmpty, !books.isEmpty { Perf.end("Ver tu biblioteca") }
         }
+    }
+    /// Lo que cambió en `books` desde que el estante lo tomó (`takeBookChanges`).
+    private var bookChanges: BookChanges<UUID> = .all
+
+    /// Lo que cambió desde la última vez que se preguntó (el estante de `AppModel`), y empieza de cero.
+    func takeBookChanges() -> BookChanges<UUID> {
+        defer { bookChanges = .some([]) }
+        return bookChanges
     }
     /// Buscar un libro por su id no recorre toda la biblioteca (se usa en ~50 lugares).
     private var booksByID: [UUID: Book] = [:]
@@ -89,8 +114,11 @@ final class LibraryStore: ObservableObject {
     var incompleteCache: [UUID]?
     /// «Por revisar»: libros con datos dudosos y sus candidatos de internet.
     @Published var reviews: [UUID: [MetadataCandidate]] = [:]
-    /// Libros que se están buscando en internet ahora mismo.
-    @Published var identifying: Set<UUID> = []
+    /// Libros que se están buscando en internet ahora mismo. Vive en `activity` (AU-2).
+    var identifying: Set<UUID> {
+        get { activity.identifying }
+        set { activity.identifying = newValue }
+    }
     /// Libros que no se pudieron buscar en internet (sin conexión); se reintentan.
     @Published var pendingLookup: Set<UUID> = []
     /// Lo que se completó solo desde internet, para revisarlo y deshacerlo.
@@ -100,7 +128,14 @@ final class LibraryStore: ObservableObject {
     /// Estantes: búsquedas guardadas con nombre (CB-1). En la carpeta: viajan con la biblioteca.
     @Published var shelves: [SavedShelf] = []
     /// Buscar datos de muchos libros a la vez (CB-4): cómo va. Sigue aunque cierres la ventana.
-    @Published var batch: BatchLookup.Progress?
+    /// Vive en `activity` (AU-2).
+    var batch: BatchLookup.Progress? {
+        get { activity.batch }
+        set { activity.batch = newValue }
+    }
+    /// Lo que avanza a cada rato (el lote, «buscando…»), aparte: cada avance ya no redibuja la Mesa
+    /// ni la cuadrícula, solo lo que lo lee (AU-2, 9 dic 2026).
+    let activity = LibraryProgress()
     /// Parejas que dijiste que no son el mismo libro (CB-3).
     @Published var notDuplicates: Set<DuplicateFinder.Pair> = [] {
         didSet { duplicatesCache = nil }
@@ -116,6 +151,12 @@ final class LibraryStore: ObservableObject {
     /// Lo que espera a que iCloud baje su archivo (auditoría 1), guardado en el dispositivo y
     /// por Gabinete: no se pierde aunque cierres la app (auditoría 2).
     var pendingWrites: PendingWrites
+    /// Los JSON de `.lectora/` se escriben aparte y juntando ráfagas (AU-2): ver `persist`.
+    let sideWriter = CoalescingWriter(label: "gabinete.lectora", delay: Theme.Motion.sideFileSettle)
+    /// Las claves que esperan su escritura, por archivo: el siguiente trabajo las lleva todas.
+    private var waitingKeys: [String: Set<AnyHashable>] = [:]
+    /// Cuántas veces se pidió escribir cada archivo: solo el último adopta lo del disco.
+    private var writeGeneration: [String: Int] = [:]
     /// Reintenta lo pendiente cada poco mientras iCloud baja.
     var retryTask: Task<Void, Never>?
     /// Libro que se quedó → los que se juntaron en él (RB-3: sus subrayados lo siguen).
@@ -138,8 +179,11 @@ final class LibraryStore: ObservableObject {
     static let cloudGaveUpTitle = "Falta parte de tu biblioteca"
     /// Los archivos dañados de los que ya te avisé en esta sesión.
     var damagedNoticed: Set<String> = []
-    /// Avance de una importación en curso.
-    @Published var progress: (done: Int, total: Int)?
+    /// Avance de una importación en curso. Vive en `activity` (AU-2): un aviso por libro importado.
+    var progress: (done: Int, total: Int)? {
+        get { activity.importing }
+        set { activity.importing = newValue }
+    }
     /// Pediste «Dejar de añadir» en la importación en curso (P3).
     var importCancelled = false
     /// El último lote de «Por revisar» (`ReviewBatchRecord`): se deshace también al volver a la
@@ -270,7 +314,16 @@ final class LibraryStore: ObservableObject {
         clock = HybridLogicalClock(node: device)
         startFromThisDevice()
         removeLeftoverCopies()
+        // Al cerrarse la app, lo que esperaba su turno en `sideWriter` se escribe antes (AU-2).
+        let writer = sideWriter
+        NotificationCenter.default.addObserver(forName: Self.willTerminate, object: nil, queue: nil) { _ in writer.flush() }
     }
+
+    #if os(iOS)
+    private static let willTerminate = UIApplication.willTerminateNotification
+    #else
+    private static let willTerminate = NSApplication.willTerminateNotification
+    #endif
 
     /// Quita las carpetas de trabajo que dejó un movimiento que no terminó (la app se cerró o se
     /// trabó a media copia, auditoría 7, M2): en el Gabinete en uso y en cada carpeta a la que
@@ -366,6 +419,7 @@ final class LibraryStore: ObservableObject {
         // Lo que esperaba a iCloud se escribe ahora en la carpeta vieja, para que viaje en la copia:
         // lo pendiente vive en el dispositivo por Gabinete y, tras el cambio, nadie lo escribiría.
         retryWaitingFiles()
+        flushWrites()
         SessionStore.shared.writePending()
         guard !hasWaitingFiles, !pendingWrites.has(SessionStore.pendingName) else { throw LocationError.pendingChanges }
         // Lo que guardes mientras copio (la página, una sesión, una nota) se pasa a la copia antes
@@ -387,7 +441,10 @@ final class LibraryStore: ObservableObject {
         journal.begin()
         defer { journal.end() }
         do {
-            let incomplete = try await Task.detached(priority: .userInitiated) { () -> (copied: Int, expected: Int)? in
+            // `OffMain` (AU-2): si se cancela el movimiento, la copia se detiene entre carpetas y la de
+            // trabajo se quita abajo; con `Task.detached` seguía copiando hasta el final. Lo que deshace
+            // (`takeBack`, `discard`) va con `Task.detached`: eso tiene que terminar aunque se cancele.
+            let incomplete = try await OffMain.run(priority: .userInitiated) { () -> (copied: Int, expected: Int)? in
                 let manager = FileManager.default
                 // ¿Cabe la copia? Antes de empezar, no a media copia (AU-3).
                 let needed = topFolders.reduce(Int64(0)) { $0 + StorageCheck.size(of: source.appendingPathComponent($1)) }
@@ -399,6 +456,7 @@ final class LibraryStore: ObservableObject {
                 StagedMove.removeLeftovers(in: destination, folders: topFolders, mine: earlier)
                 var expected = 0, copied = 0, complete = true
                 for folder in topFolders {
+                    try Task.checkCancellation()
                     let from = source.appendingPathComponent(folder), to = staged.staging(folder)
                     guard manager.fileExists(atPath: from.path) else { continue }
                     try LibraryStore.coordinatedCopy(from: from, to: to)
@@ -411,7 +469,7 @@ final class LibraryStore: ObservableObject {
                     complete = complete && pass.isComplete
                 }
                 return complete ? nil : (copied, expected)
-            }.value
+            }
             // Ni de menos ni de más: cada cosa del origen está en la copia y la copia no tiene nada
             // que no esté en el origen.
             if let incomplete { throw LocationError.incomplete(copied: incomplete.copied, expected: incomplete.expected) }
@@ -419,9 +477,10 @@ final class LibraryStore: ObservableObject {
             // (auditoría 5): antes iba en el hilo de la interfaz y la app se trababa. Lo que
             // escribas mientras recorro lo anota el diario y lo copio abajo.
             _ = journal.drain()
-            var mine = try await Task.detached(priority: .userInitiated) { () -> [String: Set<String>] in
+            var mine = try await OffMain.run(priority: .userInitiated) { () -> [String: Set<String>] in
                 var mine: [String: Set<String>] = [:]
                 for folder in catchUp {
+                    try Task.checkCancellation()
                     let from = source.appendingPathComponent(folder), to = staged.staged(folder)
                     guard FileManager.default.fileExists(atPath: from.path) else { continue }
                     var copied = FolderCatchUp.snapshot(of: to)
@@ -429,7 +488,7 @@ final class LibraryStore: ObservableObject {
                     mine[folder] = copied
                 }
                 return mine
-            }.value
+            }
             // Lo que escribiste durante el recorrido (pocos archivos), antes de ponerlas en su lugar;
             // lo que escribas mientras las pongo lo copio después, ya sin soltar el hilo.
             let written = journal.drain()
@@ -523,6 +582,9 @@ final class LibraryStore: ObservableObject {
     }
 
     private func open(cabinet: URL) {
+        // Lo que esperaba su turno es del Gabinete de antes: se escribe allá antes de cambiar.
+        flushWrites()
+        waitingKeys = [:]
         root = CabinetLocation.library(in: cabinet)
         Self.makeFolder(CabinetLocation.notes(in: cabinet))
         log = ChangeLog(directory: root.appendingPathComponent(".lectora/registro", isDirectory: true), deviceID: AnnotationStore.deviceID,
@@ -949,21 +1011,24 @@ final class LibraryStore: ObservableObject {
     }
 
     private func persistReviews(_ keys: [UUID]) {
-        reviews = persist(reviews, keys: keys, to: reviewsURL,
-                          read: { try? JSONDecoder().decode([UUID: [MetadataCandidate]].self, from: $0) },
-                          write: { try? JSONEncoder().encode($0) })
+        persist(reviews, keys: keys, to: reviewsURL,
+                read: { try? JSONDecoder().decode([UUID: [MetadataCandidate]].self, from: $0) },
+                write: { try? JSONEncoder().encode($0) },
+                adopt: { [weak self] in self?.adopt(\.reviews, $0) })
     }
 
     func persistFilled(_ keys: [UUID]) {
-        filled = persist(filled, keys: keys, to: filledURL,
-                         read: { try? JSONDecoder().decode([UUID: FilledRecord].self, from: $0) },
-                         write: { try? JSONEncoder().encode($0) })
+        persist(filled, keys: keys, to: filledURL,
+                read: { try? JSONDecoder().decode([UUID: FilledRecord].self, from: $0) },
+                write: { try? JSONEncoder().encode($0) },
+                adopt: { [weak self] in self?.adopt(\.filled, $0) })
     }
 
     func persistDeclined(_ keys: [UUID]) {
-        declined = persist(declined, keys: keys, to: declinedURL,
-                           read: { try? JSONDecoder().decode([UUID: Set<String>].self, from: $0) },
-                           write: { try? JSONEncoder().encode($0) })
+        persist(declined, keys: keys, to: declinedURL,
+                read: { try? JSONDecoder().decode([UUID: Set<String>].self, from: $0) },
+                write: { try? JSONEncoder().encode($0) },
+                adopt: { [weak self] in self?.adopt(\.declined, $0) })
     }
 
     func setPending(_ bookID: UUID, _ pending: Bool) {
@@ -974,9 +1039,10 @@ final class LibraryStore: ObservableObject {
 
     private func persistPending(_ keys: [UUID]) {
         let table = Dictionary(uniqueKeysWithValues: pendingLookup.map { ($0, true) })
-        pendingLookup = Set(persist(table, keys: keys, to: pendingURL,
-                                    read: { (try? JSONDecoder().decode(Set<UUID>.self, from: $0)).map { Dictionary(uniqueKeysWithValues: $0.map { ($0, true) }) } },
-                                    write: { try? JSONEncoder().encode(Set($0.keys)) }).keys)
+        persist(table, keys: keys, to: pendingURL,
+                read: { (try? JSONDecoder().decode(Set<UUID>.self, from: $0)).map { Dictionary(uniqueKeysWithValues: $0.map { ($0, true) }) } },
+                write: { try? JSONEncoder().encode(Set($0.keys)) },
+                adopt: { [weak self] in self?.adopt(\.pendingLookup, Set($0.keys)) })
     }
 
     /// RB-3: escribe solo las claves que cambiaron aquí, encima de lo que ya hay en el
@@ -984,16 +1050,58 @@ final class LibraryStore: ObservableObject {
     /// archivo sigue en iCloud sin bajar o no se pudo leer, no se escribe (auditoría 1): el
     /// cambio se guarda en el dispositivo y se reintenta solo en cuanto baja, al volver a la
     /// app o al abrirla otra vez (auditoría 2).
+    ///
+    /// AU-2 (9 dic 2026): ya no en el hilo de la pantalla. La memoria ya tiene el cambio; el disco
+    /// lo recibe en `sideWriter` tras una pausa corta, junto con los cambios de la misma ráfaga
+    /// (las claves se acumulan por archivo). Al terminar, lo juntado con el disco (lo de otros
+    /// aparatos) se adopta con `adopt`, salvo que haya llegado otro cambio de ese archivo: ese
+    /// trae lo suyo y lo adopta al terminar.
     func persist<K: Codable & Hashable, V: Codable>(_ mine: [K: V], keys: some Sequence<K>, to url: URL,
-                                                           read: (Data) -> [K: V]?, write: ([K: V]) -> Data?) -> [K: V] {
-        let result = SideFile.persist(mine, keys: keys, at: url, pending: pendingWrites, decode: read, encode: write)
-        if !result.written { keepRetrying() }
-        // Estaba dañado: lo aparté como `.corrupt` y lo escribí de nuevo. Te lo digo una vez.
-        if result.aside != nil, damagedNoticed.insert(url.lastPathComponent).inserted {
-            noticeTitle = Self.damagedNoticeTitle
-            notice = SideFile.damagedNotice(url.lastPathComponent)
+                                                    read: @escaping (Data) -> [K: V]?, write: @escaping ([K: V]) -> Data?,
+                                                    adopt: @escaping ([K: V]) -> Void) {
+        let name = url.lastPathComponent
+        var waiting = waitingKeys[name] ?? []
+        waiting.formUnion(keys.map(AnyHashable.init))
+        waitingKeys[name] = waiting
+        let changed = waiting.compactMap { $0.base as? K }
+        let generation = (writeGeneration[name] ?? 0) &+ 1
+        writeGeneration[name] = generation
+        let pendingWrites = pendingWrites, folder = root
+        sideWriter.schedule(name) {
+            let result = SideFile.persist(mine, keys: changed, at: url, pending: pendingWrites, decode: read, encode: write)
+            Task { @MainActor [weak self] in
+                self?.finishWrite(name, folder: folder, generation: generation, written: result.written,
+                                  aside: result.aside, adopt: { adopt(result.table) })
+            }
         }
-        return result.table
+    }
+
+    /// Lo que vuelve del escritor, ya en el hilo de la pantalla.
+    private func finishWrite(_ name: String, folder: URL, generation: Int, written: Bool, aside: URL?, adopt: () -> Void) {
+        // De otro Gabinete (lo cambiaste mientras se escribía): ya no es de aquí.
+        guard folder == root else { return }
+        if writeGeneration[name] == generation {
+            waitingKeys[name] = nil
+            adopt()
+        }
+        if !written { keepRetrying() }
+        // Estaba dañado: lo aparté como `.corrupt` y lo escribí de nuevo. Te lo digo una vez.
+        if aside != nil, damagedNoticed.insert(name).inserted {
+            noticeTitle = Self.damagedNoticeTitle
+            notice = SideFile.damagedNotice(name)
+        }
+    }
+
+    /// Pone lo que volvió del disco solo si es distinto: cada aviso de `@Published` rehace lo que
+    /// lo escucha (los descartes de duplicados rehacen el estante).
+    func adopt<T: Equatable>(_ path: ReferenceWritableKeyPath<LibraryStore, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    /// Escribe ya lo que esperaba su turno en `sideWriter` (al irse la app al fondo o cerrarse,
+    /// antes de mover o cambiar de Gabinete).
+    func flushWrites() {
+        sideWriter.flush()
     }
 
     /// Cómo reintentar cada archivo de `.lectora/` (por su nombre).
@@ -1247,4 +1355,17 @@ extension LibraryStore {
         state.apply(changes)
         if changes.contains(where: { $0.field == Self.mergedIntoField }) { rebuildMergedInto() }
     }
+}
+
+/// El avance de la biblioteca (el lote de «Buscar datos» y los libros que se buscan), aparte de
+/// `LibraryStore` (AU-2, 9 dic 2026), con lo que va de una importación: con `@Published` en la tienda, cada libro del lote avisaba
+/// a todo lo que mira la biblioteca (la Mesa, la cuadrícula de cinco mil portadas). Con
+/// `@Observable`, solo se redibuja la vista que lee `batch` o `identifying`.
+@MainActor
+@Observable
+final class LibraryProgress {
+    var batch: BatchLookup.Progress?
+    var identifying: Set<UUID> = []
+    /// Lo que va de una importación (`LibraryStore.progress`).
+    var importing: (done: Int, total: Int)?
 }

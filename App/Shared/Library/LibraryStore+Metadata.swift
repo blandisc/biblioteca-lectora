@@ -1,6 +1,7 @@
 import Combine
 import CryptoKit
 import Foundation
+import Observation
 import LectoraCore
 import PDFKit
 import UniformTypeIdentifiers
@@ -85,7 +86,18 @@ extension LibraryStore {
     /// Espera a que termine la búsqueda que ya corre de ese libro (la vuelta de lo pendiente o el
     /// lote), sin empezar otra (auditoría 8, B2). Si quien espera se va, deja de esperar.
     func waitUntilSearched(_ bookID: UUID) async {
-        for await searching in $identifying.values where !searching.contains(bookID) { return }
+        // `identifying` vive en `activity` (`@Observable`, AU-2): se espera a cada cambio con
+        // `withObservationTracking`, y cancelar suelta la espera como antes.
+        while identifying.contains(bookID), !Task.isCancelled {
+            let wake = OneWake()
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    wake.set(continuation)
+                    withObservationTracking { _ = activity.identifying } onChange: { wake.resume() }
+                    if Task.isCancelled { wake.resume() }
+                }
+            } onCancel: { wake.resume() }
+        }
     }
 
     /// «Buscar con otros datos»: otro título, autor o ISBN. Los candidatos
@@ -557,5 +569,28 @@ extension LibraryStore {
         }
         lookupRetry = task
         await task.value
+    }
+}
+
+/// Despierta una sola vez a quien espera (el cambio o la cancelación, lo que llegue primero).
+private final class OneWake: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var woken = false
+
+    func set(_ continuation: CheckedContinuation<Void, Never>) {
+        lock.lock()
+        if woken { lock.unlock(); continuation.resume(); return }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func resume() {
+        lock.lock()
+        woken = true
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume()
     }
 }

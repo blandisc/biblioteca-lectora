@@ -219,7 +219,9 @@ final class AuditoriaOchoTests: XCTestCase {
         XCTAssertTrue(run.contains("if model.library.identifying.contains(bookID) {")
                       && run.contains("await model.library.waitUntilSearched(bookID)"))
         XCTAssertTrue(screen.contains("LoadingLine(text: alreadySearching ? Self.alreadySearchingLine"))
-        XCTAssertTrue(store.contains("for await searching in $identifying.values where !searching.contains(bookID) { return }"))
+        // AU-2: `identifying` vive en `activity` (@Observable); se espera cada cambio y cancelar suelta la espera.
+        XCTAssertTrue(store.contains("while identifying.contains(bookID), !Task.isCancelled {")
+                      && store.contains("withObservationTracking { _ = activity.identifying }"))
     }
 
     // MARK: B3 · Esperar a que la biblioteca esté libre se puede dejar
