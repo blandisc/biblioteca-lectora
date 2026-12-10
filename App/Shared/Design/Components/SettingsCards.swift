@@ -676,22 +676,46 @@ struct CompareRow: View {
     let old: String?
     /// Con acción, un botón «Deshacer» bajo el valor (revisión de lo completado).
     var undo: (() -> Void)? = nil
+    /// Con elección (vista previa de internet): una marca a la izquierda; sin marcar, se queda lo tuyo.
+    var chosen: Binding<Bool>? = nil
+
+    private var taken: Bool { chosen?.wrappedValue ?? true }
 
     private var shown: String {
+        if !taken { return (old ?? "").isEmpty ? "—" : old! }
         if let new, !new.isEmpty { return new }
         return old ?? "—"
     }
 
     private var changes: Bool {
-        guard let new, !new.isEmpty else { return false }
+        guard taken, let new, !new.isEmpty else { return false }
         return new != (old ?? "")
     }
 
     var body: some View {
+        if let chosen {
+            Button { chosen.wrappedValue.toggle() } label: { row.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityValue(chosen.wrappedValue ? "Se usa el de internet" : "Se queda el tuyo")
+                .accessibilityAddTraits(chosen.wrappedValue ? .isSelected : [])
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(alignment: .firstTextBaseline) {
+            if chosen != nil {
+                Image(systemName: taken ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(taken ? Theme.accent : Theme.tertiaryInk)
+                    .accessibilityHidden(true)
+            }
             Text(label).foregroundStyle(Theme.secondaryInk)
             Spacer(minLength: Theme.Space.l)
             VStack(alignment: .trailing, spacing: Theme.Space.xxs) {
+                if chosen != nil, !taken, let new, !new.isEmpty {
+                    Text("Se queda el tuyo").font(.caption).foregroundStyle(Theme.tertiaryInk)
+                }
                 Text(shown)
                     .multilineTextAlignment(.trailing)
                     .foregroundStyle(Theme.ink)

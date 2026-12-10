@@ -279,6 +279,32 @@ public enum MetadataMatcher {
         return MetadataCleaner.clean(book)
     }
 
+    /// Los datos que se pueden dejar como estaban al usar los de internet (como en Calibre: tú
+    /// eliges qué entra y qué se queda; Fer, 10 dic 2026).
+    public enum Field: String, CaseIterable, Hashable, Sendable {
+        case title, author, published, publisher, language, isbn, series, tags, summary
+    }
+
+    /// Como `replace`, pero lo de `keeping` se queda como lo tenías.
+    public static func replace(_ book: Book, with candidate: MetadataCandidate, keeping: Set<Field>) -> Book {
+        var new = replace(book, with: candidate)
+        let old = MetadataCleaner.clean(book)
+        for field in keeping {
+            switch field {
+            case .title: new.title = old.title
+            case .author: new.authors = old.authors
+            case .published: new.published = old.published
+            case .publisher: new.publisher = old.publisher
+            case .language: new.language = old.language
+            case .isbn: new.identifiers["isbn"] = old.identifiers["isbn"]
+            case .series: new.series = old.series; new.seriesIndex = old.seriesIndex
+            case .tags: new.tags = old.tags
+            case .summary: new.summary = old.summary
+            }
+        }
+        return new
+    }
+
     /// El mismo texto escrito de dos formas: se queda la tuya, salvo que la otra
     /// tenga los acentos que a la tuya le faltan. Si no es el mismo, la otra.
     static func betterSpelling(_ mine: String, _ theirs: String) -> String {

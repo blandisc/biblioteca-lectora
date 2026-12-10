@@ -141,7 +141,8 @@ extension LibraryStore {
     }
 
     /// Elegiste un candidato: sus datos (y la portada que elijas) reemplazan a los del libro.
-    func apply(_ candidate: MetadataCandidate, to bookID: UUID, cover pick: CoverPick = .automatic) async throws {
+    func apply(_ candidate: MetadataCandidate, to bookID: UUID, cover pick: CoverPick = .automatic,
+               keeping: Set<MetadataMatcher.Field> = []) async throws {
         guard let book = book(id: bookID) else { throw LibraryError.bookNotFound }
         let cabinet = root
         let detailed = await service.withSummary(candidate, for: book)
@@ -153,7 +154,7 @@ extension LibraryStore {
         }
         guard stillHere(bookID, in: cabinet) else { throw LibraryError.bookNotFound }
         let current = self.book(id: bookID) ?? book
-        try update(rules.apply(to: MetadataMatcher.replace(current, with: detailed)), cover: cover)
+        try update(rules.apply(to: MetadataMatcher.replace(current, with: detailed, keeping: keeping)), cover: cover)
         setReview(bookID, candidates: nil)
         forgetFilled(bookID)
         // Lo elegiste tú: los registros que habías rechazado ya no cuentan.

@@ -523,8 +523,15 @@ struct CandidatePreview: View {
     @State private var loadingCovers = true
     @State private var applying = false
     @State private var errorMessage: String?
+    /// Lo que desmarcaste: se queda como lo tenías (como en Calibre, Fer 10 dic 2026).
+    @State private var keeping: Set<MetadataMatcher.Field> = []
 
     private var book: Book? { model.library.book(id: bookID) }
+
+    private func take(_ field: MetadataMatcher.Field) -> Binding<Bool> {
+        Binding(get: { !keeping.contains(field) },
+                set: { take in withAnimation(Theme.Motion.standard) { if take { keeping.remove(field) } else { keeping.insert(field) } } })
+    }
 
     var body: some View {
         NavigationStack {
@@ -559,7 +566,7 @@ struct CandidatePreview: View {
                         CoverChoiceRow(options: coverOptions, selection: $coverChoice)
                     }
 
-                    Text("Lo que cambia")
+                    Text("Lo que cambia · toca para dejar el tuyo")
                         .font(.caption)
                         .foregroundStyle(Theme.secondaryInk)
                         .padding(.top, Theme.Space.xl)
@@ -567,7 +574,7 @@ struct CandidatePreview: View {
                         // Solo lo que cambia, antes → después (VP2); lo igual cabe en una línea.
                         let rows = Self.comparison(preview, book)
                         ForEach(rows.filter(\.changes), id: \.label) { row in
-                            CompareRow(label: row.label, new: row.new, old: row.old)
+                            CompareRow(label: row.label, new: row.new, old: row.old, chosen: take(row.field))
                         }
                         let same = rows.filter { !$0.changes }.map(\.label)
                         if !same.isEmpty {
@@ -579,8 +586,20 @@ struct CandidatePreview: View {
                     }
 
                     if let summary = candidate.summary {
-                        QuoteBlock(label: "Sinopsis", text: MetadataCleaner.readableSummary(summary))
-                            .padding(.top, Theme.Space.xl)
+                        Button { take(.summary).wrappedValue.toggle() } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                                Image(systemName: keeping.contains(.summary) ? "circle" : "checkmark.circle.fill")
+                                    .foregroundStyle(keeping.contains(.summary) ? Theme.tertiaryInk : Theme.accent)
+                                    .accessibilityHidden(true)
+                                QuoteBlock(label: keeping.contains(.summary) ? "Sinopsis · se queda la tuya" : "Sinopsis",
+                                           text: MetadataCleaner.readableSummary(summary))
+                                    .opacity(keeping.contains(.summary) ? Theme.Emphasis.folio : Theme.Emphasis.full)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityValue(keeping.contains(.summary) ? "Se queda la tuya" : "Se usa la de internet")
+                        .padding(.top, Theme.Space.xl)
                     } else if candidate.workKey != nil {
                         LoadingLine(text: "Buscando la sinopsis…").padding(.top, Theme.Space.xl)
                     }
@@ -613,23 +632,23 @@ struct CandidatePreview: View {
         .errorAlert("No pude aplicar los datos", message: $errorMessage, back: "Volver a la vista previa")
     }
 
-    struct Comparison { let label: String; let new: String?; let old: String?
+    struct Comparison { let field: MetadataMatcher.Field; let label: String; let new: String?; let old: String?
         /// Cambia si trae algo distinto a lo tuyo (un acento cuenta).
         var changes: Bool { !(new ?? "").isEmpty && new != old }
     }
 
     static func comparison(_ preview: Book, _ book: Book?) -> [Comparison] {
-        [Comparison(label: "Título", new: preview.title, old: book?.title),
-         Comparison(label: "Autor", new: preview.authors.first, old: book?.authors.first),
-         Comparison(label: "Publicado", new: preview.published, old: book?.published),
-         Comparison(label: "Editorial", new: preview.publisher, old: book?.publisher),
-         Comparison(label: "Idioma", new: preview.language.map(BookFields.languageName),
+        [Comparison(field: .title, label: "Título", new: preview.title, old: book?.title),
+         Comparison(field: .author, label: "Autor", new: preview.authors.first, old: book?.authors.first),
+         Comparison(field: .published, label: "Publicado", new: preview.published, old: book?.published),
+         Comparison(field: .publisher, label: "Editorial", new: preview.publisher, old: book?.publisher),
+         Comparison(field: .language, label: "Idioma", new: preview.language.map(BookFields.languageName),
                     old: book?.language.map(BookFields.languageName)),
-         Comparison(label: "ISBN", new: preview.identifiers["isbn"], old: book?.identifiers["isbn"]),
-         Comparison(label: "Serie", new: preview.series.map { name in
+         Comparison(field: .isbn, label: "ISBN", new: preview.identifiers["isbn"], old: book?.identifiers["isbn"]),
+         Comparison(field: .series, label: "Serie", new: preview.series.map { name in
              preview.seriesIndex.flatMap(ShelfBook.number).map { "\(name.isolated) · \($0)" } ?? name
          }, old: book?.series),
-         Comparison(label: "Géneros", new: preview.tags.joined(separator: ", "), old: book?.tags.joined(separator: ", "))]
+         Comparison(field: .tags, label: "Géneros", new: preview.tags.joined(separator: ", "), old: book?.tags.joined(separator: ", "))]
     }
 
     /// El libro como quedaría (mismas reglas que al aplicar).
@@ -646,7 +665,7 @@ struct CandidatePreview: View {
                 case .remote(let url): pick = .url(url)
                 case .current, nil: pick = .keep
                 }
-                try await model.library.apply(candidate, to: bookID, cover: pick)
+                try await model.library.apply(candidate, to: bookID, cover: pick, keeping: keeping)
                 dismiss()
                 onApplied()
             } catch {
