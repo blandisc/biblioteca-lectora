@@ -142,6 +142,8 @@ enum Theme {
         /// Lo menos que mide el autor: cabe un nombre común entero («Jorge Luis Borges»). Con 88, y la ficha
         /// abierta, se cortaba en «Jorge Luis B…» mientras el título tenía aire de sobra (10 dic 2026).
         static let authorColumn: CGFloat = 130
+        /// Lo más ancha que es una portada de una cuadrícula en la Mac («En la mesa», repisas).
+        fileprivate static let coverCell: CGFloat = 120
         /// La semana de la Mesa: siete barras juntas, no repartidas en 600 pt con hilos de barra (crítica del 10 dic 2026).
         static let weekChartWidth: CGFloat = 360
         /// «Traer de Calibre» en su ventana: cabe la hoja del selector de carpetas con su «Abrir».
@@ -498,7 +500,9 @@ enum Theme {
             let widest = large ? Size.coverCellWidestLarge : Size.coverCellWidest
             #if os(macOS)
             guard width > 0 else { return fewest }
-            return max(fewest, Int((width + Space.l) / (widest + Space.l)))
+            // En la Mac, la repisa de portadas más chicas: con 150 y pocos libros, una sola se veía de póster (10 dic 2026).
+            let macWidest = large ? widest : Mac.coverCell
+            return max(fewest, Int((width + Space.l) / (macWidest + Space.l)))
             #else
             return CoverColumns.count(width: width, height: height, fewest: fewest, widest: widest, gap: Space.l,
                                       heightShare: Window.coverHeightShare, aspect: coverAspect)

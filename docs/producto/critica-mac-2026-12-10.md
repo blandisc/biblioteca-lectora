@@ -4,7 +4,7 @@ Recorrido con clics, ventana de 1420 × 700, biblioteca de prueba de 22 libros y
 
 | Pantalla | Lo que estaba mal | Hecho | Queda abierto |
 |---|---|---|---|
-| Mesa | La portada del libro que lees (132) se veía más chica que la de «En la mesa»: la jerarquía al revés. La semana deja media columna vacía con un solo día. | Portada a 200 (`Mac.deskHero`). | Hecho: en la Mac las siete barras van juntas, en 360 pt (`Mac.weekChartWidth`), no repartidas a todo lo ancho. |
+| Mesa | La portada del libro que lees (132) se veía más chica que la de «En la mesa»: la jerarquía al revés. La semana deja media columna vacía con un solo día. | Portada a 200 (`Mac.deskHero`); el libro que lees es una tarjeta: portada a un lado y título, cita, avance y botón al otro; «En la mesa» es una repisa de portadas de 120. | Hecho: en la Mac las siete barras van juntas, en 360 pt (`Mac.weekChartWidth`), no repartidas a todo lo ancho. |
 | Buscar | El campo al pie de la ventana, como el pulgar del teléfono; en la Mac se busca arriba. Selector y listas a 1150 de ancho. | Campo arriba, página centrada a 820. | Comprobado: nunca hay dos a la vez. En Buscar no sale el buscador de la barra; en la Biblioteca, el de la barra filtra la tabla, como en Finder o Música. |
 | Cuaderno | Notas a todo lo ancho: ~200 letras por renglón, ilegible. | Centrado a 820. | Hecho: en la Mac, «Notas · Subrayados» usa el selector de Buscar; las pestañas subrayadas del iPhone quedaban chicas en una ventana ancha. |
 | Por revisar | Filas de 1150 con la flecha a 1000 pt del título; «Más» suelto no decía qué abría. | Centrado a 820; «Leer más». | — |

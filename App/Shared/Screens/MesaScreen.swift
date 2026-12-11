@@ -144,37 +144,65 @@ struct MesaScreen: View {
                 titleBlock(book, top: Theme.Space.joined)
                 actions(book).padding(.top, Theme.Space.l)
             } else {
+                #if os(macOS)
+                // En la Mac, una tarjeta: la portada a la izquierda y lo demás a su lado, como la ficha de un
+                // libro. En una columna angosta todo quedaba apilado y crudo (10 dic 2026).
+                HStack(alignment: .top, spacing: Theme.Space.xl) {
+                    cover(book)
+                    VStack(alignment: .leading, spacing: 0) {
+                        titleBlock(book, top: 0)
+                        quote(book)
+                        progressAndActions(book)
+                    }
+                }
+                #else
                 cover(book)
                 titleBlock(book, top: Theme.Space.xl)
                 quote(book)
+                #endif
             }
 
-            ThinProgress(value: book.progress)
-                .padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
-            // Con la letra más grande, el avance y la nota uno bajo otro.
-            // Sin empezar y sin cálculo, no hay avance que decir: el renglón vacío se estiraba
-            // y apretaba la nota en una columna de cuatro renglones.
-            AdaptiveStack(spacing: Theme.Space.xs) {
-                let line = progressLine(book)
-                if !line.isEmpty {
-                    Text(line)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let note = book.note { Text(note) }
-            }
-            .font(.footnote)
-            .foregroundStyle(Theme.secondaryInk)
-            .padding(.top, Theme.Space.s)
-
-            if !typeSize.isAccessibilitySize && !window.tabletop {
-                actions(book).padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
-            }
+            if !macCard { progressAndActions(book) }
 
             if compact || typeSize.isAccessibilitySize { quote(book) }
             if largeAlone {
                 // La portada sigue aquí, más chica: de ella sale el libro al abrirse.
                 cover(book).padding(.top, Theme.Space.xl)
             }
+        }
+    }
+
+    /// La tarjeta de la Mac: portada a un lado, todo lo demás al otro.
+    private var macCard: Bool {
+        #if os(macOS)
+        !compact && !typeSize.isAccessibilitySize
+        #else
+        false
+        #endif
+    }
+
+    /// El avance, su nota y el botón: bajo el libro, o en la tarjeta de la Mac a un lado de la portada.
+    @ViewBuilder
+    private func progressAndActions(_ book: ShelfBook) -> some View {
+        ThinProgress(value: book.progress)
+            .padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
+        // Con la letra más grande, el avance y la nota uno bajo otro.
+        // Sin empezar y sin cálculo, no hay avance que decir: el renglón vacío se estiraba
+        // y apretaba la nota en una columna de cuatro renglones.
+        AdaptiveStack(spacing: Theme.Space.xs) {
+            let line = progressLine(book)
+            if !line.isEmpty {
+                Text(line)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let note = book.note { Text(note) }
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.secondaryInk)
+        .padding(.top, Theme.Space.s)
+
+        if !typeSize.isAccessibilitySize && !window.tabletop {
+            actions(book).padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
         }
     }
 
