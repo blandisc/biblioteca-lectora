@@ -165,4 +165,29 @@ final class ComicPanelsHardTests: XCTestCase {
         XCTAssertNil(try cbz("<ComicInfo><Manga>Yes</Manga></ComicInfo>").declaredDirection)
         XCTAssertNil(try cbz(nil).declaredDirection)
     }
+
+    /// La página completa recorta sus márgenes de papel (con un poco de aire); sin margen, o casi en blanco, se ve entera.
+    func testWholePageTrimsItsMargins() {
+        var c = Canvas(240, 360, paper: 235)
+        c.panel(40, 60, 200, 300)
+        let content = ComicPanelFinder.content(in: c.page)
+        XCTAssertEqual(content.x, 40.0 / 240, accuracy: 0.02)
+        XCTAssertEqual(content.y + content.height, 300.0 / 360, accuracy: 0.02)
+        var full = Canvas(240, 360, paper: 255)
+        full.panel(2, 2, 238, 358)
+        XCTAssertEqual(ComicPanelFinder.content(in: full.page), .wholePage)
+        XCTAssertEqual(ComicPanelFinder.content(in: Canvas(240, 360, paper: 250).page), .wholePage)
+    }
+
+    /// Una doble página en el iPhone parado se lee en dos mitades que se enciman, en el sentido de lectura;
+    /// acostado, o con una página normal, de una vez.
+    func testSpreadIsReadInHalvesWhenUpright() {
+        let halves = ComicPlan.wholePageSteps(content: .wholePage, pageAspect: 1.4, screenAspect: 0.46, direction: .leftToRight)
+        XCTAssertEqual(halves.count, 2)
+        XCTAssertEqual(halves[0].x, 0, accuracy: 0.001)
+        XCTAssertLessThan(halves[1].x, halves[0].x + halves[0].width)
+        XCTAssertGreaterThan(ComicPlan.wholePageSteps(content: .wholePage, pageAspect: 1.4, screenAspect: 0.46, direction: .rightToLeft)[0].x, 0.4)
+        XCTAssertEqual(ComicPlan.wholePageSteps(content: .wholePage, pageAspect: 1.4, screenAspect: 2.1, direction: .leftToRight).count, 1)
+        XCTAssertEqual(ComicPlan.wholePageSteps(content: .wholePage, pageAspect: 0.66, screenAspect: 0.46, direction: .leftToRight).count, 1)
+    }
 }

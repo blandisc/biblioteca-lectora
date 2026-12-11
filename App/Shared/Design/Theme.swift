@@ -953,6 +953,8 @@ enum Theme {
         /// página completa (S1); y a cuántas veces la pantalla se dibuja la página para que el cuadro
         /// grande no se vea borroso.
         static let comicNight = Color.black
+        /// El fondo de la página completa de un cómic: el color de su papel, medido en la orilla de la página.
+        static func comicPaper(red: Double, green: Double, blue: Double) -> Color { Color(red: red, green: green, blue: blue) }
         /// La tarjeta «Aa» del cómic: papel de noche sobre el escenario negro.
         static let comicSheet = Color(light: 0x1C1C1E, dark: 0x1C1C1E)
         static let comicFit = 0.94

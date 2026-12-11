@@ -114,6 +114,55 @@ final class ComicPages: @unchecked Sendable {
 
     /// Los cuadros de una página ya dibujada: se buscan en una copia chica de esa misma imagen, sin
     /// volver a dibujar el PDF (antes cada página se dibujaba dos veces y pasar de página tardaba el doble).
+    /// Cómo se ve la página completa: lo dibujado sin márgenes y el color del papel de su orilla (nil si la orilla
+    /// no es pareja: dibujo a sangre, el fondo se queda negro).
+    struct Look: Sendable, Equatable {
+        var content: ComicPanel
+        var paper: PaperTone?
+    }
+
+    struct PaperTone: Sendable, Equatable { var redShare, greenShare, blueShare: Double }
+
+    static func look(of image: CGImage) -> Look {
+        let width = Int(ComicPanelFinder.sampleWidth)
+        let height = max(1, Int((CGFloat(image.height) * CGFloat(width) / CGFloat(image.width)).rounded()))
+        var gray = [UInt8](repeating: .max, count: width * height)
+        let drawn = gray.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .low
+            context.draw(image, in: CGRect(origin: .zero, size: CGSize(width: width, height: height)))
+            return true
+        }
+        let content = drawn ? ComicPanelFinder.content(in: GrayPage(width: width, height: height, pixels: gray)) : .wholePage
+        return Look(content: content, paper: paperTone(of: image))
+    }
+
+    /// El color promedio de la orilla, si es parejo (en una copia de 120 × 120: más chica, la orilla ya tomaba el dibujo).
+    static func paperTone(of image: CGImage) -> PaperTone? {
+        let side = 120
+        var rgba = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = rgba.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return nil }
+        var samples: [(Double, Double, Double)] = []
+        for y in 0..<side { for x in 0..<side where x == 0 || y == 0 || x == side - 1 || y == side - 1 {
+            let i = (y * side + x) * 4
+            samples.append((Double(rgba[i]) / 255, Double(rgba[i + 1]) / 255, Double(rgba[i + 2]) / 255))
+        } }
+        let n = Double(samples.count)
+        let mean = (samples.map(\.0).reduce(0, +) / n, samples.map(\.1).reduce(0, +) / n, samples.map(\.2).reduce(0, +) / n)
+        let spread = samples.map { abs($0.0 - mean.0) + abs($0.1 - mean.1) + abs($0.2 - mean.2) }.reduce(0, +) / n
+        return spread < 0.12 ? PaperTone(redShare: mean.0, greenShare: mean.1, blueShare: mean.2) : nil
+    }
+
     static func panels(in image: CGImage) -> [ComicPanel] {
         let width = Int(ComicPanelFinder.sampleWidth)
         let height = max(1, Int((CGFloat(image.height) * CGFloat(width) / CGFloat(image.width)).rounded()))

@@ -105,8 +105,23 @@ final class ComicReader {
 
     /// El cuadro que se ve, en fracciones de la página.
     var focus: ComicPanel {
-        guard !wholePage, !overview, panels.indices.contains(panel) else { return .wholePage }
+        if overview { return look?.content ?? .wholePage }
+        if wholePage { return wholeSteps.indices.contains(wholeStep) ? wholeSteps[wholeStep] : .wholePage }
+        guard panels.indices.contains(panel), panels[panel] != .wholePage else { return look?.content ?? .wholePage }
         return panels[panel]
+    }
+
+    /// Cómo se ve la página completa (sin márgenes, con el color de su papel) y sus pasos: uno, o dos mitades
+    /// si es una doble página en el iPhone parado.
+    var look: ComicPages.Look?
+    var wholeSteps: [ComicPanel] = [.wholePage]
+    var wholeStep = 0
+    private var looks: [Int: ComicPages.Look] = [:]
+
+    /// El fondo detrás de la página completa: el de su papel, para que no quede un marco negro.
+    /// Una página sin cuadros (portada, splash) también se ve entera, con su papel.
+    var paper: ComicPages.PaperTone? {
+        (wholePage && !spread) || overview || (!wholePage && panels == [.wholePage]) ? look?.paper : nil
     }
 
     private func open(_ file: URL) async {
@@ -189,6 +204,10 @@ final class ComicReader {
             if found == nil, let drawn {
                 found = await Task.detached(priority: .userInitiated) { ComicPages.panels(in: drawn) }.value
             }
+            var pageLook = self?.looks[target]
+            if pageLook == nil, let drawn {
+                pageLook = await Task.detached(priority: .userInitiated) { ComicPages.look(of: drawn) }.value
+            }
             var facing = cachedFacing
             if let pair, facing == nil {
                 facing = await Task.detached(priority: .userInitiated) { pages.image(pair, width: width) }.value
@@ -211,6 +230,11 @@ final class ComicReader {
             // llegara la página nueva y la vieja se alejaba un instante.
             overview = wantsOverview && ordered.count > 1
             page = target
+            if let pageLook { looks[target] = pageLook }
+            look = pageLook
+            wholeSteps = ComicPlan.wholePageSteps(content: pageLook?.content ?? .wholePage, pageAspect: aspect,
+                                                  screenAspect: screenAspect, direction: direction)
+            wholeStep = last ? wholeSteps.count - 1 : 0
             if let near, near != .wholePage, !last {
                 let cx = near.x + near.width / 2, cy = near.y + near.height / 2
                 panel = ordered.indices.min { a, b in
@@ -267,7 +291,11 @@ final class ComicReader {
             if forward { return }
         }
         if wholePage {
+            // Las dos mitades de una doble página antes de cambiar de página.
+            if !spread, forward, wholeStep + 1 < wholeSteps.count { wholeStep += 1; return }
+            if !spread, !forward, wholeStep > 0 { wholeStep -= 1; return }
             let step = spread ? 2 : 1
+            if !forward, !spread { show(page: page - 1, panel: 0, last: true); return }
             show(page: page + (forward ? step : -step), panel: 0)
             return
         }
@@ -283,7 +311,7 @@ final class ComicReader {
     }
 
     /// En un documento no hay cuadros que buscar: siempre la página completa.
-    func toggleWholePage() { guard !document else { return }; wholePage.toggle(); overview = false }
+    func toggleWholePage() { guard !document else { return }; wholePage.toggle(); overview = false; wholeStep = 0 }
 
     /// «Aa» · cómo se lee: cuadro por cuadro, la página completa o seguido hacia abajo.
     var view: ComicView = .panels {
@@ -442,6 +470,9 @@ struct ComicReaderView: View {
     @ViewBuilder private func stage(_ size: CGSize) -> some View {
     ZStack {
         Theme.Reader.comicNight.ignoresSafeArea()
+        if let paper = reader.paper {
+            Theme.Reader.comicPaper(red: paper.redShare, green: paper.greenShare, blue: paper.blueShare).ignoresSafeArea().transition(.opacity)
+        }
         if reader.view == .scroll {
             ComicScrollPages(reader: reader, width: size.width)
                 .onTapGesture { withAnimation(Theme.Motion.standard) { reader.chrome.toggle() } }
@@ -456,7 +487,7 @@ struct ComicReaderView: View {
             .padding(Theme.Space.s)
             .scaleEffect(zoom * liveZoom).offset(pan)
         } else if let image = reader.image {
-            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage && !reader.overview)
+            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage && !reader.overview && reader.panels != [.wholePage])
                 .scaleEffect(zoom * liveZoom).offset(pan)
                 // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
                 .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")

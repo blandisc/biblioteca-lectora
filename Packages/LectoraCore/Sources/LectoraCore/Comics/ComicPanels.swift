@@ -136,6 +136,49 @@ public enum ComicPanelFinder {
                                      width: Double($0.width) / Double(page.width), height: Double($0.height) / Double(page.height)) }
     }
 
+    /// Lo dibujado de la página sin sus márgenes de papel (con un poco de aire), para que la página completa use
+    /// toda la pantalla. La página entera si casi no tiene margen o si es toda papel.
+    public static func content(in page: GrayPage) -> ComicPanel {
+        guard page.width > 0, page.height > 0, let paper = papers(of: page).first else { return .wholePage }
+        let mask = Mask(page, paper)
+        // Empieza un poco adentro (los escaneos traen sombra o una raya en la orilla) y cuenta como margen
+        // un renglón casi todo de papel (motas y números de página no lo detienen).
+        let edge = Int(Double(min(page.width, page.height)) * contentEdge)
+        var box = Box(x0: edge, y0: edge, x1: page.width - edge, y1: page.height - edge)
+        while box.y0 < box.y1, paperShare(row: box.y0, box, mask) >= contentPaperShare { box.y0 += 1 }
+        while box.y1 > box.y0, paperShare(row: box.y1 - 1, box, mask) >= contentPaperShare { box.y1 -= 1 }
+        while box.x0 < box.x1, paperShare(column: box.x0, box, mask) >= contentPaperShare { box.x0 += 1 }
+        while box.x1 > box.x0, paperShare(column: box.x1 - 1, box, mask) >= contentPaperShare { box.x1 -= 1 }
+        guard box.width > 0, box.height > 0 else { return .wholePage }
+        let pad = max(1, Int(Double(min(page.width, page.height)) * contentPad))
+        let padded = Box(x0: max(0, box.x0 - pad), y0: max(0, box.y0 - pad),
+                         x1: min(page.width, box.x1 + pad), y1: min(page.height, box.y1 + pad))
+        let share = Double(padded.area) / Double(page.width * page.height)
+        guard share < contentKeepsAll, share > contentMinimum else { return .wholePage }
+        return ComicPanel(x: Double(padded.x0) / Double(page.width), y: Double(padded.y0) / Double(page.height),
+                          width: Double(padded.width) / Double(page.width), height: Double(padded.height) / Double(page.height))
+    }
+
+    /// El aire que se deja alrededor de lo dibujado, y desde qué tamaño se recorta (menos de esto no vale la pena,
+    /// y algo diminuto es una página casi en blanco: se ve entera).
+    static let contentPad = 0.012
+    static let contentEdge = 0.012
+    static let contentPaperShare = 0.92
+
+    static func paperShare(row y: Int, _ box: Box, _ mask: Mask) -> Double {
+        var n = 0
+        for x in box.x0..<max(box.x0, box.x1) where mask.isPaper(x, y) { n += 1 }
+        return Double(n) / Double(max(1, box.width))
+    }
+
+    static func paperShare(column x: Int, _ box: Box, _ mask: Mask) -> Double {
+        var n = 0
+        for y in box.y0..<max(box.y0, box.y1) where mask.isPaper(x, y) { n += 1 }
+        return Double(n) / Double(max(1, box.height))
+    }
+    static let contentKeepsAll = 0.97
+    static let contentMinimum = 0.15
+
     /// Qué cuenta como papel, en el orden en que se prueba: el tono de la orilla si es parejo; si no, claro y oscuro.
     static func papers(of page: GrayPage) -> [Paper] {
         var counts = [Int](repeating: 0, count: 256)
@@ -502,6 +545,22 @@ public struct ComicPlan: Codable, Equatable, Sendable {
             return wide && direction == .rightToLeft ? pieces.reversed() : pieces
         }
     }
+
+    /// Una doble página (más ancha que alta) en una pantalla parada se lee en dos mitades, en el sentido de
+    /// lectura; si no, se ve lo dibujado completo. `content` es lo dibujado sin márgenes.
+    public static func wholePageSteps(content: ComicPanel, pageAspect: Double, screenAspect: Double,
+                                      direction: ComicReadingDirection) -> [ComicPanel] {
+        guard pageAspect > 0, screenAspect > 0, screenAspect < 1,
+              content.width * pageAspect / content.height >= spreadAspect else { return [content] }
+        let half = content.width * (0.5 + spreadOverlap / 2)
+        let left = ComicPanel(x: content.x, y: content.y, width: half, height: content.height)
+        let right = ComicPanel(x: content.x + content.width - half, y: content.y, width: half, height: content.height)
+        return direction == .rightToLeft ? [right, left] : [left, right]
+    }
+
+    /// Desde qué tan ancha (ancho entre alto) una página es doble, y cuánto se enciman sus mitades.
+    static let spreadAspect = 1.2
+    static let spreadOverlap = 0.04
 
     /// Desde cuántas veces más ancho (o alto) que la pantalla un cuadro se recorre en pasos, cuántos como máximo y
     /// cuánto se enciman (para no perder el globo que cae en el corte).
