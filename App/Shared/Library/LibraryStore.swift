@@ -965,7 +965,9 @@ final class LibraryStore: ObservableObject {
 
     /// Cuántas veces se escribió la portada de cada libro: la estantería relee el disco cuando cambia.
     /// Una portada que llega después (al completar datos) cae en la misma ruta y no se notaba (8 dic 2026).
-    var coverWrites: [UUID: Int] = [:]
+    /// Publicado: elegir otra portada no cambia los datos del libro, y sin este aviso la ficha seguía con la
+    /// de antes (10 dic 2026, Mac: la portada de internet elegida no aparecía).
+    @Published var coverWrites: [UUID: Int] = [:]
 
     /// Cómo fue el último «Ordenar» (auditoría 4): vive aquí, no en Ajustes, así no se pierde si
     /// sales de Ajustes antes de que termine. Ajustes lo enseña al volver y lo quita al cerrarlo.

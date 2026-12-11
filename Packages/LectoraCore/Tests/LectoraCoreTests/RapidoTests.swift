@@ -13,6 +13,14 @@ final class RapidoTests: XCTestCase {
 
     // MARK: Regla 1
 
+    /// Elegir otra portada no cambia los datos del libro: sin este aviso la ficha seguía con la de antes
+    /// (10 dic 2026, la portada de internet elegida en la Mac no aparecía).
+    func testNewCoverRebuildsShelf() {
+        XCTAssertTrue(source("App/Shared/Library/LibraryStore.swift").contains("@Published var coverWrites"))
+        XCTAssertTrue(source("App/Shared/AppModel.swift").contains("self.library.$coverWrites.dropFirst()"),
+                      "Una portada nueva también rehace el estante")
+    }
+
     func testShelfRebuildsOnlyWhenBooksChange() {
         let model = source("App/Shared/AppModel.swift")
         XCTAssertFalse(model.contains("objectWillChange.sink { [weak self] _ in self?.scheduleShelfRebuild() }"),

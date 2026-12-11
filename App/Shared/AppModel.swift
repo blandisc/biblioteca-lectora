@@ -59,6 +59,8 @@ final class AppModel: ObservableObject {
             // descartaste), no con cada aviso de la biblioteca: «buscando datos», el avance de un lote
             // o una búsqueda pendiente rehacían mil libros (revisión de rendimiento, 7 dic 2026).
             self.library.$books.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild() },
+            // Una portada nueva en la misma ruta: el libro es el mismo, pero su portada no.
+            self.library.$coverWrites.dropFirst().removeDuplicates().sink { [weak self] _ in self?.scheduleShelfRebuild(full: true) },
             self.library.$notDuplicates.dropFirst().sink { [weak self] _ in self?.scheduleShelfRebuild(full: true) },
             // Lo demás de la biblioteca (avisos, «buscando…») solo se vuelve a dibujar.
             self.library.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
