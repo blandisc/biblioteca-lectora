@@ -81,7 +81,7 @@ struct MacLibraryWindow: View {
 
     var body: some View {
         NavigationSplitView {
-            MacSidebar(library: model.library, shelf: model.shelf, selection: $section)
+            MacSidebar(library: model.library, shelf: model.shelf, shelfVersion: model.shelfVersion, selection: $section)
                 .navigationSplitViewColumnWidth(min: Theme.Mac.sidebarMin, ideal: Theme.Mac.sidebar)
         } detail: {
             switch section ?? .all {
@@ -181,6 +181,7 @@ private struct MacBatchBar: View {
 private struct MacSidebar: View {
     @ObservedObject var library: LibraryStore
     let shelf: [ShelfBook]
+    let shelfVersion: Int
     @Binding var selection: MacSection?
     @Environment(\.undoManager) private var undoManager
     /// Renombrar o fusionar (CB-2), desde el clic derecho en un autor, serie o etiqueta.
@@ -190,7 +191,7 @@ private struct MacSidebar: View {
     @State private var deletingShelf: SavedShelf?
 
     var body: some View {
-        let rows = MacBookTable.rows(library: library, shelf: shelf)
+        let rows = MacBookTable.rows(library: library, shelf: shelf, version: shelfVersion)
         List(selection: $selection) {
             Section("Leer") {
                 Label("Mesa", systemImage: "book").tag(MacSection.desk)
@@ -215,9 +216,11 @@ private struct MacSidebar: View {
             }
             if !library.shelves.isEmpty {
                 Section("Estantes") {
+                    let keys = library.searchKeys()
                     ForEach(library.shelves) { shelf in
+                        let matcher = shelf.matcher
                         Label(shelf.name, systemImage: SavedShelf.symbol)
-                            .badge(rows.filter { shelf.contains($0.book) }.count)
+                            .badge(rows.filter { matcher.contains($0.book, key: keys[$0.id] ?? LibraryQuery.searchKey($0.book)) }.count)
                             .tag(MacSection.shelf(shelf))
                             .contextMenu {
                                 Button("Renombrar estante…") { renamingShelf = shelf }
@@ -326,8 +329,11 @@ private struct MacSidebar: View {
 
     /// En «Todos», solo los incompletos; en las demás vistas, todos los de la vista.
     private func lookupTargets(for section: MacSection) -> [UUID] {
-        if section == .all { return library.incompleteBooks() }
-        return MacBookTable.rows(library: library, shelf: shelf).filter(section.contains).map(\.id)
+        let rows = MacBookTable.rows(library: library, shelf: shelf, version: shelfVersion)
+        // Con la portada que ya sabe el estante: `incompleteBooks()` preguntaba al disco por cada libro al dibujar
+        // la barra (el menú se arma al dibujar, no al hacer clic): ~265 ms con 5000 libros (10 dic 2026).
+        if section == .all { return rows.filter { BatchLookup.needsData($0.book, hasCover: $0.hasCover) }.map(\.id) }
+        return rows.filter(section.contains).map(\.id)
     }
 
     private func group(_ title: String, _ symbol: String, _ values: [(String, Int)],

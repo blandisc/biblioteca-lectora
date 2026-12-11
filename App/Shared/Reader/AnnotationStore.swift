@@ -8,7 +8,9 @@ import LectoraCore
 /// aparato (Application Support) y lo que subrayabas en el iPhone no llegaba a la Mac.
 @MainActor
 final class AnnotationStore: ObservableObject {
-    static let shared = AnnotationStore()
+    /// La de la app lee su archivo aparte: leerlo al arrancar tomaba ~0,8 s del hilo principal (perfil del
+    /// 10 dic 2026), y casi siempre se cambia enseguida por el de la biblioteca (`use(library:)`).
+    static let shared = AnnotationStore(readInBackground: true)
 
     /// Cambia con cada subrayado guardado o borrado, para refrescar el Cuaderno.
     @Published private(set) var revision = 0
@@ -17,10 +19,18 @@ final class AnnotationStore: ObservableObject {
     private let clock: HybridLogicalClock
     private var state = LibraryState()
 
-    init(directory: URL = AnnotationStore.defaultDirectory) {
+    init(directory: URL = AnnotationStore.defaultDirectory, readInBackground: Bool = false) {
         let device = Self.deviceID
         log = ChangeLog(directory: directory, deviceID: device)
         clock = HybridLogicalClock(node: device)
+        if readInBackground {
+            let log = log
+            Task.detached(priority: .userInitiated) { [weak self] in
+                let result = try? log.readAll()
+                await self?.adoptFirstRead(log, result)
+            }
+            return
+        }
         if let result = try? log.readAll() {
             state.apply(result.changes)
             if let latest = state.latest { clock.receive(latest) }
@@ -60,6 +70,16 @@ final class AnnotationStore: ObservableObject {
             let result = try? log.readAll()
             await self?.adopt(log, result)
         }
+    }
+
+    /// La primera lectura llega después: se suma a lo que ya hay (si guardaste algo mientras tanto, no se
+    /// pierde) y solo si la app sigue en el mismo archivo; si ya cambió al de la biblioteca, se descarta.
+    private func adoptFirstRead(_ log: ChangeLog, _ result: ChangeLog.ReadResult?) {
+        guard let result, log.directory.standardizedFileURL == self.log.directory.standardizedFileURL else { return }
+        state.apply(result.changes)
+        if let latest = state.latest { clock.receive(latest) }
+        stateStamp &+= 1
+        revision += 1
     }
 
     private func adopt(_ log: ChangeLog, _ result: ChangeLog.ReadResult?) {

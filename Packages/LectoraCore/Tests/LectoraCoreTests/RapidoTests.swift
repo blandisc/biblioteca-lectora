@@ -13,6 +13,34 @@ final class RapidoTests: XCTestCase {
 
     // MARK: Regla 1
 
+    /// Perfil del 10 dic 2026 con 5000 libros en la Mac: el código de Gabinete en el hilo principal pasó de
+    /// ~4,2 s a ~1,6 s al abrir. Estas son las piezas que lo lograron.
+    func testMacBuildsRowsOncePerChange() {
+        let sidebar = source("App/Shared/Mac/MacLibraryWindow.swift")
+        XCTAssertFalse(sidebar.contains("MacBookTable.rows(library: library, shelf: shelf)."),
+                       "La barra lateral no vuelve a armar los renglones: usa los compartidos")
+        XCTAssertTrue(sidebar.contains("MacBookTable.rows(library: library, shelf: shelf, version: shelfVersion)"))
+        XCTAssertTrue(source("App/Shared/Mac/MacBookTable.swift").contains("if let rows = SharedRows.last, SharedRows.key == key { return rows }"))
+        XCTAssertTrue(source("App/Shared/Mac/MacBookRow.swift").contains("final class MacBookRow"),
+                      "Ordenar mueve referencias, no copias del libro entero")
+    }
+
+    func testSidebarMenuNeverAsksTheDisk() {
+        let sidebar = source("App/Shared/Mac/MacLibraryWindow.swift")
+        XCTAssertFalse(sidebar.contains("if section == .all { return library.incompleteBooks() }"),
+                       "El menú se arma al dibujar: contar incompletos no pregunta al disco por cada portada")
+        XCTAssertTrue(sidebar.contains("let matcher = shelf.matcher"), "Contar un estante lee su búsqueda una vez")
+    }
+
+    func testAnnotationsLoadOffTheMainThreadAtLaunch() {
+        XCTAssertTrue(source("App/Shared/Reader/AnnotationStore.swift").contains("static let shared = AnnotationStore(readInBackground: true)"))
+    }
+
+    func testShelfDiskKeyIsPlainText() {
+        XCTAssertFalse(source("App/Shared/AppModel.swift").contains("$0.file?.path"),
+                       "La llave de «¿cambió el disco?» no pide URL.path de cada libro")
+    }
+
     /// Elegir otra portada no cambia los datos del libro: sin este aviso la ficha seguía con la de antes
     /// (10 dic 2026, la portada de internet elegida en la Mac no aparecía).
     func testNewCoverRebuildsShelf() {

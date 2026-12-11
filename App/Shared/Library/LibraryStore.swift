@@ -207,7 +207,9 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Carpeta de la biblioteca (`Gabinete/Biblioteca`): cambia si eliges otra.
-    @Published private(set) var root: URL
+    @Published private(set) var root: URL { didSet { pathCache = [:] } }
+    /// Rutas ya armadas, relativas a `root` (se vacía al cambiar de carpeta).
+    private var pathCache: [String: URL] = [:]
     /// Ya se quitaron en este arranque las preferencias de libros borrados (AU-3).
     private var sweptBookPreferences = false
     /// Moviendo la biblioteca a otra carpeta.
@@ -932,12 +934,24 @@ final class LibraryStore: ObservableObject {
 
     func fileURL(for book: Book) -> URL? {
         // Con `directoryHint` no se pregunta al disco si es carpeta: con mil libros eso trababa la estantería.
-        book.filePath.map { root.appending(path: $0, directoryHint: .notDirectory) }
+        book.filePath.map { url($0, folder: false) }
+    }
+
+    /// Las rutas de cada libro, armadas una vez: armar el estante las pedía todas (archivo, lectura, portada)
+    /// y con 5000 libros eran ~250 ms del hilo principal cada vez (perfil del 10 dic 2026).
+    private func url(_ relative: String, folder: Bool, file: String? = nil) -> URL {
+        let key = file.map { "\(relative)/\($0)" } ?? relative
+        if let known = pathCache[key] { return known }
+        var made = root.appending(path: relative, directoryHint: folder ? .isDirectory : .notDirectory)
+        if let file { made = made.appending(path: file, directoryHint: .notDirectory) }
+        if pathCache.count > 40_000 { pathCache.removeAll(keepingCapacity: true) }
+        pathCache[key] = made
+        return made
     }
 
     /// El archivo que se abre al leer: el principal o, si Gabinete no lo abre, otro formato que sí.
     func readingURL(for book: Book) -> URL? {
-        book.readingPath.map { root.appending(path: $0, directoryHint: .notDirectory) }
+        book.readingPath.map { url($0, folder: false) }
     }
 
     /// Su portada está en iCloud y todavía no baja a este aparato (PB1: aún no se acomoda en el estante).
@@ -950,9 +964,7 @@ final class LibraryStore: ObservableObject {
 
     /// Dónde va la portada del libro, esté o no en este aparato.
     func coverFile(for book: Book) -> URL? {
-        book.folderPath.map {
-            root.appending(path: $0, directoryHint: .isDirectory).appending(path: CalibreLayout.coverFileName, directoryHint: .notDirectory)
-        }
+        book.folderPath.map { url($0, folder: true, file: CalibreLayout.coverFileName) }
     }
 
     func coverURL(for book: Book) -> URL? {

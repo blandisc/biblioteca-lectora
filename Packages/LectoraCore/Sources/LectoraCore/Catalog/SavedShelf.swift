@@ -37,6 +37,19 @@ public struct SavedShelf: Codable, Hashable, Identifiable, Sendable {
         return !parsed.isEmpty && parsed.matches(book)
     }
 
+    /// Para contar o filtrar muchos libros: la búsqueda se lee una vez y no por libro (con 5000 libros, contar
+    /// los de un estante en la barra de la Mac tomaba ~180 ms, 10 dic 2026). `key` es el `searchKey` guardado.
+    public struct Matcher: Sendable {
+        let tag: String
+        let query: LibraryQuery
+        public func contains(_ book: Book, key: String) -> Bool {
+            if book.tags.contains(where: { LibraryQuery.fold($0) == tag }) { return true }
+            return !query.isEmpty && query.matches(book, key: key)
+        }
+    }
+
+    public var matcher: Matcher { Matcher(tag: LibraryQuery.fold(handTag), query: LibraryQuery(query)) }
+
     public func hasByHand(_ book: Book) -> Bool {
         let tag = LibraryQuery.fold(handTag)
         return book.tags.contains { LibraryQuery.fold($0) == tag }

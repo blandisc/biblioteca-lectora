@@ -17,7 +17,11 @@ final class ShelfNeverStatsOnMainTests: XCTestCase {
 
     func testPathsNeverAskTheDisk() {
         let store = source("App/Shared/Library/LibraryStore.swift")
-        XCTAssertTrue(store.contains("root.appending(path: $0, directoryHint: .notDirectory)"), "La ruta del libro no pregunta al disco")
-        XCTAssertTrue(store.contains("root.appending(path: $0, directoryHint: .isDirectory).appending(path: CalibreLayout.coverFileName"), "Ni la de la portada")
+        // Todas pasan por `url(_:folder:file:)`: con `directoryHint` (sin preguntar al disco) y armadas una vez.
+        XCTAssertTrue(store.contains("root.appending(path: relative, directoryHint: folder ? .isDirectory : .notDirectory)"), "La ruta del libro no pregunta al disco")
+        XCTAssertTrue(store.contains("made.appending(path: file, directoryHint: .notDirectory)"), "Ni la de la portada")
+        XCTAssertTrue(store.contains("book.filePath.map { url($0, folder: false) }"), "El archivo usa la ruta guardada")
+        XCTAssertTrue(store.contains("book.folderPath.map { url($0, folder: true, file: CalibreLayout.coverFileName) }"), "La portada también")
+        XCTAssertTrue(store.contains("didSet { pathCache = [:] }"), "Al cambiar de carpeta se olvidan las rutas viejas")
     }
 }

@@ -157,7 +157,7 @@ struct MacBookTable: View {
         let base = RowCache.BaseKey(books: library.booksVersion, shelf: model.shelfVersion, reviews: library.reviews,
                                     section: section, sortOrder: sortOrder)
         return cache.rows(base: base, query: searchTerm) {
-            Self.rows(library: library, shelf: model.shelf).filter(section.contains).sorted(using: sortOrder)
+            Self.rows(library: library, shelf: model.shelf, version: model.shelfVersion).filter(section.contains).sorted(using: sortOrder)
         } filter: { rows, query in
             let parsed = LibraryQuery(query)
             let keys = library.searchKeys()
@@ -506,6 +506,26 @@ struct MacBookTable: View {
 
     /// Todos los libros como renglones, con su avance y si les falta portada o esperan revisión
     /// (también los que no encontré en internet: la misma cuenta que «Por revisar» en el iPhone).
+    /// Los renglones de toda la biblioteca, armados una vez por cambio y compartidos: la barra lateral, su clic
+    /// derecho y la tabla los volvían a armar (y a quitarles acentos) unas diez veces por dibujo; con 5000
+    /// libros eran ~1,8 s del hilo principal al abrir (perfil del 10 dic 2026).
+    @MainActor
+    static func rows(library: LibraryStore, shelf: [ShelfBook], version: Int) -> [MacBookRow] {
+        let key = SharedRows.Key(books: library.booksVersion, shelf: version, reviews: Set(library.reviews.keys))
+        if let rows = SharedRows.last, SharedRows.key == key { return rows }
+        let rows = rows(library: library, shelf: shelf)
+        SharedRows.key = key
+        SharedRows.last = rows
+        return rows
+    }
+
+    @MainActor
+    private enum SharedRows {
+        struct Key: Equatable { let books: Int; let shelf: Int; let reviews: Set<UUID> }
+        static var key: Key?
+        static var last: [MacBookRow]?
+    }
+
     static func rows(library: LibraryStore, shelf: [ShelfBook]) -> [MacBookRow] {
         let byID = Dictionary(shelf.compactMap { item in item.bookID.map { ($0, item) } }, uniquingKeysWith: { first, _ in first })
         return library.books.compactMap { book in

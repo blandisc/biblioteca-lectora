@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Un libro como renglón de la tabla de la Mac (MG-1): lo que se ve y la llave para ordenar
 /// cada columna (sin acentos ni mayúsculas, así «Ángel» va con la A).
-struct MacBookRow: Identifiable {
+final class MacBookRow: Identifiable {
     let book: Book
     let shelf: ShelfBook
     let state: ReadingState
