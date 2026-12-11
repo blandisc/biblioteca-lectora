@@ -96,8 +96,13 @@ targets:
       configs:
         Debug Tienda:
           GABINETE_EDICION: ""
+        # La app (pantallas) se optimiza por tamaño: ~la misma velocidad en lo que se ve y un binario más chico. El
+        # núcleo (LectoraCore: leer el registro, buscar), donde está el trabajo pesado, sigue optimizado por velocidad.
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: "-Osize"
         Release Tienda:
           GABINETE_EDICION: ""
+          SWIFT_OPTIMIZATION_LEVEL: "-Osize"
     scheme: {}
 
   # Pruebas de la app (P3, 7 dic 2026): lo que vive en App/Shared (importar, borrar y recuperar,
