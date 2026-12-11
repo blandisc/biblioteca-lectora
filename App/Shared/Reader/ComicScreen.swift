@@ -283,7 +283,7 @@ final class ComicReader {
     }
 
     /// En un documento no hay cuadros que buscar: siempre la página completa.
-    func toggleWholePage() { guard !document else { return }; overview = false; wholePage.toggle() }
+    func toggleWholePage() { guard !document else { return }; wholePage.toggle(); overview = false }
 
     /// «Aa» · cómo se lee: cuadro por cuadro, la página completa o seguido hacia abajo.
     var view: ComicView = .panels {
