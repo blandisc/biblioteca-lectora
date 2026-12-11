@@ -21,6 +21,7 @@ final class RapidoTests: XCTestCase {
         XCTAssertEqual(LibraryAction.findData(count: 0), LibraryAction.findData.title)
         XCTAssertTrue(source("App/Shared/Mac/MacBookInspector.swift").contains("if !draft.series.trimmingCharacters(in: .whitespaces).isEmpty || !draft.seriesIndex.isEmpty {"),
                       "La ficha no muestra «Número en la serie» sin serie")
+        XCTAssertTrue(source("App/Shared/Mac/MacBookTable.swift").contains("min: Theme.Mac.authorColumn"), "El autor no se corta con la ficha abierta")
         XCTAssertTrue(source("App/Shared/Mac/MacDuplicatesView.swift").contains(".frame(maxWidth: Theme.Mac.pageColumn)"))
         XCTAssertTrue(source("App/Shared/Screens/MesaScreen.swift").contains("Theme.Mac.deskHero"), "En la Mac la portada del libro que lees manda")
     }

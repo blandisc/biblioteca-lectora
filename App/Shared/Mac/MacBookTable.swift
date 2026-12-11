@@ -321,7 +321,7 @@ struct MacBookTable: View {
             .width(min: Theme.Mac.column, ideal: Theme.Mac.titleColumn)
             .customizationID("titulo")
         TableColumn("Autor", value: \MacBookRow.authorKey) { (row: MacBookRow) in MacCell(text: row.author) }
-            .width(min: Theme.Mac.nameColumn, ideal: Theme.Mac.column, max: Theme.Mac.nameColumnMax)
+            .width(min: Theme.Mac.authorColumn, ideal: Theme.Mac.authorColumn, max: Theme.Mac.nameColumnMax)
             .customizationID("autor")
         TableColumn("Serie", value: \MacBookRow.seriesKey) { (row: MacBookRow) in MacCell(text: row.seriesLabel, role: .secondary) }
             .width(min: Theme.Mac.nameColumn, ideal: Theme.Mac.column, max: Theme.Mac.nameColumnMax)
