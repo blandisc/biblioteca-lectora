@@ -153,13 +153,17 @@ final class ComicReader {
 
     /// El ancho de pantalla manda qué tan fina se dibuja la página.
     func fit(width: CGFloat, height: CGFloat) {
-        if height > 0 { screenAspect = Double(width / height) }
-        guard abs(width - self.width) > 1 else { return }
+        let aspect = height > 0 ? Double(width / height) : screenAspect
+        // Al girar o cambiar de alto, los pasos de un cuadro ancho se vuelven a partir.
+        let reshaped = screenAspect > 0 && abs(aspect - screenAspect) / screenAspect > 0.05
+        screenAspect = aspect
+        guard abs(width - self.width) > 1 || reshaped else { return }
         self.width = width
-        if pages != nil { show(page: page, panel: panel) }
+        // Se queda en el mismo lugar de la página aunque los pasos cambien de número.
+        if pages != nil { show(page: page, panel: panel, near: wholePage ? nil : focus) }
     }
 
-    func show(page target: Int, panel wanted: Int, last: Bool = false) {
+    func show(page target: Int, panel wanted: Int, last: Bool = false, overview wantsOverview: Bool = false, near: ComicPanel? = nil) {
         guard let pages, pages.count > 0 else { return }
         let target = min(max(0, target), pages.count - 1)
         // Sin el ancho de la pantalla todavía, se espera: dibujar a 0 dejaba una página diminuta y sus
@@ -203,9 +207,19 @@ final class ComicReader {
             self.facing = facing
             pageFailed = drawn == nil
             panels = ordered
-            if ordered.count <= 1 { overview = false }
+            // La vista de la página entera se decide aquí, junto con la imagen: antes se encendía antes de que
+            // llegara la página nueva y la vieja se alejaba un instante.
+            overview = wantsOverview && ordered.count > 1
             page = target
-            panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
+            if let near, near != .wholePage, !last {
+                let cx = near.x + near.width / 2, cy = near.y + near.height / 2
+                panel = ordered.indices.min { a, b in
+                    let pa = ordered[a], pb = ordered[b]
+                    return hypot(pa.x + pa.width / 2 - cx, pa.y + pa.height / 2 - cy) < hypot(pb.x + pb.width / 2 - cx, pb.y + pb.height / 2 - cy)
+                } ?? 0
+            } else {
+                panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
+            }
             loading = false
             Perf.end("Página de cómic")
             save()
@@ -263,8 +277,7 @@ final class ComicReader {
         switch step {
         case .panel(let target, let next) where target == page: panel = next; save()
         case .panel(let target, _):
-            overview = forward && (plan.pages[target]?.count ?? 2) > 1
-            show(page: target, panel: 0, last: !forward)
+            show(page: target, panel: 0, last: !forward, overview: forward)
         case .end, .start: break
         }
     }
@@ -480,9 +493,9 @@ struct ComicReaderView: View {
     private func accessible(_ page: some View) -> some View {
         page
         .accessibilityElement()
-        .accessibilityLabel(reader.wholePage ? "Página completa" : "Cuadro")
+        .accessibilityLabel(reader.wholePage || reader.overview ? "Página completa" : "Cuadro")
         .accessibilityValue(reader.positionText)
-        .accessibilityHint(reader.wholePage ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro.")
+        .accessibilityHint(reader.wholePage && !reader.overview ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro.")
         .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
         .accessibilityAdjustableAction { direction in
             reader.move(forward: direction == .increment)

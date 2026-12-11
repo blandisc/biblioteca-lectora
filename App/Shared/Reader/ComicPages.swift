@@ -80,9 +80,14 @@ final class ComicPages: @unchecked Sendable {
             guard let data = try? archive.image(at: index),
                   let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
             // Ya reducida al tamaño que se va a ver: una página de 3000×4500 pesaba 54 MB al abrirse entera.
+            // El tope es del lado más largo: se calcula para que el ancho quede en `width` (antes una página
+            // parada salía angosta y borrosa, y una tira de webtoon, diminuta).
+            let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            let pw = (facts?[kCGImagePropertyPixelWidth] as? Double) ?? 1, ph = (facts?[kCGImagePropertyPixelHeight] as? Double) ?? 1
+            let longest = Double(max(width, 1)) * max(1, ph / max(pw, 1))
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: Int(min(max(width, 1), Theme.Reader.comicLongestSide)),
+                kCGImageSourceThumbnailMaxPixelSize: Int(min(longest, Double(Theme.Reader.comicLongestSide))),
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceShouldCacheImmediately: true,
             ]
