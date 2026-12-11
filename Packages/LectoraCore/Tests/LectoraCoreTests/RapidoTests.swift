@@ -25,6 +25,8 @@ final class RapidoTests: XCTestCase {
         XCTAssertFalse(source("App/Shared/Design/Components/SecondaryActions.swift").contains("\" Más\""), "Un «Más» suelto no dice qué abre: «Leer más»")
         XCTAssertTrue(source("App/Shared/Mac/MacBookTable.swift").contains("row.state == .toRead ? .quiet"), "Lo que casi todas las filas repiten va tenue")
         XCTAssertTrue(source("App/Shared/Mac/MacBookInspector.swift").contains("Menu(\"Cambiar portada\")"), "El botón dice qué hace")
+        XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/ReadingJournal.swift"), encoding: .utf8))?.contains("Theme.Mac.weekChartWidth") == true, "La semana de la Mac no se reparte a todo lo ancho")
+        XCTAssertTrue(source("App/Shared/Screens/NotebookScreen.swift").contains("SegmentedChoice(options: Part.allCases"), "El Cuaderno de la Mac usa el selector de Buscar")
         XCTAssertTrue(source("App/Shared/Mac/MacDuplicatesView.swift").contains(".frame(maxWidth: Theme.Mac.pageColumn)"))
         XCTAssertTrue(source("App/Shared/Screens/MesaScreen.swift").contains("Theme.Mac.deskHero"), "En la Mac la portada del libro que lees manda")
     }

@@ -28,6 +28,14 @@ struct WeekBars: View {
     private var most: TimeInterval { days.chartMost }
 
     var body: some View {
+        bars
+            #if os(macOS)
+            .frame(maxWidth: Theme.Mac.weekChartWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            #endif
+    }
+
+    private var bars: some View {
         VStack(spacing: Theme.Space.s) {
             HStack(alignment: .bottom, spacing: Theme.Space.s) {
                 ForEach(days) { day in

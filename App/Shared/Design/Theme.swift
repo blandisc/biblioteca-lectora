@@ -142,6 +142,8 @@ enum Theme {
         /// Lo menos que mide el autor: cabe un nombre común entero («Jorge Luis Borges»). Con 88, y la ficha
         /// abierta, se cortaba en «Jorge Luis B…» mientras el título tenía aire de sobra (10 dic 2026).
         static let authorColumn: CGFloat = 130
+        /// La semana de la Mesa: siete barras juntas, no repartidas en 600 pt con hilos de barra (crítica del 10 dic 2026).
+        static let weekChartWidth: CGFloat = 360
         /// «Traer de Calibre» en su ventana: cabe la hoja del selector de carpetas con su «Abrir».
         static let importWindow = CGSize(width: 960, height: 720)
         /// El alto de Reglas o de una conexión, abiertas desde una pestaña de Ajustes.

@@ -48,8 +48,15 @@ struct NotebookScreen: View {
                         // El acento verde de la pantalla, siempre al final: escribir una nota.
                         AccentIconButton(systemImage: "plus", label: "Nota nueva") { path.append(NoteRef.new()) }
                     }
+                    #if os(macOS)
+                    // En la Mac, el selector de dos partes de Buscar: las pestañas subrayadas del iPhone quedaban
+                    // chicas y perdidas en una ventana ancha (crítica del 10 dic 2026).
+                    SegmentedChoice(options: Part.allCases, selection: $part) { Text($0.rawValue) }
+                        .padding(.top, Theme.Space.s)
+                    #else
                     FilterBar(items: Part.allCases, selection: $part) { $0.rawValue }
                         .padding(.top, Theme.Space.s)
+                    #endif
 
                     summary
 
