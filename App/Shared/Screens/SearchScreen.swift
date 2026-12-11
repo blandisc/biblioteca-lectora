@@ -24,7 +24,15 @@ struct SearchScreen: View {
     /// Sin pliegue (el Duo cerrado, un iPhone), el campo va abajo, al pulgar, sobre las pestañas
     /// (R2-D6-B, 30 nov 2026); con el Duo abierto, bajo el título de su página.
     /// Del teléfono entero, a propósito: sin pliego (cerrado), el campo va abajo (R2-D6-B).
-    private var fieldBelow: Bool { window.fold == nil }
+    /// En la Mac, siempre arriba: la búsqueda de una ventana va arriba, no al pie como el pulgar en el teléfono
+    /// (10 dic 2026: la Mac no tiene pliego y el campo quedaba al pie de la ventana).
+    private var fieldBelow: Bool {
+        #if os(macOS)
+        false
+        #else
+        window.fold == nil
+        #endif
+    }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Lo que pides buscar en internet desde el teclado (la búsqueda de tu Gabinete va sola).

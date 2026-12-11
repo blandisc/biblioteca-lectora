@@ -212,7 +212,8 @@ public enum LibraryAction: CaseIterable, Sendable {
 
     /// Con varios libros: «Buscar datos de 3 libros».
     public static func findData(count: Int) -> String {
-        count == 1 ? LibraryAction.findData.title : "Buscar datos de \(count.counted("libro", "libros"))"
+        // Sin libros elegidos el botón está apagado: «Buscar datos de 0 libros» anunciaba que no haría nada (10 dic 2026).
+        count <= 1 ? LibraryAction.findData.title : "Buscar datos de \(count.counted("libro", "libros"))"
     }
 }
 

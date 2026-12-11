@@ -13,6 +13,14 @@ final class RapidoTests: XCTestCase {
 
     // MARK: Regla 1
 
+    /// La Mac de ventana ancha (10 dic 2026): las páginas de lista se centran a una medida, Buscar lleva el campo
+    /// arriba y un botón apagado no anuncia «0 libros».
+    func testMacPagesReadLikeAWindow() {
+        XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/Screen.swift"), encoding: .utf8))?.contains("Theme.Mac.pageColumn") == true)
+        XCTAssertTrue(source("App/Shared/Screens/SearchScreen.swift").contains("private var fieldBelow: Bool {"))
+        XCTAssertEqual(LibraryAction.findData(count: 0), LibraryAction.findData.title)
+    }
+
     /// Perfil del 10 dic 2026 con 5000 libros en la Mac: el código de Gabinete en el hilo principal pasó de
     /// ~4,2 s a ~1,6 s al abrir. Estas son las piezas que lo lograron.
     func testMacBuildsRowsOncePerChange() {

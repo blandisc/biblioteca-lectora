@@ -262,6 +262,10 @@ private struct ScreenContent: ViewModifier {
             .modifier(ReadingColumn(active: !wide, prose: prose))
             .padding(.top, window.isShort ? Theme.Space.l : Theme.Space.screenTop)
             .padding(.bottom, card ? Theme.Space.gutter : Theme.Space.screenBottom)
+            #if os(macOS)
+            .frame(maxWidth: wide ? .infinity : Theme.Mac.pageColumn)
+            .frame(maxWidth: .infinity)
+            #endif
     }
 }
 

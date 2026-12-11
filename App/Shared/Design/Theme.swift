@@ -132,6 +132,10 @@ enum Theme {
         static let nameColumn: CGFloat = 88
         /// Gabinete › Ajustes… (⌘,), en pestañas: el ancho; el alto es el de cada pestaña.
         static let settings: CGFloat = 560
+        /// Una página de lista o de texto (Cuaderno, Buscar, Por revisar) en una ventana ancha: centrada y
+        /// a lo más así de ancha. A todo el ancho las notas corrían ~200 letras por renglón y la flecha de
+        /// una fila quedaba a 1000 pt de su título (10 dic 2026).
+        static let pageColumn: CGFloat = 820
         /// «Traer de Calibre» en su ventana: cabe la hoja del selector de carpetas con su «Abrir».
         static let importWindow = CGSize(width: 960, height: 720)
         /// El alto de Reglas o de una conexión, abiertas desde una pestaña de Ajustes.

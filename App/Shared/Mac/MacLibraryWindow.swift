@@ -320,7 +320,7 @@ private struct MacSidebar: View {
             .contextMenu {
                 // CB-4: datos para muchos libros a la vez.
                 let ids = lookupTargets(for: section)
-                Button(section == .all ? "Buscar datos de \(ids.count.counted("libro incompleto", "libros incompletos"))" : LibraryAction.findData(count: ids.count)) {
+                Button(section == .all ? (ids.isEmpty ? "No hay libros incompletos" : "Buscar datos de \(ids.count.counted("libro incompleto", "libros incompletos"))") : LibraryAction.findData(count: ids.count)) {
                     library.lookUpMany(ids)
                 }
                 .disabled(ids.isEmpty || library.batch.map { !$0.finished } == true)
