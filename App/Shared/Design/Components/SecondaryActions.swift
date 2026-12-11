@@ -610,7 +610,7 @@ struct HelpText: View {
             if let more {
                 // «Más» va pegado al final de la línea; toda la ayuda se toca para abrirla.
                 Button { withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { expanded.toggle() } } label: {
-                    Text("\(Text(expanded ? "\(text) \(more)" : text))\(Text(expanded ? "" : " Más").foregroundStyle(Theme.ink))")
+                    Text("\(Text(expanded ? "\(text) \(more)" : text))\(Text(expanded ? "" : " Leer más").foregroundStyle(Theme.ink))")
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .topLeading)
                         .contentShape(Rectangle())
