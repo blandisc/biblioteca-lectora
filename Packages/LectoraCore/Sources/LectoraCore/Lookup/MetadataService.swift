@@ -99,7 +99,7 @@ public struct MetadataService: Sendable {
         let language = book.language
         if let key = googleKey {
             return await ask(GoogleBooks.searchURL(isbn: isbn, title: title, author: author, language: isbn == nil ? language : nil,
-                                                   apiKey: key), parse: GoogleBooks.candidates)
+                                                   apiKey: key)) { GoogleBooks.candidates(from: $0) }
         }
         return await ask(GoogleFeed.searchURL(isbn: isbn, title: title, author: author, language: isbn == nil ? language : nil)) {
             GoogleFeed.candidates(from: $0, language: language)
