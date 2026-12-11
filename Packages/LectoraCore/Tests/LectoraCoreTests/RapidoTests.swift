@@ -19,6 +19,8 @@ final class RapidoTests: XCTestCase {
         XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/Screen.swift"), encoding: .utf8))?.contains("Theme.Mac.pageColumn") == true)
         XCTAssertTrue(source("App/Shared/Screens/SearchScreen.swift").contains("private var fieldBelow: Bool {"))
         XCTAssertEqual(LibraryAction.findData(count: 0), LibraryAction.findData.title)
+        XCTAssertTrue(source("App/Shared/Mac/MacDuplicatesView.swift").contains(".frame(maxWidth: Theme.Mac.pageColumn)"))
+        XCTAssertTrue(source("App/Shared/Screens/MesaScreen.swift").contains("Theme.Mac.deskHero"), "En la Mac la portada del libro que lees manda")
     }
 
     /// Perfil del 10 dic 2026 con 5000 libros en la Mac: el código de Gabinete en el hilo principal pasó de

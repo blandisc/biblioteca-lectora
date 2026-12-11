@@ -117,6 +117,13 @@ struct MesaScreen: View {
     /// (R2-D3-C); con la portada grande no cabía, todo iba una bajo otra y una línea caía en el pliegue
     /// (ronda 5, B8, B18).
     private var compact: Bool { window.isShort || window.tabletop }
+    private var heroWidth: CGFloat {
+        #if os(macOS)
+        Theme.Mac.deskHero
+        #else
+        Theme.Size.coverHero
+        #endif
+    }
 
     private func reading(_ book: ShelfBook) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -189,7 +196,7 @@ struct MesaScreen: View {
     private func cover(_ book: ShelfBook) -> some View {
         Button(action: model.continueReading) {
             // En una ventana baja, más chica: la portada no empuja «Seguir leyendo» fuera de la vista.
-            ShelfCover(book: book).frame(width: compact || largeAlone ? Theme.Size.coverHeroShort : Theme.Size.coverHero)
+            ShelfCover(book: book).frame(width: compact || largeAlone ? Theme.Size.coverHeroShort : heroWidth)
         }
         .buttonStyle(PressableStyle())
         .bookOpeningSource(in: opening)

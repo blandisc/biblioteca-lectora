@@ -43,6 +43,10 @@ struct MacDuplicatesView: View {
                 }
             }
         }
+        // Centrada a la medida de una página: a todo lo ancho «Se queda» quedaba a 1000 pt del título (10 dic 2026).
+        .scrollContentBackground(.hidden)
+        .frame(maxWidth: Theme.Mac.pageColumn)
+        .frame(maxWidth: .infinity)
         .macPaper()
         .overlay {
             if groups.isEmpty {

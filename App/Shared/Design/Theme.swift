@@ -136,6 +136,9 @@ enum Theme {
         /// a lo más así de ancha. A todo el ancho las notas corrían ~200 letras por renglón y la flecha de
         /// una fila quedaba a 1000 pt de su título (10 dic 2026).
         static let pageColumn: CGFloat = 820
+        /// La portada del libro que lees en la Mesa: manda sobre las de «En la mesa» (con 132 se veía más chica
+        /// que la de al lado, 10 dic 2026).
+        static let deskHero: CGFloat = 200
         /// «Traer de Calibre» en su ventana: cabe la hoja del selector de carpetas con su «Abrir».
         static let importWindow = CGSize(width: 960, height: 720)
         /// El alto de Reglas o de una conexión, abiertas desde una pestaña de Ajustes.
