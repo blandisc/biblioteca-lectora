@@ -162,9 +162,12 @@ struct MacBookInspector: View {
                         FieldAction(value: "Quitar la serie", symbol: "xmark") { draft.series = "" }
                     }
                 }
-                TextField("Número en la serie", text: $draft.seriesIndex).oneLine()
-                if SeriesIndexInput(draft.seriesIndex).isInvalid {
-                    Text(SeriesIndexInput.hint).font(.fieldHint).foregroundStyle(Theme.secondaryInk)
+                // Solo con serie: sin ella, «Número en la serie» era un renglón vacío que no decía nada (10 dic 2026).
+                if !draft.series.trimmingCharacters(in: .whitespaces).isEmpty || !draft.seriesIndex.isEmpty {
+                    TextField("Número en la serie", text: $draft.seriesIndex).oneLine()
+                    if SeriesIndexInput(draft.seriesIndex).isInvalid {
+                        Text(SeriesIndexInput.hint).font(.fieldHint).foregroundStyle(Theme.secondaryInk)
+                    }
                 }
             }
             Section(BookSection.edition.rawValue) {
