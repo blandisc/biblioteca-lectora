@@ -48,6 +48,12 @@ final class ComicPages: @unchecked Sendable {
         }
     }
 
+    /// Hacia dónde se lee según la ficha del cómic (solo los CBZ la traen).
+    var declaredDirection: ComicReadingDirection? {
+        if case .cbz(let archive) = source { return archive.declaredDirection }
+        return nil
+    }
+
     /// La página `index` dibujada a `width` puntos de ancho. Con `unless`, si ya nadie la quiere cuando
     /// le toca su turno, no se dibuja: antes las páginas que pasaste rápido se dibujaban todas en fila
     /// delante de la que sí querías ver.

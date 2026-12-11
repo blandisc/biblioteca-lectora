@@ -51,6 +51,8 @@ public struct ComicArchive: Sendable {
     let bytes: Bytes
     /// Las imágenes del cómic, ya en orden de páginas.
     public let pages: [Entry]
+    /// La ficha del cómic (ComicInfo.xml, la de ComicRack, Komga y Kavita), si trae una.
+    let info: Entry?
 
     public init(data: Data) throws {
         try self.init(bytes: .memory(data))
@@ -65,6 +67,7 @@ public struct ComicArchive: Sendable {
     init(bytes: Bytes) throws {
         self.bytes = bytes
         let entries = try Self.directory(of: bytes)
+        info = entries.first { ($0.name as NSString).lastPathComponent.lowercased() == "comicinfo.xml" }
         pages = entries
             .filter { entry in
                 let name = (entry.name as NSString).lastPathComponent
@@ -74,10 +77,30 @@ public struct ComicArchive: Sendable {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// Hacia dónde se lee según su ficha: `<Manga>YesAndRightToLeft</Manga>` es de derecha a izquierda;
+    /// nil si no lo dice (un «Yes» a secas no dice el sentido).
+    public var declaredDirection: ComicReadingDirection? {
+        guard let info, info.size < Self.infoLimit, let data = try? read(info),
+              let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { return nil }
+        guard let start = text.range(of: "<Manga>", options: .caseInsensitive),
+              let end = text.range(of: "</Manga>", options: .caseInsensitive, range: start.upperBound..<text.endIndex) else { return nil }
+        switch text[start.upperBound..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "yesandrighttoleft": return .rightToLeft
+        case "no": return .leftToRight
+        default: return nil
+        }
+    }
+
+    /// Una ficha más grande que esto no es una ficha: no se lee.
+    static let infoLimit = 1_000_000
+
     /// Los bytes de la imagen de la página `index`.
     public func image(at index: Int) throws -> Data {
         guard pages.indices.contains(index) else { throw Failure.damaged }
-        let entry = pages[index]
+        return try read(pages[index])
+    }
+
+    func read(_ entry: Entry) throws -> Data {
         let local = entry.headerOffset
         guard bytes.count >= local + 30 else { throw Failure.damaged }
         let header = try bytes.read(local..<local + 30)

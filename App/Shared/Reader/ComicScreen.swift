@@ -35,6 +35,8 @@ final class ComicReader {
     private let store: ComicPlanStore
     private let key: String
     private var width: CGFloat = 0
+    /// Ancho entre alto de la pantalla: un cuadro mucho más ancho o alto que ella se recorre en pasos.
+    private var screenAspect: Double = 0
     private var loadTask: Task<Void, Never>?
     /// Páginas ya dibujadas antes de que llegues (la que sigue y la de antes), al ancho de ahora.
     private var ready: [Int: CGImage] = [:]
@@ -120,6 +122,12 @@ final class ComicReader {
             let opened = try await Task.detached(priority: .userInitiated) { try ComicPages(file: file) }.value
             pages = opened
             pageCount = opened.count
+            // Un manga con su ficha se abre de derecha a izquierda solo, salvo que hayas elegido el sentido.
+            if plan.directionChosen != true,
+               let declared = await Task.detached(priority: .userInitiated) { opened.declaredDirection }.value,
+               declared != direction {
+                direction = declared; plan.direction = declared
+            }
             aspects = await Task.detached(priority: .userInitiated) { opened.aspects() }.value
             // Lo que se detecta la primera vez queda anotado: así la ficha («Abrir como») dice lo que pasó.
             // Mirar si tiene texto abre varias páginas: fuera de la pantalla, o se traba.
@@ -141,7 +149,8 @@ final class ComicReader {
     }
 
     /// El ancho de pantalla manda qué tan fina se dibuja la página.
-    func fit(width: CGFloat) {
+    func fit(width: CGFloat, height: CGFloat) {
+        if height > 0 { screenAspect = Double(width / height) }
         guard abs(width - self.width) > 1 else { return }
         self.width = width
         if pages != nil { show(page: page, panel: panel) }
@@ -184,7 +193,9 @@ final class ComicReader {
             if let pair, let facing { ready[pair] = facing }
             // Lo que salió de una página que no se pudo dibujar no se guarda: se vuelve a intentar.
             if known == nil, drawn != nil, let found { plan.pages[target] = found }
-            let ordered = ComicPlan.ordered(found ?? [.wholePage], direction: direction)
+            let aspect = drawn.map { Double($0.width) / Double(max(1, $0.height)) } ?? 0
+            let ordered = ComicPlan.readingSteps(ComicPlan.ordered(found ?? [.wholePage], direction: direction),
+                                                 pageAspect: aspect, screenAspect: screenAspect, direction: direction)
             image = drawn
             self.facing = facing
             pageFailed = drawn == nil
@@ -293,6 +304,7 @@ final class ComicReader {
         guard new != direction else { return }
         direction = new
         plan.direction = new
+        plan.directionChosen = true
         show(page: page, panel: 0)
     }
 
@@ -433,7 +445,7 @@ struct ComicReaderView: View {
     /// El cuadro se ajusta al ancho, y la página doble solo cuando la pantalla está acostada.
     private func fit(_ size: CGSize) {
         let wide: Bool = size.width > size.height
-        reader.fit(width: size.width)
+        reader.fit(width: size.width, height: size.height)
         reader.fit(wide: wide)
     }
 
