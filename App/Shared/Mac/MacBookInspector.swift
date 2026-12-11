@@ -107,7 +107,7 @@ struct MacBookInspector: View {
                             .disabled(shelf.file == nil)
                             .help("Abrir el libro en su ventana")
                     }
-                    Menu("Portada") {
+                    Menu("Cambiar portada") {
                         Button("Elegir una imagen…") { choosingCoverFile = true }
                         Button("Buscar portada en internet…") { choosingInternetCover = true }
                     }

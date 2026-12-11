@@ -346,7 +346,7 @@ struct MacBookTable: View {
 
     @TableColumnBuilder<MacBookRow, KeyPathComparator<MacBookRow>>
     private func stateColumns(narrow: Bool) -> some TableColumnContent<MacBookRow, KeyPathComparator<MacBookRow>> {
-        TableColumn("Estado", value: \MacBookRow.stateLabel) { (row: MacBookRow) in MacCell(text: row.stateLabel, role: .secondary) }
+        TableColumn("Estado", value: \MacBookRow.stateLabel) { (row: MacBookRow) in MacCell(text: row.stateLabel, role: row.state == .toRead ? .quiet : .secondary) }
             .width(Theme.Mac.shortColumn)
             .customizationID("estado")
         TableColumn("Formato", value: \MacBookRow.format) { (row: MacBookRow) in MacCell(text: row.format, role: .secondary) }

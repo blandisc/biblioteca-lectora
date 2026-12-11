@@ -216,7 +216,8 @@ enum LibraryEmptyKind: Equatable {
 /// en tinta o en secundario sobre el papel, y en la letra de la selección cuando la fila está elegida.
 /// Sus cifras miden lo mismo (regla 4).
 struct MacCell: View {
-    enum Role { case title, plain, secondary }
+    /// `quiet`: lo que casi todas las filas repiten («Por leer»), en tinta tenue para que se vea lo que cambia.
+    enum Role { case title, plain, secondary, quiet }
     let text: String
     var role: Role = .plain
     @Environment(\.backgroundProminence) private var prominence
@@ -227,7 +228,7 @@ struct MacCell: View {
             .monospacedDigit()
             .lineLimit(1)
             .truncationMode(.tail)
-            .foregroundStyle(prominence == .increased ? Theme.onSelection : role == .secondary ? Theme.secondaryInk : Theme.ink)
+            .foregroundStyle(prominence == .increased ? Theme.onSelection : role == .quiet ? Theme.tertiaryInk : role == .secondary ? Theme.secondaryInk : Theme.ink)
             .help(text)
     }
 }
