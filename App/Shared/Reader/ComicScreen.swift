@@ -35,6 +35,9 @@ final class ComicReader {
     private let store: ComicPlanStore
     private let key: String
     private var width: CGFloat = 0
+    /// Al llegar a una página nueva cuadro por cuadro se ve primero entera, como en Kindle o Marvel: así sabes
+    /// dónde estás y ves la página como la dibujaron. El siguiente toque entra al primer cuadro.
+    var overview = false
     /// Ancho entre alto de la pantalla: un cuadro mucho más ancho o alto que ella se recorre en pasos.
     private var screenAspect: Double = 0
     private var loadTask: Task<Void, Never>?
@@ -102,7 +105,7 @@ final class ComicReader {
 
     /// El cuadro que se ve, en fracciones de la página.
     var focus: ComicPanel {
-        guard !wholePage, panels.indices.contains(panel) else { return .wholePage }
+        guard !wholePage, !overview, panels.indices.contains(panel) else { return .wholePage }
         return panels[panel]
     }
 
@@ -200,6 +203,7 @@ final class ComicReader {
             self.facing = facing
             pageFailed = drawn == nil
             panels = ordered
+            if ordered.count <= 1 { overview = false }
             page = target
             panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
             loading = false
@@ -244,6 +248,10 @@ final class ComicReader {
 
     /// Un paso hacia adelante o hacia atrás: cuadro a cuadro o, con la página completa, página a página.
     func move(forward: Bool) {
+        if overview {
+            overview = false
+            if forward { return }
+        }
         if wholePage {
             let step = spread ? 2 : 1
             show(page: page + (forward ? step : -step), panel: 0)
@@ -254,13 +262,15 @@ final class ComicReader {
         }
         switch step {
         case .panel(let target, let next) where target == page: panel = next; save()
-        case .panel(let target, _): show(page: target, panel: 0, last: !forward)
+        case .panel(let target, _):
+            overview = forward && (plan.pages[target]?.count ?? 2) > 1
+            show(page: target, panel: 0, last: !forward)
         case .end, .start: break
         }
     }
 
     /// En un documento no hay cuadros que buscar: siempre la página completa.
-    func toggleWholePage() { guard !document else { return }; wholePage.toggle() }
+    func toggleWholePage() { guard !document else { return }; overview = false; wholePage.toggle() }
 
     /// «Aa» · cómo se lee: cuadro por cuadro, la página completa o seguido hacia abajo.
     var view: ComicView = .panels {
@@ -346,6 +356,7 @@ final class ComicReader {
 
     func jump(to target: Int) {
         wholePage = document
+        overview = false
         show(page: target, panel: 0)
     }
 
@@ -386,7 +397,7 @@ final class ComicReader {
 
     var positionText: String {
         let pageText = "Página \(page + 1) de \(pageCount)"
-        guard !wholePage, panels.count > 1 else { return pageText }
+        guard !wholePage, !overview, panels.count > 1 else { return pageText }
         return "\(pageText) · cuadro \(panel + 1) de \(panels.count)"
     }
 }
@@ -432,7 +443,7 @@ struct ComicReaderView: View {
             .padding(Theme.Space.s)
             .scaleEffect(zoom * liveZoom).offset(pan)
         } else if let image = reader.image {
-            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage)
+            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage && !reader.overview)
                 .scaleEffect(zoom * liveZoom).offset(pan)
                 // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
                 .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
