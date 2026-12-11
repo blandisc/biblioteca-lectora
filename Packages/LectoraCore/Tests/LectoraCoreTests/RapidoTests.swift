@@ -24,6 +24,17 @@ final class RapidoTests: XCTestCase {
         XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/SecondaryActions.swift"), encoding: .utf8))?.contains("Leer\\u{00A0}más") == true)
     }
 
+    /// Abrir la app no rehace trabajo con lo que no cambió: el registro se lee por bytes, Spotlight recibe solo lo
+    /// nuevo y pedir los archivos chicos a iCloud usa lo que ya trajo el recorrido (iPhone, 10 dic 2026).
+    func testLaunchDoesNotRedoWorkForUnchangedBooks() {
+        func read(_ path: String) -> String { (try? String(contentsOf: DesignRulesTests.root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+        XCTAssertTrue(read("Packages/LectoraCore/Sources/LectoraCore/Sync/ChangeLog.swift").contains("FastChange.decode(line)"))
+        XCTAssertTrue(read("App/Shared/Intents/GabineteIntents.swift").contains("IndexDiff.plan("))
+        let cabinet = read("App/Shared/Library/CabinetLocation.swift")
+        let walk = cabinet.components(separatedBy: "static func requestSmallFiles").last?.components(separatedBy: "private static func isSmall").first ?? ""
+        XCTAssertFalse(walk.contains("isDownloaded("), "Pedir los archivos chicos vuelve a preguntar al disco por cada uno")
+    }
+
     func testMacPagesReadLikeAWindow() {
         XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/Screen.swift"), encoding: .utf8))?.contains("Theme.Mac.pageColumn") == true)
         XCTAssertTrue(source("App/Shared/Screens/SearchScreen.swift").contains("private var fieldBelow: Bool {"))

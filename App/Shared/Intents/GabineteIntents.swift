@@ -203,17 +203,50 @@ enum SpotlightIndex {
         AppDependencyManager.shared.add(dependency: model)
     }
 
+    /// Solo manda lo que cambió desde la última vez (`IndexDiff`): con 5000 libros, borrar e indexar todo en cada
+    /// arranque se llevaba casi un segundo de trabajo cada vez. La primera vez (sin memoria) se rehace entero.
     static func update(books: [ShelfBook], notes: [Note]) {
         let books = books.filter { $0.bookID != nil }.map(BookEntity.init)
         let notes = notes.map(NoteEntity.init)
         Task.detached(priority: .utility) {
+            var current: [String: UInt64] = [:]
+            for book in books { current["b:" + book.id] = IndexDiff.fingerprint([book.title, book.author, book.cover?.path ?? ""]) }
+            for note in notes { current["n:" + note.id] = IndexDiff.fingerprint([note.title, note.preview]) }
+            let old = Memory.load()
             let index = CSSearchableIndex.default()
-            try? await index.deleteAppEntities(ofType: BookEntity.self)
-            try? await index.deleteAppEntities(ofType: NoteEntity.self)
-            try? await index.indexAppEntities(books)
-            try? await index.indexAppEntities(notes)
+            if old == nil {
+                try? await index.deleteAppEntities(ofType: BookEntity.self)
+                try? await index.deleteAppEntities(ofType: NoteEntity.self)
+            }
+            let plan = IndexDiff.plan(old: old ?? [:], new: current)
+            guard !plan.changed.isEmpty || !plan.removed.isEmpty else { return }
+            let gone = { (prefix: String) in plan.removed.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(2)) } }
+            if !gone("b:").isEmpty { try? await index.deleteAppEntities(identifiedBy: gone("b:"), ofType: BookEntity.self) }
+            if !gone("n:").isEmpty { try? await index.deleteAppEntities(identifiedBy: gone("n:"), ofType: NoteEntity.self) }
+            let newBooks = books.filter { plan.changed.contains("b:" + $0.id) }
+            let newNotes = notes.filter { plan.changed.contains("n:" + $0.id) }
+            if !newBooks.isEmpty { try? await index.indexAppEntities(newBooks) }
+            if !newNotes.isEmpty { try? await index.indexAppEntities(newNotes) }
+            Memory.save(current)
             // Las frases con un libro o una nota («Abre Rayuela en Gabinete») se arman con lo que hay.
             GabineteShortcuts.updateAppShortcutParameters()
+        }
+    }
+
+    /// Lo último que se mandó a Spotlight, por huella, en Caches (si iOS lo borra, se rehace entero).
+    private enum Memory {
+        static var file: URL? {
+            FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("spotlight.json")
+        }
+
+        static func load() -> [String: UInt64]? {
+            guard let file, let data = try? Data(contentsOf: file) else { return nil }
+            return try? JSONDecoder().decode([String: UInt64].self, from: data)
+        }
+
+        static func save(_ memory: [String: UInt64]) {
+            guard let spotlightCache = file, let data = try? JSONEncoder().encode(memory) else { return }
+            try? data.write(to: spotlightCache, options: .atomic)
         }
     }
 }

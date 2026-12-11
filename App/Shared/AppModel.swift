@@ -315,15 +315,17 @@ final class AppModel: ObservableObject {
         factsKey = key
         // La portada vive en la carpeta del archivo: con la ruta del archivo en la llave basta.
         let wanted = library.books.map { (id: $0.id, file: library.fileURL(for: $0), cover: library.coverFile(for: $0)) }
+        let root = library.root
         factsTask?.cancel()
         factsTask = Task { [weak self] in
             // `OffMain` lleva la cancelación adentro: `factsTask?.cancel()` ya detiene la lectura del
             // disco (con `Task.detached`, `Task.isCancelled` de adentro nunca se prendía, AU-2).
-            let fresh = await OffMain.run(priority: .utility) {
+            let fresh = await OffMain.run(priority: .utility) { () -> [UUID: FileFacts] in
                 var facts: [UUID: FileFacts] = [:]
+                let inCloud = CloudFiles.isInCloud(root)
                 for book in wanted {
                     if Task.isCancelled { return facts }
-                    facts[book.id] = FileFacts.read(file: book.file, cover: book.cover)
+                    facts[book.id] = FileFacts.read(file: book.file, cover: book.cover, inCloudFolder: inCloud)
                 }
                 return facts
             }

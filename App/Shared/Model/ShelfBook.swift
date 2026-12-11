@@ -185,7 +185,13 @@ struct FileFacts: Equatable, Sendable {
     /// Mientras no se sabe: se supone bajado y con portada (la vista dibuja la tipográfica si no está).
     static let unknown = FileFacts(inCloud: false, cloudOnly: false, hasCover: true)
 
-    static func read(file: URL?, cover: URL?) -> FileFacts {
+    /// `inCloudFolder: false` (la biblioteca no está en iCloud): sin conflictos ni marcadores que buscar, basta con
+    /// ver si la portada existe. Eran ~5 consultas al disco por libro en cada arranque (10 dic 2026).
+    static func read(file: URL?, cover: URL?, inCloudFolder: Bool = true) -> FileFacts {
+        guard inCloudFolder else {
+            return FileFacts(inCloud: false, cloudOnly: false,
+                             hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) } ?? false, cloudSize: nil)
+        }
         if let cover, FileManager.default.fileExists(atPath: cover.path) { CloudFiles.settleConflicts(cover) }
         let status = file.map(CloudFiles.status)
         let cloudOnly = status.map { !$0.downloaded } ?? false

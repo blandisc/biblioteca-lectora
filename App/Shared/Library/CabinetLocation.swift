@@ -308,21 +308,30 @@ enum CloudFiles {
     /// mano: registros del catálogo, portadas, metadata.opf y notas. Los libros
     /// se bajan al abrirlos.
     static func requestSmallFiles(in folder: URL) {
+        // Fuera de iCloud no hay nada que bajar.
+        guard isInCloud(folder) else { return }
         let manager = FileManager.default
-        guard let walker = manager.enumerator(at: folder, includingPropertiesForKeys: [.isUbiquitousItemKey],
+        // Lo que dice iCloud de cada archivo viene con el recorrido: preguntarlo otra vez por archivo (y buscar su
+        // marcador) eran tres consultas al disco por libro en cada arranque (con 5000 libros, ~1 s, 10 dic 2026).
+        let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+        guard let walker = manager.enumerator(at: folder, includingPropertiesForKeys: Array(keys),
                                               options: []) else { return }
         for case let url as URL in walker {
-            var name = url.lastPathComponent
-            // Un archivo que no está en el dispositivo aparece como «.nombre.icloud».
+            let name = url.lastPathComponent
+            // Un archivo que no está en el dispositivo aparece como «.nombre.icloud»: se pide el de verdad.
             if name.hasPrefix("."), name.hasSuffix(".icloud") {
-                name = String(name.dropFirst().dropLast(".icloud".count))
+                let real = String(name.dropFirst().dropLast(".icloud".count))
+                if isSmall(real) { try? manager.startDownloadingUbiquitousItem(at: url.deletingLastPathComponent().appendingPathComponent(real)) }
+                continue
             }
-            let small = name.hasSuffix(".jsonl") || name.hasSuffix(".json") || name == "cover.jpg" || name == "metadata.opf"
-                || name.hasSuffix(".md")
-            guard small else { continue }
-            let real = url.deletingLastPathComponent().appendingPathComponent(name)
-            if !isDownloaded(real) { try? manager.startDownloadingUbiquitousItem(at: real) }
+            guard isSmall(name), let values = try? url.resourceValues(forKeys: keys),
+                  values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus == .notDownloaded else { continue }
+            try? manager.startDownloadingUbiquitousItem(at: url)
         }
+    }
+
+    private static func isSmall(_ name: String) -> Bool {
+        name.hasSuffix(".jsonl") || name.hasSuffix(".json") || name == "cover.jpg" || name == "metadata.opf" || name.hasSuffix(".md")
     }
 }
 

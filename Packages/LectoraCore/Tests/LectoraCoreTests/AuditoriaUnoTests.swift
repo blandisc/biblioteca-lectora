@@ -287,7 +287,7 @@ final class AuditoriaUnoTests: XCTestCase {
     /// `SideFile`, que no pisan lo que iCloud no ha bajado. Fuera de ellos solo se escriben
     /// la portada, el metadata.opf (salen del catálogo) y lo que exportas tú.
     func testCabinetWritersKnowAboutICloud() {
-        let allowed = ["cover.write(to:", "jpeg.write(to:", "CalibreOPF.write(", "ReadwiseCSV.export(", "revision-tarjeta.txt", "sessionCopy.write(to:", "fuera del Gabinete (temporal)"]  // buscar libros: lo que baja va a una carpeta temporal; la nota de solo Debug para scripts/revisar-tarjetas, fuera del gabinete; la copia de tus sesiones va en Caches (LS1)
+        let allowed = ["cover.write(to:", "jpeg.write(to:", "CalibreOPF.write(", "ReadwiseCSV.export(", "revision-tarjeta.txt", "sessionCopy.write(to:", "spotlightCache, options:", "fuera del Gabinete (temporal)"]  // buscar libros: lo que baja va a una carpeta temporal; la nota de solo Debug para scripts/revisar-tarjetas, fuera del gabinete; la copia de tus sesiones va en Caches (LS1); la memoria de Spotlight también
         var problems: [String] = []
         for file in DesignRulesTests.sources("App/Shared") {
             for (index, line) in file.lines.enumerated() where line.contains(".write(to:") || line.contains("FileHandle(forWritingTo:") {

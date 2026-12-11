@@ -89,7 +89,7 @@ public struct ChangeLog: Sendable {
             var valid: [Int] = []
             for (index, line) in lines.enumerated() {
                 // Una línea que no se lee (cortada, de una versión nueva) se deja tal cual.
-                guard let change = try? decoder.decode(Change.self, from: Data(line)) else { valid.append(index); continue }
+                guard let change = FastChange.decode(line) ?? (try? decoder.decode(Change.self, from: Data(line))) else { valid.append(index); continue }
                 let key = Key(entity: change.entity, id: change.entityID, field: change.field)
                 if let current = winners[key], current.hlc >= change.hlc { continue }
                 winners[key] = (index, change.hlc)
@@ -224,7 +224,9 @@ public struct ChangeLog: Sendable {
         changes.reserveCapacity(lines.count)
         var skipped = 0
         for line in lines {
-            if let change = try? decoder.decode(Change.self, from: Data(line)) { changes.append(change) } else { skipped += 1 }
+            if let change = FastChange.decode(line) ?? (try? decoder.decode(Change.self, from: Data(line))) {
+                changes.append(change)
+            } else { skipped += 1 }
         }
         return (changes, skipped)
     }
