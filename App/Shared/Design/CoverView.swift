@@ -23,6 +23,8 @@ struct CoverStyle: Hashable {
 struct CoverView: View {
     let title: String
     let author: String
+    /// Sin autor, la portada no dibuja «AUTOR DESCONOCIDO» cortado en «AUTOR…» (ronda 1 del iPhone, 10 dic 2026).
+    private var knownAuthor: Bool { author != ShelfBook.unknownAuthor && !author.isEmpty }
     let style: CoverStyle
     var showsRibbon = false
     /// `cover.jpg` del libro; sin imagen, se dibuja la portada tipográfica.
@@ -65,7 +67,7 @@ struct CoverView: View {
                 } else {
                 style.background
                 VStack(alignment: style.illustration == .windmill ? .center : .leading, spacing: width * Theme.CoverArt.gap) {
-                    if style.illustration == .windmill {
+                    if style.illustration == .windmill, knownAuthor {
                         Text(author.uppercased())
                             .font(.system(size: width * Theme.CoverArt.authorTop)) // ds-exception: portada dibujada
                             .spaced(Theme.CoverArt.authorTracking, author)
@@ -80,10 +82,14 @@ struct CoverView: View {
                         .minimumScaleFactor(Theme.CoverArt.titleMinScale)
                     Spacer(minLength: 0)
                     illustration(width: width)
-                    if style.illustration != .windmill {
+                    if style.illustration != .windmill, knownAuthor {
                         WordTailText(author.uppercased())
                             .font(.system(size: width * Theme.CoverArt.author)) // ds-exception: portada dibujada
                             .spaced(Theme.CoverArt.authorTracking, author)
+                    }
+                    // Sin autor, un filete corto cierra la portada abajo: sin él quedaba media portada vacía.
+                    if style.illustration != .windmill, !knownAuthor, width >= Theme.CoverArt.closingRuleMinWidth {
+                        Rectangle().frame(width: width * Theme.CoverArt.closingRule, height: Theme.Size.hairline)
                     }
                 }
                 .foregroundStyle(style.foreground)

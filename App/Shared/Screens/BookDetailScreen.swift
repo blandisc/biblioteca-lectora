@@ -294,7 +294,7 @@ extension BookDetailScreen {
         return VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "Notas") {
                 NavigationLink(value: NoteRef.new(draft: "# \n\n[[\(live.title)]] ")) {
-                    Text("Nota nueva").mediumWeight().foregroundStyle(Theme.ink)
+                    Label("Nota nueva", systemImage: "plus").mediumWeight().foregroundStyle(Theme.ink)
                         .frame(minHeight: Theme.Size.tapTarget)
                 }
                 .buttonStyle(.plain)

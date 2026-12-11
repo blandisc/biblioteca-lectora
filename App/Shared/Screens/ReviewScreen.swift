@@ -146,7 +146,7 @@ struct ReviewScreen: View {
     private var bulkActions: some View {
         AdaptiveStack(spacing: Theme.Space.l) {
             if !choosing, !safe.isEmpty {
-                TextAction(title: safe.count == 1 ? "Completar el muy probable" : "Completar los \(safe.count) muy probables",
+                TextAction(title: "Completar \(safe.count.counted("libro", "libros"))",
                            systemImage: "text.badge.checkmark") {
                     confirming = .completeSafe(safe)
                 }

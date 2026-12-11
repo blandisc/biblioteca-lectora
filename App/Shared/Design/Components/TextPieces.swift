@@ -148,12 +148,17 @@ struct QuoteBlock: View {
         return quote
     }
 
+    /// Sin las comillas que trae el libro en las orillas: con las verdes de la cita salían dobles («"How…»).
+    static func unquoted(_ text: String) -> String {
+        text.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”«»'‘’").union(.whitespaces))
+    }
+
     private var hangingBody: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if let label {
                 SectionHeader(label)
             }
-            Text(Found.marked(text, match) + Self.closingQuote)
+            Text(Found.marked(Self.unquoted(text), match) + Self.closingQuote)
                 .font(.quote)
                 .lineSpacing(Theme.Space.xs)
                 .foregroundStyle(Theme.ink)

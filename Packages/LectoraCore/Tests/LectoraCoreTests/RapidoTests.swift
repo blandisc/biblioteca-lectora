@@ -15,6 +15,15 @@ final class RapidoTests: XCTestCase {
 
     /// La Mac de ventana ancha (10 dic 2026): las páginas de lista se centran a una medida, Buscar lleva el campo
     /// arriba y un botón apagado no anuncia «0 libros».
+    /// La portada sin autor no dibuja «AUTOR…», la cita no lleva
+    /// comillas dobles, Buscar no sugiere «Autor desconocido» y «Leer más» no se parte.
+    func testMissingAuthorAndQuotesNeverAddNoise() {
+        XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/CoverView.swift"), encoding: .utf8))?.contains("knownAuthor") == true)
+        XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/TextPieces.swift"), encoding: .utf8))?.contains("static func unquoted") == true)
+        XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/AppModel.swift"), encoding: .utf8))?.contains("book.author != ShelfBook.unknownAuthor") == true)
+        XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/SecondaryActions.swift"), encoding: .utf8))?.contains("Leer\\u{00A0}más") == true)
+    }
+
     func testMacPagesReadLikeAWindow() {
         XCTAssertTrue((try? String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Components/Screen.swift"), encoding: .utf8))?.contains("Theme.Mac.pageColumn") == true)
         XCTAssertTrue(source("App/Shared/Screens/SearchScreen.swift").contains("private var fieldBelow: Bool {"))

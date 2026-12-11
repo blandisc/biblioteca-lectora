@@ -58,6 +58,9 @@ struct ShelfBook: Identifiable, Hashable {
     }
 
     /// Línea corta bajo la portada: «43 % · Cervantes», «Nuevo · Kahneman»…
+    /// Lo que se dice cuando el libro no trae autor. La portada dibujada no lo pinta: «AUTOR…» cortado era ruido.
+    static let unknownAuthor = "Autor desconocido"
+
     var caption: String {
         if isReading { return "\(progress.percentText) · \(author.isolated)" }
         if isFinished { return "Leído · \(author.isolated)" }
@@ -97,7 +100,7 @@ extension ShelfBook {
         self.init(
             id: book.id.uuidString,
             title: book.title,
-            author: book.authors.isEmpty ? "Autor desconocido" : BookFields.authorsText(book.authors),
+            author: book.authors.isEmpty ? ShelfBook.unknownAuthor : BookFields.authorsText(book.authors),
             progress: progress,
             addedDaysAgo: days,
             // En iCloud Drive con «Optimizar almacenamiento», el libro puede no estar bajado.

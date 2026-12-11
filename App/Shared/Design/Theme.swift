@@ -652,6 +652,10 @@ enum Theme {
         static let ribbonNotch: CGFloat = 0.9
         /// Margen, aire entre título y autor, letra del título y del autor, y lo más que se achica el título: fracciones del ancho.
         static let inset: CGFloat = 0.09
+        /// El filete que cierra abajo una portada sin autor, por su ancho.
+        static let closingRule: CGFloat = 0.18
+        /// Más angosta que esto (miniaturas de listas), la portada sin autor no lleva filete: se veía como un guion suelto.
+        static let closingRuleMinWidth: CGFloat = 90
         static let gap: CGFloat = 0.05
         static let title: CGFloat = 0.14
         static let author: CGFloat = 0.07

@@ -272,7 +272,7 @@ final class DuoPulidoTests: XCTestCase {
     /// Las dos comillas de «Donde lo dejaste» son del mismo color.
     func testHangingQuoteClosesInTheSameColor() {
         let components = source("Components.swift")
-        XCTAssertTrue(components.contains("Text(Found.marked(text, match) + Self.closingQuote)"))
+        XCTAssertTrue(components.contains("Text(Found.marked(Self.unquoted(text), match) + Self.closingQuote)"))
         XCTAssertTrue(components.contains("quote.foregroundColor = Theme.highlight"))
     }
 

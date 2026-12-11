@@ -374,7 +374,7 @@ final class AppModel: ObservableObject {
     var authorShortcuts: [(name: String, count: Int)] {
         if let authorShortcutsCache { return authorShortcutsCache }
         var counts: [String: Int] = [:]
-        for book in shelf where !book.author.isEmpty { counts[book.author, default: 0] += 1 }
+        for book in shelf where !book.author.isEmpty && book.author != ShelfBook.unknownAuthor { counts[book.author, default: 0] += 1 }
         let many: [(name: String, count: Int)] = counts.filter { $0.value > 1 }.map { (name: $0.key, count: $0.value) }
         let ranked = many.sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
         let shortcuts = Array(ranked.prefix(Theme.Reader.authorShortcuts))
