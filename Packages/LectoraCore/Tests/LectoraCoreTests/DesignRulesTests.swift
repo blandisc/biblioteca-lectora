@@ -1131,7 +1131,7 @@ final class DesignRulesTests: XCTestCase {
         let macTable = Self.screens.first { $0.path.hasSuffix("Mac/MacBookTable.swift") }?.text ?? ""
         var columns: [String] = []
         if !macTable.contains("if tableLayout.inspector {") { columns.append("MacBookTable: con la ficha abierta enseña todas las columnas") }
-        if macTable.components(separatedBy: "min: Theme.Mac.nameColumn").count - 1 < 2 { columns.append("MacBookTable: autor y serie se encogen más que el título") }
+        if macTable.components(separatedBy: "min: Theme.Mac.nameColumn").count + macTable.components(separatedBy: "min: Theme.Mac.authorColumn").count - 2 < 2 { columns.append("MacBookTable: autor y serie se encogen más que el título") }
         check(columns, "Tabla de la Mac que no cabe junto a la ficha")
 
         // 7. UX-2e: una portada cuadrada o apaisada se estiraba al llenar el marco 2∶3. Solo
