@@ -142,7 +142,7 @@ final class ComicReader {
             pageCount = opened.count
             // Un manga con su ficha se abre de derecha a izquierda solo, salvo que hayas elegido el sentido.
             if plan.directionChosen != true,
-               let declared = await Task.detached(priority: .userInitiated) { opened.declaredDirection }.value,
+               let declared = await Task.detached(priority: .userInitiated, operation: { opened.declaredDirection }).value,
                declared != direction {
                 direction = declared; plan.direction = declared
             }
