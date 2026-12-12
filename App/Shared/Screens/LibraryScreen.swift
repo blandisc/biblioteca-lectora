@@ -17,6 +17,8 @@ struct LibraryScreen: View {
     @AppStorage(LibraryKeys.layout) private var layout: LibraryLayout = .covers
     /// Capturas: `-screenshot.filter Leyendo` abre con ese filtro elegido (UX-2a).
     @State private var filter: LibraryFilter = .all
+    /// El género elegido, que se suma al filtro de arriba («Leyendo» de «Fantasía»).
+    @State private var genre: GenreChoice = .any
     @State private var path = NavigationPath()
     /// CO2: «Estante nuevo» a la vista en la Biblioteca (antes solo en Editar de un libro).
     @State private var creatingShelf = false
@@ -39,8 +41,11 @@ struct LibraryScreen: View {
     private static let contentSpace = "biblioteca"
 
     private var books: [ShelfBook] {
-        model.shelf(sortedBy: sort, filter: filter)
+        model.shelf(sortedBy: sort, filter: filter, genre: genre)
     }
+
+    /// Hay de dónde elegir solo con dos géneros o más.
+    private var genres: [GenreChoice] { GenreChoice.options(for: model.shelf) }
 
     /// El índice solo tiene sentido con la lista ordenada por título y más libros de los que
     /// caben en una pantalla (con dos, eran 27 letras de adorno), y no con la letra más grande.
@@ -108,6 +113,10 @@ struct LibraryScreen: View {
                         if (!model.shelf.isEmpty && !books.isEmpty) || (model.library.progressLine != nil && !cloudEmpty) {
                             CountLine(text: summary(books)) {
                                 // Sin libros a la vista no hay nada que ordenar (auditoría 4).
+                                if genres.count > 2 {
+                                    SortMenu(options: genres, selection: $genre, icon: \.icon, title: \.title,
+                                             name: "Género", glyph: "line.3.horizontal.decrease", label: \.label)
+                                }
                                 if !books.isEmpty {
                                     SortMenu(options: LibrarySort.allCases, selection: $sort, icon: \.icon) { $0.title }
                                 }
@@ -156,15 +165,15 @@ struct LibraryScreen: View {
                                                   add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
                             } else if books.isEmpty {
                                 EmptyState(title: EmptyCopy.noMatch(filter).title, message: EmptyCopy.noMatch(filter).message,
-                                           actionTitle: EmptyCopy.showAll) { filter = .all }
+                                           actionTitle: EmptyCopy.showAll) { filter = .all; genre = .any }
                             } else {
                                 switch layout {
                                 case .covers:
                                     InsideFold { inner, _ in
                                         // DS-A: en «Todos», las repisas arriba y la cuadrícula de siempre abajo.
-                                        let explore = filter == .all ? explore : ExploreState()
+                                        let explore = filter == .all && genre == .any ? explore : ExploreState()
                                         // El libro de «Para hoy» no se repite en «Sin abrir» (EX-B).
-                                        let strips = filter == .all ? ShelfStrip.strips(from: model.shelf, excluding: explore.pick?.id) : []
+                                        let strips = filter == .all && genre == .any ? ShelfStrip.strips(from: model.shelf, excluding: explore.pick?.id) : []
                                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                                             if let pick = explore.pick {
                                                 TodayPick(book: pick, canSkip: exploreCanSkip) { skipToday() }
@@ -174,7 +183,7 @@ struct LibraryScreen: View {
                                             if !strips.isEmpty || !explore.isEmpty { SectionHeader("Todos") }
                                         }
                                         .padding(.top, strips.isEmpty && explore.isEmpty ? 0 : Theme.Space.l)
-                                        LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter)).equatable()
+                                        LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter, genre: genre)).equatable()
                                             .padding(.top, strips.isEmpty ? (inner.isShort ? Theme.Space.s : Theme.Space.l) : Theme.Space.l)
                                     }
                                 case .list: list(books).padding(.top, Theme.Space.s)
@@ -216,6 +225,9 @@ struct LibraryScreen: View {
             // Si el filtro elegido se queda sin libros y desaparece, vuelve a «Todos».
             .onChange(of: LibraryFilter.options(for: model.shelf)) { _, options in
                 if !options.contains(filter) { filter = .all }
+            }
+            .onChange(of: genres) { _, options in
+                if !options.contains(genre) { genre = .any }
             }
         } placeholder: {
             FoldPlaceholder(title: "Elige un libro") { "Toca un libro \($0) y aquí ves su ficha, sin dejar tu biblioteca." }
@@ -292,6 +304,7 @@ struct LibraryScreen: View {
         guard let request else { return }
         model.libraryRequest = nil
         filter = .all
+        genre = .any
         path = NavigationPath()
         switch request {
         case .book(let id): if let book = model.shelfBook(id: id) { path.append(book) }

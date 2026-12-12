@@ -43,6 +43,8 @@ struct ShelfBook: Identifiable, Hashable {
     var possibleDuplicate = false
     /// Idioma tal como viene del libro y año de publicación: para las repisas de Explorar (EX-B).
     var language: String? = nil
+    /// Sus géneros, sin los estantes a mano: para filtrar la Biblioteca por género.
+    var genres: [String] = []
     var year: Int? = nil
     var authors: [String] = []
 
@@ -123,6 +125,7 @@ extension ShelfBook {
             lastReadAt: position?.updatedAt,
             state: ReadingState(book.readingStatus, progress: progress)
         )
+        genres = GenreChoice.genres(of: book.tags)
         inCloud = facts.inCloud
         language = book.language
         year = Discovery.year(from: book.published)

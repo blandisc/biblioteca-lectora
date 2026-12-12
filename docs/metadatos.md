@@ -93,3 +93,17 @@ búsqueda real de la app contra Open Library y publica un informe en la rama
 `sondeo`. Escribe `[crudo]` en el mensaje del commit para guardar también las
 respuestas crudas, que sirven para escribir pruebas
 (`Tests/LectoraCoreTests/Fixtures`).
+
+## Pendiente: revisar los datos de todos los libros
+
+Fer, 11 dic 2026: «hay que dejar pendiente que tú revises la metadata de todos para ver que esté correcta».
+Ahora que la Biblioteca filtra por género, un género mal puesto se nota. Pasada por toda la biblioteca de Fer
+(no la de demostración):
+
+- Título, autor (y su orden), serie y número, idioma, editorial, año y portada de cada libro.
+- Géneros: que cada libro tenga los suyos, en español y del catálogo de `GenreMap`; sin materias crudas
+  de internet ni etiquetas viejas de Calibre que se vean como género.
+- Lo que no cuadre se corrige con «Buscar datos» o a mano en Editar; lo que se repita (una fuente que se
+  equivoca igual en muchos) se arregla en la fuente o en `GenreMap`, con su prueba.
+- Al terminar: cuántos se revisaron, cuántos se corrigieron y lo que quedó para Fer.
+

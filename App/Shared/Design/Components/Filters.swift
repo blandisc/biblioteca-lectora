@@ -89,16 +89,21 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
     /// Cada opción con su ícono (7 dic 2026): se reconoce de un vistazo.
     let icon: (Option) -> String
     let title: (Option) -> String
+    /// El mismo menú sirve para elegir el género de la Biblioteca (11 dic 2026): su nombre, su
+    /// ícono y lo que dice mientras no eliges ninguno.
+    var name = "Ordenar por"
+    var glyph = "arrow.up.arrow.down"
+    var label: ((Option) -> String)? = nil
 
     var body: some View {
         Menu {
-            Picker("Ordenar por", selection: $selection) {
+            Picker(name, selection: $selection) {
                 ForEach(options) { Label(title($0), systemImage: icon($0)).tag($0) }
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                CapsText(text: title(selection), tone: Theme.ink)
-                Image(systemName: "arrow.up.arrow.down")
+                CapsText(text: (label ?? title)(selection), tone: Theme.ink)
+                Image(systemName: glyph)
                     .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
             }
@@ -112,7 +117,7 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .dynamicTypeSize(...Theme.Letter.headerLargest)
-        .accessibilityLabel("Ordenar: \(title(selection))")
+        .accessibilityLabel("\(name): \(title(selection))")
     }
 }
 

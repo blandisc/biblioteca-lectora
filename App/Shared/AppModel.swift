@@ -163,14 +163,14 @@ final class AppModel: ObservableObject {
     /// cada dibujo y ordenar mil libros por título cuesta (revisión 4 dic 2026).
     /// AU-2: con cinco mil libros, ordenar de nuevo se hace aparte; mientras, se queda el orden de
     /// antes (`previousSorted`). Solo la primera vez, sin nada que enseñar, se ordena aquí.
-    func shelf(sortedBy sort: LibrarySort, filter: LibraryFilter) -> [ShelfBook] {
-        let key = "\(sort)|\(filter)"
+    func shelf(sortedBy sort: LibrarySort, filter: LibraryFilter, genre: GenreChoice = .any) -> [ShelfBook] {
+        let key = "\(sort)|\(filter)|\(genre)"
         if let kept = sortedShelves[key] { return kept }
         if let previous = previousSorted[key] {
-            sortAside(sort, filter: filter, key: key)
+            sortAside(sort, filter: filter, genre: genre, key: key)
             return previous
         }
-        let sorted = sort.sorted(shelf.filter(filter.includes))
+        let sorted = sort.sorted(shelf.filter { filter.includes($0) && genre.includes($0) })
         sortedShelves[key] = sorted
         return sorted
     }
@@ -180,11 +180,11 @@ final class AppModel: ObservableObject {
     private var sortTasks: [String: Task<Void, Never>] = [:]
 
     /// Ordena fuera del hilo de la pantalla y, si el estante no cambió mientras, lo pone y redibuja.
-    private func sortAside(_ sort: LibrarySort, filter: LibraryFilter, key: String) {
+    private func sortAside(_ sort: LibrarySort, filter: LibraryFilter, genre: GenreChoice, key: String) {
         guard sortTasks[key] == nil else { return }
         let books = shelf, version = shelfVersion
         sortTasks[key] = Task { [weak self] in
-            let sorted = await OffMain.run(priority: .userInitiated) { sort.sorted(books.filter(filter.includes)) }
+            let sorted = await OffMain.run(priority: .userInitiated) { sort.sorted(books.filter { filter.includes($0) && genre.includes($0) }) }
             guard let self, !Task.isCancelled, version == shelfVersion else { return }
             sortTasks[key] = nil
             sortedShelves[key] = sorted
@@ -195,12 +195,12 @@ final class AppModel: ObservableObject {
     /// En portadas, cada serie se ve como una sola pila con su número de libros, en el lugar de su
     /// libro más reciente según el orden elegido. Guardado como `shelf(sortedBy:filter:)`: la misma
     /// lista (sin copiarla) deja que la cuadrícula no se vuelva a dibujar si nada cambió.
-    func coverItems(sortedBy sort: LibrarySort, filter: LibraryFilter) -> [ShelfBook] {
-        let key = "portadas|\(sort)|\(filter)"
+    func coverItems(sortedBy sort: LibrarySort, filter: LibraryFilter, genre: GenreChoice = .any) -> [ShelfBook] {
+        let key = "portadas|\(sort)|\(filter)|\(genre)"
         if let kept = sortedShelves[key] { return kept }
-        let books = shelf(sortedBy: sort, filter: filter)
+        let books = shelf(sortedBy: sort, filter: filter, genre: genre)
         // Lo de abajo aún se ordena aparte: se quedan las pilas de antes y no se guarda nada a medias.
-        if sortedShelves["\(sort)|\(filter)"] == nil, let previous = previousSorted[key] { return previous }
+        if sortedShelves["\(sort)|\(filter)|\(genre)"] == nil, let previous = previousSorted[key] { return previous }
         let groups = Dictionary(grouping: books.filter { $0.series != nil }) { SeriesRef($0)! }
         var seen = Set<SeriesRef>()
         let items: [ShelfBook] = books.compactMap { book in

@@ -36,6 +36,7 @@ public struct LibraryQuery: Equatable, Sendable {
         "autor": .author, "author": .author, "autora": .author,
         "serie": .series, "series": .series,
         "etiqueta": .tag, "etiquetas": .tag, "tag": .tag, "tags": .tag,
+        "genero": .tag, "género": .tag, "generos": .tag, "géneros": .tag, "genre": .tag,
         "idioma": .language, "lang": .language, "language": .language,
         "editorial": .publisher, "publisher": .publisher,
         "estado": .status, "status": .status,

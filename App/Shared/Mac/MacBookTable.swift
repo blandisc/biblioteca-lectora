@@ -541,7 +541,7 @@ struct MacBookTable: View {
         struct Filter { let title: String; let token: String }
         static let all = [
             Filter(title: "Por autor", token: "autor:"), Filter(title: "Por serie", token: "serie:"),
-            Filter(title: "Por etiqueta", token: "etiqueta:"), Filter(title: "Por idioma", token: "idioma:"),
+            Filter(title: "Por género", token: "género:"), Filter(title: "Por idioma", token: "idioma:"),
             Filter(title: "Por editorial", token: "editorial:"), Filter(title: "Por estado", token: "estado:"),
             Filter(title: "Por ISBN", token: "isbn:"), Filter(title: "Por título", token: "título:"),
         ]

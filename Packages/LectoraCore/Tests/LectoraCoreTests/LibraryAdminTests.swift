@@ -19,6 +19,7 @@ final class LibraryAdminTests: XCTestCase {
         XCTAssertTrue(LibraryQuery("autor:cortázar").matches(bestiario))
         XCTAssertFalse(LibraryQuery("autor:braudel").matches(bestiario))
         XCTAssertTrue(LibraryQuery("etiqueta:argentina").matches(bestiario))
+        XCTAssertTrue(LibraryQuery("género:cuento").matches(bestiario))
         XCTAssertTrue(LibraryQuery("serie:\"el mediterraneo\"").matches(braudel))
         XCTAssertTrue(LibraryQuery("idioma:francés").matches(braudel))
         XCTAssertTrue(LibraryQuery("idioma:es").matches(rayuela))

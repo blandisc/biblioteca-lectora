@@ -124,6 +124,59 @@ enum LibraryFilter: Hashable, Identifiable {
     }
 }
 
+/// El género que filtra la Biblioteca, junto al filtro de estado (se combinan: «Leyendo» y «Fantasía»).
+/// Sale de los géneros del libro (los que pone la búsqueda en internet o tú en Editar), sin los
+/// estantes a mano, que también viven ahí (Fer, 11 dic 2026: «que se pueda filtrar por género»).
+enum GenreChoice: Hashable, Identifiable {
+    case any
+    case named(String)
+    var id: Self { self }
+
+    static func genres(of tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix(SavedShelf.handTag("")) && seen.insert(LibraryQuery.fold($0)).inserted }
+    }
+
+    /// «Todos los géneros» y luego los que hay, del que más libros tiene al que menos.
+    static func options(for books: [ShelfBook]) -> [GenreChoice] {
+        var counts: [String: Int] = [:]
+        for book in books { for genre in book.genres { counts[genre, default: 0] += 1 } }
+        let named = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+        return [.any] + named.map { .named($0.key) }
+    }
+
+    /// En el menú: «Todos los géneros» o el género.
+    var title: String {
+        switch self {
+        case .any: "Todos los géneros"
+        case .named(let genre): genre
+        }
+    }
+
+    /// En el renglón del conteo: «Género» mientras no eliges uno.
+    var label: String {
+        switch self {
+        case .any: "Género"
+        case .named(let genre): genre
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .any: "books.vertical"
+        case .named: "tag"
+        }
+    }
+
+    func includes(_ book: ShelfBook) -> Bool {
+        switch self {
+        case .any: true
+        case .named(let genre): book.genres.contains(genre)
+        }
+    }
+}
+
 /// Una serie, abierta desde su pila de portadas. Se distingue por autor: dos
 /// «Trilogía» de autores distintos no se mezclan.
 struct SeriesRef: Hashable {
