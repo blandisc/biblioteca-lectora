@@ -485,10 +485,10 @@ struct ComicReaderView: View {
                 }
             }
             .padding(Theme.Space.s)
-            .scaleEffect(zoom * liveZoom).offset(pan)
+            .scaleEffect(zoom * liveZoom, anchor: zoomAnchor).offset(pan)
         } else if let image = reader.image {
             ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage && !reader.overview && reader.panels != [.wholePage])
-                .scaleEffect(zoom * liveZoom).offset(pan)
+                .scaleEffect(zoom * liveZoom, anchor: zoomAnchor).offset(pan)
                 // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
                 .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
                 .transition(.opacity)
@@ -516,8 +516,8 @@ struct ComicReaderView: View {
         .onChange(of: reader.focus) { resetZoom() }
         .onChange(of: reader.page) { resetZoom() }
         .onChange(of: reader.wholePage) { resetZoom() }
-        .onAppear { fit(size) }
-        .onChange(of: size) { _, newSize in fit(newSize) }
+        .onAppear { fit(size); stageSize = size }
+        .onChange(of: size) { _, newSize in fit(newSize); stageSize = newSize }
     }
 
     /// Lo que VoiceOver dice y hace sobre la página.
@@ -608,6 +608,8 @@ struct ComicReaderView: View {
     @State private var zoom: CGFloat = 1
     @State private var liveZoom: CGFloat = 1
     @State private var pan: CGSize = .zero
+    @State private var zoomAnchor: UnitPoint = .center
+    @State private var stageSize: CGSize = .zero
     @State private var panStart: CGSize = .zero
     /// «Aa» siempre abre: si quedó marcada como abierta sin verse, se vuelve a armar.
     private func openLook() {
@@ -770,7 +772,7 @@ struct ComicReaderView: View {
             .onChanged { drag in
                 // Con zoom, arrastrar recorre el cuadro en vez de cambiar de página.
                 guard zoom > 1 else { return }
-                pan = CGSize(width: panStart.width + drag.translation.width, height: panStart.height + drag.translation.height)
+                pan = held(CGSize(width: panStart.width + drag.translation.width, height: panStart.height + drag.translation.height))
             }
             .onEnded { drag in
                 guard zoom <= 1 else { panStart = pan; return }
@@ -785,7 +787,11 @@ struct ComicReaderView: View {
     /// y abrirlos en la página completa (sin zoom) vuelve a los cuadros.
     private var pinch: some Gesture {
         MagnifyGesture()
-            .onChanged { value in liveZoom = value.magnification }
+            .onChanged { value in
+                // Se acerca hacia donde pusiste los dedos (antes, siempre hacia el centro de la pantalla).
+                if zoom <= 1, liveZoom == 1 { zoomAnchor = value.startAnchor }
+                liveZoom = value.magnification
+            }
             .onEnded { value in
                 let total = zoom * value.magnification
                 let wasPlain = zoom <= 1
@@ -799,6 +805,9 @@ struct ComicReaderView: View {
                     withAnimation(Theme.Motion.comic(fades)) { reader.wholePage = false }
                 } else if total < Theme.Reader.comicZoomSnap {
                     resetZoom()
+                } else {
+                    // Al alejar con zoom, lo corrido no deja ver fuera de la página.
+                    pan = held(pan); panStart = pan
                 }
             }
     }
@@ -807,41 +816,68 @@ struct ComicReaderView: View {
         withAnimation(Theme.Motion.unlessReduced(Theme.Motion.select, inkOn)) {
             zoom = 1; liveZoom = 1; pan = .zero; panStart = .zero
         }
+        zoomAnchor = .center
+    }
+
+    /// Lo corrido con zoom, sin pasar de las orillas de lo que ves (antes la página se podía arrastrar fuera).
+    private func held(_ offset: CGSize) -> CGSize {
+        ComicZoom.held(offset, scale: zoom, anchor: zoomAnchor, size: stageSize)
     }
 }
 
 /// La página puesta para que el cuadro llene la pantalla, con lo demás en penumbra (A1).
-private struct ComicStage: View {
+///
+/// El cuadro que se ve es lo que se anima (`animatableData`): en cada momento del viaje se calculan juntos el
+/// tamaño de la página, su lugar y el hueco de la penumbra, y se dibujan en un solo `Canvas`. Antes la imagen
+/// viajaba (su marco y su corrimiento, cada uno por su lado) y la penumbra brincaba de golpe al cuadro nuevo: al
+/// acercar o alejar, el hueco iba un tercio de segundo adelantado a la imagen (La Liga Extraordinaria, 11 dic 2026).
+struct ComicStage: View, Animatable {
     let image: CGImage
-    let focus: ComicPanel
+    var focus: ComicPanel
     let size: CGSize
-    let shaded: Bool
+    /// Qué tanto se oscurece lo de alrededor: 1 en un cuadro, 0 en la página completa (y se funde entre los dos).
+    var shade: Double
+
+    init(image: CGImage, focus: ComicPanel, size: CGSize, shaded: Bool) {
+        self.image = image; self.focus = focus; self.size = size; shade = shaded ? 1 : 0
+    }
+
+    var animatableData: AnimatablePair<AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>>, Double> {
+        get { AnimatablePair(AnimatablePair(AnimatablePair(focus.x, focus.y), AnimatablePair(focus.width, focus.height)), shade) }
+        set {
+            let f = newValue.first
+            focus = ComicPanel(x: f.first.first, y: f.first.second, width: f.second.first, height: f.second.second)
+            shade = newValue.second
+        }
+    }
+
+    /// Dónde queda la página entera y el cuadro en la pantalla para este cuadro.
+    static func layout(image: CGSize, focus: ComicPanel, size: CGSize) -> (page: CGRect, hole: CGRect) {
+        let aspect = image.width / max(image.height, 1)
+        let fit = CGFloat(Theme.Reader.comicFit)
+        let fw = max(CGFloat(focus.width), .ulpOfOne), fh = max(CGFloat(focus.height), .ulpOfOne)
+        let width = min(size.width * fit / fw, size.height * fit * aspect / fh)
+        let height = width / aspect
+        let onPage = CGRect(x: CGFloat(focus.x) * width, y: CGFloat(focus.y) * height, width: fw * width, height: fh * height)
+        // La página se corre para que el centro del cuadro quede en el centro de la pantalla.
+        let screen = CGRect(origin: .zero, size: size)
+        let origin = CGPoint(x: screen.midX - onPage.midX, y: screen.midY - onPage.midY)
+        return (CGRect(origin: origin, size: CGSize(width: width, height: height)), onPage.offsetBy(dx: origin.x, dy: origin.y))
+    }
 
     var body: some View {
-        let aspect = CGFloat(image.width) / CGFloat(max(image.height, 1))
-        let fit = CGFloat(Theme.Reader.comicFit)
-        let width = min(size.width * fit / CGFloat(focus.width), size.height * fit * aspect / CGFloat(focus.height))
-        let height = width / aspect
-        let screen = CGRect(origin: .zero, size: size)
-        let onPage = CGRect(x: focus.x * width, y: focus.y * height, width: focus.width * width, height: focus.height * height)
-        // La página se corre para que el centro del cuadro quede en el centro de la pantalla.
-        let origin = CGPoint(x: screen.midX - onPage.midX, y: screen.midY - onPage.midY)
-        let hole = onPage.offsetBy(dx: origin.x, dy: origin.y)
-        ZStack(alignment: .topLeading) {
-            Image(decorative: image, scale: 1)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: width, height: height)
-                .offset(x: origin.x, y: origin.y)
-            Path { path in
-                path.addRect(screen)
-                path.addRect(hole)
-            }
-            .fill(Theme.Reader.comicNight.opacity(shaded ? Theme.Reader.guideShade : 0), style: FillStyle(eoFill: true))
-            .allowsHitTesting(false)
+        let placed = Self.layout(image: CGSize(width: image.width, height: image.height), focus: focus, size: size)
+        let picture = Image(decorative: image, scale: 1).interpolation(.high)
+        Canvas { context, canvas in
+            context.draw(picture, in: placed.page)
+            guard shade > 0 else { return }
+            var night = Path()
+            night.addRect(CGRect(origin: .zero, size: canvas))
+            night.addRect(placed.hole)
+            context.fill(night, with: .color(Theme.Reader.comicNight.opacity(Theme.Reader.guideShade * shade)), style: FillStyle(eoFill: true))
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .clipped()
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
     }
 }
 
@@ -1013,5 +1049,18 @@ extension Dictionary where Key == Int {
         guard count > limit else { return }
         let far = keys.sorted { abs($0 - page) > abs($1 - page) }
         for key in far.prefix(count - limit) { self[key] = nil }
+    }
+}
+
+/// El pellizco del cómic: hasta dónde se puede correr lo que ves con zoom.
+enum ComicZoom {
+    /// Con la escala `scale` alrededor de `anchor`, el corrimiento que deja la vista dentro de lo agrandado.
+    static func held(_ offset: CGSize, scale: CGFloat, anchor: UnitPoint, size: CGSize) -> CGSize {
+        guard scale > 1, size.width > 0, size.height > 0 else { return .zero }
+        func clamp(_ value: CGFloat, _ length: CGFloat, _ unit: CGFloat) -> CGFloat {
+            let grown = length * (scale - 1)
+            return min(max(value, -grown * (1 - unit)), grown * unit)
+        }
+        return CGSize(width: clamp(offset.width, size.width, anchor.x), height: clamp(offset.height, size.height, anchor.y))
     }
 }

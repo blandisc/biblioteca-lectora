@@ -963,7 +963,9 @@ enum Theme {
         static let comicPinchIn = 1.15
         /// Abajo de este zoom el cuadro regresa rebotando a su tamaño (nadie quiere 1,1×).
         static let comicZoomSnap: CGFloat = 1.15
-        static let comicSharpness: CGFloat = 3
+        /// Qué tan fina se dibuja la página contra el ancho de la pantalla: un cuadro se ve 2 a 3 veces más grande que la
+        /// página, y con 3 se veía borroso al acercarse (La Liga, 11 dic 2026). `comicLongestSide` sigue de tope.
+        static let comicSharpness: CGFloat = 6
         /// El lado más largo de una página dibujada, en píxeles: más grande se acababa la memoria al
         /// pasar de cuadro a página completa con el Duo abierto (4 dic 2026).
         static let comicLongestSide: CGFloat = 3000

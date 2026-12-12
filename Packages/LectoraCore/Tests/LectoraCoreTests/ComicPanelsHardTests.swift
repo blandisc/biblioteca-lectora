@@ -190,4 +190,26 @@ final class ComicPanelsHardTests: XCTestCase {
         XCTAssertEqual(ComicPlan.wholePageSteps(content: .wholePage, pageAspect: 1.4, screenAspect: 2.1, direction: .leftToRight).count, 1)
         XCTAssertEqual(ComicPlan.wholePageSteps(content: .wholePage, pageAspect: 0.66, screenAspect: 0.46, direction: .leftToRight).count, 1)
     }
+
+    /// Un escaneo con margen blanco y calles negras adentro (La Liga Extraordinaria): las rayas negras de la orilla
+    /// no son cuadros y los cuadros separados por calle negra van aparte.
+    func testBlackGuttersInsideAWhiteMargin() {
+        var c = Canvas(240, 360, paper: 255)
+        for y in 10..<350 { for x in 20..<220 { c.set(x, y, 12) } }
+        for (x0, y0, x1, y1) in [(26, 16, 214, 170), (26, 178, 118, 344), (124, 178, 214, 344)] {
+            c.panel(x0, y0, x1, y1, ink: 90, fill: 150)
+        }
+        let found = ComicPanelFinder.panels(in: c.page)
+        XCTAssertEqual(found.count, 3)
+        XCTAssertTrue(found.allSatisfy { $0.width > 0.3 }, "ninguna raya de la orilla cuenta como cuadro")
+    }
+
+    /// Una página de texto con un grabado chico: los cuadros dejarían fuera casi todo el texto, así que se lee entera.
+    func testTextPageWithSmallPicturesIsReadWhole() {
+        var c = Canvas(240, 360, paper: 255)
+        for line in 0..<40 where !(14..<22).contains(line) { for x in 20..<220 where x % 9 != 0 { c.set(x, 20 + line * 8, 30); c.set(x, 21 + line * 8, 30) } }
+        c.panel(20, 128, 110, 186); c.panel(130, 128, 220, 186)
+        XCTAssertEqual(ComicPanelFinder.panels(in: c.page), [.wholePage])
+    }
 }
+

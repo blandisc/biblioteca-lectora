@@ -77,4 +77,19 @@ final class LectorPulidoTests: XCTestCase {
         let open = pdf.components(separatedBy: "private func openAsComic()").dropFirst().first ?? ""
         XCTAssertTrue(open.contains("ComicView.startInPanels("))
     }
+
+    /// Cuadro por cuadro, acercarse se siente como uno: la página y su penumbra viajan juntas (se anima el cuadro y
+    /// se dibujan las dos en el mismo lienzo), el pellizco acerca hacia los dedos y arrastrar no saca la página.
+    /// Antes la penumbra brincaba de golpe al cuadro nuevo mientras la página aún viajaba (La Liga, 11 dic 2026).
+    func testComicZoomMovesAsOne() {
+        let comic = text("App/Shared/Reader/ComicScreen.swift")
+        let stage = comic.components(separatedBy: "struct ComicStage").dropFirst().first ?? ""
+        XCTAssertTrue(stage.contains("Animatable") && stage.contains("animatableData"), "El cuadro que se ve es lo que se anima")
+        XCTAssertTrue(stage.contains("Canvas {"), "Página y penumbra en el mismo lienzo")
+        XCTAssertFalse(stage.contains(".offset("), "La página no viaja por su lado")
+        XCTAssertTrue(comic.contains("value.startAnchor"), "El pellizco acerca hacia los dedos")
+        XCTAssertTrue(comic.contains("anchor: zoomAnchor"))
+        XCTAssertTrue(comic.contains("pan = held("), "Arrastrar con zoom no saca la página")
+    }
 }
+

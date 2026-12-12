@@ -92,7 +92,8 @@ public enum ComicPanelFinder {
     static let gutterMinimum = 0.006
     /// Un pedazo más chico que esto (en fracción del área de la página) es basura, no un cuadro.
     static let panelMinimumArea = 0.012
-    /// Un pedazo más angosto o más bajo que esto (en fracción de la página) tampoco es un cuadro.
+    /// Un pedazo más angosto o más bajo que esto (en fracción de la página) tampoco es un cuadro: es la raya del borde
+    /// de un escaneo o un recuadro de texto, y acercarse a él lo agrandaba diez veces.
     static let panelMinimumSide = 0.06
     /// Hasta dónde se parte: banda, columna, banda dentro de la columna…
     static let maximumDepth = 6
@@ -120,6 +121,9 @@ public enum ComicPanelFinder {
         return small.count > large.count ? small : large
     }
 
+    /// Qué parte de lo dibujado tienen que cubrir los cuadros para leer la página cuadro a cuadro.
+    static let minimumCoverage = 0.6
+
     /// El tamaño chico de la segunda búsqueda.
     static let smallWidth = 360.0
 
@@ -132,6 +136,11 @@ public enum ComicPanelFinder {
             if best.count >= 2 { break }
         }
         if best.count <= 1 { return [.wholePage] }
+        // Si los cuadros dejan fuera buena parte de lo dibujado (una página de texto, de anuncios o de cartas con
+        // dibujos sueltos), leerla cuadro a cuadro se brinca el texto: se lee entera.
+        let drawn = content(in: page)
+        let covered = best.reduce(0) { $0 + $1.area }
+        if Double(covered) < minimumCoverage * drawn.area * Double(page.width * page.height) { return [.wholePage] }
         return best.map { ComicPanel(x: Double($0.x0) / Double(page.width), y: Double($0.y0) / Double(page.height),
                                      width: Double($0.width) / Double(page.width), height: Double($0.height) / Double(page.height)) }
     }
@@ -206,6 +215,36 @@ public enum ComicPanelFinder {
 
     struct Paper: Equatable { var low: Int; var high: Int }
 
+    /// El tono de la orilla de lo dibujado (ya sin el margen) si es parejo: oscuro o claro. nil si no lo es.
+    static func innerPaper(of page: GrayPage, in box: Box) -> Paper? {
+        let ring = max(2, min(box.width, box.height) / 60)
+        guard box.width > 4 * ring, box.height > 4 * ring else { return nil }
+        var dark = 0, light = 0, total = 0
+        for y in box.y0..<box.y1 {
+            let edgeRow = y < box.y0 + ring || y >= box.y1 - ring
+            for x in box.x0..<box.x1 where edgeRow || x < box.x0 + ring || x >= box.x1 - ring {
+                let value = page.value(x, y)
+                if value <= darkPaperLevel { dark += 1 } else if value >= paperLevel { light += 1 }
+                total += 1
+            }
+        }
+        guard total > 0 else { return nil }
+        // Una calle negra se ve en casi media orilla (lo demás es dibujo a sangre); una de papel claro, en casi toda.
+        if dark > light, Double(dark) / Double(total) >= innerDarkAgreement { return Paper(low: 0, high: Int(darkPaperLevel)) }
+        if Double(light) / Double(total) >= innerAgreement { return Paper(low: Int(paperLevel), high: 255) }
+        return nil
+    }
+
+    /// Qué parte de la orilla de lo dibujado tiene que ser de un mismo lado (oscuro o claro) para ser su papel.
+    static let innerAgreement = 0.8
+    static let innerDarkAgreement = 0.4
+    /// Qué tan angosta (fracción de la página) es la raya de orilla que delata calles de otro tono.
+    static let sliverSide = 0.1
+    /// Qué parte de lo dibujado llenan los cuadros con calles de otro tono.
+    static let innerCoverage = 0.85
+    /// Y ninguno es una mancha chica (un brillo dentro de una ilustración a sangre).
+    static let innerMinimumArea = 0.03
+
     /// La página como papel (1) o tinta (0), para no comparar tonos en cada vuelta.
     struct Mask {
         let width: Int, height: Int
@@ -221,6 +260,31 @@ public enum ComicPanelFinder {
         let mask = Mask(page, paper)
         let full = Box(x0: 0, y0: 0, x1: page.width, y1: page.height)
         guard let content = full.trimmed(in: mask) else { return [] }
+        // Papel dentro del papel: un escaneo con margen blanco y calles negras adentro (La Liga Extraordinaria y
+        // muchos cómics oscuros). Las calles son las del tono de la orilla de lo dibujado, no las del margen: antes
+        // las rayas negras de las orillas salían como cuadros y dos cuadros con calle negra entre ellos iban juntos.
+        if let inner = innerPaper(of: page, in: content), (inner.low == 0) != (paper.high < 128) {
+            let innerMask = Mask(page, inner)
+            let outer = find(page, mask: mask, content: content)
+            // Solo si la lectura con el margen no encontró cuadros o deja la señal: una raya angosta pegada a la orilla.
+            let edgeSliver = outer.contains { box in
+                (Double(box.width) < sliverSide * Double(page.width) && (box.x0 <= content.x0 + 2 || box.x1 >= content.x1 - 2))
+                    || (Double(box.height) < sliverSide * Double(page.height) && (box.y0 <= content.y0 + 2 || box.y1 >= content.y1 - 2))
+            }
+            guard edgeSliver || outer.count <= 1, let trimmed = content.trimmed(in: innerMask) else { return outer }
+            let found = find(page, mask: innerMask, content: trimmed)
+            // Gana la lectura que cubre más de lo dibujado: un cuadro de tinta pareja no es calle negra.
+            let area = { (boxes: [Box]) in boxes.reduce(0) { $0 + $1.area } }
+            // Cuadros separados por calle negra llenan casi todo lo dibujado; una portada oscura o una página de
+            // texto con un grabado, no.
+            let tiles = Double(area(found)) >= innerCoverage * Double(content.area)
+                && found.allSatisfy { Double($0.area) >= innerMinimumArea * Double(page.width * page.height) }
+            return found.count >= 2 && tiles && (outer.count <= 1 || area(found) > area(outer)) ? found : outer
+        }
+        return find(page, mask: mask, content: content)
+    }
+
+    static func find(_ page: GrayPage, mask: Mask, content: Box) -> [Box] {
         var cut: [Box] = []
         split(content, mask: mask, horizontal: true, depth: 0, into: &cut)
         let pageArea = Double(page.width * page.height)
@@ -491,7 +555,7 @@ public enum ComicPanelFinder {
 /// lee y dónde ibas. Un archivo por libro.
 public struct ComicPlan: Codable, Equatable, Sendable {
     /// Sube si cambia cómo se buscan los cuadros: los guardados con otra versión se buscan otra vez.
-    public static let finderVersion = 5
+    public static let finderVersion = 6
 
     public var version = ComicPlan.finderVersion
     public var direction: ComicReadingDirection = .leftToRight
