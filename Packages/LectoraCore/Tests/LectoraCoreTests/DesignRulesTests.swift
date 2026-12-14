@@ -1898,6 +1898,10 @@ final class DesignRulesTests: XCTestCase {
         // Lo que flota sobre la página (aviso de una página, `FloatingCard`) lleva su filo: en oscuro la sombra no se ve.
         let floating = (try? String(contentsOf: Self.root.appendingPathComponent("App/Shared/Design/Components/FloatingCard.swift"), encoding: .utf8)) ?? ""
         XCTAssertTrue(floating.contains("strokeBorder(Theme.track"), "FloatingCard lleva su filo finísimo, como el aviso de una página")
+        // Un número solo no dice qué cuenta: el contador de la búsqueda en el libro dice «3 de 32» o «32 en total», y VoiceOver igual.
+        let stepper = (try? String(contentsOf: Self.root.appendingPathComponent("App/Shared/Design/Components/BookSearchCard.swift"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(stepper.contains(#"?? "\(count) en total")"#) && stepper.contains(#""Resultado \($0 + 1) de \(count)""#),
+                      "El contador de la búsqueda dice qué cuenta, en pantalla y en VoiceOver")
     }
 
     /// Regla 8 (UX-7 y UX-8b, 27 nov 2026): dos textos nunca se pegan. Lo que tecleabas al

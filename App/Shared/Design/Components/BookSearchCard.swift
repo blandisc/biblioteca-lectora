@@ -66,7 +66,7 @@ struct BookSearchCard: View {
                                      here: here, page: controller.location?.page) ?? results.count
     }
 
-    /// «‹ 3 de 12 ›»; sin resultado elegido, «68» y las flechas van al de antes o al de después de donde vas.
+    /// «‹ 3 de 12 ›»; sin resultado elegido, «68 en total» (un «68» solo no decía qué contaba) y las flechas van al de antes o al de después de donde vas.
     private var stepper: some View {
         let count = controller.searchResults.count
         let index = controller.searchIndex
@@ -74,10 +74,14 @@ struct BookSearchCard: View {
         let forward = index.map { $0 + 1 } ?? ahead
         return HStack(spacing: 0) {
             StepArrow(symbol: "chevron.left", label: "Resultado anterior", enabled: back >= 0) { controller.goToResult(back) }
-            Text(index.map { "\($0 + 1) de \(count)" } ?? "\(count)")
-                .font(.subheadlineMedium).monospacedDigit().lineLimit(1)
-                .foregroundStyle(Theme.secondaryInk)
-                .accessibilityHidden(true)
+            // Con la letra grande no se corta («27 en tot…»): si no cabe en un renglón, va en dos.
+            ViewThatFits(in: .horizontal) {
+                counter(index: index, count: count).lineLimit(1)
+                counter(index: index, count: count).lineLimit(2).multilineTextAlignment(.center)
+            }
+            // VoiceOver lo dice igual que se ve, con lo que cuenta.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(index.map { "Resultado \($0 + 1) de \(count)" } ?? "\(count.counted("resultado", "resultados")) en total")
             StepArrow(symbol: "chevron.right", label: "Resultado siguiente", enabled: forward < count) { controller.goToResult(forward) }
         }
         .foregroundStyle(Theme.ink)
@@ -86,5 +90,11 @@ struct BookSearchCard: View {
         // Ocupa lo que la lupa deja: la fila queda de orilla a orilla, sin hueco a la izquierda.
         .frame(maxWidth: .infinity)
         .transition(.opacity)
+    }
+
+    private func counter(index: Int?, count: Int) -> some View {
+        Text(index.map { "\($0 + 1) de \(count)" } ?? "\(count) en total")
+            .font(.subheadlineMedium).monospacedDigit()
+            .foregroundStyle(Theme.secondaryInk)
     }
 }
