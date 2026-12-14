@@ -2178,6 +2178,7 @@ final class DesignRulesTests: XCTestCase {
         if !paused.contains("alignment: .trailing") || !paused.contains("alignment: .leading") { problems.append("En pausa la palabra elegida no queda al centro, en línea con la columna") }
         if design.contains("slitPhraseGuide") || screen.contains("phraseGuide") { problems.append("Volvió la guía de la frase") }
         if screen.contains("alignment: unit == .word ? .center : .leading") { problems.append("Lo de antes y después no va al centro") }
+        if !screen.contains(".onChange(of: visible) { _, _ in recenter(proxy) }") { problems.append("Al pausar, la columna no se vuelve a colocar: la banda marca la palabra siguiente") }
         if screen.range(of: "rhythmLine|paceLine|RhythmThread", options: .regularExpression) != nil { problems.append("Hay un hilo de ritmo bajo la ranura") }
         XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
     }

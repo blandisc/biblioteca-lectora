@@ -388,6 +388,7 @@ struct SlitScreen: View {
             let visible = max(row, geo.size.height - reach)
             let edgeScale = Theme.Reader.slitColumnEdgeScale
             let edgeFade = Theme.Emphasis.soft
+            ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: 0) {
                     ForEach(words.indices, id: \.self) { position in
@@ -425,6 +426,10 @@ struct SlitScreen: View {
             .contentShape(Rectangle())
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $columnWord, anchor: .top)
+            // Al pausar, los controles crecen y la columna se encoge después de haberse colocado: sin
+            // volver a colocarla, la banda marcaba la palabra siguiente a la elegida (14 dic 2026).
+            .onChange(of: visible) { _, _ in recenter(proxy) }
+            .onAppear { recenter(proxy) }
             .scrollDisabled(reduceMotion)
             .background {
                 SlitColumnMark(height: row, tint: ink, inkMode: inkMode)
@@ -444,7 +449,14 @@ struct SlitScreen: View {
             .accessibilityLabel(current?.text ?? "")
             .accessibilityHint(unit == .phrase ? "Desliza hacia arriba o abajo con un dedo para elegir otra frase" : "Desliza hacia arriba o abajo con un dedo para elegir otra palabra")
             .accessibilityAdjustableAction(adjust)
+            }
         }
+    }
+
+    /// Vuelve a poner la palabra elegida en la banda, sin animar, cuando cambia el alto de la columna.
+    private func recenter(_ proxy: ScrollViewProxy) {
+        guard let word = columnWord else { return }
+        Task { @MainActor in proxy.scrollTo(word, anchor: .top) }
     }
 
     private func center(_ position: Int) {
