@@ -49,11 +49,11 @@ const pageMarkCSS = ({ flow, textColor }) => {
         background: linear-gradient(${line}, ${line}) left center / calc(50% - 2.2em) 1px no-repeat,
                     linear-gradient(${line}, ${line}) right center / calc(50% - 2.2em) 1px no-repeat !important;
     }
-    body::after {
+    body:not([data-gabinete-last])::after {
         content: 'Jala para el siguiente capítulo' !important;
         display: block !important; text-align: center !important; text-indent: 0 !important;
         font: 500 0.75rem/1 -apple-system, system-ui, sans-serif !important;
-        letter-spacing: 0.04em; color: ${ink} !important; margin: 2.4em 0 1.2em !important;
+        letter-spacing: 0.04em; color: ${ink} !important; margin: 2.4em 0 6em !important;
         background: linear-gradient(${line}, ${line}) left center / calc(50% - 9em) 1px no-repeat,
                     linear-gradient(${line}, ${line}) right center / calc(50% - 9em) 1px no-repeat !important;
     }`
@@ -256,6 +256,8 @@ window.addEventListener('resize', applyStyle)
 // veces, y el paso automático al llegar al final se trababa a media inercia (5 dic 2026).
 const pullThreshold = 72
 const pullSettle = 220
+// Lo que tarda el aviso en irse (`Theme.Motion.ringFill`, 0.3 s).
+const pullFade = 300
 let selecting = false
 let crossing = false
 let pullShown = 0
@@ -288,16 +290,20 @@ let lastPullDir = 0
 const cross = dir => {
     if (crossing || selecting) return
     crossing = true
+    fingerPull = 0; lastY = null
     post('pull', { dir, progress: 1, ready: true })
-    // Si foliate no contesta, el lector no se queda trabado para siempre.
-    const release = setTimeout(() => { crossing = false }, 1500)
+    // Si foliate no contesta, el lector no se queda trabado ni con el aviso pegado.
+    const release = setTimeout(() => { crossing = false; fingerPull = 0; showPull(0, 0) }, 1500)
+    // El aviso se va ANTES de que entre el capítulo nuevo: antes se desvanecía encima de sus primeros
+    // renglones (Fer, 13 dic 2026: «la animación se sobrepone a ciertos contenidos y lo rompe»).
+    setTimeout(() => showPull(0, 0), pullSettle)
     setTimeout(() => {
         const renderer = view?.renderer
         const go = dir > 0 ? (renderer?.nextSection?.() ?? view.next()) : (renderer?.prevSectionEnd?.() ?? view.prev())
-        Promise.resolve(go).finally(() => setTimeout(() => {
-            clearTimeout(release); crossing = false; showPull(0, 0)
-        }, 300))
-    }, pullSettle)
+        Promise.resolve(go).finally(() => {
+            clearTimeout(release); crossing = false; fingerPull = 0; lastY = null
+        })
+    }, pullSettle + pullFade)
 }
 // Arriba cuenta también el rebote: ahí `start` mide lo estirado y no es 0.
 // Un capítulo que cabe entero toca las dos orillas: decide hacia dónde va el dedo (`toward`).
@@ -1022,6 +1028,9 @@ const onLoad = ({ detail: { doc, index } }) => {
         doc.documentElement.lang = Array.isArray(lang) ? lang[0] : lang
     }
     joinBrokenLines(doc)
+    // En el último capítulo no hay siguiente: sin «Jala para el siguiente capítulo».
+    const sections = view.book?.sections ?? []
+    if (!sections.slice(index + 1).some(section => section?.linear !== 'no')) doc.body?.setAttribute('data-gabinete-last', '')
     watchPull(doc)
     watchBookmarkDrag(doc)
     // Bajo un capítulo corto queda pantalla vacía fuera del capítulo: también ahí se jala.

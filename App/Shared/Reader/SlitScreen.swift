@@ -262,6 +262,8 @@ struct SlitScreen: View {
                 VStack(spacing: 0) {
                     closeRow
                     Spacer(minLength: 0)
+                    playMark
+                    Spacer(minLength: 0)
                     if playing { context(before: true) } else { pausedHint }
                 }
                 .frame(height: top)
@@ -271,7 +273,6 @@ struct SlitScreen: View {
                         VStack(spacing: 0) {
                             context(before: false)
                             Spacer(minLength: 0)
-                            stopCue
                         }
                     } else if !words.isEmpty {
                         // Aire entre la ranura y la columna: dos cosas distintas, no una pegada a la otra.
@@ -362,16 +363,27 @@ struct SlitScreen: View {
     /// (TX1). La banda del centro, marcada (MK1), elige; las de las orillas se apagan y se achican;
     /// entre oraciones queda un poco de aire. Tocar una palabra la centra.
     /// Corriendo, abajo: una pausa apenas dibujada dice dónde tocar para parar (todo el hueco la para).
-    private var stopCue: some View {
-        Image(systemName: "pause.circle")
-            .font(.iconRing)
-            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+    /// Empezar y pausar, en el mismo lugar: un círculo de filo fino con ▶ o ‖. En pausa se ve tranquilo;
+    /// leyendo casi desaparece, para no distraer de la ranura (todo el hueco la sigue parando).
+    private var playMark: some View {
+        Button { togglePlaying() } label: {
+            ZStack {
+                Circle().strokeBorder(ink, lineWidth: Theme.Size.hairline)
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.slitMark)
+                    // El ▶ se ve corrido a la izquierda si va al centro exacto: su peso va a la derecha.
+                    .offset(x: playing ? 0 : Theme.Reader.slitMarkNudge)
+                    .contentTransition(.symbolEffect(.replace))
+            }
             .foregroundStyle(ink)
-            .opacity(inkMode ? Theme.Emphasis.faint : Theme.Emphasis.whisper)
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, Theme.Space.l)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            .frame(width: Theme.Reader.slitMark, height: Theme.Reader.slitMark)
+            .opacity(playing ? (inkMode ? Theme.Emphasis.faint : Theme.Emphasis.whisper) : Theme.Emphasis.half)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: playing)
+        .accessibilityLabel(playing ? "Pausar" : "Empezar")
     }
 
     /// `reach`: lo que la columna sigue debajo de los controles, solo para el dedo (ahí no se ve).
