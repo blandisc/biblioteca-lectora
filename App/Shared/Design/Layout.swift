@@ -1052,6 +1052,9 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     @State private var trail = FoldTrail()
     @State private var scroll = ScrollMemory()
     @State private var wasSplit: Bool?
+    /// Lo último que tenías abierto en una columna y cuándo se vació: al abrir el Duo, iOS cambia la pila por las dos
+    /// columnas y la vacía; sin esto la derecha ponía la ficha del libro que lees en lugar de lo tuyo (14 dic 2026).
+    @State private var emptied: (stack: NavigationPath, at: Date, away: Bool)?
     /// Al irse la app al fondo, iOS dibuja su foto en otros tamaños (y el Duo puede doblarse): ese ir y venir
     /// del pliego vaciaba la pila y al volver aparecía otra página (14 dic 2026). Solo cuenta con la app activa.
     @Environment(\.scenePhase) private var scenePhase
@@ -1112,7 +1115,8 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, wasSplit != split { arrive(split: split) }
             }
-            .onChange(of: path) { _, now in
+            .onChange(of: path) { before, now in
+                if now.isEmpty, !before.isEmpty { emptied = (before, Date(), scenePhase != .active) }
                 keep.courtesy.changed(to: now)
                 if now.isEmpty { keep.reset() }
             }
@@ -1175,14 +1179,28 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
 
     /// Al llegar a dos columnas, la derecha abre lo de cortesía (una vez); al volver a una, lo quita si
     /// sigue ahí tal cual, para que en un iPhone no quede como pantalla empujada.
+    /// Lo que tarda iOS en cambiar la pila por las dos columnas al abrir el Duo.
+    static var swapWindow: TimeInterval { 1 }
+
     private func arrive(split isSplit: Bool) {
         defer { wasSplit = isSplit }
         if isSplit {
             guard wasSplit != true, !Duo.rightAsks, let opens else { return }
             let path = $path, keep = keep
+            // Lo abierto al llegar (iOS lo vacía justo después al cambiar de columnas), o lo vaciado hace un
+            // instante o con la app en el fondo (abriste el Duo sin verla).
+            let recent = path.wrappedValue.isEmpty
+                ? emptied.flatMap { $0.away || Date().timeIntervalSince($0.at) < Self.swapWindow ? $0.stack : nil }
+                : path.wrappedValue
+            emptied = nil
             Task { @MainActor in
                 await Task.yield()
                 guard path.wrappedValue.isEmpty else { return }
+                // Lo que tenías abierto pasa a la derecha; solo sin nada abierto llega la ficha del libro que lees.
+                if let recent {
+                    path.wrappedValue = recent
+                    return
+                }
                 opens(&path.wrappedValue)
                 keep.courtesy.opened(path.wrappedValue)
             }

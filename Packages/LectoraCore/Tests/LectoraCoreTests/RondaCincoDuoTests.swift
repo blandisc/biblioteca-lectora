@@ -56,6 +56,9 @@ final class RondaCincoDuoTests: XCTestCase {
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains("guard scenePhase == .active || wasSplit == nil else { return }"))
         XCTAssertTrue(source("RootView.swift").contains("@SceneStorage(\"pestaña\") private var place"))
+        // Abrir el Duo con algo abierto lo pasa a la derecha: no lo cambia por la ficha del libro que lees.
+        XCTAssertTrue(layout.contains("if let recent {\n                    path.wrappedValue = recent"))
+        XCTAssertTrue(layout.contains(": path.wrappedValue\n"))
     }
 
     /// Todo menú de un libro (Biblioteca y Mesa) puede marcarlo terminado, y quitarlo no lo deja «leído» por su avance.
