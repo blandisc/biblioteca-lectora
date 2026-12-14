@@ -105,6 +105,7 @@ public enum ComicPanelFinder {
     static let ruleShare = 0.85
     static let ruleMaximum = 0.02
     static let ruleNeighbors = 0.7
+    static let darkRuleNeighbors = 0.5
     /// Un pedazo del corte más grande que esto (fracción de la página) se mira otra vez buscando manchas.
     static let refineArea = 0.2
     /// Una caja que queda dentro de otra en esta proporción es parte de ella (un recuadro de texto, un inserto).
@@ -252,8 +253,10 @@ public enum ComicPanelFinder {
     struct Mask {
         let width: Int, height: Int
         let paper: [UInt8]
+        /// La calle es oscura (manga, cómics de calle negra).
+        let darkPaper: Bool
         init(_ page: GrayPage, _ tone: Paper) {
-            width = page.width; height = page.height
+            width = page.width; height = page.height; darkPaper = tone.high < 128
             paper = page.pixels.map { Int($0) >= tone.low && Int($0) <= tone.high ? 1 : 0 }
         }
         @inline(__always) func isPaper(_ x: Int, _ y: Int) -> Bool { paper[y * width + x] == 1 }
@@ -403,37 +406,62 @@ public enum ComicPanelFinder {
 
     /// Parte la caja por sus calles en un sentido; cada pedazo se parte en el otro.
     static func split(_ box: Box, mask: Mask, horizontal: Bool, depth: Int, into found: inout [Box]) {
-        var pieces = cut(box, mask: mask, horizontal: horizontal)
-        if pieces.count <= 1 {
-            // Sin calle en este sentido: pruebo el otro una vez antes de darlo por cuadro.
-            var other = depth < maximumDepth ? cut(box, mask: mask, horizontal: !horizontal) : []
-            // Y si no, las calles que cruzan globos (entre dos bordes de cuadro), en los dos sentidos.
-            if other.count <= 1, depth < maximumDepth {
-                pieces = crossedCut(box, mask: mask, horizontal: horizontal)
-                if pieces.count >= 2 {
-                    for piece in pieces { split(piece, mask: mask, horizontal: !horizontal, depth: depth + 1, into: &found) }
-                    return
-                }
-                other = crossedCut(box, mask: mask, horizontal: !horizontal)
-            }
-            // Y si tampoco, los cuadros que comparten un solo borde, sin calle (Little Nemo, tiras de periódico).
-            if other.count <= 1, depth < maximumDepth {
-                pieces = ruleCut(box, mask: mask, horizontal: horizontal)
-                if pieces.count >= 2 {
-                    for piece in pieces { split(piece, mask: mask, horizontal: !horizontal, depth: depth + 1, into: &found) }
-                    return
-                }
-                other = ruleCut(box, mask: mask, horizontal: !horizontal)
-            }
-            if other.count <= 1 { found.append(box); return }
-            for piece in other { split(piece, mask: mask, horizontal: horizontal, depth: depth + 1, into: &found) }
-            return
+        found.append(contentsOf: split(box, mask: mask, horizontal: horizontal, depth: depth))
+    }
+
+    static func split(_ box: Box, mask: Mask, horizontal: Bool, depth: Int) -> [Box] {
+        let pieces = cut(box, mask: mask, horizontal: horizontal)
+        if pieces.count >= 2 {
+            guard depth < maximumDepth else { return pieces }
+            return joined(box, pieces, mask: mask, horizontal: !horizontal, depth: depth + 1)
         }
-        for piece in pieces {
-            if depth >= maximumDepth { found.append(piece) } else {
-                split(piece, mask: mask, horizontal: !horizontal, depth: depth + 1, into: &found)
-            }
+        guard depth < maximumDepth else { return [box] }
+        // Sin calle en este sentido: pruebo el otro una vez antes de darlo por cuadro.
+        let other = cut(box, mask: mask, horizontal: !horizontal)
+        if other.count >= 2 { return joined(box, other, mask: mask, horizontal: horizontal, depth: depth + 1) }
+        // Y si no, las calles que cruzan globos (entre dos bordes de cuadro), y luego los cuadros que comparten un
+        // solo borde, sin calle (Little Nemo, tiras de periódico; en calle negra, una raya negra delgada), en los
+        // dos sentidos.
+        for finder in [crossedCut, ruleCut, darkRuleCut] {
+            let first = finder(box, mask, horizontal)
+            if first.count >= 2 { return joined(box, first, mask: mask, horizontal: !horizontal, depth: depth + 1) }
+            let second = finder(box, mask, !horizontal)
+            if second.count >= 2 { return joined(box, second, mask: mask, horizontal: horizontal, depth: depth + 1) }
         }
+        return [box]
+    }
+
+    /// Parte cada pedazo y junta lo que salió, salvo que el corte deshaga un cuadro: si un pedazo del tamaño de un
+    /// cuadro, o uno metido entre otros dos, se deshace en migajas (ninguna del tamaño de un cuadro), la calle era
+    /// cielo o papel dentro del dibujo, y la caja va entera (13 dic 2026, La Liga p2: un cielo sin borde partía la
+    /// fila de arriba y el último cuadro).
+    static func joined(_ box: Box, _ pieces: [Box], mask: Mask, horizontal: Bool, depth: Int) -> [Box] {
+        let parts = pieces.map { split($0, mask: mask, horizontal: horizontal, depth: depth) }
+        // Un texto también se deshace en migajas (sus renglones), pero en muchas y delgadas: eso no es un cuadro.
+        // (`horizontal` es el sentido en que se parten los pedazos: el corte de la caja fue en el otro.)
+        let crumbs = parts.indices.filter { !parts[$0].contains { panelSized($0, mask: mask) } }
+        let shattered = crumbs.contains { parts[$0].count > maximumCrumbPieces }
+        if panelSized(box, mask: mask), crumbs.count <= maximumCrumbs, crumbs.count < parts.count, !shattered, crumbs.contains(where: { index in
+            panelSized(pieces[index], mask: mask) || (index > 0 && index < parts.count - 1
+                && Double(horizontal ? pieces[index].width : pieces[index].height)
+                    >= crumbMinimum * Double(horizontal ? mask.width : mask.height))
+        }) { return [box] }
+        return parts.flatMap { $0 }
+    }
+
+    /// Cuántos pedazos deshechos en migajas aguanta un corte antes de leerse como texto y no como cuadro.
+    static let maximumCrumbs = 2
+    /// Y en cuántas migajas se deshace a lo más un pedazo de dibujo (una columna de texto se deshace en decenas).
+    static let maximumCrumbPieces = 8
+    /// Lo mínimo que mide de grueso una migaja metida entre dos pedazos para delatar un cuadro partido (un renglón
+    /// de texto mide menos).
+    static let crumbMinimum = 0.015
+
+    /// Si una caja mide lo que un cuadro (los mismos mínimos que `valid`).
+    static func panelSized(_ box: Box, mask: Mask) -> Bool {
+        Double(box.area) / Double(mask.width * mask.height) >= panelMinimumArea
+            && Double(box.width) / Double(mask.width) >= panelMinimumSide
+            && Double(box.height) / Double(mask.height) >= panelMinimumSide
     }
 
     /// Los pedazos que quedan entre calles; arriba abajo (horizontal) o izquierda a derecha.
@@ -507,10 +535,27 @@ public enum ComicPanelFinder {
     /// Corta por las líneas de borde que cruzan la caja de orilla a orilla: delgadas (un cielo negro relleno es
     /// grueso y no cuenta), con menos tinta a cada lado y lejos de las orillas de la caja (esas son su marco).
     static func ruleCut(_ box: Box, mask: Mask, horizontal: Bool) -> [Box] {
+        ruleCut(box, mask: mask, horizontal: horizontal, paperLine: false)
+    }
+
+    /// En calle negra, el borde compartido es una raya negra delgada (del color de la calle) entre dos dibujos: un
+    /// cuadro metido en otro sin calle (13 dic 2026, La Liga p20). Solo en calle oscura: en papel claro, una raya
+    /// blanca es casi siempre parte del dibujo.
+    static func darkRuleCut(_ box: Box, mask: Mask, horizontal: Bool) -> [Box] {
+        // Solo en una caja grande (en un cuadro chico, una raya negra es un poste o una sombra) y con mucho menos
+        // negro a cada lado.
+        guard mask.darkPaper, Double(box.area) >= refineArea * Double(mask.width * mask.height) else { return [] }
+        return ruleCut(box, mask: mask, horizontal: horizontal, paperLine: true)
+    }
+
+    static func ruleCut(_ box: Box, mask: Mask, horizontal: Bool, paperLine: Bool) -> [Box] {
         let length = horizontal ? box.height : box.width
         let side = Int(Double(horizontal ? mask.height : mask.width) * panelMinimumSide)
         guard length > 2 * side else { return [] }
-        let ink = (0..<length).map { 1 - paperShare(box, $0, mask: mask, horizontal: horizontal) }
+        let ink = (0..<length).map {
+            let paper = paperShare(box, $0, mask: mask, horizontal: horizontal)
+            return paperLine ? paper : 1 - paper
+        }
         let thickest = max(2, Int(Double(length) * ruleMaximum))
         var cuts: [(Int, Int)] = []
         var i = side
@@ -520,8 +565,11 @@ public enum ComicPanelFinder {
             while j < length, ink[j] >= ruleShare { j += 1 }
             let before = (max(0, i - 4)..<i).map { ink[$0] }.min() ?? 1
             let after = (j..<min(length, j + 4)).map { ink[$0] }.min() ?? 1
-            if j - i <= thickest, j < length - side, before < ruleNeighbors, after < ruleNeighbors,
-               reachesBothEnds(box, i, j, mask: mask, horizontal: horizontal) { cuts.append((i, j)) }
+            let neighbors = paperLine ? darkRuleNeighbors : ruleNeighbors
+            if j - i <= thickest, j < length - side, before < neighbors, after < neighbors,
+               (paperLine || reachesBothEnds(box, i, j, mask: mask, horizontal: horizontal)) {
+                cuts.append((i, j))
+            }
             i = j
         }
         guard !cuts.isEmpty else { return [] }
@@ -558,7 +606,7 @@ public enum ComicPanelFinder {
 /// lee y dónde ibas. Un archivo por libro.
 public struct ComicPlan: Codable, Equatable, Sendable {
     /// Sube si cambia cómo se buscan los cuadros: los guardados con otra versión se buscan otra vez.
-    public static let finderVersion = 7
+    public static let finderVersion = 8
 
     public var version = ComicPlan.finderVersion
     public var direction: ComicReadingDirection = .leftToRight

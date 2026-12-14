@@ -207,5 +207,33 @@ final class ComicPanelsHardTests: XCTestCase {
         c.panel(20, 128, 110, 186); c.panel(130, 128, 220, 186)
         XCTAssertEqual(ComicPanelFinder.panels(in: c.page), [.wholePage])
     }
+
+    /// Un cielo sin borde cruza el cuadro de orilla a orilla: dos franjas de papel con una cerca en medio. El cuadro
+    /// va entero, no en tres pedazos (14 dic 2026, La Liga p2: la fila de arriba y el último cuadro se partían).
+    func testOpenSkyDoesNotSplitAPanel() {
+        var c = Canvas(600, 900, paper: 255)
+        c.panel(30, 30, 570, 430)
+        c.panel(30, 450, 570, 870)
+        for y in 600..<608 { for x in 32..<568 { c.set(x, y, 255) } }
+        for y in 628..<636 { for x in 32..<568 { c.set(x, y, 255) } }
+        let found = ComicPanelFinder.panels(in: c.page)
+        XCTAssertEqual(found.count, 2)
+        XCTAssertGreaterThan(found.last?.height ?? 0, 0.4)
+    }
+
+    /// Calle negra con dos cuadros metidos en la parte baja de uno grande, sin calle: solo los separa la raya negra
+    /// de su borde. Salen el grande y los dos de adentro, no uno solo (14 dic 2026, La Liga p20).
+    func testInsetPanelsSharingADarkRule() {
+        var c = Canvas(600, 900, paper: 8)
+        c.panel(30, 30, 570, 560, ink: 160, fill: 160)
+        c.panel(45, 330, 296, 560, ink: 8, fill: 160)
+        c.panel(308, 330, 555, 560, ink: 8, fill: 160)
+        for y in 332..<560 { for x in 296..<308 { c.set(x, y, 100) } }
+        c.panel(30, 580, 290, 870, ink: 230, fill: 160)
+        c.panel(310, 580, 570, 870, ink: 230, fill: 160)
+        let found = ComicPanelFinder.panels(in: c.page)
+        XCTAssertEqual(found.count, 5)
+        XCTAssertLessThan(found.first?.height ?? 1, 0.4)
+    }
 }
 

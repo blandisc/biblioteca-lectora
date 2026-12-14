@@ -96,7 +96,11 @@ ancho o alto en varios pasos (antes, `readingSteps` partía en dos o tres cualqu
 más ancho que la pantalla), ni por una segunda búsqueda en chico que gane por dar más cuadros (la chica
 solo cuenta si la grande no encontró ninguno). Lo vigila `testFoundPanelsAreNeverSplitFurther`
 (13 dic 2026, La Liga Extraordinaria: «lo rompe en 2 paneles ficticios»; con el arreglo, las páginas 14, 18 y 52
-quedaron bien; siguen mal la 2, la 20 y la 49).
+quedaron bien). El 14 dic se arreglaron la 2 (un cielo sin borde partía la fila de arriba y el último cuadro: un
+corte que deshace en migajas un pedazo de dibujo no cuenta) y la 20 (dos cuadros metidos en uno grande, separados
+solo por una raya negra, iban juntos); los vigilan `testOpenSkyDoesNotSplitAPanel` y
+`testInsetPanelsSharingADarkRule`. La 49 ya salía bien en esta versión. Siguen sin leerse bien la portadilla
+(p1, mejor que antes) y las páginas de anuncios (p26, p30 a p35).
 
 Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza
 ya en el primer cuadro (E1). Lo demás de la página queda en penumbra, `Reader.comicNight` al
