@@ -85,7 +85,7 @@ struct NoteScreen: View {
             .environment(\.openURL, OpenURLAction(handler: open))
             .navigationDestination(item: $linkedBook) { BookDetailScreen(book: $0).environment(\.foldDepth, depth + 1) }
             .question("¿Borrar «\((note?.title ?? "esta nota").isolated)»?", isPresented: $confirmingDelete) {
-                Button("Borrar nota", role: .destructive) { deleteNote() }
+                Button("Borrar la nota", role: .destructive) { deleteNote() }
                 Button("Conservar la nota", role: .cancel) {}
             } message: {
                 Text("Borro su archivo de la carpeta Notas de tu Gabinete. Tus libros y subrayados se quedan.")

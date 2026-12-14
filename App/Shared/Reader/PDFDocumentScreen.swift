@@ -452,10 +452,10 @@ struct PDFDocumentScreen: View {
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
                    paper: PanelPaper(color: backdrop, scheme: pageScheme)) { lookSheet }
-        .question("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed) {
-            Button("Volver a intentarlo") { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic(false) } } }
-            Button("Volver a la biblioteca", role: .cancel) { dismiss() }
-        } message: { Text("Revisa tu conexión.") }
+        .errorAlert("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed,
+                    message: "Revisa tu conexión.", back: "Volver a la biblioteca",
+                    onRetry: { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic(false) } } },
+                    onBack: { dismiss() })
         .errorAlert("No pude abrir el libro", message: $model.errorMessage, back: "Volver a la biblioteca") { dismiss() }
     }
 

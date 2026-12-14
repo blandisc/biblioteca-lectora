@@ -81,7 +81,7 @@ struct NotebookScreen: View {
                 NoteLinkSheet(annotation: highlight, bookTitle: shelfBook(highlight.bookID)?.title ?? highlight.bookTitle ?? MetadataCleaner.untitled)
             }
             .question("¿Borrar «\((deleting?.title ?? "esta nota").isolated)»?", item: $deleting) { note in
-                Button("Borrar nota", role: .destructive) { delete(note) }
+                Button("Borrar la nota", role: .destructive) { delete(note) }
                 Button("Conservar la nota", role: .cancel) {}
             } message: { _ in
                 Text("Borro su archivo de la carpeta Notas de tu Gabinete. Tus libros y subrayados se quedan.")

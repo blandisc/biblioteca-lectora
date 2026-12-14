@@ -25,6 +25,8 @@ struct BottomCard<Field: View>: View {
                     .font(.bookTitleShort)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // VoiceOver empieza por lo que se pregunta, como en un aviso.
+                    .accessibilityAddTraits(.isHeader)
                 if let message {
                     Text(message)
                         .font(.subheadline)

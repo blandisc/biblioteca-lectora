@@ -656,10 +656,9 @@ struct ComicReaderView: View {
                 // El escenario del cómic es negro: su tarjeta también es de noche, como hoja y como panel.
                 .environment(\.colorScheme, .dark)
         }
-        .question(reader.document ? "No pude bajar el PDF de iCloud" : "No pude bajar el cómic de iCloud", isPresented: $reader.cloudFailed) {
-            Button("Volver a intentarlo") { Task { await reader.retryDownload() } }
-            Button("Volver a la biblioteca", role: .cancel) { dismiss() }
-        } message: { Text("Revisa tu conexión.") }
+        .errorAlert(reader.document ? "No pude bajar el PDF de iCloud" : "No pude bajar el cómic de iCloud", isPresented: $reader.cloudFailed,
+                    message: "Revisa tu conexión.", back: "Volver a la biblioteca",
+                    onRetry: { Task { await reader.retryDownload() } }, onBack: { dismiss() })
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
         .task { await reader.start() }
         .onDisappear { reader.stop() }

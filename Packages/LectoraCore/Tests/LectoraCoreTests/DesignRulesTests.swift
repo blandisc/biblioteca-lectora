@@ -1888,6 +1888,13 @@ final class DesignRulesTests: XCTestCase {
         check(hits(#""[^"]*(No se pud|No se pued|Se guardó|Se juntó|Se completaron|[Ss]e borra|[Ss]e copia|[Ss]e guarda en|[Ss]e anota|[Ss]e aplica|[Ss]e busca|se trae|se modifica|se pintan|se pueden recuperar|se completan|se importa|se usa ese|no se toca)"#, in: Self.ui) +
               hits(#""[^"]*(No se pud|No se pued)"#, in: Self.sources("Packages/LectoraCore/Sources")),
               "Voz impersonal: di qué hice yo («No pude guardar», «Junté»)")
+        // Una familia por tipo (14 dic 2026): lo que falló es `.errorAlert` (con «Intentar de nuevo» si se puede),
+        // nunca una `.question`; la pregunta es para antes de hacer algo. Y lo que no tiene vuelta se marca en rojo
+        // también en el aviso de una página (Duo abierto), como en el del sistema y en `BottomCard`.
+        check(hits(#"\.question\((?:[^"]*\? )?"No pude"#, in: Self.ui), "Un fallo va en .errorAlert, no en .question")
+        check(hits(#"Button\("Volver a intentarlo"#, in: Self.ui), "Volver a intentar dice ReaderOpening.retry («Intentar de nuevo»)")
+        let alerts = (try? String(contentsOf: Self.root.appendingPathComponent("App/Shared/Design/Layout+Alerts.swift"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(alerts.contains("role == .destructive ? Theme.danger"), "El botón destructivo del aviso de una página va en rojo")
     }
 
     /// Regla 8 (UX-7 y UX-8b, 27 nov 2026): dos textos nunca se pegan. Lo que tecleabas al

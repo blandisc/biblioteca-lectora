@@ -320,7 +320,9 @@ private struct AlertCardButtonStyle: PrimitiveButtonStyle {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .foregroundStyle(Theme.ink)
+        // Lo que no tiene vuelta (borrar, desconectar) en el rojo de la app, como el aviso del sistema y
+        // `BottomCard`: en tinta, en el Duo abierto «Borrar la nota» se leía igual que «Conservar la nota».
+        .foregroundStyle(configuration.role == .destructive ? Theme.danger : Theme.ink)
         .overlay(alignment: .top) { Hairline() }
         .onAppear { if configuration.role == .cancel { cancel.run = configuration.trigger } }
     }

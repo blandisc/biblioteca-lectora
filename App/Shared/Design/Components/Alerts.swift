@@ -26,6 +26,19 @@ extension View {
         }
     }
 
+    /// Algo que no salió y se puede volver a intentar ahí mismo (bajar de iCloud): el mismo aviso de error, con
+    /// «Intentar de nuevo» (`ReaderOpening.retry`) arriba y el botón para volver abajo. Un fallo nunca es una
+    /// `.question`: la pregunta es para antes de hacer algo.
+    func errorAlert(_ title: String, isPresented: Binding<Bool>, message: String, back: String,
+                    onRetry: @escaping () -> Void, onBack: @escaping () -> Void) -> some View {
+        pageAlert(title, isPresented: isPresented) {
+            Button(ReaderOpening.retry, action: onRetry)
+            Button(back, role: .cancel, action: onBack)
+        } message: {
+            Text(message)
+        }
+    }
+
     /// Una pregunta antes de hacer algo («¿Borrar la nota?»): un aviso al centro de la página de quien
     /// pregunta (`pageAlert`: con el Duo abierto, en su página, nunca sobre el pliegue) con su botón
     /// para quedarse siempre a la vista (regla 7). Como `confirmationDialog`, en iOS 26 salía como
