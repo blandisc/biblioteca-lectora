@@ -72,6 +72,9 @@ struct ReaderView: View {
     @State private var bookmarkMoves = 0
     /// El marcador que acabas de quitar, mientras «Deshacer» sigue a la vista (QT1).
     @State private var removedBookmark: Bookmark?
+    /// Lo alto de la barra de abajo del lector: el aviso de «Deshacer» sale arriba de ella.
+    @State private var bottomPanelHeight: CGFloat = 0
+    private var noticeLift: CGFloat { showsChrome && !cardCoversFooter ? bottomPanelHeight : 0 }
     /// Cuántos marcadores se han quitado (para su toque).
     @State private var bookmarkRemovals = 0
     private var flow: ReaderFlow { ReaderFlow.shown(chosenFlow, in: window) }
@@ -610,8 +613,12 @@ extension ReaderView {
                     retry: controller.canRetry ? ReaderOpening.retry : nil, onRetry: { controller.retryOpen() },
                     onBack: { dismiss() })
         .errorAlert("No pude guardar el subrayado", message: $controller.saveError, back: "Seguir leyendo")
-        .undoNotice($removedBookmark, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
-        .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
+        // Con los controles a la vista, arriba de la barra de abajo: nunca la tapa.
+        .undoNotice($removedBookmark, lasts: Theme.Motion.readingUndoWindow, symbol: "bookmark.slash", lift: noticeLift,
+                    text: { _ in "Quité el marcador." }) { library.restoreBookmark($0) }
+        .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, symbol: "highlighter", lift: noticeLift,
+                    text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
+        .oneNoticeAtATime($removedBookmark, $controller.removedHighlight)
         .noticeAlert("Llevé el pasaje a tu nota", message: $controller.notice, back: "Seguir leyendo")
     }
 
@@ -842,6 +849,7 @@ extension ReaderView {
                                 onReturn: { origin in
                                     if let cfi = origin.cfi { controller.goTo(target: cfi) } else { controller.goTo(fraction: origin.fraction) }
                                 })
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomPanelHeight = $0 }
                         // Sube al aparecer; al irse se desvanece rápido en su lugar: así, al
                         // volverse «Esta sesión», nunca se leen las dos tarjetas encimadas.
                         .onToolsPage(toolsPage)

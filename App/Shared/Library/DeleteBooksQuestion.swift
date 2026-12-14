@@ -54,6 +54,7 @@ extension View {
     func undoDeletedBooks(_ library: LibraryStore) -> some View {
         undoNotice(Binding(get: { library.justDeleted.isEmpty ? nil : library.justDeleted },
                            set: { library.justDeleted = $0 ?? [] }),
+                   symbol: "trash",
                    text: { RecentlyDeletedCopy.undoText($0.count) }) { ids in
             library.restoreOrSay(ids)
         }
@@ -64,6 +65,7 @@ extension View {
     /// «Agregué «X» con portada y datos. Deshacer» al agregar un libro que se completó solo (AG2).
     func undoFilledOnAdd(_ library: LibraryStore) -> some View {
         undoNotice(Binding(get: { library.justFilled }, set: { library.justFilled = $0 }),
+                   symbol: "checkmark",
                    text: { id in "Agregué «\(library.book(id: id)?.title ?? "el libro")» con portada y datos." }) { id in
             try? library.undoAllFilled(for: id)
         }

@@ -1161,6 +1161,12 @@ enum Theme {
         /// Lo que dura «Deshacer» mientras lees (un marcador, un subrayado): corto, para no tapar la página
         /// (8 dic 2026: 10 s se sentía eterno).
         static let readingUndoWindow: Duration = .seconds(4)
+        /// Un aviso que se va solo dura al menos lo que tardas en leerlo: un momento para verlo más lo de
+        /// cada letra (un texto largo, «Agregué «…» con portada y datos.», no se va a media lectura).
+        static func noticeTime(_ text: String, atLeast: Duration) -> Duration {
+            let glance = Duration.milliseconds(1500), perLetter = Duration.milliseconds(60)
+            return max(atLeast, glance + perLetter * text.count)
+        }
         /// Spotlight se pone al día cuando la biblioteca y las notas llevan esto quietas.
         static let spotlightSettle: Duration = .seconds(2)
         /// En la Mac, el avance de un libro se pone al día en la tabla cuando dejas de pasar páginas esto: más

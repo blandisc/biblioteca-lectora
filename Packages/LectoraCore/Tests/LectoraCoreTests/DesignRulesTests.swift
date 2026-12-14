@@ -2208,6 +2208,29 @@ final class DesignRulesTests: XCTestCase {
         let tools = Self.sources("App/Shared/Screens").first { $0.path.hasSuffix("ReaderToolsSheet.swift") }?.text ?? ""
         if let notice = tools.range(of: ".undoNotice("), let field = tools.range(of: ".safeAreaInset(edge: .bottom"),
            notice.lowerBound > field.lowerBound { problems.append("ReaderToolsSheet: «Deshacer» tapa el campo de abajo") }
+        if let piece = buttons.range(of: "struct UndoNotice") {
+            let body = buttons[piece.lowerBound...].prefix(2200)
+            if !body.contains("Theme.Space.gutter") { problems.append("El aviso dejó la orilla de la pantalla (gutter): no se alinea con el dock") }
+        }
+        if !buttons.contains("Theme.Motion.noticeTime(") { problems.append("El aviso se va antes de que alcances a leerlo: su tiempo no depende del texto") }
+        // Dos avisos en el mismo lugar se reemplazan, nunca se enciman.
+        for source in Self.sources("App") where source.text.components(separatedBy: ".undoNotice(").count > 2
+            && !source.text.contains(".oneNoticeAtATime(") {
+            problems.append("\(source.path): dos avisos de «Deshacer» pueden salir encimados; usa .oneNoticeAtATime")
+        }
+        if let undo = root.range(of: "struct LibraryUndo"), !root[undo.lowerBound...].prefix(900).contains(".oneNoticeAtATime(") {
+            problems.append("RootView: borrar y completar pueden enseñar dos avisos encimados")
+        }
+        // En la Mac, arriba de la barra de abajo («Añadiendo», «Buscando datos»), nunca encima.
+        let mac = Self.sources("App/Shared/Mac").first { $0.path.hasSuffix("MacLibraryWindow.swift") }?.text ?? ""
+        if let notice = mac.range(of: "LibraryUndo("), let bar = mac.range(of: ".safeAreaInset(edge: .bottom"),
+           notice.lowerBound > bar.lowerBound { problems.append("MacLibraryWindow: «Deshacer» tapa la barra de abajo") }
+        else if !mac.contains("LibraryUndo(") { problems.append("MacLibraryWindow: «Deshacer» salió del contenido y vuelve a tapar la barra de abajo") }
+        // En el lector, con los controles a la vista, arriba de su barra de abajo.
+        let reader = Self.sources("App/Shared/Reader").first { $0.path.hasSuffix("/ReaderView.swift") }?.text ?? ""
+        for line in reader.components(separatedBy: "\n") where line.contains(".undoNotice(") && !line.contains("lift:") {
+            problems.append("ReaderView: «Deshacer» tapa la barra de abajo del lector (falta lift)")
+        }
         check(problems, "Todo aviso que se va solo es .undoNotice: se lee, va arriba del dock y se quita de lado")
     }
 }

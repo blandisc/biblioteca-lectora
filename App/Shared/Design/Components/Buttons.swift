@@ -380,26 +380,35 @@ struct TextAction: View {
 struct UndoNotice: View {
     let text: String
     var floating = false
+    /// El dibujo de lo que pasó (un bote, un marcador tachado): se reconoce de reojo sin leer.
+    var symbol: String? = nil
     let undo: () -> Void
 
     var body: some View {
         if floating {
             AdaptiveStack(spacing: Theme.Space.l) {
-                Text(text)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.onInk)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                    if let symbol {
+                        Image(systemName: symbol)
+                            .foregroundStyle(Theme.onInk)
+                            .accessibilityHidden(true)
+                    }
+                    Text(text)
+                        .foregroundStyle(Theme.onInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Theme.Space.s)
                 TextAction(title: "Deshacer", tone: Theme.onInk, action: undo)
             }
-            .padding(.leading, Theme.Space.l)
-            .padding(.trailing, Theme.Space.l)
-            .padding(.vertical, Theme.Space.xxs)
+            .padding(.horizontal, Theme.Space.l)
             .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             .shadow(color: Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark),
                     radius: Theme.CoverArt.crispShadowRadius, y: Theme.Space.xs)
             .frame(maxWidth: Theme.Size.undoWidth)
-            .padding(.horizontal, Theme.Space.l)
+            // A la orilla de la pantalla (`gutter`), como el dock y el contenido; arriba de lo de abajo, `s`.
+            .padding(.horizontal, Theme.Space.gutter)
             .padding(.bottom, Theme.Space.s)
         } else {
             line.overlay(alignment: .bottom) { Hairline() }
@@ -421,16 +430,28 @@ extension View {
     /// El aviso de la app: «Deshacer» flotando abajo mientras `item` exista; se va solo pasado
     /// `Theme.Motion.undoWindow`. Va en la página, no sobre las pestañas: así queda justo arriba del
     /// dock (o del borde seguro, o del teclado), nunca encima. Se quita llevándolo a un lado o hacia abajo.
+    /// `symbol`: su dibujo; `lift`: lo que hay abajo que no debe tapar (la barra del lector cuando se ve).
+    /// Dura lo que pide `lasts`, o más si su texto es largo (`Theme.Motion.noticeTime`). Con otro aviso en el
+    /// mismo lugar, el nuevo reemplaza al de antes (`.oneNoticeAtATime`): nunca se enciman.
     func undoNotice<Item: Equatable>(_ item: Binding<Item?>, lasts: Duration = Theme.Motion.undoWindow,
+                                     symbol: String? = nil, lift: CGFloat = 0,
                                      text: @escaping (Item) -> String,
                                      undo: @escaping (Item) -> Void) -> some View {
-        modifier(FloatingUndo(item: item, lasts: lasts, text: text, undo: undo))
+        modifier(FloatingUndo(item: item, lasts: lasts, symbol: symbol, lift: lift, text: text, undo: undo))
+    }
+
+    /// Dos avisos en el mismo lugar: el que llega quita al de antes (se reemplazan, nunca se enciman).
+    func oneNoticeAtATime<A: Equatable, B: Equatable>(_ first: Binding<A?>, _ second: Binding<B?>) -> some View {
+        onChange(of: first.wrappedValue) { _, now in if now != nil { second.wrappedValue = nil } }
+            .onChange(of: second.wrappedValue) { _, now in if now != nil { first.wrappedValue = nil } }
     }
 }
 
 private struct FloatingUndo<Item: Equatable>: ViewModifier {
     @Binding var item: Item?
     let lasts: Duration
+    let symbol: String?
+    let lift: CGFloat
     let text: (Item) -> String
     let undo: (Item) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -451,7 +472,7 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if let value = item {
-                    UndoNotice(text: text(value), floating: true) {
+                    UndoNotice(text: text(value), floating: true, symbol: symbol) {
                         item = nil
                         undo(value)
                     }
@@ -464,16 +485,18 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
                     )
                     .accessibilityElement(children: .contain)
                     .accessibilityAction(named: "Quitar el aviso") { item = nil }
+                    .padding(.bottom, lift)
                     .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                     .task(id: value) {
                         drag = .zero
                         AccessibilityNotification.Announcement(text(value)).post()
-                        try? await Task.sleep(for: lasts)
+                        try? await Task.sleep(for: Theme.Motion.noticeTime(text(value), atLeast: lasts))
                         if !Task.isCancelled, item == value { item = nil }
                     }
                 }
             }
             .animation(Theme.Motion.unlessReducedFades(Theme.Motion.standard, reduceMotion), value: item)
+            .animation(Theme.Motion.unlessReducedFades(Theme.Motion.standard, reduceMotion), value: lift)
     }
 
     private func finish(_ end: DragGesture.Value) {

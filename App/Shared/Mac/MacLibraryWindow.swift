@@ -84,6 +84,7 @@ struct MacLibraryWindow: View {
             MacSidebar(library: model.library, shelf: model.shelf, shelfVersion: model.shelfVersion, selection: $section)
                 .navigationSplitViewColumnWidth(min: Theme.Mac.sidebarMin, ideal: Theme.Mac.sidebar)
         } detail: {
+            Group {
             switch section ?? .all {
             // Su nombre lo ponen ellas, dentro de su navegación: así lo que abren (el Diario, una
             // nota) pone el suyo en la barra. Puesto aquí afuera, la barra decía «Mesa» con el Diario abierto.
@@ -97,6 +98,9 @@ struct MacLibraryWindow: View {
             case .review: NavigationStack { ReviewScreen().screen() }
             default: MacBookTable(library: model.library, section: section ?? .all) { section = .all }
             }
+            }
+            // «Deshacer» en el contenido: arriba de la barra de abajo («Añadiendo», «Buscando datos»), no encima.
+            .modifier(LibraryUndo(library: model.library))
         }
         // Buscar datos en lote (CB-4): cómo va, en cualquier sección.
         .safeAreaInset(edge: .bottom, spacing: 0) {

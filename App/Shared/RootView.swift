@@ -269,11 +269,16 @@ private struct WelcomeCover: ViewModifier {
 }
 
 /// «Deshacer» de la biblioteca (borrar un libro, lo que se completó al agregar), observando la biblioteca.
-private struct LibraryUndo: ViewModifier {
+/// Uno a la vez: el que llega reemplaza al otro. En la Mac va en el contenido de la ventana, arriba de
+/// la barra de «Añadiendo» o «Buscando datos» (nunca encima).
+struct LibraryUndo: ViewModifier {
     @ObservedObject var library: LibraryStore
 
     func body(content: Content) -> some View {
         content.undoDeletedBooks(library).undoFilledOnAdd(library)
+            .oneNoticeAtATime(Binding(get: { library.justDeleted.isEmpty ? nil : library.justDeleted },
+                                      set: { library.justDeleted = $0 ?? [] }),
+                              Binding(get: { library.justFilled }, set: { library.justFilled = $0 }))
     }
 }
 
@@ -284,9 +289,6 @@ private struct LibraryNotice: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            #if os(macOS)
-            .modifier(LibraryUndo(library: library))
-            #endif
             .noticeAlert(library.noticeTitle, message: $library.notice, back: "Volver a mi biblioteca")
     }
 }

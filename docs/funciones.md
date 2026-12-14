@@ -21,7 +21,7 @@ comentario. Cuándo y por qué se decidió cada cosa, en [historial.md](historia
   renglón que lees; si ya hay uno a la vista se ve relleno y lo quita. En continuo cada cinta se toma con
   el dedo y se arrastra arriba o abajo: al soltar, el marcador pasa al renglón donde quedó, con un toque
   ligero. Mantener el dedo quieto sobre una cinta (o sobre la de la esquina, en páginas) la quita: vibra,
-  la cinta cae (sin caer con Reducir movimiento o modo tinta) y abajo queda «Marcador quitado · Deshacer»
+  la cinta cae (sin caer con Reducir movimiento o modo tinta) y abajo queda «Quité el marcador · Deshacer»
   unos segundos, que lo devuelve igual. Cada marcador deja una rayita verde en la barra de avance, y el
   índice los lista en «Marcadores» con su texto y su avance. Con VoiceOver: «Quitar marcador», «Subir el
   marcador» y «Bajar el marcador» (7 y 8 dic 2026).
