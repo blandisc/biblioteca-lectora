@@ -1029,9 +1029,6 @@ enum Theme {
         /// Empezar y pausar la lectura rápida: un círculo de filo fino, grande y quieto en el mismo lugar,
         /// entre la ✕ y la ranura (Fer, 13 dic 2026: «más elegante, más grande, más centrado, más sutil»).
         static let slitMark: CGFloat = 76
-        static let slitMarkGlyph: CGFloat = 22
-        /// El ▶ al centro exacto se ve corrido a la izquierda: su peso va a la derecha.
-        static let slitMarkNudge: CGFloat = 2
         /// Lo que hay que deslizar el dedo para regresar o adelantar un pedazo.
         static let slitSwipe: CGFloat = 24
         /// Lo que hay que sostener el dedo antes de deslizar para brincar una oración entera (SA1).
@@ -1279,9 +1276,8 @@ extension Font {
     /// Íconos de acción (encabezados, botones redondos, opciones).
     static let icon = Font.title3
     /// Un ícono con su aro, del tamaño de un toque (la pausa de la lectura rápida).
-    static let iconRing = Font.system(size: Theme.Size.tapTarget, weight: .ultraLight)
     /// El ▶ y la ‖ de la lectura rápida, dentro de su círculo.
-    static let slitMark = Font.system(size: Theme.Reader.slitMarkGlyph, weight: .light)
+    static let slitMark = Font.system(size: Theme.Reader.slitMark, weight: .ultraLight)
     /// La «A» grande del tamaño de letra en «Aa».
     static let largeGlyph = Font.title2
     /// Los aparatos y la nube de los dibujos que explican (`CloudTripArt`).

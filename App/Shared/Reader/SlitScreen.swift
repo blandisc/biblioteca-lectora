@@ -367,18 +367,14 @@ struct SlitScreen: View {
     /// leyendo casi desaparece, para no distraer de la ranura (todo el hueco la sigue parando).
     private var playMark: some View {
         Button { togglePlaying() } label: {
-            ZStack {
-                Circle().strokeBorder(ink, lineWidth: Theme.Size.hairline)
-                Image(systemName: playing ? "pause.fill" : "play.fill")
-                    .font(.slitMark)
-                    // El ▶ se ve corrido a la izquierda si va al centro exacto: su peso va a la derecha.
-                    .offset(x: playing ? 0 : Theme.Reader.slitMarkNudge)
-                    .contentTransition(.symbolEffect(.replace))
-            }
+            // El aro viene con el símbolo (sin forma a mano): ▶ o ‖ dentro de un círculo de filo fino.
+            Image(systemName: playing ? "pause.circle" : "play.circle")
+                .font(.slitMark)
+                .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(ink)
             .frame(width: Theme.Reader.slitMark, height: Theme.Reader.slitMark)
             .opacity(playing ? (inkMode ? Theme.Emphasis.faint : Theme.Emphasis.whisper) : Theme.Emphasis.half)
-            .contentShape(Circle())
+            .contentShape(.circle)
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
