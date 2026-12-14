@@ -120,12 +120,12 @@ grande, cuadros pegados sin blanco) se lee entera.
 **Ajustes del 14 dic (CC-1, CC-5, CC-2; investigación en `docs/investigacion/cuadro-a-cuadro-2026-12-14.md`):**
 
 - **CC-1 · Girar para los cuadros anchos.** En el iPhone parado, si el cuadro es más ancho que
-  `Reader.comicTurnAspect` (1,8 veces su alto), bajo él aparece un ícono de girar en vidrio, sin texto. De lado el
+  `Reader.comicTurnAspect` (1,8 veces su alto), arriba al centro, entre cerrar y el marcador (fuera del dibujo), aparece un ícono de girar en vidrio, sin texto. De lado el
   cuadro llena la pantalla, entero. Sale solo en cuadros anchos, se calla tras `Reader.comicTurnHintTimes` veces
   (5), al tocarlo, o con «Aa › Más ajustes › Sugerir girar en cuadros anchos». En el iPad y la Mac no sale.
 - **CC-5 · Corregir una página a mano.** Mantener presionado la página, o el botón del cuadro punteado junto a «Aa»,
   ofrece «Unir con el siguiente cuadro» (un solo cuadro que cubre a los dos enteros; si otro queda dentro, sobra),
-  «Leer esta página entera» y «Volver a los cuadros detectados». Se guarda por cómic y página en su plan
+  «Leer esta página entera» y «Volver a los cuadros detectados» (te deja en el cuadro que tiene lo que veías). Se guarda por cómic y página en su plan
   (`ComicPlan.corrected`), en el aparato: el plan de cuadros no viaja por iCloud (solo dónde vas). Lo corregido no
   se borra al subir `finderVersion`. Pruebas: `ComicCorrectionsTests`.
 - **CC-2 · Ver la página antes de sus cuadros.** Encendido de fábrica: al llegar a una página nueva se ve entera

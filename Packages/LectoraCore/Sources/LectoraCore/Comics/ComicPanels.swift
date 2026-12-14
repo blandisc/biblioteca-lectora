@@ -660,6 +660,17 @@ public struct ComicPlan: Codable, Equatable, Sendable {
         return plan
     }
 
+    /// CC-5 · Dónde te quedas tras corregir: el cuadro que contiene al que veías, si no el que tiene su centro,
+    /// si no el de centro más cercano.
+    public static func nearest(to seen: ComicPanel, in panels: [ComicPanel]) -> Int {
+        if let whole = panels.firstIndex(where: { $0 != .wholePage && $0.contains(seen) }) { return whole }
+        let cx = seen.x + seen.width / 2, cy = seen.y + seen.height / 2
+        func holds(_ p: ComicPanel) -> Bool { cx >= p.x && cx <= p.x + p.width && cy >= p.y && cy <= p.y + p.height }
+        if let inside = panels.firstIndex(where: { $0 != .wholePage && holds($0) }) { return inside }
+        func gap(_ p: ComicPanel) -> Double { hypot(p.x + p.width / 2 - cx, p.y + p.height / 2 - cy) }
+        return panels.indices.min { gap(panels[$0]) < gap(panels[$1]) } ?? 0
+    }
+
     /// CC-5 · «Leer esta página entera»: sin cuadros.
     public func wholePage(_ page: Int) -> ComicPlan {
         var plan = self

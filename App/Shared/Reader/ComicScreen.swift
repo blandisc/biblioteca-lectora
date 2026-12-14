@@ -333,7 +333,7 @@ final class ComicReader {
     /// CC-5 · Vuelve a los cuadros que encontró el buscador.
     func restoreDetected() {
         guard corrected else { return }
-        applyCorrection(plan.undoingCorrection(page), keep: nil)
+        applyCorrection(plan.undoingCorrection(page), keep: focus)
         // Si lo detectado no estaba guardado (buscador nuevo), se busca otra vez.
         if plan.pages[page] == nil { show(page: page, panel: 0) }
     }
@@ -343,8 +343,9 @@ final class ComicReader {
         overview = false
         let ordered = plan.panels(on: page) ?? [.wholePage]
         panels = ordered
-        // Te quedas en el cuadro que contiene al que veías (el unido), o en el primero.
-        panel = keep.flatMap { k in ordered.firstIndex { $0.contains(k) } } ?? 0
+        // Te quedas donde estabas: el cuadro que contiene al que veías (al unir), o el que tiene su centro (al
+        // volver a lo detectado), o el más cercano.
+        panel = keep.map { ComicPlan.nearest(to: $0, in: ordered) } ?? 0
         write()
     }
 
@@ -536,21 +537,21 @@ struct ComicReaderView: View {
     }
     }
 
-    /// CC-1 · Un cuadro muy ancho con el teléfono parado se ve chico: bajo el cuadro, un ícono discreto sugiere
+    /// CC-1 · Un cuadro muy ancho con el teléfono parado se ve chico: arriba, entre cerrar y el marcador, un ícono discreto sugiere
     /// girar. De lado, el cuadro llena la pantalla (entero, nunca partido). Se calla tras unas veces o desde «Aa».
     @ViewBuilder private func turnHint(_ size: CGSize) -> some View {
         if let image = reader.image, let key = turnKey(size, image: image),
            turnHintOn, turnHintCount < Theme.Reader.comicTurnHintTimes || turnHintFor == key {
-            let hole = ComicStage.layout(image: CGSize(width: image.width, height: image.height), focus: reader.focus, size: size).hole
             Button { turnHintOn = false } label: {
-                Image(systemName: "rotate.right").font(.body.weight(.semibold)).foregroundStyle(Theme.paper)
+                Image(systemName: "rotate.right").font(.bodyStrong).foregroundStyle(Theme.ink)
                     .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget).glassCircle()
             }
             .buttonStyle(.plain)
             .environment(\.colorScheme, .dark)
             .accessibilityLabel("Gira el teléfono para ver este cuadro más grande")
             .accessibilityHint("Toca para no volver a sugerirlo.")
-            .position(x: size.width / 2, y: min(size.height - Theme.Reader.comicTurnHintDrop, hole.maxY + Theme.Reader.comicTurnHintDrop))
+            // Arriba al centro, en el renglón de cerrar y el marcador: fuera del dibujo (antes, bajo el cuadro, tapaba la página).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .transition(.opacity)
             .task(id: key) {
                 guard turnHintFor != key else { return }

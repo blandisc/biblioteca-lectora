@@ -75,4 +75,14 @@ final class ComicCorrectionsTests: XCTestCase {
         try Data(old.utf8).write(to: folder.appendingPathComponent("viejo.json"))
         XCTAssertEqual(store.load("viejo").page, 1)
     }
+
+    /// Al volver a lo detectado te quedas en el cuadro que estabas viendo, no en el primero.
+    func testUndoKeepsYouWhereYouWere() throws {
+        let joined = try XCTUnwrap(plan().joining(page: 2, panel: 1))
+        let seen = try XCTUnwrap(joined.panels(on: 2))[1]          // left + right unidos
+        let back = try XCTUnwrap(joined.undoingCorrection(2).panels(on: 2))
+        XCTAssertEqual(ComicPlan.nearest(to: seen, in: back), 1)    // el que tiene el centro de lo que veías
+        XCTAssertEqual(ComicPlan.nearest(to: bottom, in: back), 3)
+        XCTAssertEqual(ComicPlan.nearest(to: left, in: try XCTUnwrap(joined.panels(on: 2))), 1)
+    }
 }
