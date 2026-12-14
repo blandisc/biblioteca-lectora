@@ -58,6 +58,13 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(source("RootView.swift").contains("@SceneStorage(\"pestaña\") private var place"))
     }
 
+    /// Todo menú de un libro (Biblioteca y Mesa) puede marcarlo terminado, y quitarlo no lo deja «leído» por su avance.
+    func testEveryBookMenuMarksFinished() {
+        XCTAssertTrue(source("DeviceCopyMenu.swift").contains("FinishedButton(book: book)"))
+        XCTAssertTrue(source("MesaScreen.swift").contains("FinishedButton(book: item)"))
+        XCTAssertTrue(source("DeviceCopyMenu.swift").contains("at.fraction = ShelfBook.notFinishedCap - 0.01"))
+    }
+
     func testListReachesTheFold() {
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains("window.verticalFold?.position ?? window.size.width / 2"), "La lista mide hasta el pliegue")

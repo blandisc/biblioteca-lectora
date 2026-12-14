@@ -91,12 +91,14 @@ struct MesaScreen: View {
                             NavigationLink(value: item) {
                                 CoverCell(book: item, caption: item.caption)
                                     .overlay(alignment: .topTrailing) {
-                                        if pinned { DeskPin() }
+                                        // El alfiler baja si el libro lleva la palomita de terminado: no se enciman.
+                                        if pinned { DeskPin().padding(.top, item.isFinished ? Theme.Size.coverRing : 0) }
                                     }
                             }
                             .buttonStyle(PressableStyle())
                             // Mantén apretada una portada para fijarla: se queda aunque abras otros.
                             .contextMenu {
+                                FinishedButton(book: item)
                                 Button(pinned ? "Soltar de la Mesa" : "Fijar en la Mesa",
                                        systemImage: pinned ? "pin.slash" : "pin") {
                                     withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { model.togglePinOnDesk(item.id) }

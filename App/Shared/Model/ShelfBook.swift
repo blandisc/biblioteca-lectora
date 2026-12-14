@@ -50,6 +50,8 @@ struct ShelfBook: Identifiable, Hashable {
 
     var isReading: Bool { progress > 0 && progress < 1 }
     var isFinished: Bool { progress >= 1 }
+    /// Lo más que avanza un libro que no está terminado.
+    static let notFinishedCap = 0.99
     var isNew: Bool { addedDaysAgo < 7 && progress == 0 }
 
     /// Lo que el motor de Explorar necesita de este libro.
