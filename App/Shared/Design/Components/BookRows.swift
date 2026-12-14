@@ -26,7 +26,8 @@ struct ShelfCover: View {
                         .frame(width: Theme.Size.coverRing, height: Theme.Size.coverRing)
                         .padding(Theme.Space.xxs)
                         .coverBadge(in: Circle())
-                        .padding(Theme.Space.xs)
+                        // Medio afuera de la esquina, como en la propuesta: no tapa el título de la portada.
+                        .offset(x: Theme.Space.s, y: -Theme.Space.s)
                         .accessibilityLabel("Terminado")
                 }
             }

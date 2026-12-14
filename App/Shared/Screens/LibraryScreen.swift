@@ -382,6 +382,7 @@ struct ShelfStrip: View, Equatable {
                     ForEach(items) { book in
                         FoldLink(value: book) { CoverCell(book: book, caption: showsTitles ? nil : book.caption) }
                             .buttonStyle(PressableStyle())
+                            .deviceCopyMenu(book)
                             .frame(width: Theme.Size.shelfStripCover)
                     }
                 }
