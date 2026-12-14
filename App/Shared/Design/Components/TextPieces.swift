@@ -429,3 +429,42 @@ extension String {
         return letter == "Ñ" ? letter : letter.folding(options: .diacriticInsensitive, locale: nil)
     }
 }
+
+/// Texto largo que se abre con «Ver más»: el texto entero queda fijo y solo crece la ventana que lo muestra.
+/// Cerrado, el último renglón se desvanece en lugar de «…». Con `lineLimit` animado, los tres puntos viajaban
+/// del cuarto renglón al final del texto al abrir (Fer, 14 dic 2026).
+struct FoldingText: View {
+    let text: String
+    let lines: Int
+    let open: Bool
+    @State private var closedHeight: CGFloat?
+    @State private var fullHeight: CGFloat?
+
+    /// Solo se desvanece si de verdad queda texto escondido.
+    private var fades: Bool { !open && (closedHeight ?? 0) < (fullHeight ?? 0) }
+
+    var body: some View {
+        Text(text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+            // Siempre una medida (la entera o la cerrada): de «sin medida» a una, SwiftUI no anima y cerraba de golpe.
+            .frame(height: open ? fullHeight : closedHeight, alignment: .top)
+            .clipped()
+            // Lo recortado no recibe toques: si no, tapaba el «Ver más» de abajo.
+            .contentShape(Rectangle())
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [Theme.ink, fades ? .clear : Theme.ink], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Theme.Space.xl)
+                }
+            }
+            // La medida de los renglones cerrados, sin verse: con la misma letra que el texto.
+            .background(alignment: .top) {
+                Text(text).lineLimit(lines).hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { closedHeight = $0 }
+            }
+            .accessibilityLabel(text)
+    }
+}

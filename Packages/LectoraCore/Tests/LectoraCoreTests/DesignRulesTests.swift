@@ -218,6 +218,19 @@ final class DesignRulesTests: XCTestCase {
 
     /// 19 nov 2026: en la Biblioteca el «+» verde iba al final y en el Cuaderno antes
     /// de otro ícono. El acento de un encabezado va siempre al final (a la derecha).
+    /// 14 dic 2026: al abrir la sinopsis, los «…» viajaban hasta el final. Un texto que se abre usa
+    /// `FoldingText`: nadie cambia `lineLimit` entre un número y `nil`.
+    func testFoldingTextNeverAnimatesLineLimit() {
+        var problems: [String] = []
+        for file in Self.screens {
+            for (index, line) in file.lines.enumerated()
+            where line.contains(".lineLimit(") && line.contains("? nil :") && !line.contains("isAccessibilitySize") {
+                problems.append("\(file.path):\(index + 1)")
+            }
+        }
+        check(problems, "Un texto que se abre usa FoldingText, no un lineLimit que cambia")
+    }
+
     func testAccentActionGoesLast() {
         var problems: [String] = []
         for file in Self.screens {

@@ -450,11 +450,10 @@ private struct BookFacts: View {
             if let summary = book.summary.map(MetadataCleaner.readableSummary), !summary.isEmpty {
                 let folds = summary.count > Theme.Size.synopsisFoldChars
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text(summary)
+                    FoldingText(text: summary, lines: Theme.Size.synopsisLines, open: !folds || fullSummary)
                         .font(.prose)
                         .lineSpacing(Theme.Space.xs)
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(folds && !fullSummary ? Theme.Size.synopsisLines : nil)
                     if folds {
                         TextAction(title: fullSummary ? "Ver menos" : "Ver más") {
                             withAnimation(Theme.Motion.sheet) { fullSummary.toggle() }

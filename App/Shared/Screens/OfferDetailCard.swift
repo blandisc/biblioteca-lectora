@@ -67,11 +67,10 @@ struct OfferDetailCard<Row: View>: View {
 
     private func summaryBlock(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(text).font(.body).foregroundStyle(Theme.ink)
-                .lineLimit(showsWholeSummary ? nil : Theme.Size.offerSummaryLines)
-                .fixedSize(horizontal: false, vertical: true)
+            FoldingText(text: text, lines: Theme.Size.offerSummaryLines, open: showsWholeSummary)
+                .font(.body).foregroundStyle(Theme.ink)
             if !showsWholeSummary && text.count > Theme.Size.offerSummaryShort {
-                TextAction(title: "Leer más") { showsWholeSummary = true }
+                TextAction(title: "Leer más") { withAnimation(Theme.Motion.sheet) { showsWholeSummary = true } }
             }
         }
     }
