@@ -1895,6 +1895,9 @@ final class DesignRulesTests: XCTestCase {
         check(hits(#"Button\("Volver a intentarlo"#, in: Self.ui), "Volver a intentar dice ReaderOpening.retry («Intentar de nuevo»)")
         let alerts = (try? String(contentsOf: Self.root.appendingPathComponent("App/Shared/Design/Layout+Alerts.swift"), encoding: .utf8)) ?? ""
         XCTAssertTrue(alerts.contains("role == .destructive ? Theme.danger"), "El botón destructivo del aviso de una página va en rojo")
+        // Lo que flota sobre la página (aviso de una página, `FloatingCard`) lleva su filo: en oscuro la sombra no se ve.
+        let floating = (try? String(contentsOf: Self.root.appendingPathComponent("App/Shared/Design/Components/FloatingCard.swift"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(floating.contains("strokeBorder(Theme.track"), "FloatingCard lleva su filo finísimo, como el aviso de una página")
     }
 
     /// Regla 8 (UX-7 y UX-8b, 27 nov 2026): dos textos nunca se pegan. Lo que tecleabas al

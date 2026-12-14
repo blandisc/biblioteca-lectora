@@ -20,6 +20,12 @@ struct FloatingCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity)
         .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+        // Su filo finísimo, como el aviso de una página (C7): en oscuro la sombra no se ve y la tarjeta
+        // se perdía sobre la página del libro (14 dic 2026).
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
+                .strokeBorder(Theme.track, lineWidth: Theme.Size.hairline)
+        }
         .shadow(color: Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark), radius: Theme.CoverArt.crispShadowRadius, y: Theme.Space.xs)
         .offset(y: max(0, drag))
         .gesture(

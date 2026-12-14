@@ -699,6 +699,14 @@ extension ReaderView {
         .onChange(of: currentFile) { _, file in
             if let file { controller.follow(bookFile: file) }
         }
+        #if DEBUG
+        // Capturas: `-screenshot.demo errorAlert` enseña el aviso de error para revisarlo en claro, oscuro y letra grande.
+        .task {
+            guard LaunchOptions.demo == "errorAlert" else { return }
+            try? await Task.sleep(for: .seconds(4))
+            controller.errorMessage = ReaderOpening.message(for: nil, fileExists: false)
+        }
+        #endif
         // Capturas automáticas: el índice o una búsqueda, ya con el libro abierto.
         .onChange(of: controller.contents) { _, contents in
             guard tools == nil, !contents.isEmpty else { return }
