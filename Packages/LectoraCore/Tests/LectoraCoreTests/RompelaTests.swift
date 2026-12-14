@@ -185,7 +185,7 @@ final class RompelaTests: XCTestCase {
             XCTAssertEqual(book.authors, ["Anónimo"])
         }
         let named = MetadataCleaner.clean(Book(title: ""), fileName: "cervantes_don-quijote.epub")
-        XCTAssertEqual(named.title, "cervantes don-quijote")
+        XCTAssertEqual(named.title, "Cervantes don-quijote", "El título sacado del archivo empieza con mayúscula")
         XCTAssertEqual(MetadataCleaner.cleanAuthors(["Desconocido", "Unknown"]), [])
     }
 

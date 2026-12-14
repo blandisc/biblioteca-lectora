@@ -544,7 +544,8 @@ struct ComicReaderView: View {
            turnHintOn, turnHintCount < Theme.Reader.comicTurnHintTimes || turnHintFor == key {
             Button { turnHintOn = false } label: {
                 Image(systemName: "rotate.right").font(.bodyStrong).foregroundStyle(Theme.ink)
-                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget).glassCircle()
+                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                    .glassCircle()
             }
             .buttonStyle(.plain)
             .environment(\.colorScheme, .dark)
