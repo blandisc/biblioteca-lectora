@@ -13,8 +13,12 @@ final class ReaderSchemeHandler: NSObject, WKURLSchemeHandler {
 
     /// URL del libro actual. Lleva la extensión real porque foliate-js la usa
     /// para distinguir formatos (p. ej. CBZ frente a EPUB, ambos ZIP).
+    ///
+    /// Cada apertura lleva su propia dirección (`book-<uuid>.epub`): con una sola para todos, WebKit podía
+    /// devolver el libro anterior al volver a la app (Fer, 11 dic 2026: estaba en uno y regresé a
+    /// «La ladrona de libros», el último que había leído el extractor de datos).
     static func bookURL(for file: URL) -> URL {
-        URL(string: "lectora://app/book.\(file.pathExtension.lowercased())")!
+        URL(string: "lectora://app/book-\(UUID().uuidString).\(file.pathExtension.lowercased())")!
     }
 
     private let readerDirectory: URL?
@@ -34,7 +38,7 @@ final class ReaderSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
         let fileURL: URL?
-        if url.path.hasPrefix("/book.") {
+        if url.path.hasPrefix("/book-") || url.path.hasPrefix("/book.") {
             fileURL = bookFile
         } else {
             let relative = String(url.path.drop(while: { $0 == "/" }))

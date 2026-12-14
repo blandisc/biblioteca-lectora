@@ -49,11 +49,56 @@ public enum MetadataCleaner {
         book.tags = Array(cleanTags(book.tags).prefix(8))
         book.series = book.series.map(collapseSpaces).flatMap { $0.isEmpty ? nil : $0 }
         book.seriesIndex = book.series == nil ? nil : Book.sanitizedSeriesIndex(book.seriesIndex)
-        book.publisher = book.publisher.map(collapseSpaces).flatMap { $0.isEmpty ? nil : $0 }
+        book.publisher = book.publisher.map(withoutSourceMarks).flatMap { $0.isEmpty ? nil : $0 }
+        book.summary = book.summary.flatMap(cleanSummary)
         if let isbn = book.identifiers["isbn"] {
             book.identifiers["isbn"] = cleanISBN(isbn)
         }
         return book
+    }
+
+    // MARK: Marcas de la página de descarga
+
+    /// La firma que deja la página de donde bajaste el libro (Fer, 11 dic 2026: «cuando tengan esto de
+    /// descargado de Z-Library, lo quita automáticamente»): «The Pyramid Principle Barbara Minto Z-Library»,
+    /// «(z-lib.org)», «Downloaded from Z-Library https://z-library.sk». No es parte del libro.
+    static let sourceMark = #"(z-?lib(rary)?|1lib|singlelogin)(\.[a-z]{2,}(/\S*)?)?"#
+
+    /// Tiene la firma de una página de descarga en el título, la sinopsis, la editorial o las etiquetas,
+    /// o un enlace partido en etiquetas («https:», «archive.org», «details»).
+    public static func hasSourceMark(_ book: Book) -> Bool {
+        ([book.title, book.summary ?? "", book.publisher ?? ""] + book.tags).contains { marked($0) }
+            || book.tags.contains { ["http:", "https:"].contains($0.lowercased()) || $0.range(of: #"^\s*https?://"#, options: .regularExpression) != nil }
+    }
+
+    static func marked(_ text: String) -> Bool {
+        text.range(of: #"(?<![\p{L}\d])"# + sourceMark + #"(?![\p{L}\d])"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Sin la firma: «Downloaded from …», el enlace y el nombre, con lo que los separa del resto.
+    public static func withoutSourceMarks(_ text: String) -> String {
+        let patterns = [
+            // «Downloaded from Z-Library https://z-library.sk», «Descargado de z-lib.org»: la frase entera.
+            #"(downloaded|descargado|baixado)\s+(from|de|desde)\s+"# + sourceMark + #"(\s+https?://\S+)?[.!]?"#,
+            // Un enlace a la página.
+            #"https?://(www\.)?"# + sourceMark + #"\S*"#,
+            // El nombre suelto, entre paréntesis o corchetes o con su guion: «Título (z-lib.org)», «Título - Z-Library».
+            #"[\s\-–_|]*[(\[]?(?<![\p{L}\d])"# + sourceMark + #"(?![\p{L}\d])[)\]]?"#,
+        ]
+        var cleaned = text
+        for pattern in patterns {
+            cleaned = cleaned.replacingOccurrences(of: pattern, with: " ", options: [.regularExpression, .caseInsensitive])
+        }
+        return cleaned.components(separatedBy: "\n").map(collapseSpaces)
+            .joined(separator: "\n")
+            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–_|,;:")))
+    }
+
+    /// La sinopsis sin la firma de la página de descarga; si no quedaba otra cosa, sin sinopsis.
+    public static func cleanSummary(_ summary: String) -> String? {
+        let cleaned = withoutSourceMarks(summary)
+        return cleaned.isEmpty ? nil : cleaned
     }
 
     /// El título de un libro que no trae ninguno.
@@ -69,7 +114,7 @@ public enum MetadataCleaner {
 
     /// Quita lo que las tiendas y los archivos le agregan al título.
     public static func cleanTitle(_ title: String, language: String? = nil) -> String {
-        var cleaned = title
+        var cleaned = withoutSourceMarks(title)
         let junk = [
             #"\((Spanish|English) Edition\)"#, #"\(Edición española\)"#, #"\[(epub|mobi|pdf|azw3?)\]"#,
             #"\((epub|mobi|pdf)\)"#, #"[ _-]v\d+(\.\d+)?$"#, #" - Copy$"#, #" - copia$"#,
@@ -206,7 +251,21 @@ public enum MetadataCleaner {
 
     public static func cleanTags(_ tags: [String]) -> [String] {
         var seen = Set<String>()
+        // Un enlace ya partido en etiquetas («https:», «archive.org», «details», «laladrona0000zusa»): se va
+        // «https:» y los pedazos en minúsculas que lo siguen.
+        var inLink = false
+        let tags = tags.filter { tag in
+            let bare = tag.trimmingCharacters(in: .whitespaces).lowercased()
+            if bare == "http:" || bare == "https:" { inLink = true; return false }
+            // Los pedazos de un enlace van en minúsculas y sin espacios; «Novela» ya es otra etiqueta.
+            let piece = tag.trimmingCharacters(in: .whitespaces)
+            if inLink, !piece.isEmpty, !piece.contains(" "), piece == piece.lowercased() { return false }
+            inLink = false
+            return true
+        }
+        // Un enlace no es una etiqueta: partido en «/» dejaba «https:», «archive.org», «details»…
         return tags
+            .filter { $0.range(of: #"^\s*https?://|^\s*www\."#, options: [.regularExpression, .caseInsensitive]) == nil && !marked($0) }
             .flatMap { $0.components(separatedBy: CharacterSet(charactersIn: ",;/")) }
             .map(collapseSpaces)
             .filter { !$0.isEmpty && $0.count <= 40 }

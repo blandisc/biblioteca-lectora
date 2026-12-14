@@ -857,6 +857,7 @@ final class LibraryStore: ObservableObject {
         rebuildMergedInto()
         // «Ordenar» ya corrige las rutas: no se cruzan dos correcciones a la vez (auditoría 4).
         if lock.current != .tidying { repairPathCase() }
+        removeSourceMarks()
         // Estantes, reglas y «Por revisar» también pudieron cambiar en otro dispositivo.
         loadReviews()
         // B2: lo que cumplió 30 días en «Borrados recientemente» se vacía, solo con todo el registro
@@ -907,6 +908,27 @@ final class LibraryStore: ObservableObject {
         }
         guard !changes.isEmpty else { return }
         // Si el registro no se deja escribir, la corrección espera guardada como cualquier cambio (P3).
+        appendOrKeep(changes)
+        state.apply(changes)
+        books = state.books()
+    }
+
+    /// La firma de la página de descarga («Z-Library», «Downloaded from Z-Library https://…») se quita sola
+    /// de los libros que ya tienes, no solo de los que llegan (Fer, 11 dic 2026). Se guardan todos juntos;
+    /// un libro sin firma no se toca.
+    func removeSourceMarks() {
+        var changes: [Change] = []
+        for book in books where MetadataCleaner.hasSourceMark(book) {
+            guard let before = current(book.id) else { continue }
+            var after = before
+            after.title = MetadataCleaner.cleanTitle(before.title, language: before.language)
+            if after.title.isEmpty { after.title = MetadataCleaner.untitled }
+            after.summary = before.summary.flatMap(MetadataCleaner.cleanSummary)
+            after.publisher = before.publisher.map(MetadataCleaner.withoutSourceMarks).flatMap { $0.isEmpty ? nil : $0 }
+            after.tags = MetadataCleaner.cleanTags(before.tags)
+            changes += after.changes(from: before, clock: clock)
+        }
+        guard !changes.isEmpty else { return }
         appendOrKeep(changes)
         state.apply(changes)
         books = state.books()

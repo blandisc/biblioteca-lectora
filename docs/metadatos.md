@@ -77,6 +77,10 @@ escribes a mano. También se pueden aplicar a toda la biblioteca.
   «Accessible book») se convierten en pocos géneros en español, por votos
   (`GenreMap`).
 - **Sinopsis:** sin HTML, enlaces ni Markdown.
+- **Página de descarga:** lo que deja la página de donde bajaste el libro («Z-Library», «(z-lib.org)»,
+  «Downloaded from Z-Library https://…») no es parte del libro: se quita solo del título, la sinopsis, la
+  editorial y las etiquetas, al llegar y en los libros que ya tienes. Un enlace partido en etiquetas
+  («https:», «archive.org», «details») tampoco es etiqueta (`testDownloadSiteMarksAreRemoved`).
 - **Títulos:** sin «- 1. ed.», sin MAYÚSCULAS y con la serie en su campo
   («Juego de tronos (Canción de hielo y fuego 1)»).
 - **Autores en otro alfabeto:** «Лев Толстой» se cambia por su forma latina si

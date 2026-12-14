@@ -65,4 +65,25 @@ final class MetadataCleanerTests: XCTestCase {
         XCTAssertEqual(MetadataCleaner.readableSummary("De J.R.R. Tolkien. Fin."), "De J.R.R. Tolkien. Fin.", "Las iniciales no se tocan")
         XCTAssertEqual(MetadataCleaner.readableSummary("Termina así…"), "Termina así…")
     }
+
+    /// La firma de la página de descarga no es parte del libro: se quita del título, la sinopsis, la editorial y
+    /// las etiquetas, y un enlace partido en etiquetas también se va (Fer, 11 dic 2026).
+    func testDownloadSiteMarksAreRemoved() {
+        XCTAssertEqual(MetadataCleaner.cleanTitle("The Pyramid Principle Barbara Minto Z-Library"), "The Pyramid Principle Barbara Minto")
+        XCTAssertEqual(MetadataCleaner.cleanTitle("Dune (z-lib.org)"), "Dune")
+        XCTAssertEqual(MetadataCleaner.cleanTitle("Dune - 1lib.sk"), "Dune")
+        XCTAssertNil(MetadataCleaner.cleanSummary("Downloaded from Z-Library https://z-library.sk"))
+        XCTAssertEqual(MetadataCleaner.cleanSummary("Una novela sobre Liesel.\n\nDownloaded from Z-Library https://z-library.sk"),
+                       "Una novela sobre Liesel.")
+        XCTAssertEqual(MetadataCleaner.cleanTags(["https:", "archive.org", "details", "laladronadelibro0000zusa", "Novela"]), ["Novela"])
+        XCTAssertEqual(MetadataCleaner.cleanTags(["z-lib.org", "https://archive.org/details/x", "Fantasía"]), ["Fantasía"])
+        // Sin firma, nada cambia: «Zlibrary» dentro de otra palabra o un título normal.
+        XCTAssertEqual(MetadataCleaner.cleanTitle("Rayuela"), "Rayuela")
+        let book = MetadataCleaner.clean(Book(title: "Minto Z-Library", authors: ["Barbara Minto"], summary: "Downloaded from Z-Library https://z-library.sk"))
+        XCTAssertEqual(book.title, "Minto")
+        XCTAssertNil(book.summary)
+        XCTAssertFalse(MetadataCleaner.hasSourceMark(book))
+        XCTAssertTrue(MetadataCleaner.hasSourceMark(Book(title: "A", tags: ["https:", "archive.org"])))
+    }
 }
+
