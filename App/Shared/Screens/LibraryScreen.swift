@@ -115,11 +115,14 @@ struct LibraryScreen: View {
                                 // Sin libros a la vista no hay nada que ordenar (auditoría 4).
                                 if genres.count > 2 {
                                     SortMenu(options: genres, selection: $genre, icon: \.icon, title: \.title,
-                                             name: "Género", glyph: "line.3.horizontal.decrease", label: \.label)
+                                             name: "Género", glyph: "line.3.horizontal.decrease", label: \.label,
+                                             compact: true, shows: { $0 != .any })
                                 }
                                 if !books.isEmpty {
-                                    SortMenu(options: LibrarySort.allCases, selection: $sort, icon: \.icon) { $0.title }
+                                    SortMenu(options: LibrarySort.allCases, selection: $sort, icon: \.icon, title: \.title, compact: true, shows: { _ in false })
                                 }
+                                // «Estante nuevo» como ícono del mismo tamaño que el orden: su renglón propio cargaba la pantalla (14 dic 2026).
+                                CountLineButton(systemImage: "rectangle.stack.badge.plus", label: "Estante nuevo") { creatingShelf = true }
                                 // Con la letra más grande no hay índice A–Z: un menú salta a la letra.
                                 if jumpsByLetter(books) {
                                     LetterJumpMenu(letters: LetterIndex.letters.filter { letter in books.contains { $0.sortTitle.firstLetter == letter } }) { letter in
@@ -235,8 +238,8 @@ struct LibraryScreen: View {
     }
 
     private var hasLinks: Bool {
-        // Con libros siempre hay al menos «Estante nuevo» (CO2).
-        !model.shelf.isEmpty
+        // «Estante nuevo» ya es un ícono del conteo: aquí solo «Por revisar» y tus estantes.
+        !model.library.reviews.isEmpty || !model.library.filled.isEmpty || !model.library.shelves.isEmpty
     }
 
     /// «Por revisar» y los estantes guardados (CB-1: búsquedas que se llenan solas).
@@ -257,11 +260,6 @@ struct LibraryScreen: View {
             }
             .buttonStyle(.plain)
         }
-        // CO2: crear un estante (una colección tuya) se ve aquí; al crearlo se abre para llenarlo.
-        Button { creatingShelf = true } label: {
-            LinkRow(title: "Estante nuevo", symbol: "plus", chevron: false)
-        }
-        .buttonStyle(.plain)
     }
 
     /// La tarjeta de llegada (AL1) pide la ficha de un libro o «Por revisar».

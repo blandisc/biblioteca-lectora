@@ -55,7 +55,7 @@ struct FinishedButton: View {
         if let id = book.bookID {
             Button { mark(id, !book.isFinished) } label: {
                 Label(book.isFinished ? "Marcar como no terminado" : "Marcar como terminado",
-                      systemImage: book.isFinished ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                      systemImage: book.isFinished ? "arrow.uturn.backward" : "flag.checkered")
             }
         }
     }

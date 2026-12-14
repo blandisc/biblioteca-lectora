@@ -25,6 +25,9 @@ struct CountLine<Trailing: View>: View {
                 HStack(spacing: Theme.Space.l) { trailing }
                 VStack(alignment: .leading, spacing: Theme.Space.joined) { trailing }
             }
+            // Las acciones toman su ancho primero y el conteo lo que sobra: repartido a la mitad, elegir un
+            // género apilaba los íconos aunque cupieran en el renglón (14 dic 2026).
+            .layoutPriority(1)
         }
         .frame(minHeight: Theme.Size.tapTarget)
         // Con la letra más grande el conteo es más alto que su renglón de 44 y quedaba pegado a
@@ -83,6 +86,26 @@ extension CountLine where Trailing == EmptyView {
 }
 
 /// Menú para elegir el orden de una lista, en versalitas de tinta con su flecha.
+/// Un ícono en el renglón del conteo, del mismo tamaño y tinta que los menús de `SortMenu` compactos.
+struct CountLineButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.captionMedium)
+                .foregroundStyle(Theme.ink)
+                .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...Theme.Letter.headerLargest)
+        .accessibilityLabel(label)
+    }
+}
+
 struct SortMenu<Option: Hashable & Identifiable>: View {
     let options: [Option]
     @Binding var selection: Option
@@ -94,6 +117,10 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
     var name = "Ordenar por"
     var glyph = "arrow.up.arrow.down"
     var label: ((Option) -> String)? = nil
+    /// Solo el ícono (14 dic 2026: «Género» y «Recién llegados» en palabras cargaban la Biblioteca). La palabra
+    /// vuelve solo cuando dice algo que no se ve: el género que elegiste (`shows`).
+    var compact = false
+    var shows: (Option) -> Bool = { _ in true }
 
     var body: some View {
         Menu {
@@ -102,7 +129,9 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                CapsText(text: (label ?? title)(selection), tone: Theme.ink)
+                if !compact || shows(selection) {
+                    CapsText(text: (label ?? title)(selection), tone: Theme.ink)
+                }
                 Image(systemName: glyph)
                     .font(.captionMedium)
                     .foregroundStyle(Theme.ink)
@@ -111,7 +140,7 @@ struct SortMenu<Option: Hashable & Identifiable>: View {
             // chico; con ancho fijo se salía de la orilla con la letra más grande (ronda 5, C9).
             .lineLimit(1)
             .minimumScaleFactor(Theme.Scale.labelMin)
-            .frame(minHeight: Theme.Size.tapTarget)
+            .frame(minWidth: compact ? Theme.Size.tapTarget : nil, minHeight: Theme.Size.tapTarget)
             .contentShape(Rectangle())
         }
         .menuStyle(.button)
