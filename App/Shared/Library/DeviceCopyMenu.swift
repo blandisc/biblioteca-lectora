@@ -12,8 +12,15 @@ struct DeviceCopyMenu: ViewModifier {
     private var here: String { DeviceKind.current.thisOne }
 
     func body(content: Content) -> some View {
-        if let file = book.file, book.inCloud {
-            content.contextMenu {
+        content.contextMenu {
+            // MT-A (14 dic 2026): dejarlo picado y marcarlo leído, siempre hasta arriba del menú.
+            if let id = book.bookID {
+                Button { markFinished(id, !book.isFinished) } label: {
+                    Label(book.isFinished ? "Marcar como no terminado" : "Marcar como terminado",
+                          systemImage: book.isFinished ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                }
+            }
+            if let file = book.file, book.inCloud {
                 if book.inCloudOnly {
                     Button {
                         DownloadCenter.shared.download(file)
@@ -34,8 +41,15 @@ struct DeviceCopyMenu: ViewModifier {
                     }
                 }
             }
-        } else {
-            content
+        }
+    }
+
+    /// Terminado viaja a Hardcover como «Leído» en la siguiente sincronización.
+    private func markFinished(_ id: UUID, _ finished: Bool) {
+        guard var current = library.book(id: id) else { return }
+        current.readingStatus = finished ? .finished : (book.progress > 0 && book.progress < 1 ? .reading : .toRead)
+        do { _ = try library.update(current) } catch {
+            library.explain("No pude marcarlo", error.localizedDescription)
         }
     }
 }

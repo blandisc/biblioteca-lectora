@@ -17,6 +17,19 @@ struct ShelfCover: View {
 
     var body: some View {
         CoverView(title: book.title, author: book.author, style: book.cover, showsRibbon: showsRibbon, image: book.coverImage)
+            // VT-A (14 dic 2026): el libro terminado lleva una palomita en la esquina, sin tapar la portada.
+            .overlay(alignment: .topTrailing) {
+                if book.isFinished {
+                    Image(systemName: "checkmark")
+                        .font(.badge)
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: Theme.Size.coverRing, height: Theme.Size.coverRing)
+                        .padding(Theme.Space.xxs)
+                        .coverBadge(in: Circle())
+                        .padding(Theme.Space.xs)
+                        .accessibilityLabel("Terminado")
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if showsDownload, book.inCloud, let file = book.file, let done = DownloadCenter.shared.downloading(file) {
                     // DS1: mientras baja, la portada lleva el anillo con lo que lleva.
