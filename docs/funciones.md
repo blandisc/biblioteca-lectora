@@ -95,8 +95,8 @@ que eliges Cómic en un PDF, un borde verde se llena alrededor de la pestaña mi
 ancho o alto en varios pasos (antes, `readingSteps` partía en dos o tres cualquiera más de 2,4 veces
 más ancho que la pantalla), ni por una segunda búsqueda en chico que gane por dar más cuadros (la chica
 solo cuenta si la grande no encontró ninguno). Lo vigila `testFoundPanelsAreNeverSplitFurther`
-(13 dic 2026, La Liga Extraordinaria: «lo rompe en 2 paneles ficticios»; con el arreglo, 14 de 16
-páginas mal partidas del primer tercio quedaron bien).
+(13 dic 2026, La Liga Extraordinaria: «lo rompe en 2 paneles ficticios»; con el arreglo, las páginas 14, 18 y 52
+quedaron bien; siguen mal la 2, la 20 y la 49).
 
 Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza
 ya en el primer cuadro (E1). Lo demás de la página queda en penumbra, `Reader.comicNight` al
