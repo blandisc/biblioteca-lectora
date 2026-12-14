@@ -78,6 +78,8 @@ struct RootView: View {
                 #if DEBUG
                 // Capturas: `-screenshot.screen summary` enseña «Sesión terminada» con una sesión de muestra.
                 if LaunchOptions.frozen { RecentSearches.freeze(LaunchOptions.frozenSearches) }
+                // Capturas del aviso de «Deshacer» (14 dic 2026): `-screenshot.demo undo` lo enseña como tras borrar un libro.
+                if LaunchOptions.demo == "undo" { model.library.justDeleted = [UUID()] }
                 if LaunchOptions.screen == "summary" {
                     // En el estudio congelado, la sesión empieza siempre a las 8:15.
                     let now = LaunchOptions.frozen
@@ -200,6 +202,7 @@ struct RootView: View {
 /// (T-1, 1 dic 2026). iOS no deja ponerla a un costado en el iPhone: va abajo, al centro.
 private struct RootTabs: View {
     @Binding var place: RootView.Place
+    @EnvironmentObject private var model: AppModel
 
     /// El nombre y el dibujo de cada pestaña se escriben una vez, aquí (ronda 4, C12).
     private static let items: [TabItem<RootView.Place>] = [
@@ -243,6 +246,9 @@ private struct RootTabs: View {
             }
         }
         .tabPage()
+        // El aviso de «Deshacer» va en cada página, no sobre las pestañas: así queda justo arriba del
+        // dock, nunca encima (14 dic 2026: al borrar un libro salía sobre la barra).
+        .modifier(LibraryUndo(library: model.library))
     }
 }
 #endif
@@ -262,6 +268,15 @@ private struct WelcomeCover: ViewModifier {
     }
 }
 
+/// «Deshacer» de la biblioteca (borrar un libro, lo que se completó al agregar), observando la biblioteca.
+private struct LibraryUndo: ViewModifier {
+    @ObservedObject var library: LibraryStore
+
+    func body(content: Content) -> some View {
+        content.undoDeletedBooks(library).undoFilledOnAdd(library)
+    }
+}
+
 /// El aviso de la biblioteca (`LibraryStore.notice`): se observa la biblioteca misma, así el
 /// aviso sale en cuanto lo pone, sin esperar a que cambie otra cosa.
 private struct LibraryNotice: ViewModifier {
@@ -269,8 +284,9 @@ private struct LibraryNotice: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .undoDeletedBooks(library)
-            .undoFilledOnAdd(library)
+            #if os(macOS)
+            .modifier(LibraryUndo(library: library))
+            #endif
             .noticeAlert(library.noticeTitle, message: $library.notice, back: "Volver a mi biblioteca")
     }
 }

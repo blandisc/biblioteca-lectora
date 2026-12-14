@@ -53,6 +53,10 @@ struct ReaderToolsSheet: View {
                 }
                 .screenContent()
             }
+            // «Deshacer» antes del campo de abajo: así sale arriba de él (y del teclado), no encima.
+            .undoNotice($removedMark, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
+            .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
+            .undoNotice($removedLoose, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { try? annotations.restore($0) }
             // Al deslizar la lista se esconde el teclado: caben más resultados.
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -83,9 +87,6 @@ struct ReaderToolsSheet: View {
                 if done, window.size.height < Theme.Window.roomyHeight, !controller.searchResults.isEmpty { searchFocused = false }
             }
         }
-        .undoNotice($removedMark, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Marcador quitado." }) { library.restoreBookmark($0) }
-        .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
-        .undoNotice($removedLoose, lasts: Theme.Motion.readingUndoWindow, text: { _ in "Quité el subrayado." }) { try? annotations.restore($0) }
         .presentationDetents([.large])
     }
 

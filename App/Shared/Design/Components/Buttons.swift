@@ -374,8 +374,9 @@ struct TextAction: View {
 
 /// Lo que acabo de hacer en lote, con «Deshacer» a la derecha (UX-5): una línea en tinta
 /// secundaria, su acción en tinta y una línea finísima debajo. Con la letra más grande,
-/// «Deshacer» baja bajo el texto. `floating`: flota abajo de la pantalla en vidrio, sin línea
-/// (borrar un libro, quitar un subrayado; B2 y P1, 7 dic 2026).
+/// «Deshacer» baja bajo el texto. `floating` (solo por `.undoNotice`): el aviso de la app
+/// (borrar un libro, quitar un subrayado): tinta llena con letra de papel, que se lee igual sobre
+/// cualquier página, en claro y en oscuro; sobre vidrio el texto gris no se leía (14 dic 2026).
 struct UndoNotice: View {
     let text: String
     var floating = false
@@ -383,10 +384,23 @@ struct UndoNotice: View {
 
     var body: some View {
         if floating {
-            line
-                .padding(.horizontal, Theme.Space.l)
-                .glassPanel(cornerRadius: Theme.Radius.tile)
-                .padding(Theme.Space.l)
+            AdaptiveStack(spacing: Theme.Space.l) {
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.onInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextAction(title: "Deshacer", tone: Theme.onInk, action: undo)
+            }
+            .padding(.leading, Theme.Space.l)
+            .padding(.trailing, Theme.Space.s)
+            .padding(.vertical, Theme.Space.xxs)
+            .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+            .shadow(color: Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark),
+                    radius: Theme.CoverArt.crispShadowRadius, y: Theme.Space.xs)
+            .frame(maxWidth: Theme.Size.undoWidth)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.bottom, Theme.Space.s)
         } else {
             line.overlay(alignment: .bottom) { Hairline() }
         }
@@ -404,7 +418,9 @@ struct UndoNotice: View {
 }
 
 extension View {
-    /// «Deshacer» flotando abajo mientras `item` exista; se va solo pasado `Theme.Motion.undoWindow`.
+    /// El aviso de la app: «Deshacer» flotando abajo mientras `item` exista; se va solo pasado
+    /// `Theme.Motion.undoWindow`. Va en la página, no sobre las pestañas: así queda justo arriba del
+    /// dock (o del borde seguro, o del teclado), nunca encima. Se quita llevándolo a un lado o hacia abajo.
     func undoNotice<Item: Equatable>(_ item: Binding<Item?>, lasts: Duration = Theme.Motion.undoWindow,
                                      text: @escaping (Item) -> String,
                                      undo: @escaping (Item) -> Void) -> some View {
@@ -418,8 +434,18 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
     let text: (Item) -> String
     let undo: (Item) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Cuánto lo bajó el dedo: deslizarlo hacia abajo lo quita, como una notificación (8 dic 2026).
-    @State private var pull: CGFloat = 0
+    /// Lo que el dedo lo lleva: a un lado lo quita (izquierda o derecha, 14 dic 2026); hacia abajo
+    /// también, como una notificación (8 dic 2026). Con «Reducir movimiento» no se mueve: se funde.
+    @State private var drag: CGSize = .zero
+
+    private var offset: CGSize {
+        reduceMotion ? .zero : CGSize(width: drag.width, height: max(0, drag.height))
+    }
+
+    private var fade: Double {
+        let gone = max(abs(drag.width) / Theme.Size.undoSwipeFling, max(0, drag.height) / Theme.Size.undoFling)
+        return max(0, 1 - min(1, gone))
+    }
 
     func body(content: Content) -> some View {
         content
@@ -429,25 +455,41 @@ private struct FloatingUndo<Item: Equatable>: ViewModifier {
                         item = nil
                         undo(value)
                     }
-                    .offset(y: pull)
+                    .offset(offset)
+                    .opacity(fade)
                     .gesture(
                         DragGesture(minimumDistance: Theme.Space.s)
-                            .onChanged { pull = max(0, $0.translation.height) }
-                            .onEnded { drag in
-                                if drag.translation.height > Theme.Size.undoDismiss || drag.predictedEndTranslation.height > Theme.Size.undoFling {
-                                    item = nil
-                                }
-                                withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { pull = 0 }
-                            }
+                            .onChanged { drag = $0.translation }
+                            .onEnded { end in finish(end) }
                     )
+                    .accessibilityElement(children: .contain)
                     .accessibilityAction(named: "Quitar el aviso") { item = nil }
-                    .transition(Theme.Motion.slide(.move(edge: .bottom)))
+                    .transition(Theme.Motion.slide(.move(edge: .bottom).combined(with: .opacity)))
                     .task(id: value) {
+                        drag = .zero
+                        AccessibilityNotification.Announcement(text(value)).post()
                         try? await Task.sleep(for: lasts)
                         if !Task.isCancelled, item == value { item = nil }
                     }
                 }
             }
-            .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: item)
+            .animation(Theme.Motion.unlessReducedFades(Theme.Motion.standard, reduceMotion), value: item)
+    }
+
+    private func finish(_ end: DragGesture.Value) {
+        let sideways = abs(end.translation.width) > Theme.Size.undoSwipe
+            || abs(end.predictedEndTranslation.width) > Theme.Size.undoSwipeFling
+        let down = end.translation.height > Theme.Size.undoDismiss || end.predictedEndTranslation.height > Theme.Size.undoFling
+        if sideways, abs(end.translation.width) >= end.translation.height {
+            let side: CGFloat = end.predictedEndTranslation.width < 0 ? -1 : 1
+            withAnimation(Theme.Motion.unlessReducedFades(Theme.Motion.standard, reduceMotion)) {
+                drag = CGSize(width: side * Theme.Size.undoFlyAway, height: 0)
+                item = nil
+            }
+        } else if down {
+            item = nil
+        } else {
+            withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { drag = .zero }
+        }
     }
 }

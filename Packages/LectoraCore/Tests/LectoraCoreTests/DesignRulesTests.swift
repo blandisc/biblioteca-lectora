@@ -2182,4 +2182,32 @@ final class DesignRulesTests: XCTestCase {
         if screen.range(of: "rhythmLine|paceLine|RhythmThread", options: .regularExpression) != nil { problems.append("Hay un hilo de ritmo bajo la ranura") }
         XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
     }
+
+    /// Todo aviso que se va solo es `.undoNotice` (14 dic 2026: al borrar un libro salía sobre el dock y su
+    /// texto gris en vidrio no se leía): nadie arma el suyo, se lee (tinta llena), va en la página (arriba
+    /// del dock y del campo de abajo, nunca encima) y se quita llevándolo a un lado.
+    func testFloatingNoticesUseOnePiece() {
+        var problems: [String] = []
+        for source in Self.sources("App") where !source.text.contains("struct UndoNotice") {
+            for (number, line) in source.lines.enumerated() where (line.contains("UndoNotice(") && line.contains("floating"))
+                || line.contains("FloatingUndo(") {
+                problems.append("\(source.path):\(number + 1) arma su propio aviso flotante; usa .undoNotice")
+            }
+        }
+        let buttons = Self.sources("App/Shared/Design").first { $0.text.contains("struct UndoNotice") }?.text ?? ""
+        if let piece = buttons.range(of: "struct UndoNotice") {
+            let body = buttons[piece.lowerBound...].prefix(1800)
+            if body.contains("glassPanel") || !body.contains("Theme.onInk") { problems.append("El aviso volvió al vidrio: su texto no se lee") }
+        }
+        if !buttons.contains("Theme.Size.undoSwipe") { problems.append("El aviso ya no se quita llevándolo a un lado") }
+        let root = Self.sources("App/Shared").first { $0.path.hasSuffix("/RootView.swift") }?.text ?? ""
+        if let page = root.range(of: "private func page("), !root[page.lowerBound...].prefix(900).contains("LibraryUndo") {
+            problems.append("RootView: «Deshacer» salió de las páginas y vuelve a tapar el dock")
+        }
+        if root.contains(".undoDeletedBooks(") && !root.contains("struct LibraryUndo") { problems.append("RootView arma «Deshacer» fuera de las páginas") }
+        let tools = Self.sources("App/Shared/Screens").first { $0.path.hasSuffix("ReaderToolsSheet.swift") }?.text ?? ""
+        if let notice = tools.range(of: ".undoNotice("), let field = tools.range(of: ".safeAreaInset(edge: .bottom"),
+           notice.lowerBound > field.lowerBound { problems.append("ReaderToolsSheet: «Deshacer» tapa el campo de abajo") }
+        check(problems, "Todo aviso que se va solo es .undoNotice: se lee, va arriba del dock y se quita de lado")
+    }
 }

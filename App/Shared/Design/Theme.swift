@@ -341,6 +341,13 @@ enum Theme {
         static let undoDismiss: CGFloat = 32
         /// O un jalón rápido que lo llevaría hasta aquí.
         static let undoFling: CGFloat = 64
+        /// Lo que hay que llevarlo a un lado (izquierda o derecha) para quitarlo, o un jalón que lo llevaría aquí.
+        static let undoSwipe: CGFloat = 96
+        static let undoSwipeFling: CGFloat = 200
+        /// Hasta dónde se va de lado al quitarlo: fuera de la pantalla más ancha de un iPhone.
+        static let undoFlyAway: CGFloat = 560
+        /// Lo más ancho que se dibuja el aviso en un iPad o la Mac: una línea que se lee, no una franja.
+        static let undoWidth: CGFloat = 520
         /// La ventana sin pantalla en la que leo los datos de un libro (`MetadataExtractor`): la de un
         /// iPhone chico, para que el lector web arme sus páginas.
         static let offscreenReader = CGSize(width: 320, height: 480)
@@ -1199,6 +1206,8 @@ enum Theme {
         }
         /// La animación, o ninguna con Reducir movimiento.
         static func unlessReduced(_ animation: Animation, _ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
+        /// Como `unlessReduced`, pero con «Reducir movimiento» se funde en su lugar en vez de cortar en seco (el aviso de «Deshacer»).
+        static func unlessReducedFades(_ animation: Animation, _ reduceMotion: Bool) -> Animation { reduceMotion ? fadeInPlace : animation }
         /// Entre un elemento y el siguiente cuando entran en cascada (los mosaicos del pie).
         fileprivate static let stagger: Double = 0.04
         /// Una hoja que cambia de alto: despacio y sin rebote.
