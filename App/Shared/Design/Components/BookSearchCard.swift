@@ -77,7 +77,7 @@ struct BookSearchCard: View {
             // Con la letra grande no se corta («27 en tot…»): si no cabe en un renglón, va en dos.
             ViewThatFits(in: .horizontal) {
                 counter(index: index, count: count).lineLimit(1)
-                counter(index: index, count: count).lineLimit(2).multilineTextAlignment(.center)
+                counter(index: index, count: count).lineLimit(Theme.Size.labelLines).multilineTextAlignment(.center)
             }
             // VoiceOver lo dice igual que se ve, con lo que cuenta.
             .accessibilityElement(children: .ignore)
