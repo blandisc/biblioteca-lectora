@@ -2845,3 +2845,10 @@ De paso: B4D475B2 «Satrapi Marjane» → «Marjane Satrapi»; 36F0CED1 decía �
 **Origen corregido (`MetadataCleaner`, prueba `testConverterAndJobTitleAreNotAuthors`):** el programa que convirtió el archivo («Zamzar», «calibre», «Microsoft Word»…) ya no queda como autor, y el cargo pegado al nombre («… Assistant Professor Of Linguistics …») se quita.
 
 **Queda sin resolver:** 62 portadas chicas sin una mejor segura (los PDF no se re-renderizaron: su primera página escaneada casi siempre se ve peor que la portada actual); portadas genéricas de Calibre no se detectaron a máquina; 132 sin editorial y 50 sin fecha; A3, A4, A6 y A10 sin editorial ni año seguros; los dos «Poor Charlie's Almanack» (A6748613, 93465816) y los dos de Roald Dahl (B7435318, 69E3D0B9) son repetidos que decide Fer.
+
+**Repetidos juntados (Fer, 14 dic 2026: «Sí, junta los dos pares»):** como `LibraryStore.merge` (datos con `DuplicateFinder.merged`, lápida `_deleted` y `merged_into` en el nodo `C0FFEE14-…`). Los dos pares eran el mismo PDF (mismo tamaño y páginas), así que no hubo formato que pasar; la carpeta sobrante fue a `.lectora/borrados/<id>/` (recuperable). Respaldo en `/tmp/limpieza-respaldo/fusion/`.
+
+- «Poor Charlie's Almanack»: se queda A6748613; 93465816 juntado en él. Sigue aparte 449F6D9E (EPUB de Stripe Press, 2023), que es otra edición.
+- «Roald Dahl's Book of Ghost Stories»: se queda 69E3D0B9 (con ISBN, editorial, sinopsis y géneros); B7435318 juntado en él.
+
+Releído con LectoraCore: 977 libros vivos; 93465816 y B7435318 ya no salen.
