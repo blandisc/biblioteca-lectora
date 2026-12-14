@@ -42,6 +42,40 @@ Notas: 32 libros se quedaron sin géneros porque lo que traían era basura (enla
 
 **Firma de la página de descarga (14 dic 2026, «que no diga esto de descargado de Z Library»):** `MetadataCleaner` reconoce ahora Z-Library, z-lib, 1lib, singlelogin, Anna's Archive, libgen y «… busca más libros en …», y quita entera la línea corta que solo es firma. Antes había 1 libro vivo con la marca en la sinopsis (3627EC84, «Una breve estancia en el infierno», que solo decía «Downloaded from Z-Library https://z-library.sk»): queda sin sinopsis. Releído el registro: 0 libros con la marca en título, sinopsis, autores, géneros o serie. Respaldo previo en `/tmp/metadatos-respaldo-2/`. Quedan sin tocar: la editorial «ePubLibre» de unos 100 libros (es el nombre de quien hizo la edición digital, no una frase de descarga) y la ruta del archivo de 79B98C7B, que es el nombre del archivo en disco.
 
+## Los detalles que quedaban (14 dic 2026, tercera pasada)
+
+**Origen (`MetadataCleaner.clean`, pruebas en `MetadataOrigenTests`):** títulos EN MAYÚSCULAS o en minúsculas pasan a la forma de su idioma (español: solo la primera; inglés: Title Case); un código de tienda o ISBN en lugar del título ya no es título; se quita una parte repetida («X: Y: Y»), el traductor entre corchetes («[T. Sergio Pitol]») y «-Spanish» al final; «Woke, Inc.» conserva su punto. Autores sin rol ni grado («(editor)», «(coord.)», «(ed. lit.)», «(tr. …)», «PhD», «PsyD», «Dr», «Et Al»), sin años sueltos ni «ed», con las iniciales unidas a su apellido («Jung», «C. G.» → «C. G. Jung») y con mayúsculas normales («CAMILLA TOWNSEND» → «Camilla Townsend»; «qntm» y «AA. VV.» se respetan). Idioma: «und» no es idioma; si falta, se deduce de la sinopsis con mucha seguridad (NaturalLanguage, 90 %). Fechas imposibles («0101», «2057») se quitan. ISBN: se valida el dígito de control, pasa a 13 dígitos y uno inválido se quita.
+
+**Libros existentes:** respaldo en `/tmp/metadatos-respaldo-3/`. 258 cambios nuevos en 223 libros, agregados al final de `9C3886B7-….jsonl` con `Book.changes(from:clock:)` y `ChangeLog.append` (reloj mayor que todo; las 1,249 líneas anteriores quedaron idénticas). Sinopsis y géneros nuevos salen de OpenLibrary, solo con coincidencia por ISBN o por título y autor exactos; la sinopsis solo si su idioma es el del libro (Google Books respondió «demasiadas consultas» y no se usó). No se tocaron F53474B1, 79B98C7B, 88CFA775, 61DE5A0C ni 6FE78391, ni se fusionó nada.
+
+| Tipo | Antes | Después (releído) | Libros corregidos |
+|---|---:|---:|---:|
+| Título en MAYÚSCULAS o minúsculas | 4 | 0 | 4 («Los Borgia», «Derecho de réplica», «En 90 minutos: pack científicos 1 (…)», C619F1BA) |
+| Título con parte repetida | 4 | 0 | 4 |
+| Título con traductor, «(Spanish Edition)», «-Spanish», «español» o «4th Ed» | 7 | 0 | 7 |
+| Título con «.», «;» o «...» sobrante al final | 4 | 0 | 4 |
+| Autor con rol, grado o año pegado | 15 | 0 | 15 |
+| Autor en MAYÚSCULAS o minúsculas | 6 | 0 | 6 |
+| Autor partido en iniciales | 2 | 0 | 2 (M. R. James; C. G. Jung, R. F. C. Hull, Gerhard Adler) |
+| Idioma vacío, «und» o equivocado («fr» en un libro en inglés) | 62 | 46 | 16 |
+| Fecha imposible (0101, 2057) | 2 | 0 | 2 (quedan sin fecha) |
+| ISBN con guiones, de 10 dígitos o inválido | 21 | 0 | 20 a 13 dígitos, 1 quitado (5B4AF32D, «1125246») |
+| Sin sinopsis | 131 | 116 | 15 (todas en inglés: OpenLibrary casi no tiene sinopsis en español) |
+| Sin géneros | 384 | 222 | 162 |
+
+Conteos sobre los mismos 1,004 libros vivos, solo con este cambio. Mientras se hacía, otro aparato (`A7E1D0C2-….jsonl`, 56 líneas) juntó y mandó a la papelera 25 libros repetidos; con eso hoy hay 979 libros vivos.
+
+**Lo que queda y por qué:**
+
+- Títulos que son un código: 0B1D06C2 «B07QT9QR41 (NF)» (Gene Kim) y D6B5AE04 «0465004836 text.qxd…». No hay dato seguro del título real; la regla nueva los manda a «Sin título» solo al importar, aquí se dejó la pista.
+- Títulos largos con subtítulo (18): la app no tiene campo de subtítulo, así que no se separan.
+- Autores «Unknown» (7 vivos, más los 3 dudosos): 2007B93A, 45A796B7, 58CF7223, CC0900A4, 2128822A, B7435318, 64707D59 (Persépolis; se arregló su título e idioma, no el autor). Sin dato seguro en el registro.
+- Autores que no son autores: FE22A111 «Fausto (tr. H. Cortes)…» (es el título; el autor no viene), 32AEB9B9 («Treatment Plans», …), A6748613 «Zamzar» (el convertidor), C7E79564 «Shortcut Edition», 187A9A4D (autor con su cargo), B1E8B031 quedó «Soberanes», «Martinez» (solo apellidos). Piden revisión a mano.
+- Idioma: 46 sin idioma porque no tienen sinopsis o el texto no da 90 % de seguridad; 4B5BF246 «Aristoteles» sigue «tur» (no hay texto para confirmarlo).
+- Fechas vacías (71) y editoriales vacías (152): OpenLibrary no se usó para esto; sin dato seguro.
+- Sin sinopsis (116) y sin géneros (222): no hubo coincidencia segura por ISBN o título y autor.
+- Repetidos: no se fusionó nada desde aquí.
+
 ## Conteo por tipo de problema
 
 Un libro puede tener varios problemas. Porcentaje sobre 1005 libros revisados.

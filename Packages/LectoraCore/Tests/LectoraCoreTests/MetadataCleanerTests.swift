@@ -8,7 +8,7 @@ final class MetadataCleanerTests: XCTestCase {
         XCTAssertEqual(MetadataCleaner.cleanTitle("CIEN AÑOS DE SOLEDAD", language: "es"), "Cien años de soledad")
         XCTAssertEqual(MetadataCleaner.cleanTitle("PRIDE AND PREJUDICE", language: "en"), "Pride and Prejudice")
         XCTAssertEqual(MetadataCleaner.cleanTitle("SPQR"), "SPQR")
-        XCTAssertEqual(MetadataCleaner.titleFromFileName("pedro_paramo_v2.epub"), "pedro paramo")
+        XCTAssertEqual(MetadataCleaner.titleFromFileName("pedro_paramo_v2.epub"), "Pedro paramo")
     }
 
     func testAuthorsAreNormalized() {
@@ -39,7 +39,7 @@ final class MetadataCleanerTests: XCTestCase {
 
     func testCleanBookFallsBackToFileName() {
         let book = MetadataCleaner.clean(Book(title: "  ", identifiers: ["isbn": "978-84-376-0457-2"]), fileName: "la_tregua.epub")
-        XCTAssertEqual(book.title, "la tregua")
+        XCTAssertEqual(book.title, "La tregua")
         XCTAssertEqual(book.identifiers["isbn"], "9788437604572")
     }
 

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(NaturalLanguage)
+import NaturalLanguage
+#endif
 
 /// Reglas para «pulir» los datos de un libro antes de guardarlo. Son las mismas
 /// para lo que trae el archivo, lo que llega de internet y lo que escribes tú.
@@ -45,14 +48,16 @@ public enum MetadataCleaner {
         book.title = title.isEmpty ? untitled : title
         book.authors = authors
         book.language = book.language.flatMap(cleanLanguage)
+            ?? guessLanguage([book.summary.map(readableSummary) ?? "", book.title].joined(separator: "\n"))
         book.published = book.published.flatMap(cleanDate)
         book.tags = spanishGenres(cleanTags(book.tags))
         book.series = book.series.map(collapseSpaces).flatMap { $0.isEmpty ? nil : $0 }
         book.seriesIndex = book.series == nil ? nil : Book.sanitizedSeriesIndex(book.seriesIndex)
         book.publisher = book.publisher.map(withoutSourceMarks).flatMap { $0.isEmpty ? nil : $0 }
         book.summary = book.summary.map { hasHTML($0) ? readableSummary($0) : $0 }.flatMap(cleanSummary)
+        // Un ISBN que no pasa su dígito de control no es de este libro: mejor ninguno.
         if let isbn = book.identifiers["isbn"] {
-            book.identifiers["isbn"] = cleanISBN(isbn)
+            book.identifiers["isbn"] = normalizedISBN(isbn)
         }
         return book
     }
@@ -190,16 +195,27 @@ public enum MetadataCleaner {
             #"\((epub|mobi|pdf)\)"#, #"[ _-]v\d+(\.\d+)?$"#, #" - Copy$"#, #" - copia$"#,
             // «Rayuela - 1. ed.», «El túnel, 2a edición», «Dune (3rd edition)».
             #"[\s,.\-–(]+\d+\s*(a|ª|º|st|nd|rd|th)?\.?\s*(ed|edición|edicion|edition)\.?\)?$"#,
+            // «El corazón de las tinieblas [T. Sergio Pitol]»: el traductor no va en el título.
+            #"\s*\[(T\.|Trad\.|Tr\.|Traducción|Translated by)[^\]]*\]"#,
+            // «Persepolis-Vol-1-4-Spanish»: el idioma pegado al nombre del archivo.
+            #"[\s\-_]+(Spanish|English|Español)$"#,
         ]
         for pattern in junk {
             cleaned = cleaned.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
         }
+        let abbreviation = cleaned.range(of: #"\b(Inc|Co|Ltd|Jr|Sr|Corp|Vol|St)\.$"#, options: .regularExpression) != nil
         cleaned = collapseSpaces(cleaned).trimmingCharacters(in: CharacterSet(charactersIn: " -_.,:;"))
+        // «Woke, Inc.»: el punto de una abreviatura es parte del título.
+        if abbreviation { cleaned += "." }
+        // «B07QT9QR41 (NF)» o «0465004836 text.qxd»: un código de tienda o un ISBN no es título.
+        if isStoreCode(cleaned) { return "" }
+        cleaned = withoutRepeatedPart(cleaned)
         // TODO EN MAYÚSCULAS (de tiendas y archivos): en español solo va mayúscula
         // al inicio («Cien años de soledad»); en inglés, en cada palabra.
         // Las siglas cortas («SPQR», «IT») se respetan.
         let letters = cleaned.filter(\.isLetter)
-        if letters.count > 5, cleaned == cleaned.uppercased(), cleaned != cleaned.lowercased() {
+        // Igual todo en minúsculas («a general introduction to the great books»).
+        if letters.count > 5, (cleaned == cleaned.uppercased()) != (cleaned == cleaned.lowercased()) {
             if language == "en" {
                 // «PRIDE AND PREJUDICE» → «Pride and Prejudice»: las palabras cortas, en minúscula.
                 let small: Set<String> = ["a", "an", "the", "and", "of", "in", "on", "at", "to", "for", "or", "but", "by", "with"]
@@ -212,6 +228,30 @@ public enum MetadataCleaner {
             }
         }
         return cleaned
+    }
+
+    /// Un código de Amazon (ASIN «B07QT9QR41») o un ISBN al principio, en lugar del título.
+    static func isStoreCode(_ title: String) -> Bool {
+        title.range(of: #"^(B0[0-9A-Z]{8}|\d{9}[\dX]|\d{13})\b"#, options: .regularExpression) != nil
+    }
+
+    /// «EMPOWERED: Ordinary People, Extraordinary Products: Ordinary People, Extraordinary Products» → una sola vez.
+    /// También cuando la segunda copia viene recortada («…: How to Vi»).
+    static func withoutRepeatedPart(_ title: String) -> String {
+        let parts = title.components(separatedBy: ":").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count >= 3 else { return title }
+        var kept: [String] = []
+        var removed = false
+        for part in parts where !part.isEmpty {
+            let lower = part.lowercased()
+            if kept.contains(where: { $0.lowercased() == lower || ($0.lowercased().hasPrefix(lower) && lower.count >= 12) }) {
+                removed = true
+                continue
+            }
+            kept.append(part)
+        }
+        // «Slide:ology: The Art…» no tenía nada repetido: se deja como venía.
+        return removed ? kept.joined(separator: ": ") : title
     }
 
     /// «Drácula por bram stoker» → («Drácula», «Bram Stoker»). Solo si lo de después de «por» parece un nombre (2 o 3
@@ -279,7 +319,7 @@ public enum MetadataCleaner {
     public static func cleanAuthors(_ authors: [String]) -> [String] {
         var seen = Set<String>()
         var result: [String] = []
-        for raw in authors.flatMap(splitAuthorField) {
+        for raw in joinedInitials(authors.flatMap(splitAuthorField).map(withoutRole)) {
             var name = collapseSpaces(raw)
             let parts = name.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
             // «Martin Luther King, Jr.» y «Planeta, S.A.» no se invierten.
@@ -288,11 +328,61 @@ public enum MetadataCleaner {
                !parts[1].contains(" ") || parts[0].split(separator: " ").count == 1 {
                 name = "\(parts[1]) \(parts[0])"
             }
+            name = properCase(name)
             let key = name.lowercased()
             guard !name.isEmpty, !["unknown", "desconocido"].contains(key), seen.insert(key).inserted else { continue }
             result.append(name)
         }
         return result
+    }
+
+    /// Sin el rol ni lo que no es nombre: «Jocelyn K. Glei (editor)», «(coord.)», «(tr. H. Cortes)», «Ed.», «PhD»,
+    /// «Et Al», años sueltos («1899-1977») y lo que sigue a un corchete del archivo («[12894] (r1.4)»).
+    /// «AA. VV.» (varios autores) sí es un autor y se queda.
+    static func withoutRole(_ raw: String) -> String {
+        var name = raw.replacingOccurrences(of: #"\s*\[.*$"#, with: "", options: .regularExpression)
+        let patterns = [
+            #"\s*\((ed|eds|editor|editora|editores|ed\. lit|coord|coords|coordinador|coordinadora|comp|comps|compilador|tr|trad|traductor|traductora|translator|ilustrador|illustrator|prólogo|prologo|introd)\.?[^)]*\)"#,
+            #"^\s*(ph\.?\s?d\.?|dr\.?)\s+"#, #",?\s+(ph\.?\s?d\.?|psyd)\s*$"#, #",?\s+(ed|eds|editor)\.\s*$"#,
+        ]
+        for pattern in patterns {
+            name = name.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
+        }
+        name = collapseSpaces(name)
+        let bare = name.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        if ["et al", "ed", "eds", "editor", "trad", "tr", "coord", "phd", "staff"].contains(bare)
+            || name.range(of: #"^[\d\s\-–?]+$"#, options: .regularExpression) != nil {
+            return ""
+        }
+        return name
+    }
+
+    /// Calibre a veces parte «Jung, C. G.» en dos autores: «Jung» y «C. G.». Solo iniciales no son un autor: van
+    /// delante del apellido de antes («C. G. Jung»).
+    static func joinedInitials(_ names: [String]) -> [String] {
+        var result: [String] = []
+        for name in names.map(collapseSpaces) where !name.isEmpty {
+            let isInitials = name.range(of: #"^(\p{Lu}\.\s?)+$"#, options: .regularExpression) != nil
+            if isInitials, let previous = result.last, !previous.contains(" ") {
+                let initials = name.replacingOccurrences(of: #"\.(?=\p{Lu})"#, with: ". ", options: .regularExpression)
+                result[result.count - 1] = "\(initials) \(previous)"
+            } else {
+                result.append(name)
+            }
+        }
+        return result
+    }
+
+    /// «CAMILLA TOWNSEND» o «cole nussbaumer knaflic» → «Camilla Townsend», «Cole Nussbaumer Knaflic». Un nombre de
+    /// una sola palabra en minúsculas («qntm») es un seudónimo y se respeta; «AA. VV.» también.
+    static func properCase(_ name: String) -> String {
+        let letters = name.filter(\.isLetter)
+        guard letters.count > 3, name.contains(" "), name != "AA. VV." else { return name }
+        guard name == name.uppercased() || name == name.lowercased() else { return name }
+        let lowerParticles: Set<String> = ["de", "del", "la", "las", "los", "y", "van", "von", "da", "di"]
+        return name.lowercased().split(separator: " ").enumerated().map { index, word in
+            index > 0 && lowerParticles.contains(String(word)) ? String(word) : word.prefix(1).uppercased() + word.dropFirst()
+        }.joined(separator: " ")
     }
 
     /// «Jorgenson| Eric» es un nombre al revés (→ «Eric Jorgenson», con la coma de siempre); «Ana Pérez| Luis Gómez» y
@@ -309,12 +399,28 @@ public enum MetadataCleaner {
     /// «spa», «es-MX», «Spanish» → «es».
     public static func cleanLanguage(_ language: String) -> String? {
         let lower = language.lowercased().trimmingCharacters(in: .whitespaces)
+        // «und» (sin definir), «zxx» y «mul» no dicen el idioma: se deduce del texto.
+        if ["und", "zxx", "mul", "unknown", ""].contains(lower) { return nil }
         let names = ["spanish": "es", "español": "es", "castellano": "es", "english": "en", "inglés": "en"]
         if let code = names[lower] { return code }
         let short = CalibreOPF.iso639_1(lower)
         if short.count == 2 { return short }
         let prefix = short.split(separator: "-").first.map(String.init) ?? short
         return prefix.count == 2 ? prefix : (short.isEmpty ? nil : short)
+    }
+
+    /// El idioma del texto (la sinopsis, o el título si no hay), solo si se reconoce con mucha seguridad.
+    public static func guessLanguage(_ text: String) -> String? {
+        #if canImport(NaturalLanguage)
+        let sample = collapseSpaces(text)
+        guard sample.filter(\.isLetter).count >= 40 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(sample)
+        guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first, confidence >= 0.9 else { return nil }
+        return language.rawValue.split(separator: "-").first.map(String.init)
+        #else
+        return nil
+        #endif
     }
 
     /// Fechas a «AAAA» o «AAAA-MM-DD»; descarta lo que no sea fecha.
@@ -325,6 +431,10 @@ public enum MetadataCleaner {
         }
         guard let match = trimmed.range(of: #"^\d{4}(-\d{2}(-\d{2})?)?"#, options: .regularExpression) else { return nil }
         let value = String(trimmed[match])
+        // «0101» (el vacío de Calibre) o «2057»: un año imposible no es fecha.
+        let year = Int(value.prefix(4)) ?? 0
+        let thisYear = Calendar(identifier: .gregorian).component(.year, from: Date())
+        guard year >= 1000, year <= thisYear + 1 else { return nil }
         if value.hasSuffix("-01-01") { return String(value.prefix(4)) }
         if value.count == 7 { return value + "-01" }
         return value
@@ -357,6 +467,26 @@ public enum MetadataCleaner {
     public static func cleanISBN(_ isbn: String) -> String {
         let digits = isbn.uppercased().filter { $0.isNumber || $0 == "X" }
         return [10, 13].contains(digits.count) ? digits : isbn
+    }
+
+    /// El ISBN en 13 dígitos (un ISBN-10 válido se pasa a 13); `nil` si no pasa su dígito de control.
+    public static func normalizedISBN(_ isbn: String) -> String? {
+        let digits = isbn.uppercased().filter { $0.isNumber || $0 == "X" }
+        if digits.count == 13, !digits.contains("X") {
+            let values = digits.compactMap(\.wholeNumberValue)
+            let sum = values.enumerated().reduce(0) { $0 + $1.element * ($1.offset % 2 == 0 ? 1 : 3) }
+            return sum % 10 == 0 ? digits : nil
+        }
+        guard digits.count == 10 else { return nil }
+        let chars = Array(digits)
+        guard chars.dropLast().allSatisfy(\.isNumber) else { return nil }
+        let sum10 = chars.enumerated().reduce(0) { total, item in
+            total + (10 - item.offset) * (item.element == "X" ? 10 : item.element.wholeNumberValue ?? 0)
+        }
+        guard sum10 % 11 == 0 else { return nil }
+        let body = "978" + String(chars.dropLast())
+        let sum = body.compactMap(\.wholeNumberValue).enumerated().reduce(0) { $0 + $1.element * ($1.offset % 2 == 0 ? 1 : 3) }
+        return body + String((10 - sum % 10) % 10)
     }
 
     /// Una sinopsis lista para leer. Las de Calibre y los EPUB traen HTML, y las de Google Books
