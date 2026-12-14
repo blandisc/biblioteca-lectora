@@ -343,6 +343,8 @@ public enum MetadataCleaner {
         var name = raw.replacingOccurrences(of: #"\s*\[.*$"#, with: "", options: .regularExpression)
         let patterns = [
             #"\s*\((ed|eds|editor|editora|editores|ed\. lit|coord|coords|coordinador|coordinadora|comp|comps|compilador|tr|trad|traductor|traductora|translator|ilustrador|illustrator|prólogo|prologo|introd)\.?[^)]*\)"#,
+            // El cargo pegado al nombre («K. David Harrison Assistant Professor Of Linguistics Swarthmore College»).
+            #"\s+(assistant |associate |emeritus )?professor\s+(of|at)\b.*$"#,
             #"^\s*(ph\.?\s?d\.?|dr\.?)\s+"#, #",?\s+(ph\.?\s?d\.?|psyd)\s*$"#, #",?\s+(ed|eds|editor)\.\s*$"#,
         ]
         for pattern in patterns {
@@ -350,7 +352,9 @@ public enum MetadataCleaner {
         }
         name = collapseSpaces(name)
         let bare = name.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-        if ["et al", "ed", "eds", "editor", "trad", "tr", "coord", "phd", "staff"].contains(bare)
+        // El programa que convirtió o armó el archivo tampoco es autor («Zamzar», 14 dic 2026).
+        if ["et al", "ed", "eds", "editor", "trad", "tr", "coord", "phd", "staff",
+            "zamzar", "calibre", "pdfelement", "microsoft word", "hp_administrator", "administrator", "admin"].contains(bare)
             || name.range(of: #"^[\d\s\-–?]+$"#, options: .regularExpression) != nil {
             return ""
         }

@@ -31,6 +31,14 @@ final class MetadataOrigenTests: XCTestCase {
         XCTAssertEqual(MetadataCleaner.cleanAuthors(["Ana Pérez; Luis Gómez"]), ["Ana Pérez", "Luis Gómez"])
     }
 
+    /// Ni el convertidor del archivo ni el cargo pegado al nombre son autor (14 dic 2026).
+    func testConverterAndJobTitleAreNotAuthors() {
+        XCTAssertEqual(MetadataCleaner.cleanAuthors(["Zamzar"]), [])
+        XCTAssertEqual(MetadataCleaner.cleanAuthors(["calibre", "Charles T. Munger"]), ["Charles T. Munger"])
+        XCTAssertEqual(MetadataCleaner.cleanAuthors(["K. David Harrison Assistant Professor Of Linguistics Swarthmore College"]),
+                       ["K. David Harrison"])
+    }
+
     func testDownloadTrailLeavesTitle() {
         XCTAssertEqual(MetadataCleaner.cleanTitle("The Book of Bill -- Alex Hirsch -- Illustrated 2024 -- Hyperion Avenue -- 1368092209 -- 1485256db2 -- Anna’s Archive"), "The Book of Bill")
         XCTAssertEqual(MetadataCleaner.cleanTitle("The Pyramid Principle Barbara Minto Z-Library"), "The Pyramid Principle Barbara Minto")

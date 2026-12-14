@@ -2806,3 +2806,42 @@ Criterios automáticos: mismo ISBN (seguro), mismo título base y autor, o mismo
 | mismo título: posible duplicado (Made in America, Sam Walton): revisar | 9A3B23C9 | Made in America | Sam Walton | epub · es · 2018-09-18 | 897 |
 
 Fuera de la biblioteca (excluidos del conteo): `3F414D46` (Rayuela, fusionada), `D9AE78AB` (Rayuela, `_deleted`), `5E71869E` (Fundación), `630D8EC8` (Sin título), `D7EC3FF1` (Ciencia/Ficción antología), `295DF9C7` (Dune), `AF90ADDD` (Una breve estancia en el infierno, papelera), `61DE5A0C` y `6FE78391` (La ladrona de libros, papelera), `D84CBBC4` (Dune: tomo diez, papelera).
+
+## Limpieza final: los 15 libros, los dudosos leídos y portadas (14 dic 2026, cuarta pasada)
+
+Fer aprobó «de acuerdo a tu recomendación» la página de 15 libros (A1–A13, C1–C2). Respaldo previo de `registro/` y de `cover.jpg` y `metadata.opf` de cada carpeta tocada en `/tmp/limpieza-respaldo/`. Los cambios van en un registro nuevo, `C0FFEE14-1A2B-4C3D-8E9F-14DEC2026AAA.jsonl` (un nodo propio), hechos con `Book.changes(from:clock:)` después de `MetadataCleaner.clean(manual: true)` y `ChangeLog.append`, con el reloj por encima de todo lo anterior; `metadata.opf` se reescribe con `CalibreOPF.write`, como en la app. Las carpetas no se movieron: «Ordenar» las pone con el nombre nuevo. Releído con LectoraCore: 979 libros vivos, 0 con autor «Unknown».
+
+**Los dudosos, leídos del archivo:**
+
+- A3 (58CF7223): las primeras páginas del PDF (escaneo sin texto, 133 págs.) traen la dedicatoria a la reina Adelaida firmada «James Bateman». → «The Orchidaceae of Mexico and Guatemala», James Bateman.
+- A4 (CC0900A4): el prefacio dice que la traducción la empezó S. L. MacGregor Mathers y la terminó Aleister Crowley. → «Goecia: la clave menor del rey Salomón», Mathers y Crowley.
+- A5 (2128822A): la portada dice «Era nuestra herencia una red de agujeros. La caída de México-Tenochtitlan», Jaime Montell; créditos: INEHRM, 2021, ISBN 978-607-549-245-2. No era «La conquista de México Tenochtitlan».
+- A11 (C7E79564): no es un resumen. El EPUB es el libro completo (83 mil palabras; Sceptre/Hodder & Stoughton, 2018, ISBN 978-1-4736-3748-1). La sinopsis, los géneros y el identificador de Google eran del resumen de Shortcut Edition: se quitaron. → «Factfulness…», Hans Rosling, Ola Rosling y Anna Rosling Rönnlund. Es la edición en inglés; la española (EDB9E160) sigue aparte.
+
+| Código | Libro | Antes | Después |
+|---|---|---|---|
+| A1 | 2007B93A | Gateway to the great books — Unknown | Gateway to the Great Books — Robert M. Hutchins, Mortimer J. Adler (Encyclopaedia Britannica, 1963) |
+| A2 | 45A796B7 | Great books of the Western world — Unknown | Great Books of the Western World — Hutchins, Adler (Encyclopaedia Britannica, 2.ª ed. 1990) |
+| A3 | 58CF7223 | The Orchidaceae of Mexico & Guatemala — Unknown | The Orchidaceae of Mexico and Guatemala — James Bateman |
+| A4 | CC0900A4 | Goecia La Clave Menor Del Rey Salomon — Unknown | Goecia: la clave menor del rey Salomón — S. L. MacGregor Mathers, Aleister Crowley |
+| A5 | 2128822A | Mexico Tenochtitlan — Unknown | Era nuestra herencia una red de agujeros: la caída de México-Tenochtitlan — Jaime Montell (INEHRM, 2021) |
+| A6 | B7435318 | Roald Dahls Book of Ghost Stories — Unknown | Roald Dahl's Book of Ghost Stories — Roald Dahl |
+| A7 | 64707D59 | Persépolis (Vol. 1-4) — Unknown | Persépolis (vol. 1–4) — Marjane Satrapi |
+| A8 | FE22A111 | Fausto — «Fausto (tr. H. Cortes)…» | Fausto — Johann Wolfgang von Goethe |
+| A9 | 32AEB9B9 | Treatment Plans… (título con autores) — «Treatment Plans»… | Treatment Plans and Interventions for Depression and Anxiety Disorders — Leahy, Holland, McGinn (Guilford, ISBN 9781609186494) |
+| A10 | A6748613 y 93465816 | Poor Charlies Almanack… — Zamzar | Poor Charlie's Almanack: The Wit and Wisdom of Charles T. Munger — Charles T. Munger |
+| A11 | C7E79564 | SUMMARY - Factfulness… — Shortcut Edition | Factfulness… — Hans Rosling y otros (Sceptre, 2018) |
+| A12 | 187A9A4D | When Languages Die: … — K. David Harrison Assistant Professor… | When Languages Die — K. David Harrison |
+| A13 | B1E8B031 | Masoneria y sociedades secretas en Mexico — Soberanes, Martinez | Masonería y sociedades secretas en México — José Luis Soberanes Fernández, Carlos Francisco Martínez Moreno (UNAM, 2018, ISBN 9786073007559) |
+| C1 | 0B1D06C2 | B07QT9QR41 (NF) | The Unicorn Project |
+| C2 | D6B5AE04 | 0465004836 text.qxd… — Trish Wilkinson | Advice to War Presidents: A Remedial Course in Statecraft — Angelo M. Codevilla (Basic Books, ISBN 9780465004836) |
+
+De paso: B4D475B2 «Satrapi Marjane» → «Marjane Satrapi»; 36F0CED1 decía «On the Fourfold Root…» pero el EPUB es «Parerga and Paralipomena: Volume 2» (Cambridge, ISBN 978-0-521-87185-3, trad. Adrian Del Caro y Christopher Janaway): se corrigió título, autores, ISBN y año, y se quitó la sinopsis del otro libro.
+
+**Portadas:** se revisaron las 979. Ninguna falta; 71 miden menos de 400 px de ancho. OpenLibrary (por ISBN o título y autor exactos) dio 59 candidatas, pero casi todas del mismo tamaño o más chicas: ninguna era claramente mejor, no se usó ninguna. Google Books respondió «cuota diaria agotada». De las 36 que son EPUB se sacó la portada de adentro: 9 más grandes, y vistas una por una solo 3 eran la misma obra y mejores: E6E5879B (333 → 1501 px), 6BCCC1BA (330 → 520 px, la de su edición) y 36F0CED1 (la portada correcta de Parerga). Las otras 6 eran portadillas de texto o de otro diseño. Se escribieron en `cover.jpg` como la app (JPEG 0.88) con su `metadata.opf`.
+
+**Datos agregados (OpenLibrary por ISBN, solo si el ISBN del registro coincide):** 13 editoriales y 14 años en 20 libros (más los de los 18 de arriba: 8 editoriales, 7 años, 7 ISBN). Se descartó 34587FD9 porque su ISBN es de un audiolibro (Brilliance Audio). Sinopsis y géneros: OpenLibrary no tiene nada para los ISBN nuevos y Google no respondió.
+
+**Origen corregido (`MetadataCleaner`, prueba `testConverterAndJobTitleAreNotAuthors`):** el programa que convirtió el archivo («Zamzar», «calibre», «Microsoft Word»…) ya no queda como autor, y el cargo pegado al nombre («… Assistant Professor Of Linguistics …») se quita.
+
+**Queda sin resolver:** 62 portadas chicas sin una mejor segura (los PDF no se re-renderizaron: su primera página escaneada casi siempre se ve peor que la portada actual); portadas genéricas de Calibre no se detectaron a máquina; 132 sin editorial y 50 sin fecha; A3, A4, A6 y A10 sin editorial ni año seguros; los dos «Poor Charlie's Almanack» (A6748613, 93465816) y los dos de Roald Dahl (B7435318, 69E3D0B9) son repetidos que decide Fer.
