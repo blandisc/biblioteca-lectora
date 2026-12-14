@@ -17,6 +17,9 @@ struct SearchScreen: View {
     @State private var path = NavigationPath()
     /// «Ver los 12 subrayados»: de inicio solo los primeros.
     @State private var showsAllHighlights = false
+    /// «Ver los 840 libros»: de inicio solo los primeros. La primera letra encuentra casi toda la biblioteca y
+    /// dibujar mil filas de golpe trababa la pantalla ~segundos (la «primera búsqueda lenta», 13 dic 2026).
+    @State private var showsAllBooks = false
     /// «Guardar como estante» con esta búsqueda (CB-1).
     @State private var savingShelf: String?
     @Environment(\.windowLayout) private var window
@@ -165,7 +168,7 @@ struct SearchScreen: View {
                 Task { @MainActor in
                     await Task.yield()
                     await model.annotations.warmAll()
-                    _ = model.library.searchKeys()
+                    await model.library.warmSearchKeys()
                 }
                 #if DEBUG
                 // Capturas: `-screenshot.query palabra` escribe la búsqueda.
@@ -198,7 +201,9 @@ struct SearchScreen: View {
 
     private func remember() {
         guard term.count >= 2 else { return }
-        let found = found ?? Self.search(term, in: corpus)
+        // Con lo ya encontrado; si aún se busca, la guarda la espera de `searchRemember` en vez de buscar otra vez
+        // aquí, en el hilo de la pantalla (el Intro de la primera búsqueda trababa el teclado, 13 dic 2026).
+        guard let found else { return }
         recents = RecentSearches.add(term, count: found.books.count + found.highlights.count + found.notes.count, for: nil)
     }
 
@@ -263,9 +268,15 @@ struct SearchScreen: View {
             if !typeSize.isAccessibilitySize { shelfLink(found) }
             if !found.books.isEmpty {
                 section("Libros") {
-                    ForEach(found.books) { book in
-                        FoldLink(value: book) { BookRow(book: book) }
-                            .buttonStyle(.plain)
+                    let shown = showsAllBooks ? found.books : Array(found.books.prefix(Theme.Reader.foundBooks))
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(shown) { book in
+                            FoldLink(value: book) { BookRow(book: book) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    if found.books.count > shown.count {
+                        TextAction(title: "Ver \(found.books.count.counted("libro", "libros"))") { showsAllBooks = true }
                     }
                 }
             }
@@ -299,7 +310,7 @@ struct SearchScreen: View {
                 }
             }
         }
-        .onChange(of: term) { _, _ in showsAllHighlights = false }
+        .onChange(of: term) { _, _ in showsAllHighlights = false; showsAllBooks = false }
     }
 
     /// Guardado una vez, ya no se ofrece otra vez: digo dónde quedó y te llevo a él (auditoría 8).

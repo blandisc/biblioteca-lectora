@@ -111,6 +111,17 @@ final class LibraryStore: ObservableObject {
         searchKeysCache = keys
         return keys
     }
+    /// Pliega el texto de los libros fuera del hilo de la pantalla (al abrir Buscar): con miles de libros, armarlo
+    /// en `searchKeys()` la primera vez detenía la primera búsqueda (13 dic 2026). Si los libros cambian mientras,
+    /// se descarta.
+    func warmSearchKeys() async {
+        guard searchKeysCache == nil else { return }
+        let snapshot = books, version = booksVersion
+        let keys = await Task.detached(priority: .userInitiated) {
+            Dictionary(snapshot.map { ($0.id, LibraryQuery.searchKey($0)) }, uniquingKeysWith: { first, _ in first })
+        }.value
+        if version == booksVersion, searchKeysCache == nil { searchKeysCache = keys }
+    }
     var incompleteCache: [UUID]?
     /// «Por revisar»: libros con datos dudosos y sus candidatos de internet.
     @Published var reviews: [UUID: [MetadataCandidate]] = [:]

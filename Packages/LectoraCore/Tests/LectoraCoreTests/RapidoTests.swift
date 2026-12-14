@@ -142,6 +142,27 @@ final class RapidoTests: XCTestCase {
         XCTAssertFalse(core?.contains("locale: Locale(identifier:") ?? true, "Un solo Locale para plegar")
     }
 
+    /// La primera búsqueda responde como las demás (Fer, 13 dic 2026: «lo primero que buscas se tarda muchísimo»):
+    /// con 5000 libros se filtra sobre las llaves ya plegadas; las llaves se pliegan fuera de la pantalla al abrir Buscar;
+    /// los libros encontrados se dibujan por tandas (no mil filas de golpe con la primera letra) y el Intro no
+    /// vuelve a buscar en el hilo de la pantalla.
+    func testFirstSearchIsAsFastAsTheRest() {
+        let books = (0..<5000).map { Book(title: "Título \($0) de la Ciudad", authors: ["Autora Ñandú \($0 % 300)"], tags: ["Novela"]) }
+        let keys = Dictionary(books.map { ($0.id, LibraryQuery.searchKey($0)) }, uniquingKeysWith: { first, _ in first })
+        for text in ["c", "ci", "ciudad", "ciudad 42", "nandu"] {
+            let query = LibraryQuery(text)
+            _ = books.filter { query.matches($0, key: keys[$0.id] ?? "") }
+        }
+        XCTAssertEqual(books.filter { LibraryQuery("ciudad 42").matches($0, key: keys[$0.id] ?? "") }.count, books.filter(LibraryQuery("ciudad 42").matches).count,
+                       "Con las llaves ya plegadas encuentra lo mismo")
+        let search = source("App/Shared/Screens/SearchScreen.swift")
+        XCTAssertTrue(search.contains("await model.library.warmSearchKeys()"), "Las llaves se pliegan fuera de la pantalla al abrir Buscar")
+        XCTAssertTrue(search.contains("found.books.prefix(Theme.Reader.foundBooks)") && search.contains("LazyVStack"),
+                      "La primera letra no dibuja toda la biblioteca de golpe")
+        XCTAssertFalse(search.contains("found ?? Self.search("), "El Intro no busca otra vez en el hilo de la pantalla")
+        XCTAssertTrue(source("App/Shared/Library/LibraryStore.swift").contains("func warmSearchKeys() async"))
+    }
+
     // MARK: Regla 3
 
     func testNothingAnimatesForeverOrWaitsToShow() {

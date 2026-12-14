@@ -269,4 +269,29 @@ final class BuscarLibrosTests: XCTestCase {
         XCTAssertNotNil(resolved.fileURL)
         print("LIVE gutenberg:", gutenberg.prefix(3).map(\.title), "archive:", found.prefix(3).map(\.title), resolved.fileURL as Any)
     }
+
+    /// Una fuente lenta no detiene a las demás: lo de la rápida sale primero y se dice en cuál se sigue buscando.
+    private struct Slow: BookSearching {
+        var source: BookOffer.Source
+        var delay: Duration
+        func search(_ query: String) async throws -> [BookOffer] {
+            try await Task.sleep(for: delay)
+            return [BookOffer(id: "\(source):x", source: source, title: "Rayuela", reference: "r")]
+        }
+    }
+
+    /// La lenta no contesta nunca: aun así, lo de la rápida llega.
+    func testFirstSourceShowsWithoutWaitingForTheSlowest() async {
+        let finder = BookFinder(sources: [Slow(source: .gutenberg, delay: .seconds(600)), Slow(source: .internetArchive, delay: .zero)])
+        let (stream, continuation) = AsyncStream.makeStream(of: BookFinder.Outcome.self)
+        let running = Task { _ = await finder.search("rayuela") { continuation.yield($0) } }
+        var iterator = stream.makeAsyncIterator()
+        let first = await iterator.next()
+        running.cancel()
+        XCTAssertEqual(first?.offers.map(\.source), [.internetArchive])
+        XCTAssertEqual(first?.pending, [.gutenberg], "Dice en cuál sigue buscando")
+        let both = await BookFinder(sources: [Slow(source: .gutenberg, delay: .zero), Slow(source: .internetArchive, delay: .zero)]).search("rayuela")
+        XCTAssertEqual(both.offers.count, 2)
+        XCTAssertTrue(both.pending.isEmpty)
+    }
 }

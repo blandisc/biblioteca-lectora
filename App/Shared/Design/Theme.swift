@@ -805,6 +805,8 @@ enum Theme {
         /// Atajos de autores en Buscar antes de escribir (BS-B).
         static let authorShortcuts = 3
         static let foundHighlights = 3
+        /// Libros que Buscar enseña antes de «Ver los N libros».
+        static let foundBooks = 30
         static let searchRemember: TimeInterval = 1.2
         /// Se busca cuando dejas de teclear un instante, no con cada letra.
         static let searchSettle: TimeInterval = 0.15

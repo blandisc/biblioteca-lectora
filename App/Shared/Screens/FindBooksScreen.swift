@@ -168,6 +168,10 @@ struct FindBooksPane: View {
             } else {
                 CountLine(text: countText(groups, outcome))
                 results(groups, outcome)
+                if !outcome.pending.isEmpty {
+                    LoadingLine(text: "Sigo buscando en \(outcome.pending.map(\.title).sorted().formatted(.list(type: .and)))…")
+                        .padding(.top, Theme.Space.l)
+                }
                 if outcome.hasMore { more }
                 otherLanguages(outcome)
                 // Quién contestó, al pie: arriba competía con los libros (y si una falló, su aviso ya va arriba).
@@ -382,7 +386,14 @@ struct FindBooksPane: View {
         if ISBN.normalized(term) != nil { applied.language = nil }
         let finder = finder, wanted = term
         task = Task {
-            let result = await finder.search(wanted, filters: applied)
+            // Lo que llega primero se enseña ya; la lista crece con cada fuente que contesta.
+            let result = await finder.search(wanted, filters: applied) { partial in
+                await MainActor.run {
+                    guard mine == generation, !partial.offers.isEmpty else { return }
+                    outcome = partial
+                    searching = false
+                }
+            }
             guard mine == generation else { return }
             outcome = result
             searching = false

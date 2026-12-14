@@ -77,6 +77,9 @@ public struct BookFinder: Sendable {
         public var next: [BookOffer.Source: Int] = [:]
         /// Lo que cada fuente contestó bien (para saber de cuáles hay punto verde).
         public var answered: Set<BookOffer.Source> = []
+        /// Las fuentes que todavía no contestan: la pantalla enseña lo que ya llegó y dice en cuáles sigue buscando
+        /// (13 dic 2026: antes se esperaba a la más lenta para enseñar algo).
+        public var pending: Set<BookOffer.Source> = []
 
         /// Lo mismo, con las ediciones del mismo libro juntas (una por fuente): en la lista sale una sola fila.
         public var groups: [OfferGroup] { OfferGroup.group(offers) }
@@ -116,27 +119,31 @@ public struct BookFinder: Sendable {
         query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
     }
 
-    public func search(_ query: String, filters: SearchFilters = SearchFilters()) async -> Outcome {
+    /// `progress` recibe lo que va llegando, fuente por fuente, con `pending` diciendo cuáles faltan: los resultados
+    /// salen en cuanto contesta la primera, sin esperar a la más lenta.
+    public func search(_ query: String, filters: SearchFilters = SearchFilters(),
+                       progress: (@Sendable (Outcome) async -> Void)? = nil) async -> Outcome {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        var outcome = Outcome(query: text, filters: filters, offers: [], failures: [])
+        let outcome = Outcome(query: text, filters: filters, offers: [], failures: [])
         guard Self.isSearchable(text) else { return outcome }
         let pages = Dictionary(uniqueKeysWithValues: sources.map { ($0.source, 1) })
-        await fill(&outcome, pages: pages)
-        return outcome
+        return await fill(outcome, pages: pages, progress: progress)
     }
 
     /// La página que sigue de cada fuente que tiene más, agregada al final.
     public func more(_ outcome: Outcome) async -> Outcome {
-        var outcome = outcome
         guard outcome.hasMore else { return outcome }
-        await fill(&outcome, pages: outcome.next)
-        return outcome
+        return await fill(outcome, pages: outcome.next, progress: nil)
     }
 
-    private func fill(_ outcome: inout Outcome, pages: [BookOffer.Source: Int]) async {
-        let query = outcome.query, filters = outcome.filters
+    private typealias Answer = (Int, BookOffer.Source, Int, Result<SearchPage, Error>)
+
+    private func fill(_ base: Outcome, pages: [BookOffer.Source: Int],
+                      progress: (@Sendable (Outcome) async -> Void)?) async -> Outcome {
+        let query = base.query, filters = base.filters
         let wanted = sources.enumerated().filter { pages[$0.element.source] != nil }
-        let results = await withTaskGroup(of: (Int, BookOffer.Source, Int, Result<SearchPage, Error>).self) { group in
+        let waiting = Set(wanted.map(\.element.source))
+        return await withTaskGroup(of: Answer.self) { group in
             for (index, searcher) in wanted {
                 let page = pages[searcher.source] ?? 1
                 group.addTask {
@@ -144,10 +151,24 @@ public struct BookFinder: Sendable {
                     catch { return (index, searcher.source, page, .failure(error)) }
                 }
             }
-            var all: [(Int, BookOffer.Source, Int, Result<SearchPage, Error>)] = []
-            for await item in group { all.append(item) }
-            return all.sorted { $0.0 < $1.0 }
+            var all: [Answer] = []
+            for await item in group {
+                all.append(item)
+                if let progress, all.count < wanted.count {
+                    var partial = merge(base, all)
+                    partial.pending = waiting.subtracting(all.map(\.1))
+                    await progress(partial)
+                }
+            }
+            return merge(base, all)
         }
+    }
+
+    /// Junta a lo que ya había las respuestas que llegaron, en el orden de las fuentes.
+    private func merge(_ base: Outcome, _ answers: [Answer]) -> Outcome {
+        var outcome = base
+        let query = base.query, filters = base.filters
+        let results = answers.sorted { $0.0 < $1.0 }
         var lists: [[BookOffer]] = []
         for (index, source, page, result) in results {
             outcome.failures.removeAll { $0.source == source }
@@ -170,6 +191,8 @@ public struct BookFinder: Sendable {
         var seen = Set(outcome.offers.map(\.id))
         let batch = Self.rank(lists, query: query, order: filters.order)
         for offer in batch where seen.insert(offer.id).inserted { outcome.offers.append(offer) }
+        outcome.pending = []
+        return outcome
     }
 
     /// Ordena lo que llegó. «Relevancia» es de verdad: el título que es justo lo que escribiste va primero, luego el que
