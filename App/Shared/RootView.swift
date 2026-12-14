@@ -19,7 +19,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppearanceKeys.mode) private var mode: AppearanceMode = .system
     @Namespace private var opening
-    @State private var place: Place = {
+    // La pestaña donde estabas sobrevive si iOS cierra la app en el fondo (14 dic 2026).
+    @SceneStorage("pestaña") private var place: Place = {
         switch LaunchOptions.tab {
         case "library": .library
         case "notebook": .notebook

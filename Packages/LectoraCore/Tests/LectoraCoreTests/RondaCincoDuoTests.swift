@@ -51,6 +51,13 @@ final class RondaCincoDuoTests: XCTestCase {
     // MARK: R2-D3-C · Lista | detalle: la lista llega al pliegue (ronda 4, C5–C7)
 
     /// Desde D-10C las dos columnas las arma iOS (`NativeSplit`); lo nuestro es que la lista mida su página.
+    /// Volver a la app te deja donde estabas: el pliego solo cuenta con la app activa y la pestaña se guarda.
+    func testComingBackKeepsWhereYouWere() {
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("guard scenePhase == .active || wasSplit == nil else { return }"))
+        XCTAssertTrue(source("RootView.swift").contains("@SceneStorage(\"pestaña\") private var place"))
+    }
+
     func testListReachesTheFold() {
         let layout = source("Layout.swift")
         XCTAssertTrue(layout.contains("window.verticalFold?.position ?? window.size.width / 2"), "La lista mide hasta el pliegue")

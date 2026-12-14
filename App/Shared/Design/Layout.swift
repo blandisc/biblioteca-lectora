@@ -1052,6 +1052,9 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
     @State private var trail = FoldTrail()
     @State private var scroll = ScrollMemory()
     @State private var wasSplit: Bool?
+    /// Al irse la app al fondo, iOS dibuja su foto en otros tamaños (y el Duo puede doblarse): ese ir y venir
+    /// del pliego vaciaba la pila y al volver aparecía otra página (14 dic 2026). Solo cuenta con la app activa.
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Dos columnas solo con la ventana ancha (`regular`) y acostada (DU1, 2 dic 2026): de pie, el pliegue
     /// cruza de lado a lado y dos columnas quedaban partidas por él; ahí va una sola, a todo lo largo.
@@ -1101,7 +1104,14 @@ struct NativeSplit<Root: View, Placeholder: View>: View {
             .environment(\.foldTrail, trail)
             .environment(\.foldKeep, keep)
             .environment(\.scrollMemory, inherited ?? scroll)
-            .onChange(of: split, initial: true) { _, isSplit in arrive(split: isSplit) }
+            .onChange(of: split, initial: true) { _, isSplit in
+                guard scenePhase == .active || wasSplit == nil else { return }
+                arrive(split: isSplit)
+            }
+            // De vuelta: si de verdad cambió el pliego mientras no estabas (doblaste el Duo), se acomoda ahora.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, wasSplit != split { arrive(split: split) }
+            }
             .onChange(of: path) { _, now in
                 keep.courtesy.changed(to: now)
                 if now.isEmpty { keep.reset() }

@@ -312,6 +312,8 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 Toda pantalla nueva se arma con una de estas recetas y solo con piezas del catálogo. Si algo
 no sale con ellas, se agrega una pieza o un token aquí primero; nunca se resuelve en la pantalla.
 
+**Volver a la app te deja donde estabas.** Lo que cambia mientras la app está en el fondo (su tamaño, el pliego) no cierra ni abre páginas, y la pestaña se guarda (`RondaCincoDuoTests.testComingBackKeepsWhereYouWere`, 14 dic 2026).
+
 **Pestaña (Biblioteca, Cuaderno, Buscar)**
 ```swift
 NavigationStack {
