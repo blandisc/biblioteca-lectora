@@ -300,14 +300,52 @@ final class ComicReader {
             return
         }
         let step = ComicPlan.step(from: page, panel: panel, forward: forward, pageCount: pageCount) { [plan, panels, page] index in
-            index == page ? panels.count : (plan.pages[index]?.count ?? 1)
+            index == page ? panels.count : (plan.count(on: index) ?? 1)
         }
         switch step {
         case .panel(let target, let next) where target == page: panel = next; save()
         case .panel(let target, _):
-            show(page: target, panel: 0, last: !forward, overview: forward)
+            show(page: target, panel: 0, last: !forward, overview: forward && Self.pageFirst)
         case .end, .start: break
         }
+    }
+
+    /// CC-2 · «Ver la página entera antes del primer cuadro» (Aa › Más ajustes). Encendido de fábrica: así sabes
+    /// dónde estás y ves la página como la dibujaron antes de entrar a sus cuadros.
+    static let pageFirstKey = "comicPageFirst"
+    static var pageFirst: Bool { UserDefaults.standard.object(forKey: pageFirstKey) as? Bool ?? true }
+
+    /// CC-5 · Esta página la corregiste a mano.
+    var corrected: Bool { plan.isCorrected(page) }
+    /// Hay un cuadro después del que ves en esta página (para «Unir con el siguiente cuadro»).
+    var canJoin: Bool { !document && !wholePage && panel + 1 < panels.count }
+    var canReadWhole: Bool { !document && panels != [.wholePage] }
+
+    /// CC-5 · Une el cuadro que ves con el siguiente: un solo cuadro que cubre a los dos, entero.
+    func joinWithNext() {
+        guard canJoin, let joined = plan.joining(page: page, panel: panel) else { return }
+        applyCorrection(joined, keep: focus)
+    }
+
+    /// CC-5 · Esta página se lee entera, sin cuadros.
+    func readThisPageWhole() { guard canReadWhole else { return }; applyCorrection(plan.wholePage(page), keep: nil) }
+
+    /// CC-5 · Vuelve a los cuadros que encontró el buscador.
+    func restoreDetected() {
+        guard corrected else { return }
+        applyCorrection(plan.undoingCorrection(page), keep: nil)
+        // Si lo detectado no estaba guardado (buscador nuevo), se busca otra vez.
+        if plan.pages[page] == nil { show(page: page, panel: 0) }
+    }
+
+    private func applyCorrection(_ new: ComicPlan, keep: ComicPanel?) {
+        plan = new
+        overview = false
+        let ordered = plan.panels(on: page) ?? [.wholePage]
+        panels = ordered
+        // Te quedas en el cuadro que contiene al que veías (el unido), o en el primero.
+        panel = keep.flatMap { k in ordered.firstIndex { $0.contains(k) } } ?? 0
+        write()
     }
 
     /// En un documento no hay cuadros que buscar: siempre la página completa.
@@ -493,8 +531,42 @@ struct ComicReaderView: View {
                 .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
                 .transition(.opacity)
         }
+        turnHint(size)
         status
     }
+    }
+
+    /// CC-1 · Un cuadro muy ancho con el teléfono parado se ve chico: bajo el cuadro, un ícono discreto sugiere
+    /// girar. De lado, el cuadro llena la pantalla (entero, nunca partido). Se calla tras unas veces o desde «Aa».
+    @ViewBuilder private func turnHint(_ size: CGSize) -> some View {
+        if let image = reader.image, let key = turnKey(size, image: image),
+           turnHintOn, turnHintCount < Theme.Reader.comicTurnHintTimes || turnHintFor == key {
+            let hole = ComicStage.layout(image: CGSize(width: image.width, height: image.height), focus: reader.focus, size: size).hole
+            Button { turnHintOn = false } label: {
+                Image(systemName: "rotate.right").font(.body.weight(.semibold)).foregroundStyle(Theme.paper)
+                    .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget).glassCircle()
+            }
+            .buttonStyle(.plain)
+            .environment(\.colorScheme, .dark)
+            .accessibilityLabel("Gira el teléfono para ver este cuadro más grande")
+            .accessibilityHint("Toca para no volver a sugerirlo.")
+            .position(x: size.width / 2, y: min(size.height - Theme.Reader.comicTurnHintDrop, hole.maxY + Theme.Reader.comicTurnHintDrop))
+            .transition(.opacity)
+            .task(id: key) {
+                guard turnHintFor != key else { return }
+                turnHintFor = key
+                turnHintCount += 1
+            }
+        }
+    }
+
+    /// El cuadro que se ve, si es de los que piden girar el teléfono: «página-cuadro».
+    private func turnKey(_ size: CGSize, image: CGImage) -> String? {
+        guard reader.view != .scroll, !reader.wholePage, !reader.overview, !reader.document,
+              reader.panels != [.wholePage], compactWidth, size.height > size.width else { return nil }
+        let focus = reader.focus
+        let aspect = focus.width * Double(image.width) / max(focus.height * Double(image.height), 1)
+        return aspect >= Theme.Reader.comicTurnAspect ? "\(reader.page)-\(reader.panel)" : nil
     }
 
     /// El cuadro se ajusta al ancho, y la página doble solo cuando la pantalla está acostada.
@@ -513,6 +585,13 @@ struct ComicReaderView: View {
         .gesture(taps(width: size.width), isEnabled: reader.view != .scroll)
         .simultaneousGesture(swipe, isEnabled: reader.view != .scroll)
         .simultaneousGesture(pinch, isEnabled: reader.view != .scroll)
+        // CC-5: mantener presionado ofrece corregir la página.
+        .simultaneousGesture(LongPressGesture().onEnded { _ in if canFix { showsFix = true } },
+                             isEnabled: reader.view != .scroll && !reader.document)
+        .question("Corregir esta página", isPresented: $showsFix) {
+            fixActions
+            Button("Dejarla como está", role: .cancel) {}
+        } message: { Text("Si el cómic se partió mal, une cuadros o léela entera. Se guarda para este cómic.") }
         .onChange(of: reader.focus) { resetZoom() }
         .onChange(of: reader.page) { resetZoom() }
         .onChange(of: reader.wholePage) { resetZoom() }
@@ -531,6 +610,7 @@ struct ComicReaderView: View {
         .accessibilityAdjustableAction { direction in
             reader.move(forward: direction == .increment)
         }
+        .accessibilityAction(named: "Corregir esta página") { if canFix { showsFix = true } }
         .accessibilityAction(named: reader.wholePage ? "Cuadro por cuadro" : "Página completa") {
             withAnimation(Theme.Motion.comic(fades)) { reader.toggleWholePage() }
         }
@@ -570,7 +650,8 @@ struct ComicReaderView: View {
                           choose: { if $0 == .page { readAsPage?() } },
                           comicView: $reader.view,
                           direction: Binding(get: { reader.direction }, set: { reader.setDirection($0) }),
-                          motion: $reader.motion)
+                          motion: $reader.motion,
+                          pageFirst: $pageFirst, turnHint: $turnHintOn)
                 // El escenario del cómic es negro: su tarjeta también es de noche, como hoja y como panel.
                 .environment(\.colorScheme, .dark)
         }
@@ -624,6 +705,20 @@ struct ComicReaderView: View {
     @AppStorage(InkMode.storageKey) private var inkOn = false
     /// La guía de la primera vez (CM1): cómo se pasa de cuadro y cómo se ve la página.
     @AppStorage("comicCoachSeen") private var coachSeen = false
+    /// CC-1: la sugerencia de girar (se apaga desde «Aa» o tocándola) y cuántas veces ya salió.
+    @AppStorage(ComicReaderView.turnHintKey) private var turnHintOn = true
+    @AppStorage("comicTurnHintCount") private var turnHintCount = 0
+    @State private var turnHintFor: String?
+    static let turnHintKey = "comicTurnHint"
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Solo en el teléfono: en el iPad y la Mac no hay que girar nada.
+    private var compactWidth: Bool { sizeClass == .compact }
+    #else
+    private var compactWidth: Bool { false }
+    #endif
+    @AppStorage(ComicReader.pageFirstKey) private var pageFirst = true
+    @State private var showsFix = false
 
     /// Arriba, como en un libro: cerrar (la flecha hacia abajo) y el marcador, en vidrio y sin barra.
     private var topBar: some View {
@@ -701,10 +796,39 @@ struct ComicReaderView: View {
     /// Las herramientas del cómic, redondas y en vidrio como en un libro: «Aa» abre la hoja con todo
     /// (cómo se lee, el orden, el paso entre cuadros y la ayuda).
     private var tools: some View {
-        Button(action: openLook) {
-            Text("Aa").roundInGlass()
+        HStack(spacing: Theme.Space.s) {
+            if reader.view != .scroll, canFix {
+                Menu { fixActions } label: { Image(systemName: "square.dashed").roundInGlass() }
+                    .menuIndicator(.hidden)
+                    .accessibilityLabel("Corregir esta página")
+            }
+            Button(action: openLook) {
+                Text("Aa").roundInGlass()
+            }
+            .accessibilityLabel(reader.document ? "Cómo se lee el PDF" : "Cómo se lee el cómic")
         }
-        .accessibilityLabel(reader.document ? "Cómo se lee el PDF" : "Cómo se lee el cómic")
+    }
+
+    /// CC-5 · Hay algo que corregir en esta página.
+    private var canFix: Bool { reader.canJoin || reader.canReadWhole || reader.corrected }
+
+    /// CC-5 · Corregir a mano lo que el buscador no entendió: el mismo menú al mantener presionado y en la barra.
+    @ViewBuilder private var fixActions: some View {
+        if reader.canJoin {
+            Button("Unir con el siguiente cuadro", systemImage: "rectangle.compress.vertical") {
+                withAnimation(Theme.Motion.comic(fades)) { reader.joinWithNext() }
+            }
+        }
+        if reader.canReadWhole {
+            Button("Leer esta página entera", systemImage: "doc") {
+                withAnimation(Theme.Motion.comic(fades)) { reader.readThisPageWhole() }
+            }
+        }
+        if reader.corrected {
+            Button("Volver a los cuadros detectados", systemImage: "arrow.uturn.backward") {
+                withAnimation(Theme.Motion.comic(fades)) { reader.restoreDetected() }
+            }
+        }
     }
 
     /// Lo que avanza un toque: en un documento, la página; en un cómic, el cuadro.

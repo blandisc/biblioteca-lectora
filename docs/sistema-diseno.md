@@ -178,6 +178,7 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `CountLine` | El conteo de una lista en versalitas y, a la derecha, cómo se ordena; con la letra más grande deja su aire bajo los filtros. Todo conteo de una lista sale de aquí | Biblioteca, Cuaderno, serie, estante |
 | `SortMenu` | Menú para elegir el orden, en versalitas de tinta con su flecha | Biblioteca, Cuaderno › Subrayados |
 | `ToggleRow` | Interruptor en una fila de libreta (`Size.row`), en verde | Ajustes › Lectura |
+| `ReaderSwitch` | Interruptor de las hojas del lector («Aa»), con su nota de una línea | Aa › Más ajustes (libro y cómic) |
 | `IconField` | Campo de una pantalla de entrar: dibujo y nombre adentro («Correo», «Contraseña»), cápsula gris del alto de un botón (`Size.control`), el ojo para ver la contraseña | Entrar a Z-Library |
 | `FieldRow` | Campo de texto en una fila: nombre a la izquierda, lo escrito a la derecha en tinta, sobre su fondo de campo (`Theme.field`): sin él la pista se leía como el valor de una fila (ronda 6, A49) | Formularios de Ajustes |
 | `LabeledField` | Campo de un formulario con su nombre arriba aunque ya tenga valor, y la pista adentro (UX-3a); vacío no repite su nombre adentro: la pista, si la hay, dice algo nuevo («Por ejemplo, 3»; `CampoVacioNoRepiteTests`); en la Mac, con su borde (sin él se leía como texto fijo) | Editar datos (iPhone), Reglas |

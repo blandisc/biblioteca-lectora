@@ -176,3 +176,20 @@ struct PaperFieldStyle: TextFieldStyle {
             .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
     }
 }
+
+/// Un interruptor de las hojas del lector («Aa»), con su nota de una línea debajo.
+struct ReaderSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    var note: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(title, isOn: $isOn).font(.subheadline).tint(Theme.accent)
+                .frame(minHeight: Theme.Size.tapTarget)
+            if let note {
+                Text(note).font(.footnote).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}

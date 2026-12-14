@@ -19,6 +19,13 @@ public struct ComicPanel: Codable, Equatable, Hashable, Sendable {
     public static let wholePage = ComicPanel(x: 0, y: 0, width: 1, height: 1)
 
     public var area: Double { width * height }
+
+    /// Si `inner` cabe entero dentro de este cuadro.
+    public func contains(_ inner: ComicPanel) -> Bool {
+        let e = 1e-6
+        return inner.x >= x - e && inner.y >= y - e && inner.x + inner.width <= x + width + e
+            && inner.y + inner.height <= y + height + e
+    }
 }
 
 /// Hacia dónde se lee un cómic. El manga, de derecha a izquierda. Se elige por libro (O1).
@@ -617,8 +624,56 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     public var hasPanels: Bool?
     /// Elegiste el sentido a mano: ya no lo cambia lo que diga la ficha del cómic.
     public var directionChosen: Bool?
+    /// CC-5: las páginas que corregiste a mano (cuadros unidos o «Leer esta página entera»). Mandan sobre lo
+    /// que encontró el buscador y no se borran al subir `finderVersion`: son tuyas.
+    public var corrected: [Int: [ComicPanel]]?
 
     public init() {}
+
+    /// Los cuadros de una página tal como se leen ahora: los corregidos o los encontrados, sin ordenar.
+    func stored(on page: Int) -> [ComicPanel]? { corrected?[page] ?? pages[page] }
+
+    /// Cuántos cuadros tiene una página ya buscada (nil si todavía no).
+    public func count(on page: Int) -> Int? { stored(on: page)?.count }
+
+    /// Si la página tiene una corrección tuya.
+    public func isCorrected(_ page: Int) -> Bool { corrected?[page] != nil }
+
+    /// CC-5 · Une el cuadro `panel` (en el orden de lectura) con el que sigue en uno solo: el rectángulo
+    /// que cubre a los dos, para que ninguno se parta. Devuelve nil si no hay siguiente.
+    public func joining(page: Int, panel: Int) -> ComicPlan? {
+        guard let base = stored(on: page) else { return nil }
+        let reading = Self.ordered(base, direction: direction)
+        guard reading.indices.contains(panel), reading.indices.contains(panel + 1) else { return nil }
+        let a = reading[panel], b = reading[panel + 1]
+        let x0 = min(a.x, b.x), y0 = min(a.y, b.y)
+        let union = ComicPanel(x: x0, y: y0, width: max(a.x + a.width, b.x + b.width) - x0,
+                               height: max(a.y + a.height, b.y + b.height) - y0)
+        var joined = base
+        guard let first = joined.firstIndex(of: a) else { return nil }
+        joined[first] = union
+        if let second = joined.indices.first(where: { $0 != first && joined[$0] == b }) { joined.remove(at: second) }
+        // Un cuadro que ya quedaba dentro del unido sobra: se vería dos veces.
+        joined = joined.enumerated().filter { $0.element == union || !union.contains($0.element) }.map(\.element)
+        var plan = self
+        plan.corrected = (corrected ?? [:]).merging([page: joined]) { _, new in new }
+        return plan
+    }
+
+    /// CC-5 · «Leer esta página entera»: sin cuadros.
+    public func wholePage(_ page: Int) -> ComicPlan {
+        var plan = self
+        plan.corrected = (corrected ?? [:]).merging([page: [.wholePage]]) { _, new in new }
+        return plan
+    }
+
+    /// CC-5 · «Volver a los cuadros detectados».
+    public func undoingCorrection(_ page: Int) -> ComicPlan {
+        var plan = self
+        plan.corrected?[page] = nil
+        if plan.corrected?.isEmpty == true { plan.corrected = nil }
+        return plan
+    }
 
     /// Este plan con los cuadros recién buscados y lo que salió de mirarlos; dónde ibas no cambia.
     public func merging(found: [Int: [ComicPanel]], hasPanels: Bool) -> ComicPlan {
@@ -631,7 +686,7 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     /// Los cuadros de una página en el orden de este libro. Se guardan de izquierda a derecha; para
     /// manga se reordena cada banda (los cuadros que comparten renglón) de derecha a izquierda.
     public func panels(on page: Int) -> [ComicPanel]? {
-        guard let stored = pages[page] else { return nil }
+        guard let stored = stored(on: page) else { return nil }
         return Self.ordered(stored, direction: direction)
     }
 

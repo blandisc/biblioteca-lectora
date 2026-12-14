@@ -127,6 +127,9 @@ struct ReadLookSheet: View {
     var comicView: Binding<ComicView>?
     var direction: Binding<ComicReadingDirection>?
     var motion: Binding<ComicMotion>?
+    /// CC-2 y CC-1: ver la página entera antes de sus cuadros, y la sugerencia de girar en cuadros anchos.
+    var pageFirst: Binding<Bool>?
+    var turnHint: Binding<Bool>?
     /// Modo tinta (ET1): la tarjeta del PDF y el cómic tampoco se anima.
     @AppStorage(InkMode.storageKey) private var ink = false
     /// PM-A: «Orden» y «Al pasar de cuadro» viven en «Más ajustes», como Justificar en el libro.
@@ -158,7 +161,7 @@ struct ReadLookSheet: View {
                     InkModeControls(caption: InkMode.comicCaption, invertible: paper != nil)
                     if hasMore {
                         Hairline()
-                        MoreSettingsRow(hint: "Orden de lectura y cómo se pasa de un cuadro al siguiente.") {
+                        MoreSettingsRow(hint: "Orden de lectura, cómo se pasa de un cuadro al siguiente y la página antes de sus cuadros.") {
                             withAnimation(Theme.Motion.sheet) { showsMore = true }
                         }
                     }
@@ -283,5 +286,25 @@ struct ReadLookSheet: View {
             .transition(.opacity)
             .sensoryFeedback(.selection, trigger: motion.wrappedValue)
         }
+        if comicView?.wrappedValue == .panels, pageFirst != nil || turnHint != nil {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionHeader("Cuadro por cuadro")
+                if let pageFirst {
+                    comicSwitch("Ver la página antes de sus cuadros", isOn: pageFirst,
+                                note: "Al llegar a una página la ves entera; el siguiente toque va al primer cuadro.")
+                }
+                #if os(iOS)
+                if let turnHint {
+                    comicSwitch("Sugerir girar en cuadros anchos", isOn: turnHint,
+                                note: "De lado, un cuadro ancho llena la pantalla.")
+                }
+                #endif
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func comicSwitch(_ title: String, isOn: Binding<Bool>, note: String) -> some View {
+        ReaderSwitch(title: title, isOn: isOn, note: note).sensoryFeedback(.selection, trigger: isOn.wrappedValue)
     }
 }

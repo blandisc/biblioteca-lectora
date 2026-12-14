@@ -117,6 +117,21 @@ por sus calles claras y se guardan por página: `LectoraCore/Comics` (`ComicPane
 `ComicArchive`), con sus pruebas (`ComicPanelsTests`). Una página sin calles (portada, ilustración
 grande, cuadros pegados sin blanco) se lee entera.
 
+**Ajustes del 14 dic (CC-1, CC-5, CC-2; investigación en `docs/investigacion/cuadro-a-cuadro-2026-12-14.md`):**
+
+- **CC-1 · Girar para los cuadros anchos.** En el iPhone parado, si el cuadro es más ancho que
+  `Reader.comicTurnAspect` (1,8 veces su alto), bajo él aparece un ícono de girar en vidrio, sin texto. De lado el
+  cuadro llena la pantalla, entero. Sale solo en cuadros anchos, se calla tras `Reader.comicTurnHintTimes` veces
+  (5), al tocarlo, o con «Aa › Más ajustes › Sugerir girar en cuadros anchos». En el iPad y la Mac no sale.
+- **CC-5 · Corregir una página a mano.** Mantener presionado la página, o el botón del cuadro punteado junto a «Aa»,
+  ofrece «Unir con el siguiente cuadro» (un solo cuadro que cubre a los dos enteros; si otro queda dentro, sobra),
+  «Leer esta página entera» y «Volver a los cuadros detectados». Se guarda por cómic y página en su plan
+  (`ComicPlan.corrected`), en el aparato: el plan de cuadros no viaja por iCloud (solo dónde vas). Lo corregido no
+  se borra al subir `finderVersion`. Pruebas: `ComicCorrectionsTests`.
+- **CC-2 · Ver la página antes de sus cuadros.** Encendido de fábrica: al llegar a una página nueva se ve entera
+  y el siguiente toque va al primer cuadro. Se apaga en «Aa › Más ajustes › Ver la página antes de sus cuadros»;
+  apagado, entra directo al primer cuadro. «Al terminar la página» no se hizo.
+
 ## La Mac
 
 En la Mac, Gabinete es una app de Mac: la mesa de trabajo de tu biblioteca. Vive en

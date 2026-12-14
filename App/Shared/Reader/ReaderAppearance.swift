@@ -637,11 +637,7 @@ struct ReaderAppearanceSheet: View {
     }
 
     private func switchRow(_ title: String, isOn: Binding<Bool>, caption: String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Toggle(title, isOn: isOn).font(.subheadline).tint(Theme.accent)
-                .frame(minHeight: Theme.Size.tapTarget)
-            if let caption { note(caption) }
-        }
+        ReaderSwitch(title: title, isOn: isOn, note: caption)
     }
 
     private func note(_ text: String) -> some View {

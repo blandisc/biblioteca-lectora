@@ -986,6 +986,12 @@ enum Theme {
         static let comicThumbDrawn: CGFloat = 288
         /// Lo oscuro que queda detrás de la guía de la primera vez.
         static let comicCoachShade = 0.85
+        /// CC-1: desde qué tan ancho (ancho entre alto) un cuadro se ve chico con el teléfono parado y se sugiere girar,
+        /// y cuántas veces se sugiere antes de callarse.
+        static let comicTurnAspect = 1.8
+        static let comicTurnHintTimes = 5
+        /// Dónde va el ícono de girar: el centro, a esta distancia bajo el cuadro (y nunca más abajo que la orilla).
+        static let comicTurnHintDrop: CGFloat = 40
         /// Lo más que se achica un título largo antes de cortarse (85 %).
         static let titleShrink: CGFloat = 0.85
         /// La hendidura: el aire arriba y abajo del pedazo que se lee, y cuántos
