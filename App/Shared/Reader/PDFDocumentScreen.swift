@@ -421,7 +421,8 @@ struct PDFDocumentScreen: View {
                             chapters = model.chapters
                         }
                 } else if let size = model.downloading {
-                    FirstDownloadArt(text: "Bajando el PDF de iCloud · \(CloudFiles.sizeText(size))\(DownloadCenter.percentSuffix(model.file))…")
+                    FirstDownloadArt(text: "Bajando el PDF de iCloud\(DownloadCenter.arrivedText(model.file, size: size))…",
+                                     done: DownloadCenter.shared.downloading(model.file))
                 } else if model.loading {
                     LoadingLine(text: "Abro el PDF…")
                 }

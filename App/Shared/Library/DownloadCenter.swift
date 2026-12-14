@@ -67,6 +67,14 @@ final class DownloadCenter {
         return " · \(done.formatted(.percent.precision(.fractionLength(0))))"
     }
 
+    /// « · 3,1 MB de 12 MB» mientras baja (lo que ya llegó, según iCloud); « · 12 MB» antes del primer
+    /// número. La pantalla de «Bajando…» nunca se queda sin avance (14 dic 2026).
+    static func arrivedText(_ file: URL?, size: Int64) -> String {
+        guard let file, let done = shared.downloading(file), done > 0 else { return " · \(CloudFiles.sizeText(size))" }
+        let arrived = Int64((Double(size) * min(done, 1)).rounded())
+        return " · \(CloudFiles.sizeText(arrived)) de \(CloudFiles.sizeText(size))"
+    }
+
     static let batching: TimeInterval = 0.25
     static let changed = Notification.Name("Gabinete.descargas")
 

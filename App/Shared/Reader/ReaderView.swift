@@ -270,7 +270,7 @@ struct ReaderView: View {
                 .opacity(controller.isSettled ? Theme.Emphasis.full : 0)
             // Hasta que aparece la primera página: que se note que está trabajando.
             if !controller.isSettled && controller.errorMessage == nil, !download.waitingWiFi, let size = download.size {
-                FirstDownloadArt(text: download.text(size), tone: palette.textColor)
+                FirstDownloadArt(text: download.text(size), done: download.done, tone: palette.textColor)
                     .transition(.opacity)
             } else if !controller.isSettled && controller.errorMessage == nil {
                 VStack(spacing: Theme.Space.s) {

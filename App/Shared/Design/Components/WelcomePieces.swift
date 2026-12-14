@@ -408,6 +408,8 @@ struct EmptyShelfArt: View {
 /// y lo que pesa. Con Reducir movimiento la flecha se queda quieta.
 struct FirstDownloadArt: View {
     let text: String
+    /// Cuánto lleva (0 a 1): con número, la barra lo enseña; sin él, solo la flecha.
+    var done: Double?
     var tone: Color = Theme.ink
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var down = false
@@ -422,6 +424,17 @@ struct FirstDownloadArt: View {
                     .foregroundStyle(tone.opacity(Theme.Emphasis.glass))
                     .offset(y: down ? Theme.Space.xs : 0)
                 Image(systemName: device.symbol).font(.artGlyph).foregroundStyle(tone)
+            }
+            if let done {
+                GeometryReader { box in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.track)
+                        Capsule().fill(Theme.accent)
+                            .frame(width: box.size.width * min(max(done, 0), 1))
+                    }
+                }
+                .frame(width: Theme.Size.shelfArt, height: Theme.Size.quoteRule)
+                .animation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion), value: done)
             }
             Text(text)
                 .font(.footnote)

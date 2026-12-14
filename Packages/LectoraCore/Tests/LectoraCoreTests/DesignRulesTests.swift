@@ -659,6 +659,29 @@ final class DesignRulesTests: XCTestCase {
     /// 24 nov 2026 (auditoría, T1): la Hoja se quedaba quieta ~120 ms a media vuelta y
     /// brincaba al final. Se fotografiaba otra vez toda la vista (lento) tirando la foto
     /// que WebKit ya había dado, y el resorte recuperaba el tiempo perdido de un salto.
+    /// 14 dic 2026: en capítulos con imágenes el número de página brincaba: se contaba antes de que
+    /// llegaran. Las imágenes se piden todas y, si una llega tarde, el capítulo se vuelve a acomodar
+    /// desde donde vas (foliate regresa a tu pasaje) y sus marcas se rehacen.
+    func testLateImagesKeepThePageNumber() {
+        let reader = (try? String(contentsOf: Self.root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)) ?? ""
+        XCTAssertTrue(reader.contains("const settleImages = doc =>") && reader.contains("    settleImages(doc)\n"),
+                      "reader.js: al cargar el capítulo se vigilan sus imágenes")
+        XCTAssertTrue(reader.contains("img.loading = 'eager'"), "Una imagen «lazy» fuera de la vista llegaba tarde")
+        XCTAssertTrue(reader.contains("delete doc.body.dataset.gabineteScreens") && reader.contains("renderer.render?.()"),
+                      "Una imagen tarde rehace las marcas y vuelve a paginar desde donde vas")
+    }
+
+    /// 14 dic 2026: al abrir un libro que aún está en iCloud, la pantalla de «Bajando…» no decía cuánto
+    /// llevaba. Toda pantalla de bajada dice lo que ya llegó y enseña la barra.
+    func testCloudDownloadShowsHowMuchArrived() {
+        let reader = Self.sources("App/Shared").filter { $0.text.contains("FirstDownloadArt(text:") }
+        XCTAssertFalse(reader.isEmpty)
+        for file in reader where !file.path.hasSuffix("ComicScreen.swift") {
+            XCTAssertTrue(file.text.contains("arrivedText(") && file.text.contains("done:"),
+                          "\(file.path): la bajada dice cuánto llegó y pasa `done` a la barra")
+        }
+    }
+
     func testPageTurnNeverFreezesOrJumps() {
         let curl = Self.sources("App/Shared/Reader").first { $0.path.hasSuffix("PageCurl.swift") }?.text ?? ""
         XCTAssertFalse(curl.contains("takeSnapshot(with: nil) { _, _ in\n                DispatchQueue.main.async { self.prepare"),

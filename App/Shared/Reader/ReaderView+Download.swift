@@ -17,11 +17,13 @@ final class BookDownload {
     @ObservationIgnored private var wifiWait: Task<Void, Never>?
     private(set) var waitingWiFi = false
 
-    /// «Bajando el libro de iCloud · 12 MB · 42 %»: el porcentaje en cuanto iCloud lo dice.
+    /// «Bajando el libro de iCloud · 3,1 MB de 12 MB»: lo que ya llegó en cuanto iCloud lo dice.
     func text(_ size: Int64) -> String {
-        let percent = file.map(DownloadCenter.percentSuffix) ?? ""
-        return "Bajando el libro de iCloud · \(CloudFiles.sizeText(size))\(percent)…"
+        "Bajando el libro de iCloud\(DownloadCenter.arrivedText(file, size: size))…"
     }
+
+    /// Cuánto lleva (0 a 1) para la barra; nil antes del primer número de iCloud.
+    var done: Double? { file.flatMap { DownloadCenter.shared.downloading($0) } }
 
     /// Antes de bajar: si no está en el aparato, cuánto pesa; si pesa mucho y hay datos móviles,
     /// pregunta y, si eliges esperar, espera al Wi-Fi. Devuelve `false` si se canceló.
@@ -29,6 +31,8 @@ final class BookDownload {
         if !CloudFiles.isDownloaded(file) {
             size = CloudFiles.size(of: file)
             self.file = file
+            // Pedido aquí: el avance se mira desde ya, como el botón de la ficha.
+            DownloadCenter.shared.download(file)
         }
         if let size, size > CloudFiles.heavy, await CellularGate.isExpensive() {
             let now = await withCheckedContinuation { answer in

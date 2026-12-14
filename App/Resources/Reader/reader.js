@@ -1020,6 +1020,34 @@ p.gabinete-gap { display: block; height: 1em; margin: 0 }`
     doc.body.dataset.gabineteJoined = '1'
 }
 
+// Las imágenes que llegan después de acomodar el capítulo lo alargan: las páginas y sus marcas
+// se contaban sin ellas y luego el número brincaba (14 dic 2026). Se piden todas de una vez (una
+// «lazy» fuera de la vista no llegaba hasta asomarse) y, cuando llega una tarde, se vuelve a
+// acomodar el capítulo desde donde vas: foliate regresa a tu pasaje y las marcas se rehacen.
+const settleImages = doc => {
+    const late = [...doc.querySelectorAll('img')].filter(img => {
+        if (img.loading === 'lazy') img.loading = 'eager'
+        return !img.complete
+    })
+    if (!late.length) return
+    let queued = false
+    const relayout = () => {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => {
+            queued = false
+            const renderer = view?.renderer
+            if (!renderer || renderer.getContents?.()?.[0]?.doc !== doc) return
+            delete doc.body.dataset.gabineteScreens
+            renderer.render?.()
+        })
+    }
+    for (const img of late) {
+        img.addEventListener('load', relayout, { once: true })
+        img.addEventListener('error', relayout, { once: true })
+    }
+}
+
 let pullOutside = false
 const onLoad = ({ detail: { doc, index } }) => {
     // El idioma correcto activa la separación silábica en español o inglés.
@@ -1036,6 +1064,7 @@ const onLoad = ({ detail: { doc, index } }) => {
     // Bajo un capítulo corto queda pantalla vacía fuera del capítulo: también ahí se jala.
     if (!pullOutside) { pullOutside = true; watchPull(document) }
     if (!style.bookDesign) evenLines(doc)
+    settleImages(doc)
     // Ya acomodado el capítulo (foliate lo pinta justo después de avisar) y antes de ir a
     // donde ibas: las marcas no mueven el texto que estás leyendo.
     queueMicrotask(() => markScreens(doc, index))
