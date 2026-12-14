@@ -2852,3 +2852,4 @@ De paso: B4D475B2 «Satrapi Marjane» → «Marjane Satrapi»; 36F0CED1 decía �
 - «Roald Dahl's Book of Ghost Stories»: se queda 69E3D0B9 (con ISBN, editorial, sinopsis y géneros); B7435318 juntado en él.
 
 Releído con LectoraCore: 977 libros vivos; 93465816 y B7435318 ya no salen.
+- Tercera copia (Fer: «Sí, júntala también»): A6748613 se juntó en 449F6D9E, que se queda por tener mejores datos (Stripe Press 2023, ISBN 9781578643660, sinopsis, géneros, portada grande) y ya traía EPUB, AZW3 y el mismo PDF (byte por byte). El PDF repetido va a `.lectora/borrados/A6748613-…/`; la carpeta «Zamzar» desapareció. Respaldo en `/tmp/limpieza-respaldo/fusion-2/`. Releído: 976 libros vivos.
