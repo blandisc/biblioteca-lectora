@@ -43,6 +43,8 @@ struct SlitScreen: View {
 
     @AppStorage(ReaderKeys.slitUnit) private var unit: Slit.Unit = .phrase
     @AppStorage(ReaderKeys.slitPausedLarge) private var pausedLarge = false
+    /// Lo ancho de lo que se lee en la ranura, para poner las muescas sobre la letra de enfoque.
+    @State private var textWidth: CGFloat = 0
     @AppStorage(ReaderKeys.slitPace) private var pace = Slit.defaultWordsPerMinute
     /// La primera vez el aviso explica los dos sentidos del dedo; después solo «Toca para seguir».
     @AppStorage(ReaderKeys.slitHintSeen) private var hintSeen = false
@@ -55,9 +57,7 @@ struct SlitScreen: View {
     @ScaledMetric(relativeTo: .title) private var slitHeight = Theme.Reader.slitHeight
     /// Lo que mide la ranura de verdad (crece con la letra grande); la columna empieza bajo ella.
     @State private var bandHeight = Theme.Reader.slitBand
-    @State private var phraseGuide = Theme.Reader.slitPhraseGuide
     /// Lo ancho del texto de la hendidura: de ahí sale la guía de la frase para lo de antes y después.
-    @State private var textWidth: CGFloat = 0
     @State private var chunks: [Slit.Chunk] = []
     /// Las palabras del capítulo, una por renglón de la columna en pausa (TX1).
     @State private var words: [Slit.Chunk] = []
@@ -310,7 +310,6 @@ struct SlitScreen: View {
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
-            .onPreferenceChange(SlitGuideKey.self) { phraseGuide = $0 }
             // Aire de tarjeta: la frase larga no llega a la orilla (el margen interior nunca menor que su hueco, B2).
             .padding(.horizontal, Theme.Space.l)
             .frame(height: slitHeight)
@@ -334,8 +333,9 @@ struct SlitScreen: View {
                     Spacer(minLength: 0)
                     SlitNotch()
                 }
-                // Dentro de la tarjeta, no montadas en su orilla.
+                // Dentro de la tarjeta, no montadas en su orilla; sobre la letra de enfoque, no al centro.
                 .padding(.vertical, Theme.Space.s)
+                .offset(x: Theme.Reader.slitFocusShift(in: textWidth))
             }
         }
         .padding(.horizontal, Theme.Reader.textMargin)
@@ -351,9 +351,8 @@ struct SlitScreen: View {
             .font(.prose)
             .foregroundStyle(ink.opacity(Theme.Emphasis.faint))
             .lineLimit(1)
-            // Por frase, lo de antes y lo de después empiezan en la misma guía que la frase.
-            .padding(.leading, unit == .word ? 0 : textWidth * phraseGuide)
-            .frame(maxWidth: .infinity, alignment: unit == .word ? .center : .leading)
+            // Al centro, como la frase y la palabra de la ranura (LR-C).
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, Theme.Reader.textMargin)
             .padding(.vertical, Theme.Space.s)
             .accessibilityHidden(true)

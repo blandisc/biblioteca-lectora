@@ -2164,4 +2164,21 @@ final class DesignRulesTests: XCTestCase {
         }
         check(problems, "Ajustes: Gabinete primero, llaves juntas, una nota corta por tarjeta")
     }
+
+    /// LR-C (Fernando, 14 dic 2026): en la hendidura lo que se lee va al centro de la ranura, la frase
+    /// y lo que se asoma antes y después; nada de guía a la izquierda. LR-B: solo el texto, sin hilo de ritmo.
+    func testSlitPhraseIsCentered() {
+        let screen = Self.sources("App/Shared/Reader").first { $0.path.hasSuffix("SlitScreen.swift") }?.text ?? ""
+        let design = Self.sources("App/Shared/Design").map(\.text).joined()
+        let slitText = Self.piece("SlitText").components(separatedBy: "func phrase(").dropFirst().first ?? ""
+        var problems: [String] = []
+        if slitText.isEmpty { problems.append("No encontré la frase de SlitText") }
+        if slitText.contains(".padding(.leading") || slitText.contains("alignment: .leading") { problems.append("SlitText: la frase empieza en una guía a la izquierda") }
+        let paused = Self.piece("SlitPausedPhrase")
+        if !paused.contains("alignment: .trailing") || !paused.contains("alignment: .leading") { problems.append("En pausa la palabra elegida no queda al centro, en línea con la columna") }
+        if design.contains("slitPhraseGuide") || screen.contains("phraseGuide") { problems.append("Volvió la guía de la frase") }
+        if screen.contains("alignment: unit == .word ? .center : .leading") { problems.append("Lo de antes y después no va al centro") }
+        if screen.range(of: "rhythmLine|paceLine|RhythmThread", options: .regularExpression) != nil { problems.append("Hay un hilo de ritmo bajo la ranura") }
+        XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
+    }
 }

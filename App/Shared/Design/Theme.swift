@@ -1004,12 +1004,16 @@ enum Theme {
         /// En el Duo abierto y de pie el escenario es solo la mitad de arriba: a 38 % la palabra quedaba
         /// pegada arriba; a 62 % baja hacia el centro de la pantalla, sin llegar al doblez (8 dic 2026).
         static let slitShareAboveFold: CGFloat = 0.62
-        /// Por frase, la frase empieza en esta guía (OR1; 20 % desde el 8 dic 2026, a 30 % las frases llegaban a la orilla). Una frase que ahí no cabe entera
-        /// empieza en la guía corta, para no achicarse ni cortarse (8 dic 2026).
-        static let slitPhraseGuide: CGFloat = 0.20
         /// Palabras a cada lado de la elegida en la ranura en pausa (RP2).
         static let slitPausedReach = 4
-        static let slitPhraseGuideShort: CGFloat = 0.12
+        /// Por palabra, dónde cae la letra de enfoque: un poco antes del centro, para que la palabra se vea
+        /// centrada (la letra cae en su primer tercio; con 50 % la palabra se cargaba a la derecha, LR-C).
+        static let slitFocusAnchor: CGFloat = 0.46
+        static func slitFocusLead(in width: CGFloat, letter: CGFloat) -> CGFloat { max(0, width * slitFocusAnchor - letter / 2) }
+        /// Cuánto se corren las muescas desde el centro de la ranura para quedar sobre la letra de enfoque.
+        static func slitFocusShift(in width: CGFloat) -> CGFloat { width * (slitFocusAnchor - 0.5) }
+        /// En pausa, lo que mide cada lado de la palabra elegida para que ella quede al centro (LR-C).
+        static func slitPausedSide(in width: CGFloat, word: CGFloat) -> CGFloat { max(0, (width - word) / 2 - Space.xs) }
         /// Lo más que se achica una frase o una palabra larga antes de cortarse (OR1; con letra grande, 70 %).
         static let slitPhraseShrink: CGFloat = 0.8
         static let slitLongShrink: CGFloat = 0.7

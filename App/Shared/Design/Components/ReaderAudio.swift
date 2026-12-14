@@ -154,7 +154,7 @@ struct GuideShade: View {
 
 /// La hendidura: el pedazo que se lee, grande, con la letra del libro, siempre en un renglón. Palabra
 /// por palabra (HE-A) lleva su letra de enfoque en verde, siempre en el mismo lugar de la ranura para
-/// que el ojo no se mueva; por frase (HE-B), empieza siempre en la misma guía (OR1). La seña ✦ de una
+/// que el ojo no se mueva; por frase (HE-B), va centrada en la ranura (LR-C). La seña ✦ de una
 /// nota omitida va en verde tenue; en pausa dice qué es.
 /// En pausa, la ranura enseña la frase alrededor de la palabra elegida, con esa palabra en el color
 /// de resalte y al centro (RP2, 8 dic 2026): la palabra no se repite sola en la ranura y en la columna.
@@ -167,26 +167,38 @@ struct SlitPausedPhrase: View {
     let ink: Color
     /// Grande como al leer (TT1) o mediana (TT2, la de siempre): más contexto a cada lado.
     var large = false
+    @State private var wordWidth: CGFloat = 0
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            ForEach((0...max(before.count, after.count)).reversed(), id: \.self) { reach in
-                line(reach)
+        // La palabra elegida al centro de la ranura, en línea con la banda de la columna (LR-C): lo de
+        // antes se recarga en ella desde la izquierda y lo de después sigue a la derecha, cada uno con
+        // las palabras enteras que le quepan en su mitad.
+        GeometryReader { geo in
+            let half = Theme.Reader.slitPausedSide(in: geo.size.width, word: wordWidth)
+            HStack(spacing: Theme.Space.xs) {
+                side(before.count) { before.suffix($0) }
+                    .frame(width: half, alignment: .trailing)
+                Text(word).foregroundStyle(Theme.highlight)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wordWidth = $0 }
+                side(after.count) { after.prefix($0) }
+                    .frame(width: half, alignment: .leading)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .font(large ? .bookTitle : .bookTitleShort)
+        .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
 
-    private func line(_ reach: Int) -> some View {
-        HStack(spacing: Theme.Space.xs) {
-            Text(before.suffix(reach).joined(separator: " "))
-                .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
-            Text(word).foregroundStyle(Theme.highlight)
-            Text(after.prefix(reach).joined(separator: " "))
-                .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
+    private func side(_ count: Int, _ words: @escaping (Int) -> ArraySlice<String>) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach((0...count).reversed(), id: \.self) { reach in
+                Text(words(reach).joined(separator: " "))
+                    .foregroundStyle(ink.opacity(Theme.Emphasis.aside))
+                    .fixedSize(horizontal: true, vertical: false) // si no cabe, entra la versión con menos palabras
+            }
         }
-        .fixedSize(horizontal: true, vertical: false) // dentro de ViewThatFits: si no cabe, entra la versión corta
     }
 }
 
@@ -195,6 +207,7 @@ struct SlitText: View {
     let focus: Int?
     let ink: Color
     var paused = false
+    @State private var letterWidth: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -205,49 +218,46 @@ struct SlitText: View {
                 .frame(maxWidth: .infinity)
         } else if let focus, focus < text.count {
             let characters = Array(text)
-            // La letra de enfoque queda al centro: lo de antes a la izquierda, lo demás a la derecha.
-            HStack(spacing: 0) {
-                Text(String(characters[..<focus]))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                Text(String(characters[focus])).foregroundStyle(Theme.highlight)
-                Text(String(characters[(focus + 1)...]))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // La letra de enfoque queda fija un poco antes del centro (`Reader.slitFocusAnchor`): la letra
+            // cae en el primer tercio de la palabra, así la palabra entera se ve al centro (LR-C).
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    Text(String(characters[..<focus]))
+                        .frame(width: Theme.Reader.slitFocusLead(in: geo.size.width, letter: letterWidth), alignment: .trailing)
+                    Text(String(characters[focus])).foregroundStyle(Theme.highlight)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { letterWidth = $0 }
+                    Text(String(characters[(focus + 1)...]))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
             .font(.bookTitle)
             .foregroundStyle(ink)
             .lineLimit(1)
             .minimumScaleFactor(Theme.Reader.slitLongShrink)
         } else {
-            GeometryReader { geo in
-                ViewThatFits(in: .horizontal) {
-                    phrase(guide: geo.size.width * Theme.Reader.slitPhraseGuide, shrinks: false)
-                        .preference(key: SlitGuideKey.self, value: Theme.Reader.slitPhraseGuide)
-                    phrase(guide: geo.size.width * Theme.Reader.slitPhraseGuideShort, shrinks: true)
-                        .preference(key: SlitGuideKey.self, value: Theme.Reader.slitPhraseGuideShort)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            // Por frase, centrada en la ranura (LR-C, Fernando 14 dic 2026): entera si cabe; si no, se achica.
+            ViewThatFits(in: .horizontal) {
+                phrase(shrinks: false)
+                phrase(shrinks: true)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
 
-/// La guía que de verdad usó la frase (larga o corta), para alinear con ella lo de antes y después.
-struct SlitGuideKey: PreferenceKey {
-    static let defaultValue = Theme.Reader.slitPhraseGuide
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 extension SlitText {
-    /// La frase desde su guía; solo en la guía corta se achica si hace falta.
-    fileprivate func phrase(guide: CGFloat, shrinks: Bool) -> some View {
+    /// La frase al centro; solo la versión que no cabe se achica.
+    fileprivate func phrase(shrinks: Bool) -> some View {
         Text(text)
             .font(.bookTitle)
             .foregroundStyle(ink)
             .lineLimit(1)
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: !shrinks, vertical: false)
             .minimumScaleFactor(shrinks ? (typeSize.isAccessibilitySize ? Theme.Reader.slitLongShrink : Theme.Reader.slitPhraseShrink) : 1)
-            .padding(.leading, guide)
-            .frame(maxWidth: shrinks ? .infinity : nil, alignment: .leading)
+            .frame(maxWidth: shrinks ? .infinity : nil)
     }
 }
 
