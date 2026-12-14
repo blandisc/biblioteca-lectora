@@ -324,7 +324,8 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// Bajar de iCloud dice cuánto lleva, en los tres lectores.
     func testDownloadSaysHowMuch() {
         for path in ["App/Shared/Reader/ReaderView+Download.swift", "App/Shared/Reader/ComicScreen.swift", "App/Shared/Reader/PDFDocumentScreen.swift"] {
-            XCTAssertTrue(raw(path).contains("DownloadCenter.percentSuffix"), path)
+            // El cómic aún dice el porcentaje; el libro y el PDF, los MB que llegaron (14 dic 2026).
+            XCTAssertTrue(raw(path).contains("DownloadCenter.percentSuffix") || raw(path).contains("arrivedText("), path)
         }
     }
 

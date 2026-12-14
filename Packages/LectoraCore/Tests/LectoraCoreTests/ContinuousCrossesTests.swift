@@ -22,7 +22,7 @@ final class ContinuousCrossesTests: XCTestCase {
         let reader = try String(contentsOf: root.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
         XCTAssertFalse(reader.contains("navigator.vibrate"), "En iOS la web no vibra: vibra la app")
         XCTAssertTrue(reader.contains("post('pull', { dir, progress: 1, ready: true })"))
-        XCTAssertTrue(reader.contains("const release = setTimeout(() => { crossing = false }"), "Nunca trabado")
+        XCTAssertTrue(reader.contains("const release = setTimeout(() => { crossing = false"), "Nunca trabado")
         XCTAssertFalse(reader.contains("readDown"), "No pasa solo a media inercia")
         XCTAssertTrue(reader.contains("renderer?.prevSectionEnd?.()"), "Jalando arriba va al final del capítulo anterior")
         XCTAssertTrue(reader.contains("const top = over < 0 || renderer.start <= 2"), "El rebote de arriba cuenta como orilla")
