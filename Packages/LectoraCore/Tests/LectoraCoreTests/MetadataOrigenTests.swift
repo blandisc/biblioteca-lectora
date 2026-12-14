@@ -38,4 +38,14 @@ final class MetadataOrigenTests: XCTestCase {
         let one = "Why Men Earn More: The Startling Truth Behind the Pay Gap -- and What Women Can Do About It"
         XCTAssertEqual(MetadataCleaner.cleanTitle(one), one)
     }
+
+    func testSummaryLosesDownloadSiteLines() {
+        var book = Book(title: "Una breve estancia en el infierno", authors: ["Steven L. Peck"])
+        book.summary = "Downloaded from Z-Library https://z-library.sk"
+        XCTAssertNil(cleaned(book).summary)
+        book.summary = "Una novela corta y feroz.\nDescargado de z-lib.org\nfenix_81 busca mas libros en taringa.net\nTomado de Anna's Archive · libgen"
+        XCTAssertEqual(cleaned(book).summary, "Una novela corta y feroz.")
+        XCTAssertEqual(MetadataCleaner.cleanTitle("Dune (Anna’s Archive)"), "Dune")
+        XCTAssertFalse(MetadataCleaner.hasSourceMark(cleaned(book)))
+    }
 }

@@ -62,7 +62,7 @@ public enum MetadataCleaner {
     /// La firma que deja la página de donde bajaste el libro (Fer, 11 dic 2026: «cuando tengan esto de
     /// descargado de Z-Library, lo quita automáticamente»): «The Pyramid Principle Barbara Minto Z-Library»,
     /// «(z-lib.org)», «Downloaded from Z-Library https://z-library.sk». No es parte del libro.
-    static let sourceMark = #"(z-?lib(rary)?|1lib|singlelogin)(\.[a-z]{2,}(/\S*)?)?"#
+    static let sourceMark = #"(z-?lib(rary)?|1lib|singlelogin|anna['’]?s[ -]?archive|libgen|library genesis)(\.[a-z]{2,}(/\S*)?)?"#
 
     /// Tiene la firma de una página de descarga en el título, la sinopsis, la editorial o las etiquetas,
     /// o un enlace partido en etiquetas («https:», «archive.org», «details»).
@@ -78,6 +78,8 @@ public enum MetadataCleaner {
     /// Sin la firma: «Downloaded from …», el enlace y el nombre, con lo que los separa del resto.
     public static func withoutSourceMarks(_ text: String) -> String {
         let patterns = [
+            // «fenix_81 busca mas libros en taringa.net»: la firma de quien lo subió.
+            #"\S*\s*busca\s+m[aá]s\s+libros\s+en\s+\S+"#,
             // «Downloaded from Z-Library https://z-library.sk», «Descargado de z-lib.org»: la frase entera.
             #"(downloaded|descargado|baixado)\s+(from|de|desde)\s+"# + sourceMark + #"(\s+https?://\S+)?[.!]?"#,
             // Un enlace a la página.
@@ -97,7 +99,11 @@ public enum MetadataCleaner {
 
     /// La sinopsis sin la firma de la página de descarga; si no quedaba otra cosa, sin sinopsis.
     public static func cleanSummary(_ summary: String) -> String? {
-        let cleaned = withoutSourceMarks(summary)
+        // Una línea corta con la firma («Tomado de Anna's Archive · libgen») es solo firma: se va entera.
+        let lines = summary.components(separatedBy: "\n").filter { line in
+            !(line.count <= 100 && (marked(line) || line.range(of: #"busca\s+m[aá]s\s+libros"#, options: [.regularExpression, .caseInsensitive]) != nil))
+        }
+        let cleaned = withoutSourceMarks(lines.joined(separator: "\n"))
         return cleaned.isEmpty ? nil : cleaned
     }
 

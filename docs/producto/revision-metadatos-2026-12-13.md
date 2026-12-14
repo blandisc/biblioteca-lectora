@@ -40,6 +40,8 @@ Notas: 32 libros se quedaron sin géneros porque lo que traían era basura (enla
 - Los demás tipos (TIT-3 a 7, AUT-1/2/4/5/6, idioma, fechas, serie, editorial, ISBN, sin sinopsis, sin géneros) no se tocaron: piden datos de fuera o una decisión.
 - Los 30 grupos de repetidos de la sección «Libros repetidos» siguen sin fusionar: los decide Fer.
 
+**Firma de la página de descarga (14 dic 2026, «que no diga esto de descargado de Z Library»):** `MetadataCleaner` reconoce ahora Z-Library, z-lib, 1lib, singlelogin, Anna's Archive, libgen y «… busca más libros en …», y quita entera la línea corta que solo es firma. Antes había 1 libro vivo con la marca en la sinopsis (3627EC84, «Una breve estancia en el infierno», que solo decía «Downloaded from Z-Library https://z-library.sk»): queda sin sinopsis. Releído el registro: 0 libros con la marca en título, sinopsis, autores, géneros o serie. Respaldo previo en `/tmp/metadatos-respaldo-2/`. Quedan sin tocar: la editorial «ePubLibre» de unos 100 libros (es el nombre de quien hizo la edición digital, no una frase de descarga) y la ruta del archivo de 79B98C7B, que es el nombre del archivo en disco.
+
 ## Conteo por tipo de problema
 
 Un libro puede tener varios problemas. Porcentaje sobre 1005 libros revisados.
