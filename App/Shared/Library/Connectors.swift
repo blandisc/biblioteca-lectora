@@ -345,14 +345,17 @@ final class ConnectorsStore: ObservableObject {
         var sent = defaults.dictionary(forKey: ConnectorKeys.hardcoverSent) as? [String: Double] ?? [:]
         var rated = defaults.dictionary(forKey: ConnectorKeys.hardcoverRated) as? [String: Double] ?? [:]
         for book in library.books {
-            guard let position = library.position(for: book.id), position.fraction > 0 else { continue }
+            // Terminado a mano (sin abrirlo o sin llegar a la última página) también viaja: cuenta como 100 %.
+            let done = book.readingStatus == .finished
+            let fraction = done ? 1 : (library.position(for: book.id)?.fraction ?? 0)
+            guard fraction > 0 else { continue }
             let key = book.id.uuidString
-            let percent = (position.fraction * 100).rounded()
+            let percent = (fraction * 100).rounded()
             let rating = book.rating ?? 0
             let moved = sent[key].map { abs($0 - percent) >= 1 } ?? true
             let rerated = (rated[key] ?? 0) != rating
             guard moved || rerated else { continue }
-            library.enqueueJob(kind: Kind.hardcoverProgress, target: key, payload: .number(position.fraction), reopen: true)
+            library.enqueueJob(kind: Kind.hardcoverProgress, target: key, payload: .number(fraction), reopen: true)
             sent[key] = percent
             rated[key] = rating
         }
