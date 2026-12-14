@@ -393,7 +393,7 @@ struct UndoNotice: View {
                 TextAction(title: "Deshacer", tone: Theme.onInk, action: undo)
             }
             .padding(.leading, Theme.Space.l)
-            .padding(.trailing, Theme.Space.s)
+            .padding(.trailing, Theme.Space.l)
             .padding(.vertical, Theme.Space.xxs)
             .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             .shadow(color: Theme.shade(Theme.CoverArt.crispShadow, dark: Theme.CoverArt.crispShadowDark),
