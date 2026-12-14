@@ -287,7 +287,8 @@ final class PDFReadsLikeABookTests: XCTestCase {
                 XCTFail("\(source.path):\(i + 1) ícono en vidrio sin tamaño de dedo")
             }
             for (i, line) in lines.enumerated() where line.contains(".glassCircle()") && !line.contains("Image(") {
-                let before = lines[max(0, i - 3)..<i].joined()
+                // El tamaño de dedo cuenta también en el mismo renglón del vidrio (`.frame(…tapTarget…).glassCircle()`).
+                let before = lines[max(0, i - 3)...i].joined()
                 if before.contains("Image(systemName:") {
                     XCTAssertTrue(before.contains("tapTarget"), "\(source.path):\(i + 1) vidrio sin tamaño de dedo")
                 }

@@ -277,7 +277,9 @@ final class SlitPausedPhraseTests: XCTestCase {
         XCTAssertTrue(piece.contains("Text(word).foregroundStyle(Theme.highlight)"), "La palabra elegida va en el color de resalte")
         XCTAssertFalse(piece.contains("truncationMode(.head)"), "Nunca una palabra partida: se quitan palabras enteras de las orillas")
         let paused = piece[piece.range(of: "struct SlitPausedPhrase")!.lowerBound...]
-        XCTAssertTrue(paused.prefix(1500).contains(".font(large ? .bookTitle : .bookTitleShort)"), "En pausa la letra es mediana o grande, nunca chica (TT2/TT1)"); XCTAssertTrue(screen.contains("pausedLarge.toggle()"), "Hay selector entre letra mediana y grande")
+        // Solo la pieza: hasta la siguiente declaración (con LR-C creció y la letra quedó más allá de los 1500 caracteres).
+        let pausedBody = paused[..<(paused.dropFirst().range(of: #"\n(private |fileprivate )?struct "#, options: .regularExpression)?.lowerBound ?? paused.endIndex)]
+        XCTAssertTrue(pausedBody.contains(".font(large ? .bookTitle : .bookTitleShort)"), "En pausa la letra es mediana o grande, nunca chica (TT2/TT1)"); XCTAssertTrue(screen.contains("pausedLarge.toggle()"), "Hay selector entre letra mediana y grande")
         XCTAssertTrue(screen.contains("Text(\"\\(pace)\")\n                    .font(.bodyStrong)"), "La cifra de velocidad manda sobre su unidad")
         XCTAssertTrue(screen.contains("column(reach: bottomInset).padding(.top, Theme.Space.l)"), "La columna no va pegada a la ranura")
         XCTAssertTrue(screen.contains("progressRow(compact: true)"), "Con letra grande el renglón de abajo se compacta, nunca se parte en dos")
