@@ -91,6 +91,13 @@ que eliges Cómic en un PDF, un borde verde se llena alrededor de la pestaña mi
 
 ## Cómics cuadro por cuadro (CU-1 con E1, A1, M1, S1 y O1)
 
+**Regla: un cuadro se ve siempre entero.** Nunca se parte en pedazos que el autor no dibujó: ni un cuadro
+ancho o alto en varios pasos (antes, `readingSteps` partía en dos o tres cualquiera más de 2,4 veces
+más ancho que la pantalla), ni por una segunda búsqueda en chico que gane por dar más cuadros (la chica
+solo cuenta si la grande no encontró ninguno). Lo vigila `testFoundPanelsAreNeverSplitFurther`
+(13 dic 2026, La Liga Extraordinaria: «lo rompe en 2 paneles ficticios»; con el arreglo, 14 de 16
+páginas mal partidas del primer tercio quedaron bien).
+
 Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza
 ya en el primer cuadro (E1). Lo demás de la página queda en penumbra, `Reader.comicNight` al
 `Reader.guideShade`, como la guía del renglón (A1); el cuadro ocupa `Reader.comicFit` de la pantalla.

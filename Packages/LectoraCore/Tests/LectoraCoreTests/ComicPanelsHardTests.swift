@@ -40,6 +40,18 @@ final class ComicPanelsHardTests: XCTestCase {
         return c
     }
 
+    /// Un cuadro nunca se parte en pedazos que el autor no dibujó (13 dic 2026, La Liga): si la lectura grande ya
+    /// encontró los cuadros, la chica (que partía cuadros por una fila de globos) no la reemplaza aunque dé más.
+    func testFoundPanelsAreNeverSplitFurther() {
+        var c = Canvas(600, 900, paper: 255)
+        for (x0, y0, x1, y1) in [(30, 30, 290, 440), (310, 30, 570, 440), (30, 460, 290, 870), (310, 460, 570, 870)] {
+            c.panel(x0, y0, x1, y1)
+        }
+        let page = c.page
+        XCTAssertEqual(ComicPanelFinder.panels(in: page), ComicPanelFinder.panelsAtOneSize(page))
+        XCTAssertEqual(ComicPanelFinder.panels(in: page).count, 4)
+    }
+
     func testBlackGuttersAsInMangaAndDarkComics() {
         let found = ComicPanelFinder.panels(in: grid(paper: 8, ink: 230, fill: 160).page)
         XCTAssertEqual(found.count, 3)
@@ -124,22 +136,6 @@ final class ComicPanelsHardTests: XCTestCase {
         #else
         XCTAssertLessThan(Date().timeIntervalSince(start) / 10, 0.02)
         #endif
-    }
-
-    /// Un cuadro de lado a lado en el iPhone parado se recorre en pasos que se enciman; uno normal no se toca.
-    func testWidePanelIsReadInSteps() {
-        let strip = ComicPanel(x: 0.05, y: 0.1, width: 0.9, height: 0.2)
-        let normal = ComicPanel(x: 0.05, y: 0.4, width: 0.4, height: 0.5)
-        let steps = ComicPlan.readingSteps([strip, normal], pageAspect: 0.66, screenAspect: 0.46, direction: .leftToRight)
-        XCTAssertEqual(steps.count, 4)
-        XCTAssertEqual(steps[0].x, strip.x, accuracy: 0.001)
-        XCTAssertEqual(steps[2].x + steps[2].width, strip.x + strip.width, accuracy: 0.001)
-        XCTAssertLessThan(steps[1].x, steps[0].x + steps[0].width)   // se enciman
-        XCTAssertEqual(steps[3], normal)
-        let manga = ComicPlan.readingSteps([strip], pageAspect: 0.66, screenAspect: 0.46, direction: .rightToLeft)
-        XCTAssertGreaterThan(manga[0].x, manga[2].x)
-        // Acostado, la misma tira cabe: un solo paso.
-        XCTAssertEqual(ComicPlan.readingSteps([strip], pageAspect: 0.66, screenAspect: 2.1, direction: .leftToRight).count, 1)
     }
 
     /// La ficha del CBZ (ComicInfo.xml) dice si es manga; sin ficha, o con un «Yes» a secas, no se adivina.

@@ -114,9 +114,12 @@ public enum ComicPanelFinder {
     public static func panels(in page: GrayPage) -> [ComicPanel] {
         guard page.width > 0, page.height > 0 else { return [.wholePage] }
         // En dos tamaños: el grande separa calles de un par de puntos (Little Nemo, tiras de periódico), el chico
-        // junta mejor el dibujo suelto de manga y color. Se queda la lectura con más cuadros (la grande si empatan).
+        // junta mejor el dibujo suelto de manga y color.
         let large = panelsAtOneSize(page)
         guard page.width > Int(smallWidth) + 40 else { return large }
+        // La chica solo si la grande no encontró cuadros: antes ganaba la que tuviera más, y la chica parte
+        // cuadros en pedazos que el autor no dibujó (13 dic 2026, La Liga: 1 de cada 4 páginas).
+        guard large.count <= 1 else { return large }
         let small = panelsAtOneSize(page.scaled(toWidth: Int(smallWidth)))
         return small.count > large.count ? small : large
     }
@@ -555,7 +558,7 @@ public enum ComicPanelFinder {
 /// lee y dónde ibas. Un archivo por libro.
 public struct ComicPlan: Codable, Equatable, Sendable {
     /// Sube si cambia cómo se buscan los cuadros: los guardados con otra versión se buscan otra vez.
-    public static let finderVersion = 6
+    public static let finderVersion = 7
 
     public var version = ComicPlan.finderVersion
     public var direction: ComicReadingDirection = .leftToRight
@@ -587,29 +590,6 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     /// Ordena cuadros guardados de izquierda a derecha según hacia dónde se lee: por bandas de arriba
     /// abajo (un cuadro empieza banda nueva si queda debajo de la mitad del anterior), y dentro de cada
     /// banda de izquierda a derecha o al revés.
-    /// Un cuadro mucho más ancho (o más alto) que la pantalla quedaría con letra diminuta: se recorre en dos o tres
-    /// pasos que se enciman un poco, en el sentido de lectura (el «globo por globo» de los lectores guiados).
-    /// `pageAspect` es ancho entre alto de la página; `screenAspect`, el de la pantalla.
-    public static func readingSteps(_ panels: [ComicPanel], pageAspect: Double, screenAspect: Double,
-                                    direction: ComicReadingDirection) -> [ComicPanel] {
-        guard pageAspect > 0, screenAspect > 0 else { return panels }
-        return panels.flatMap { panel -> [ComicPanel] in
-            guard panel != .wholePage, panel.height > 0, panel.width > 0 else { return [panel] }
-            let ratio = panel.width * pageAspect / panel.height / screenAspect
-            let wide = ratio >= stepRatio, tall = 1 / ratio >= stepRatio
-            guard wide || tall else { return [panel] }
-            let count = min(maximumSteps, max(2, Int((wide ? ratio : 1 / ratio) / stepRatio) + 1))
-            let length = 1 / (Double(count) - Double(count - 1) * stepOverlap)
-            let pieces = (0..<count).map { i -> ComicPanel in
-                let start = Double(i) * length * (1 - stepOverlap)
-                return wide
-                    ? ComicPanel(x: panel.x + start * panel.width, y: panel.y, width: length * panel.width, height: panel.height)
-                    : ComicPanel(x: panel.x, y: panel.y + start * panel.height, width: panel.width, height: length * panel.height)
-            }
-            return wide && direction == .rightToLeft ? pieces.reversed() : pieces
-        }
-    }
-
     /// Una doble página (más ancha que alta) en una pantalla parada se lee en dos mitades, en el sentido de
     /// lectura; si no, se ve lo dibujado completo. `content` es lo dibujado sin márgenes.
     public static func wholePageSteps(content: ComicPanel, pageAspect: Double, screenAspect: Double,
@@ -625,12 +605,6 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     /// Desde qué tan ancha (ancho entre alto) una página es doble, y cuánto se enciman sus mitades.
     static let spreadAspect = 1.2
     static let spreadOverlap = 0.04
-
-    /// Desde cuántas veces más ancho (o alto) que la pantalla un cuadro se recorre en pasos, cuántos como máximo y
-    /// cuánto se enciman (para no perder el globo que cae en el corte).
-    static let stepRatio = 2.4
-    static let maximumSteps = 3
-    static let stepOverlap = 0.15
 
     public static func ordered(_ panels: [ComicPanel], direction: ComicReadingDirection) -> [ComicPanel] {
         guard direction == .rightToLeft else { return panels }

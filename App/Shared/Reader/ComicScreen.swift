@@ -220,8 +220,8 @@ final class ComicReader {
             // Lo que salió de una página que no se pudo dibujar no se guarda: se vuelve a intentar.
             if known == nil, drawn != nil, let found { plan.pages[target] = found }
             let aspect = drawn.map { Double($0.width) / Double(max(1, $0.height)) } ?? 0
-            let ordered = ComicPlan.readingSteps(ComicPlan.ordered(found ?? [.wholePage], direction: direction),
-                                                 pageAspect: aspect, screenAspect: screenAspect, direction: direction)
+            // Cada cuadro se ve entero, aunque sea más ancho que la pantalla (13 dic 2026).
+            let ordered = ComicPlan.ordered(found ?? [.wholePage], direction: direction)
             image = drawn
             self.facing = facing
             pageFailed = drawn == nil
