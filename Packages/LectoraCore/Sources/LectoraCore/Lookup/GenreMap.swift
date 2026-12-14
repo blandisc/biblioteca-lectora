@@ -63,6 +63,9 @@ public enum GenreMap {
         Genre(name: "Ensayo", strong: ["essays", "ensayos", "ensayo"], weak: []),
     ]
 
+    /// Los géneros que puede dar, más «Ficción» y «No ficción».
+    public static var names: [String] { catalog.map(\.name) + ["Ficción", "No ficción"] }
+
     private static let fiction = ["fiction", "ficcion", "novela", "novel", "novels", "literary fiction", "romans"]
     private static let nonfictionKeys = ["nonfiction", "non-fiction", "no ficcion"]
 

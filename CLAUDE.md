@@ -11,3 +11,4 @@
 - Más: `docs/funciones.md` (cómo se comporta cada parte), `docs/arquitectura.md` (datos y decisiones), `docs/historial.md`.
 - Instalar en el iPhone: `scripts/instalar-iphone.sh <udid>`; cada instalación lleva su número de compilación (los commits de `main`) y sale en Ajustes, en el colofón («Versión 0.1.0 · 311»).
 - Ordenar una lista larga (la tabla de la Mac) no repite trabajo por cada comparación: la llave sin acentos se saca una vez al armar el renglón (`OrdenarSinRecalcularTests`).
+- Lo que se importa llega limpio: la sinopsis en texto (sin HTML), los géneros en español y tres como mucho, los autores «Nombre Apellido» (aunque vengan «Apellido| Nombre») y el título sin la cola del archivo de descarga («-- Autor -- edición -- …»). Vive en `MetadataCleaner.clean` (`MetadataOrigenTests`).

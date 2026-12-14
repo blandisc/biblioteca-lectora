@@ -46,11 +46,11 @@ public enum MetadataCleaner {
         book.authors = authors
         book.language = book.language.flatMap(cleanLanguage)
         book.published = book.published.flatMap(cleanDate)
-        book.tags = Array(cleanTags(book.tags).prefix(8))
+        book.tags = spanishGenres(cleanTags(book.tags))
         book.series = book.series.map(collapseSpaces).flatMap { $0.isEmpty ? nil : $0 }
         book.seriesIndex = book.series == nil ? nil : Book.sanitizedSeriesIndex(book.seriesIndex)
         book.publisher = book.publisher.map(withoutSourceMarks).flatMap { $0.isEmpty ? nil : $0 }
-        book.summary = book.summary.flatMap(cleanSummary)
+        book.summary = book.summary.map { hasHTML($0) ? readableSummary($0) : $0 }.flatMap(cleanSummary)
         if let isbn = book.identifiers["isbn"] {
             book.identifiers["isbn"] = cleanISBN(isbn)
         }
@@ -101,6 +101,70 @@ public enum MetadataCleaner {
         return cleaned.isEmpty ? nil : cleaned
     }
 
+    /// «The Book of Bill -- Alex Hirsch -- Illustrated 2024 -- Hyperion -- 1368… -- Anna's Archive»: el nombre de
+    /// archivo de las páginas de descarga junta título, autor, edición, editorial, ISBN y hash con « -- ». Con dos o
+    /// más separadores, el título es lo primero. Con uno solo («… Pay Gap -- and What Women…») es parte del título.
+    /// «Planned_The Myth» → «Planned: The Myth».
+    public static func withoutDownloadTrail(_ title: String) -> String {
+        var text = title
+        let parts = text.components(separatedBy: " -- ")
+        if parts.count >= 3, let first = parts.first?.trimmingCharacters(in: .whitespaces), !first.isEmpty {
+            text = first
+        }
+        text = text.replacingOccurrences(of: #"[\s\-–_]*anna'?s archive\s*\d*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        text = text.replacingOccurrences(of: #"(\p{Ll})_(\p{Lu})"#, with: "$1: $2", options: .regularExpression)
+        return text
+    }
+
+    /// Trae etiquetas de HTML o entidades («<p>», «&amp;»).
+    public static func hasHTML(_ text: String) -> Bool {
+        text.range(of: #"</?[a-zA-Z][^>]*>|&(#\d+|[a-z]+);"#, options: .regularExpression) != nil
+    }
+
+    /// Las etiquetas de un libro como géneros en español, tres como mucho: «Business & Economics», «General»,
+    /// «Relato» y «Fantástico» se vuelven «Negocios y economía», «Cuento» y «Fantasía». Lo que no es un género
+    /// reconocible se va (mejor sin etiqueta que con basura). Si ya eran géneros del catálogo, se quedan.
+    public static func spanishGenres(_ tags: [String]) -> [String] {
+        let known = Set(GenreMap.names)
+        if !tags.isEmpty, tags.count <= 3, tags.allSatisfy(known.contains) { return tags }
+        var result: [String] = tags.filter(known.contains)
+        for tag in tags {
+            if let genre = spanishLabels[TextMatch.fold(tag)] { result.append(genre) }
+        }
+        result += GenreMap.genres(from: tags.filter { !known.contains($0) && spanishLabels[TextMatch.fold($0)] == nil })
+        var seen = Set<String>()
+        result = result.filter { seen.insert($0).inserted }
+        // «Ficción» solo si no hay nada más preciso.
+        if result.count > 1 { result.removeAll { $0 == "Ficción" || $0 == "No ficción" } }
+        return Array(result.prefix(3))
+    }
+
+    /// Etiquetas sueltas en español (las de epublibre y Calibre) que ya dicen el género.
+    static let spanishLabels: [String: String] = [
+        "novela": "Ficción", "ficcion": "Ficción", "relato": "Cuento", "relatos": "Cuento", "cuento": "Cuento",
+        "fantastico": "Fantasía", "fantasia": "Fantasía", "terror": "Terror", "historico": "Novela histórica",
+        "divulgacion": "Ciencia", "aventuras": "Aventura", "aventura": "Aventura", "juvenil": "Infantil y juvenil",
+        "infantil": "Infantil y juvenil", "policiaco": "Policiaca", "policiaca": "Policiaca", "intriga": "Suspenso",
+        "romantico": "Romance", "memorias": "Biografía y memorias", "biografia": "Biografía y memorias",
+        "autoayuda": "Desarrollo personal", "espiritualidad": "Religión y espiritualidad", "ensayo": "Ensayo",
+        "historia": "Historia", "filosofia": "Filosofía", "psicologia": "Psicología", "humor": "Humor",
+        "ciencias sociales": "Política y sociedad", "poesia": "Poesía", "teatro": "Teatro", "drama": "Teatro",
+        "economia": "Negocios y economía", "ciencia ficcion": "Ciencia ficción", "distopia": "Distopía",
+        "no ficcion": "No ficción", "cronica": "Ensayo", "realista": "Ficción", "comic": "Cómic",
+        // Una sola palabra en inglés ya dice el género cuando es la etiqueta entera.
+        "horror": "Terror", "history": "Historia", "fantasy": "Fantasía", "mystery": "Policiaca", "romance": "Romance",
+        "thriller": "Suspenso", "thrillers": "Suspenso", "science": "Ciencia", "mathematics": "Ciencia",
+        "politics": "Política y sociedad", "political": "Política y sociedad", "art": "Arte", "music": "Arte",
+        "biography & autobiography": "Biografía y memorias", "body, mind & spirit": "Religión y espiritualidad",
+        "body; mind & spirit": "Religión y espiritualidad", "literary criticism": "Ensayo", "literary collections": "Ensayo",
+        "fiction": "Ficción", "nonfiction": "No ficción", "non-fiction": "No ficción", "true crime": "Policiaca",
+        "education": "Ensayo", "medical": "Ciencia", "nature": "Ciencia", "health & fitness": "Desarrollo personal",
+        "language arts & disciplines": "Ensayo", "sports & recreation": "No ficción", "design": "Arte", "architecture": "Arte",
+        "terror y sobrenatural": "Terror", "sf": "Ciencia ficción", "sf_fantasy": "Fantasía", "filosofico": "Filosofía",
+        "satira": "Humor", "business": "Negocios y economía", "success": "Desarrollo personal",
+        "self development": "Desarrollo personal", "self-development": "Desarrollo personal",
+    ]
+
     /// El título de un libro que no trae ninguno.
     public static let untitled = "Sin título"
 
@@ -114,7 +178,7 @@ public enum MetadataCleaner {
 
     /// Quita lo que las tiendas y los archivos le agregan al título.
     public static func cleanTitle(_ title: String, language: String? = nil) -> String {
-        var cleaned = withoutSourceMarks(title)
+        var cleaned = withoutDownloadTrail(withoutSourceMarks(title))
         let junk = [
             #"\((Spanish|English) Edition\)"#, #"\(Edición española\)"#, #"\[(epub|mobi|pdf|azw3?)\]"#,
             #"\((epub|mobi|pdf)\)"#, #"[ _-]v\d+(\.\d+)?$"#, #" - Copy$"#, #" - copia$"#,
@@ -209,7 +273,7 @@ public enum MetadataCleaner {
     public static func cleanAuthors(_ authors: [String]) -> [String] {
         var seen = Set<String>()
         var result: [String] = []
-        for raw in authors.flatMap({ $0.components(separatedBy: " & ") }) {
+        for raw in authors.flatMap(splitAuthorField) {
             var name = collapseSpaces(raw)
             let parts = name.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
             // «Martin Luther King, Jr.» y «Planeta, S.A.» no se invierten.
@@ -223,6 +287,17 @@ public enum MetadataCleaner {
             result.append(name)
         }
         return result
+    }
+
+    /// «Jorgenson| Eric» es un nombre al revés (→ «Eric Jorgenson», con la coma de siempre); «Ana Pérez| Luis Gómez» y
+    /// «Ana; Luis» son varios autores en un solo campo.
+    static func splitAuthorField(_ raw: String) -> [String] {
+        let parts = raw.components(separatedBy: CharacterSet(charactersIn: "|;"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if raw.contains("|"), parts.count == 2, parts[1].split(separator: " ").count == 1 {
+            return ["\(parts[0]), \(parts[1])"]
+        }
+        return parts.flatMap { $0.components(separatedBy: " & ") }
     }
 
     /// «spa», «es-MX», «Spanish» → «es».
@@ -286,6 +361,15 @@ public enum MetadataCleaner {
             .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
             .replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&apos;", with: "'")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&[a-z]+;|&#\\d+;", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "[ \t]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: " *\n *", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
             // Una frase que termina pegada a la siguiente: minúscula, punto y mayúscula.
             .replacingOccurrences(of: "(\\p{Ll}{2})([.!?])(\\p{Lu}\\p{Ll})", with: "$1$2 $3", options: .regularExpression)
             .replacingOccurrences(of: "\\s*(\\.\\.\\.|…)\\s*$", with: "…", options: .regularExpression)

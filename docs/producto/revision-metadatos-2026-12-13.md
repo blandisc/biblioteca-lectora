@@ -17,6 +17,29 @@ Fecha: 13 de diciembre de 2026. Solo lectura: no se modificó ningún archivo de
 - **Dune: tomo diez** y **La ladrona de libros** (dos copias) están en papelera (`_trashed`). Son decisiones de Fernando; no se tocaron.
 - Los problemas más repetidos (sinopsis en HTML, géneros en inglés o crudos y autores «Apellido| Nombre») parecen venir de la importación original, no de casos sueltos. Corregir el origen evitaría que vuelvan en libros nuevos.
 
+## Corrección aplicada (14 dic 2026)
+
+**Origen:** `MetadataCleaner.clean` (lo usan la importación de archivos, la búsqueda en internet y Buscar libros) ahora deja la sinopsis en texto, los géneros en español (máximo 3, con `GenreMap` más un mapa de etiquetas sueltas como «Relato» → Cuento, «Horror» → Terror), separa «Apellido| Nombre» y «A; B», y quita la cola « -- Autor -- edición -- … -- Annas Archive» y el «_» entre título y subtítulo. Pruebas: `MetadataOrigenTests`.
+
+**Libros existentes:** respaldo de `registro/` en `/tmp/metadatos-respaldo/`. Se agregaron 1,248 cambios en un registro nuevo `9C3886B7-2D33-4C22-90CB-F5C068D2DE89.jsonl` (reloj mayor que todo lo anterior; ninguna línea existente se tocó), hechos con `Book.changes(from:clock:)` de la app. Se dejaron fuera las dos «La ladrona de libros» (61DE5A0C, 6FE78391).
+
+| Problema | Antes | Corregidos | Después (releído del registro) |
+|---|---:|---:|---:|
+| SIN-1 Sinopsis con HTML | 597 | 597 | 0 |
+| GEN-2/3/4 Géneros crudos, en inglés, basura o más de 3 | 617 | 617 | 0 |
+| AUT-3 Autor con «|» o «;» | 30 | 30 | 0 |
+| TIT-1/2 Marca de descarga o «_» en el título | 4 | 4 | 0 |
+
+Notas: 32 libros se quedaron sin géneros porque lo que traían era basura (enlaces de archive.org, «fenix_81 busca mas libros…», «Epub3», códigos BISAC). El conteo «antes» de autores es 30 y no 35 porque el informe también contaba «;» en otros casos ya separados.
+
+**Sin corregir a propósito (no se inventa el valor):**
+
+- F53474B1 quedó «The Immersive Worlds Handbook Designing Theme Parks and»: falta la palabra final (¿«Resorts»?). Confirmar.
+- 79B98C7B quedó «The Pyramid Principle Barbara Minto» con autor «Unknown»: debería ser título «The Pyramid Principle» y autora Barbara Minto. Confirmar.
+- 88CFA775 «The Book of Bill»: el autor sigue «Unknown» (el nombre de archivo decía Alex Hirsch).
+- Los demás tipos (TIT-3 a 7, AUT-1/2/4/5/6, idioma, fechas, serie, editorial, ISBN, sin sinopsis, sin géneros) no se tocaron: piden datos de fuera o una decisión.
+- Los 30 grupos de repetidos de la sección «Libros repetidos» siguen sin fusionar: los decide Fer.
+
 ## Conteo por tipo de problema
 
 Un libro puede tener varios problemas. Porcentaje sobre 1005 libros revisados.
