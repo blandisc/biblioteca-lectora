@@ -45,7 +45,7 @@ final class WeekChartStaysInFrameTests: XCTestCase {
 final class CoverRetriesUnreadableTests: XCTestCase {
     func testUnreadableCoverIsRetriedAndForgotten() {
         let text = DesignRulesTests.sources("App/Shared").first { $0.path.hasSuffix("/CoverView.swift") }?.text ?? ""
-        XCTAssertTrue(text.contains(".onDisappear { loaded = nil; unreadable = nil }"), "Ilegible se suelta al salir de la pantalla")
+        XCTAssertTrue(text.contains(".onDisappear { loaded = nil; unreadable = nil; fromCloud = false }"), "Ilegible se suelta al salir de la pantalla")
         XCTAssertTrue(text.contains("Self.retryAfter"), "Y se reintenta una vez antes de darla por ilegible")
     }
 }

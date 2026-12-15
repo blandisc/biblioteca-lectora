@@ -663,6 +663,10 @@ enum Theme {
         static let closingRule: CGFloat = 0.18
         /// Más angosta que esto (miniaturas de listas), la portada sin autor no lleva filete: se veía como un guion suelto.
         static let closingRuleMinWidth: CGFloat = 90
+        /// La nube de una portada que todavía baja de iCloud: tenue, para no competir con el título,
+        /// y solo en portadas de este ancho o más (como el filete).
+        static let cloudMark: Double = 0.7
+        static let cloudMarkMinWidth: CGFloat = closingRuleMinWidth
         static let gap: CGFloat = 0.05
         static let title: CGFloat = 0.14
         static let author: CGFloat = 0.07

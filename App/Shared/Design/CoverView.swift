@@ -41,6 +41,9 @@ struct CoverView: View {
     /// El archivo no dio imagen: se dibuja la portada tipográfica.
     @State private var unreadable: URL?
     @State private var loadedFor: URL?
+    /// La imagen sigue en iCloud y hay que esperarla: mientras, la portada dibujada con su título y la
+    /// nube, no un bloque de color mudo (14 dic 2026: tardaban mucho y no se sabía si venían).
+    @State private var fromCloud = false
     /// Alto en que se dibuja: la imagen se descifra a ese tamaño (por la escala), no a 600 px.
     @State private var height: CGFloat = 0
     @Environment(\.displayScale) private var scale
@@ -61,8 +64,8 @@ struct CoverView: View {
                         // Cuadrada o apaisada: entera, sin estirarse ni recortarse.
                         FittedCover(image: Image(decorative: picture, scale: 1))
                     }
-                } else if let image, image != unreadable {
-                    // Mientras llega la imagen, solo el color: sin título que parpadee.
+                } else if let image, image != unreadable, !fromCloud {
+                    // Mientras se lee la imagen que ya está aquí, solo el color: sin título que parpadee.
                     style.background
                 } else {
                 style.background
@@ -83,9 +86,14 @@ struct CoverView: View {
                     Spacer(minLength: 0)
                     illustration(width: width)
                     if style.illustration != .windmill, knownAuthor {
-                        WordTailText(author.uppercased())
-                            .font(.system(size: width * Theme.CoverArt.author)) // ds-exception: portada dibujada
-                            .spaced(Theme.CoverArt.authorTracking, author)
+                        HStack(alignment: .lastTextBaseline, spacing: width * Theme.CoverArt.gap) {
+                            WordTailText(author.uppercased())
+                                .font(.system(size: width * Theme.CoverArt.author)) // ds-exception: portada dibujada
+                                .spaced(Theme.CoverArt.authorTracking, author)
+                            if comingFromCloud(width) { Spacer(minLength: 0); cloudMark(width) }
+                        }
+                    } else if comingFromCloud(width) {
+                        cloudMark(width).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     // Sin autor, un filete corto cierra la portada abajo: sin él quedaba media portada vacía.
                     if style.illustration != .windmill, !knownAuthor, width >= Theme.CoverArt.closingRuleMinWidth {
@@ -129,10 +137,11 @@ struct CoverView: View {
                 x: 0, y: crisp ? Theme.CoverArt.crispShadowY : Theme.CoverArt.shadowY)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), de \(author)")
+        .accessibilityValue(fromCloud && picture == nil ? "La portada viene de iCloud" : "")
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         // Ilegible también se suelta al salir: «no pude leerla» era para siempre mientras la celda
         // viviera, y una portada que iCloud aún escribía se quedaba tipográfica hasta reiniciar.
-        .onDisappear { loaded = nil; unreadable = nil }
+        .onDisappear { loaded = nil; unreadable = nil; fromCloud = false }
         .task(id: Wanted(image: image, pixels: pixels)) {
             // Otra portada: se suelta la de antes. Solo otro tamaño: se queda mientras llega la nueva.
             if loadedFor != image { loaded = nil }
@@ -140,7 +149,13 @@ struct CoverView: View {
             // Debajo de lo que se ve: al recorrer rápido, las portadas visibles van primero.
             // Aún no baja de iCloud (7 dic 2026: en el iPhone casi todas llegaban después y se quedaban
             // tipográficas): se pide y se espera antes de leerla, en vez de darla por ilegible.
-            if !CloudFiles.isDownloaded(image) { _ = await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait) }
+            // Preguntarle a iCloud cuesta: fuera de la pantalla, como descifrar (con mil portadas a la vez
+            // se formaban en el hilo de la interfaz).
+            let here = await Task.detached(priority: .userInitiated) { CloudFiles.isDownloaded(image) }.value
+            if !here {
+                fromCloud = true
+                _ = await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait)
+            }
             guard !Task.isCancelled else { return }
             let pixels = pixels
             // iCloud marca «bajado» el archivo a medio escribir: un solo reintento antes de darla por ilegible.
@@ -148,12 +163,25 @@ struct CoverView: View {
             for attempt in 0..<2 {
                 if attempt > 0 { try? await Task.sleep(for: Self.retryAfter) }
                 guard !Task.isCancelled else { return }
-                picture = await Task.detached(priority: .utility) { CoverImaging.image(at: image, pixels: pixels) }.value
+                picture = await Task.detached(priority: .userInitiated) { CoverImaging.image(at: image, pixels: pixels) }.value
                 if picture != nil { break }
             }
             guard !Task.isCancelled else { return }
             if let picture { loaded = picture; loadedFor = image } else { unreadable = image }
+            fromCloud = false
         }
+    }
+
+    /// La nube de la portada que todavía baja: solo donde cabe (en las miniaturas de una lista sería una mancha).
+    private func comingFromCloud(_ width: CGFloat) -> Bool {
+        fromCloud && image != nil && width >= Theme.CoverArt.cloudMarkMinWidth
+    }
+
+    private func cloudMark(_ width: CGFloat) -> some View {
+        Image(systemName: "icloud.and.arrow.down")
+            .font(.system(size: width * Theme.CoverArt.author)) // ds-exception: portada dibujada
+            .opacity(Theme.CoverArt.cloudMark)
+            .accessibilityHidden(true)
     }
 
     /// Cuánto se espera antes de reintentar una portada que no se pudo leer.

@@ -316,19 +316,39 @@ enum CloudFiles {
         let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
         guard let walker = manager.enumerator(at: folder, includingPropertiesForKeys: Array(keys),
                                               options: []) else { return }
+        var covers: [URL] = []
         for case let url as URL in walker {
             let name = url.lastPathComponent
             // Un archivo que no está en el dispositivo aparece como «.nombre.icloud»: se pide el de verdad.
-            if name.hasPrefix("."), name.hasSuffix(".icloud") {
-                let real = String(name.dropFirst().dropLast(".icloud".count))
-                if isSmall(real) { try? manager.startDownloadingUbiquitousItem(at: url.deletingLastPathComponent().appendingPathComponent(real)) }
-                continue
+            let wanted: URL
+            if let real = CloudFile.realName(ofPlaceholder: name) {
+                wanted = url.deletingLastPathComponent().appendingPathComponent(real)
+            } else {
+                guard isSmall(name), let values = try? url.resourceValues(forKeys: keys),
+                      values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus == .notDownloaded else { continue }
+                wanted = url
             }
-            guard isSmall(name), let values = try? url.resourceValues(forKeys: keys),
-                  values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus == .notDownloaded else { continue }
-            try? manager.startDownloadingUbiquitousItem(at: url)
+            guard isSmall(wanted.lastPathComponent) else { continue }
+            if CloudFile.isCover(wanted) { covers.append(wanted) } else { try? manager.startDownloadingUbiquitousItem(at: wanted) }
+        }
+        requestCoversLater(covers)
+    }
+
+    /// Las portadas se piden después: pedir mil al abrir formaba en la fila de iCloud a las que tienes en
+    /// pantalla, que tardaban mucho en aparecer (14 dic 2026). Las que se ven las pide la portada misma.
+    private static func requestCoversLater(_ covers: [URL]) {
+        guard !covers.isEmpty else { return }
+        Task.detached(priority: .background) {
+            try? await Task.sleep(for: coversLater)
+            // Sin volver a preguntar si ya bajó: pedir una que ya está aquí no hace nada.
+            for cover in covers where !Task.isCancelled {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: cover)
+            }
         }
     }
+
+    /// Cuánto se espera para pedir las portadas que no estás viendo.
+    static let coversLater: Duration = .seconds(20)
 
     private static func isSmall(_ name: String) -> Bool {
         name.hasSuffix(".jsonl") || name.hasSuffix(".json") || name == "cover.jpg" || name == "metadata.opf" || name.hasSuffix(".md")
