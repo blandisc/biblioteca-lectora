@@ -68,6 +68,13 @@ struct SlitScreen: View {
     @State private var loading = true
     /// Lo que se encogen los tiempos para que el capítulo dure lo que dice el ritmo (de verdad).
     @State private var scale = 1.0
+    @State private var markers: Set<Int>?
+    @State private var minutesByChunk: [Int] = []
+
+    private func updateTiming() {
+        scale = Slit.pacing(chunks, wordsPerMinute: pace)
+        minutesByChunk = Slit.minutesByChunk(chunks, wordsPerMinute: pace, scale: scale)
+    }
     /// Solo tus toques vibran: que el capítulo se acabe no (la lectura nunca vibra sola). Un pedazo,
     /// la vibración de selección; una oración, un golpe ligero (VB1).
     @State private var taps = 0
@@ -228,7 +235,7 @@ struct SlitScreen: View {
                 columnWord = Slit.wordIndex(forChunk: now, in: chunks, words: words)
             }
         }
-        .onChange(of: pace) { _, _ in scale = Slit.pacing(chunks, wordsPerMinute: pace) }
+        .onChange(of: pace) { _, _ in updateTiming() }
         .task { await load(nextChapter: false) }
         // Un pedazo a la vez: moverlo a mano vuelve a contar su tiempo desde cero (F3).
         .task(id: playing ? index : nil) { await run() }
@@ -542,12 +549,12 @@ struct SlitScreen: View {
     }
 
     private var shortMinutesLeft: String {
-        let minutes = Slit.minutesLeft(after: index, in: chunks, wordsPerMinute: pace)
+        let minutes = minutesByChunk.indices.contains(index) ? minutesByChunk[index] : 0
         return minutes <= 1 ? "< 1 min" : "\(minutes) min"
     }
 
     private var minutesLeft: String {
-        let minutes = Slit.minutesLeft(after: index, in: chunks, wordsPerMinute: pace)
+        let minutes = minutesByChunk.indices.contains(index) ? minutesByChunk[index] : 0
         return minutes <= 1 ? "Menos de 1 min" : "Faltan \(minutes) min del capítulo"
     }
 
@@ -652,10 +659,11 @@ struct SlitScreen: View {
         }
         text = fresh.text
         notes = fresh.notes
-        chunks = Slit.chunks(fresh.text, unit: unit)
+        markers = fresh.markers
+        chunks = Slit.chunks(fresh.text, unit: unit, markers: markers)
         // En pausa se elige lo mismo que se lee: por frase, frases; por palabra, palabras.
-        words = unit == .phrase ? chunks : Slit.chunks(fresh.text, unit: .word)
-        scale = Slit.pacing(chunks, wordsPerMinute: pace)
+        words = chunks
+        updateTiming()
         // El capítulo entero, para regresar hasta su principio; empieza donde ibas (LR1, RE1).
         index = Slit.startIndex(atOffset: fresh.start, in: chunks, selection: fresh.chosen)
         columnWord = Slit.wordIndex(forChunk: index, in: chunks, words: words)
@@ -695,9 +703,9 @@ struct SlitScreen: View {
         // En pausa manda la palabra elegida en la columna, no el inicio de su frase.
         let offset = (!playing ? columnWord.flatMap { words.indices.contains($0) ? words[$0].offset : nil } : nil)
             ?? current?.offset ?? 0
-        chunks = Slit.chunks(text, unit: unit)
-        words = unit == .phrase ? chunks : Slit.chunks(text, unit: .word)
-        scale = Slit.pacing(chunks, wordsPerMinute: pace)
+        chunks = Slit.chunks(text, unit: unit, markers: markers)
+        words = chunks
+        updateTiming()
         index = Slit.index(atOffset: offset, in: chunks)
         columnWord = Slit.wordIndex(forChunk: index, in: chunks, words: words)
     }

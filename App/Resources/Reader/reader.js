@@ -701,7 +701,7 @@ const slitTextOf = rest => {
     const doc = rest.startContainer.ownerDocument
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
     let text = '', block, started = false, skipping = null
-    const pieces = [], notes = []
+    const pieces = [], notes = [], markers = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (skipping?.contains(node)) continue
         skipping = null
@@ -711,11 +711,12 @@ const slitTextOf = rest => {
             if (skip) {
                 skipping = node
                 // La seña va sola, entre dos saltos, y nunca dos seguidas.
-                if (skip === 'marker' && started && !text.endsWith(slitMarker + '\n')) {
+                if (skip === 'marker' && markers.at(-1) !== text.length - 2) {
                     text += (text.endsWith('\n') ? '' : '\n') + slitMarker + '\n'
                     block = null
+                    markers.push(text.length - 2)
                     notes.push(noteOf(node))
-                } else if (skip === 'marker' && started) addNote(notes, node)
+                } else if (skip === 'marker') addNote(notes, node)
                 continue
             }
             if (started && node.tagName.toUpperCase() === 'BR' && !text.endsWith('\n')) text += '\n'
@@ -731,7 +732,7 @@ const slitTextOf = rest => {
         pieces.push({ node, from, start: text.length, length: to - from })
         text += node.data.slice(from, to).replace(/[\n\r\u2028\u2029]/g, ' ')
     }
-    return { text, pieces, notes }
+    return { text, pieces, notes, markers }
 }
 // Dónde cae un punto del capítulo (nodo y posición) en el texto que se mandó.
 const slitOffsetOf = (pieces, node, offset) => {
@@ -770,10 +771,10 @@ const slitFrom = (range, chosen) => {
     const whole = doc.createRange()
     whole.setStart(doc.body, 0)
     whole.setEnd(doc.body, doc.body.childNodes.length)
-    const { text, pieces, notes } = slitTextOf(whole)
+    const { text, pieces, notes, markers } = slitTextOf(whole)
     slitStart = { doc, index: contents?.index ?? 0, pieces }
     const point = chosen ?? range
-    return { text, notes, start: slitOffsetOf(pieces, point.startContainer, point.startOffset), chosen: !!chosen }
+    return { text, notes, markers, start: slitOffsetOf(pieces, point.startContainer, point.startOffset), chosen: !!chosen }
 }
 
 // Si el rango tiene al menos un renglón con tamaño: foliate no se mueve a uno sin renglones.

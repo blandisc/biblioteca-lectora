@@ -356,7 +356,7 @@ final class AuditoriaMediosTests: XCTestCase {
         XCTAssertFalse(card.contains("LibraryRequest?"), "Cada botón de la tarjeta sabe adónde va: nunca «Por revisar» de rebote")
         XCTAssertTrue(card.contains("onChange(of: books.isEmpty)"), "Si borras lo que llegó, la tarjeta se cierra")
         let library = app("App/Shared/Screens/LibraryScreen.swift")
-        XCTAssertTrue(library.contains("LinkRow(title: \"Estante nuevo\"") && library.contains(".newShelfAlert($creatingShelf, empty: true)"),
+        XCTAssertTrue(library.contains("\"Estante nuevo\"") && library.contains("creatingShelf = true") && library.contains(".newShelfAlert($creatingShelf, empty: true)"),
                       "CO2: crear un estante se ve en la Biblioteca")
         let shelf = app("App/Shared/Screens/SavedShelfScreen.swift")
         XCTAssertTrue(shelf.contains("if !books.isEmpty {\n                    CountLine("), "Un estante vacío no dice «0 libros»")

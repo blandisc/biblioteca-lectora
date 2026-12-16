@@ -123,7 +123,7 @@ public struct ChangeLog: Sendable {
         /// vacíos. Quien lee pide bajarlos y vuelve a leer; mientras, no vacía lo que tenía.
         public var notDownloaded: [URL] = []
         /// Se leyó todo lo que hay en la carpeta.
-        public var isComplete: Bool { skipped.isEmpty }
+        public var isComplete: Bool { skipped.isEmpty && skippedLines == 0 }
     }
 
     /// Lee los cambios de todos los dispositivos. Solo lanza si no se puede listar la carpeta:
@@ -163,9 +163,16 @@ public struct ChangeLog: Sendable {
                 skippedFiles.append(file)
                 continue
             }
+            let before = skipped
             parse(data)
-            if let copy = cacheDirectory?.appendingPathComponent(file.lastPathComponent),
-               (try? copy.resourceValues(forKeys: [.fileSizeKey]).fileSize) != data.count {
+            guard let copy = cacheDirectory?.appendingPathComponent(file.lastPathComponent) else { continue }
+            // El mismo tamaño no significa el mismo texto. Nunca sustituir una copia sana por una parcial.
+            LineFile.writing.lock()
+            defer { LineFile.writing.unlock() }
+            let prior = try? Data(contentsOf: copy, options: .mappedIfSafe)
+            if skipped != before {
+                if let prior { parse(prior) }
+            } else if prior != data, (try? Data(contentsOf: file, options: .mappedIfSafe)) == data {
                 try? data.write(to: copy, options: .atomic)
             }
         }

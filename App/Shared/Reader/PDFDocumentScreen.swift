@@ -108,7 +108,10 @@ final class PDFDocumentModel {
         guard let selection, let document, let quote = selection.string, !quote.isEmpty else { return }
         let anchor = PDFAnchor.encode(selection, in: document)
         let annotation = Annotation(bookID: bookID, cfi: anchor, quote: quote)
-        try? store.save(annotation)
+        do { try store.save(annotation) } catch {
+            library.explain("No pude guardar el subrayado", "El texto sigue seleccionado. \(error.localizedDescription)")
+            return
+        }
         view?.clearSelection()
         self.selection = nil
         drawHighlights(store)

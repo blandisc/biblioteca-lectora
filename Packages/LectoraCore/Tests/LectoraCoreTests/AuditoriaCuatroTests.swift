@@ -180,7 +180,7 @@ final class AuditoriaCuatroTests: XCTestCase {
         fresh.apply([Change(hlc: clock.tick(), entity: .book, entityID: arrived, field: "title", value: .string("Ficciones"))])
         XCTAssertEqual(Set(fresh.ids(of: .book)), [kept, arrived])
 
-        let apply = body(of: "private func apply(_ changes: [Change]?, notDownloaded: [URL] = []) {", in: store)
+        let apply = body(of: "private func apply(_ changes: [Change]?", in: store)
         XCTAssertTrue(apply.contains("if !notDownloaded.isEmpty { fresh = state }"), "Se suma a lo que ya tenías")
         XCTAssertFalse(apply.contains("!books.isEmpty { return }\n        var fresh"), "Ya no se descarta todo lo que bajó")
         XCTAssertTrue(apply.contains("loadReviews()"), "Reglas, estantes y «Por revisar» también")

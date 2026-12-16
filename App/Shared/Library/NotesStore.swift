@@ -50,6 +50,7 @@ final class NotesStore: ObservableObject {
         var text: String
         var hidden: [String]
         var editing: Bool
+        var original: String?
     }
 
     /// No se publica: lo leen las pantallas al aparecer y al guardar, no para pintarse.
@@ -68,22 +69,86 @@ final class NotesStore: ObservableObject {
         notes.filter { $0.links(bookTitle: bookTitle) }
     }
 
-    /// Guarda una nota (nueva si `fileName` es nil). Una nota vacía (o solo «#», o solo la marca
-    /// de su sesión) no se guarda; si ya existía, se borra. Devuelve la nota guardada.
-    @discardableResult
-    func save(text: String, fileName: String?) throws -> Note? {
-        if NoteMarkdown.isBlank(text) {
-            if let fileName { try delete(fileName: fileName) }
-            return nil
+    enum NoteIssue: LocalizedError {
+        case blank, changed
+        var errorDescription: String? {
+            switch self {
+            case .blank: "La nota sigue guardada. Escribe algo o usa Borrar nota para quitarla."
+            case .changed: "Esta nota cambió en otra ventana. Vuelve a abrirla antes de borrarla."
+            }
         }
-        let note = try folder.save(text: text, fileName: fileName)
-        reload()
-        return note
     }
 
-    func delete(fileName: String) throws {
-        try folder.delete(fileName: fileName)
-        reload()
+    @Published var conflictCopy: String?
+
+    /// Compara dentro de la misma operación que escribe, incluso si Obsidian modificó la nota.
+    private func coordinated<T>(_ name: String, _ work: () throws -> T) throws -> T {
+        let file = folder.file(for: name)
+        var error: NSError?
+        var result: Result<T, Error>?
+        NSFileCoordinator().coordinate(writingItemAt: file, options: .forMerging, error: &error) { target in
+            result = Result {
+                guard target.standardizedFileURL == file.standardizedFileURL else { throw NoteIssue.changed }
+                return try work()
+            }
+        }
+        if let error { throw error }
+        guard let result else { throw NoteIssue.changed }
+        return try result.get()
+    }
+
+    /// Vaciar el editor nunca borra una nota guardada.
+    @discardableResult
+    func save(text: String, fileName: String?, original: String? = nil) throws -> Note? {
+        if NoteMarkdown.isBlank(text) {
+            if fileName != nil { throw NoteIssue.blank }
+            return nil
+        }
+        var previous = fileName
+        let saved: Note
+        if let name = fileName {
+            let baseline = original ?? note(fileName: name)?.text
+            saved = try coordinated(name) {
+                let file = folder.file(for: name)
+                if CloudFile.isPlaceholder(file) {
+                    CloudFile.requestDownload(file)
+                    throw NoteFolderError.notDownloaded
+                }
+                let latest = folder.read(file)
+                if let latest, latest.text == text { return latest }
+                guard let latest, let baseline, latest.text == baseline else {
+                    previous = nil
+                    let copy = try folder.save(text: text)
+                    notes.removeAll { $0.fileName == name }
+                    if let latest { notes.append(latest) }
+                    conflictCopy = "Conservé tu edición en «\(copy.fileName)». La nota original cambió o se movió."
+                    return copy
+                }
+                return try folder.save(text: text, fileName: name)
+            }
+        } else {
+            saved = try folder.save(text: text)
+        }
+        var updated = notes.filter { $0.fileName != previous && $0.fileName != saved.fileName }
+        updated.insert(saved, at: 0)
+        notes = updated
+        return saved
+    }
+
+    /// Una carpeta por borrado mantiene el nombre original aun con títulos repetidos.
+    func delete(fileName: String, original: String? = nil) throws {
+        let baseline = original ?? note(fileName: fileName)?.text
+        try coordinated(fileName) {
+            let file = folder.file(for: fileName)
+            guard let baseline, folder.read(file)?.text == baseline else { throw NoteIssue.changed }
+            let path = try FolderMove.createFolder("Recuperación/" + UUID().uuidString, in: folder.url)
+            let archive = folder.url.appendingPathComponent(path)
+            let destination = archive.appendingPathComponent(file.lastPathComponent)
+            try FileManager.default.moveItem(at: file, to: destination)
+            WriteJournal.shared.note(destination)
+            WriteJournal.shared.note(file)
+        }
+        notes.removeAll { $0.fileName == fileName }
     }
 
     /// Añade la cita de un subrayado al final de una nota (o crea una nueva con ese título).

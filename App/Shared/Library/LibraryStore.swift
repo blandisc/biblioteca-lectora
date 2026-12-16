@@ -536,6 +536,7 @@ final class LibraryStore: ObservableObject {
                     guard FileManager.default.fileExists(atPath: from.path) else { continue }
                     try FolderCatchUp.copy(late, from: from, to: to, copied: &mine[folder, default: []])
                 }
+                guard !hasWaitingFiles else { throw LocationError.pendingChanges }
                 try CabinetLocation.remember(destination)
             } catch {
                 // Lo que puse en su lugar es de esta corrida: regresa a la de trabajo y se quita.
@@ -567,6 +568,7 @@ final class LibraryStore: ObservableObject {
     /// Usa la biblioteca que ya está en esa carpeta (p. ej. la que creó tu Mac).
     func use(cabinet destination: URL) throws {
         try ensureIdle()
+        try protectUnsaved()
         guard !waitingForCloud else { throw LocationError.downloadingLibrary }
         CabinetLocation.startAccessing(destination)
         try CabinetLocation.remember(destination)
@@ -576,6 +578,7 @@ final class LibraryStore: ObservableObject {
     /// Vuelve a la carpeta del dispositivo (no copia nada).
     func useLocalCabinet() throws {
         try ensureIdle()
+        try protectUnsaved()
         guard !waitingForCloud else { throw LocationError.downloadingLibrary }
         CabinetLocation.forget()
         UserDefaults.standard.set(true, forKey: CabinetLocation.cloudDeclinedKey)
@@ -585,6 +588,7 @@ final class LibraryStore: ObservableObject {
     /// Vuelve a iCloud (TG1): quita el «no» de antes y hace lo que hace la app al abrir (IC1).
     func useAppCloud() async throws {
         try ensureIdle()
+        try protectUnsaved()
         guard !waitingForCloud else { throw LocationError.downloadingLibrary }
         UserDefaults.standard.removeObject(forKey: CabinetLocation.cloudDeclinedKey)
         if !isLocal {
@@ -621,6 +625,8 @@ final class LibraryStore: ObservableObject {
         // Lo pendiente de este Gabinete (no el de la anterior) vuelve y se reintenta.
         pendingWrites = PendingWrites.forCabinet(cabinet)
         pendingCache = nil
+        listedLogs.removeAll()
+        warnedPartial = false
         retryTask?.cancel()
         retryTask = nil
         // Lo que esperaba a iCloud era de la anterior (auditoría 4): no se queda esperando aquí.
@@ -663,7 +669,7 @@ final class LibraryStore: ObservableObject {
             try? await Task.sleep(for: CloudFiles.settle)
             // El registro se lee fuera del hilo de la interfaz: con años de lectura pesa (RB, A7).
             let result = try? log.readAll()
-            await self?.expectLogs(listed)
+            await self?.expectLogs(listed, for: folder)
             await self?.reload(with: result, token: token, ifStillAt: folder)
         }
     }
@@ -671,7 +677,7 @@ final class LibraryStore: ObservableObject {
     private func reload(with result: ChangeLog.ReadResult?, token: UUID, ifStillAt folder: URL) {
         let written = writesDuringRead.end(token)
         guard root == folder else { return }
-        apply(result.map { $0.changes + written }, notDownloaded: result?.notDownloaded ?? [])
+        apply(result.map { $0.changes + written }, notDownloaded: result?.notDownloaded ?? [], incomplete: result?.isComplete == false)
     }
 
     /// Escribe en el registro y lo anota para las lecturas en curso (`refreshFromCloud`).
@@ -769,7 +775,7 @@ final class LibraryStore: ObservableObject {
 
     func reload() {
         let result = try? log.readAll()
-        apply(result?.changes, notDownloaded: result?.notDownloaded ?? [])
+        apply(result?.changes, notDownloaded: result?.notDownloaded ?? [], incomplete: result?.isComplete == false)
     }
 
     /// Algún registro sigue en iCloud sin bajar (también el tuyo, en el primer arranque): la
@@ -842,11 +848,15 @@ final class LibraryStore: ObservableObject {
 
     /// Registros que iCloud dijo que hay y aún no bajan (`CloudListing`): se sigue esperando por ellos
     /// aunque la carpeta todavía no muestre ni su marcador.
+    private var warnedPartial = false
     private var listedLogs: Set<URL> = []
 
-    fileprivate func expectLogs(_ logs: [URL]) { listedLogs.formUnion(logs) }
+    fileprivate func expectLogs(_ logs: [URL], for folder: URL) {
+        guard folder == root else { return }
+        listedLogs.formUnion(logs)
+    }
 
-    private func apply(_ changes: [Change]?, notDownloaded: [URL] = []) {
+    private func apply(_ changes: [Change]?, notDownloaded: [URL] = [], incomplete: Bool = false) {
         listedLogs = listedLogs.filter { !CloudFiles.isDownloaded($0) }
         waitForLogs(notDownloaded + listedLogs.filter { listed in !notDownloaded.contains { $0.lastPathComponent.contains(listed.lastPathComponent) } })
         var fresh = LibraryState()
@@ -854,6 +864,13 @@ final class LibraryStore: ObservableObject {
         // aplican los registros que sí bajaron, las reglas, los estantes y «Por revisar», y ningún
         // libro se quita solo porque falta un registro.
         if !notDownloaded.isEmpty { fresh = state }
+        if incomplete || !listedLogs.isEmpty {
+            fresh = state
+            if notDownloaded.isEmpty && !warnedPartial {
+                warnedPartial = true
+                explain("Falta parte de la biblioteca", "Conservo lo que ya estaba en este dispositivo. Volveré a leer el registro al regresar a la app.")
+            }
+        } else { warnedPartial = false }
         // Sin lectura (el registro no se pudo leer) se parte de lo que ya tenías (auditoría 5): antes
         // se armaba desde cero con solo lo pendiente y los demás libros desaparecían.
         if let changes { fresh.apply(changes) } else { fresh = state }
@@ -1166,13 +1183,15 @@ final class LibraryStore: ObservableObject {
     /// Vuelve a intentar lo que esperaba a iCloud (también lo de antes de cerrar la app).
     private func retryWaitingFiles() {
         let retries = sideFileRetries
-        for name in pendingWrites.names { retries[name]?() }
+        var names = Set(pendingWrites.names)
+        if !unbacked.isEmpty { names.insert(Self.pendingChangesName) }
+        for name in names { retries[name]?() }
     }
 
     /// Queda algo de la biblioteca esperando a iCloud (las sesiones esperan aparte).
     private var hasWaitingFiles: Bool {
         let retries = sideFileRetries
-        return pendingWrites.names.contains { retries[$0] != nil }
+        return !unbacked.isEmpty || pendingWrites.names.contains { retries[$0] != nil }
     }
 
     /// Mientras quede algo pendiente, reintenta cada poco (iCloud suele bajarlo en segundos).
@@ -1254,6 +1273,12 @@ final class LibraryStore: ObservableObject {
     }
     /// nil: todavía no se lee del dispositivo (al abrir otro Gabinete se vuelve a leer).
     private var pendingCache: [Change]?
+    private var unbacked: [Change] = []
+
+    private func protectUnsaved() throws {
+        if !unbacked.isEmpty { writePendingChanges() }
+        guard unbacked.isEmpty else { throw LocationError.pendingChanges }
+    }
 
     /// Agrega al registro. Si no se puede (tu registro sigue en iCloud sin bajar), los cambios
     /// esperan guardados en el dispositivo y se escriben en cuanto baja: nunca se pierden en
@@ -1262,14 +1287,26 @@ final class LibraryStore: ObservableObject {
         writePendingChanges()
         guard !pendingChanges.isEmpty || (try? appendToLog(changes)) == nil else { return }
         pendingCache = pendingChanges + changes
-        pendingWrites.appendLines(changes, Self.pendingChangesName)
+        if !unbacked.isEmpty || !pendingWrites.appendLines(changes, Self.pendingChangesName) {
+            if unbacked.isEmpty {
+                explain("Cambios sin guardar", "No pude guardar los cambios aquí ni en tu Gabinete. Mantén la app abierta y revisa el espacio disponible mientras vuelvo a intentarlo.")
+            }
+            unbacked += changes
+        }
         keepRetrying()
     }
 
     /// Escribe en el registro lo que esperaba.
     func writePendingChanges() {
         let waiting = pendingChanges
-        guard !waiting.isEmpty, (try? appendToLog(waiting)) != nil else { return }
+        guard !waiting.isEmpty else { return }
+        do { try appendToLog(waiting) } catch {
+            if !unbacked.isEmpty, pendingWrites.appendLines(unbacked, Self.pendingChangesName) {
+                unbacked = []
+            }
+            return
+        }
+        unbacked = []
         pendingWrites.removeLines(Self.pendingChangesName)
         pendingCache = []
     }

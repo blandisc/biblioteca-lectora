@@ -84,7 +84,7 @@ struct NotebookScreen: View {
                 Button("Borrar la nota", role: .destructive) { delete(note) }
                 Button("Conservar la nota", role: .cancel) {}
             } message: { _ in
-                Text("Borro su archivo de la carpeta Notas de tu Gabinete. Tus libros y subrayados se quedan.")
+                Text("Muevo el archivo a Recuperación dentro de Notas. Puedes devolverlo a Notas desde esa carpeta.")
             }
             .errorAlert("No pude borrar la nota", message: $errorMessage, back: "Volver al Cuaderno")
             .onAppear(perform: openForScreenshots)
@@ -137,7 +137,7 @@ struct NotebookScreen: View {
     /// vuelve a «Elige una nota»: no se queda mostrando un archivo que ya no existe.
     private func delete(_ note: Note) {
         do {
-            try model.notes.delete(fileName: note.fileName)
+            try model.notes.delete(fileName: note.fileName, original: note.text)
             path = NavigationPath()
         } catch {
             errorMessage = error.localizedDescription

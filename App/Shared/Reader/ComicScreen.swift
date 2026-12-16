@@ -94,7 +94,7 @@ final class ComicReader {
     /// Al cerrar: lo que se estaba dibujando ya no escribe nada.
     func stop() {
         loadTask?.cancel(); preparing?.cancel()
-        if pages != nil { plan.page = page; plan.panel = panel; write() }
+        if pages != nil, savedOnce { save(closing: true) }
     }
     /// No bajó de iCloud: se ofrece volver a intentarlo ahí mismo.
     var cloudFailed = false
@@ -398,21 +398,24 @@ final class ComicReader {
         show(page: page, panel: 0)
     }
 
-    private func save() {
+    private func save(closing: Bool = false) {
         let newPage = plan.page != page
         plan.page = page
         plan.panel = panel
         // El archivo se escribe al cambiar de página y al cerrar, no en cada cuadro (antes, cada toque
         // reescribía todo lo que se sabe del cómic).
-        if newPage || !savedOnce { write() }
+        if closing || newPage || !savedOnce { write() }
         // EX7: la página y el cuadro viajan a tus otros aparatos (al cambiar de página, no en cada cuadro).
-        if newPage || !savedOnce, let bookID, pageCount > 0 {
+        if closing || newPage || !savedOnce, let bookID, pageCount > 0 {
+            if closing && lastRecordedPanel == panel && !newPage { return }
+            lastRecordedPanel = panel
             savedOnce = true
             library.savePosition(.init(cfi: "comic:\(page):\(panel)", fraction: Double(page + 1) / Double(pageCount)),
                                              for: bookID)
         }
     }
     private var savedOnce = false
+    private var lastRecordedPanel: Int?
 
     /// Escribe el plan sin borrar lo que la hoja del PDF haya anotado mientras (si tiene cuadros).
     private func write() {
@@ -423,7 +426,9 @@ final class ComicReader {
     /// «comic:11:2» → página 11, cuadro 2.
     static func place(from cfi: String) -> (page: Int, panel: Int)? {
         let parts = cfi.split(separator: ":")
-        guard parts.count == 3, parts[0] == "comic", let page = Int(parts[1]), let panel = Int(parts[2]) else { return nil }
+        if parts.count == 2, parts[0] == "pdf", let page = Int(parts[1]), page >= 0 { return (page, 0) }
+        guard parts.count == 3, parts[0] == "comic", let page = Int(parts[1]), page >= 0,
+              let panel = Int(parts[2]), panel >= 0 else { return nil }
         return (page, panel)
     }
 

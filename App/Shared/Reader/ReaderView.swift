@@ -463,11 +463,11 @@ struct ReaderView: View {
     private func openSlit(unit: Slit.Unit) async {
         let opening = await controller.slitText()
         if let opening {
-            let chunks = Slit.chunks(opening.text, unit: unit)
+            let chunks = Slit.chunks(opening.text, unit: unit, markers: opening.markers)
             let start = Slit.startIndex(atOffset: opening.start, in: chunks, selection: opening.chosen)
             let sentence = Slit.sentence(at: start, in: chunks)
             if let first = sentence.first, let last = sentence.last.map({ chunks[$0] }) {
-                controller.slitMark(from: chunks[first].offset, to: last.offset + last.text.utf16.count)
+                controller.slitMark(from: chunks[first].offset, to: last.endOffset)
                 try? await Task.sleep(for: Theme.Reader.slitMarkHold)
             }
         }

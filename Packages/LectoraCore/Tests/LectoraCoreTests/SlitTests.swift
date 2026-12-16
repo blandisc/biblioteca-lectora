@@ -4,6 +4,23 @@ import XCTest
 final class SlitTests: XCTestCase {
     private let text = "Así pues, ¿cuáles eran las verdaderas razones para mirar hacia Chipre? La idea más extendida, entonces, atribuía la decisión a Nasi."
 
+    func testOriginalOffsetsAndPrintedStarsSurviveReflow() {
+        let text = "Sol          azul mar. Fin."
+        let parts = Slit.chunks(text, unit: .phrase)
+        XCTAssertEqual(Slit.startIndex(atOffset: 13, in: parts, selection: true), 0)
+        XCTAssertEqual(parts[0].endOffset, 22)
+        for mode in Slit.Unit.allCases {
+            let pieces = Slit.chunks("✦\n🌞\n✦", unit: mode, markers: [5])
+            XCTAssertFalse(pieces[0].isMarker)
+            XCTAssertEqual(Slit.noteIndex(at: pieces.count - 1, in: pieces), 0)
+        }
+        let many = Slit.chunks(String(repeating: text + "\n", count: 80), unit: .phrase)
+        let minutes = Slit.minutesByChunk(many, wordsPerMinute: 260, scale: Slit.pacing(many, wordsPerMinute: 260))
+        for i in many.indices {
+            XCTAssertEqual(minutes[i], Slit.minutesLeft(after: i, in: many, wordsPerMinute: 260))
+        }
+    }
+
     func testWordByWordKeepsEveryWordAndWhereItStarts() {
         let chunks = Slit.chunks(text, unit: .word)
         XCTAssertEqual(chunks.count, text.split(whereSeparator: \.isWhitespace).count)
@@ -42,7 +59,7 @@ final class SlitTests: XCTestCase {
     }
 
     func testEverySentenceEndsWithARest() {
-        let plain = Slit.Chunk(text: "la idea", offset: 0, words: 2, endsSentence: false, endsClause: false)
+        let plain = Slit.Chunk(text: "la idea", offset: 0, endOffset: 7, words: 2, endsSentence: false, endsClause: false)
         var end = plain
         end.endsSentence = true
         XCTAssertGreaterThan(Slit.duration(of: end, wordsPerMinute: 260), Slit.duration(of: plain, wordsPerMinute: 260))
@@ -58,7 +75,7 @@ final class SlitTests: XCTestCase {
         XCTAssertEqual(Slit.step(from: 200, up: false), 200)
         XCTAssertTrue(Slit.wordsPerMinuteRange.contains(Slit.defaultWordsPerMinute))
         // A 260 ppm, diez palabras sin pausas tardan lo que dicen: ~2,3 s.
-        let ten = Slit.Chunk(text: "", offset: 0, words: 10, endsSentence: false, endsClause: false)
+        let ten = Slit.Chunk(text: "", offset: 0, endOffset: 0, words: 10, endsSentence: false, endsClause: false)
         XCTAssertEqual(Slit.duration(of: ten, wordsPerMinute: 260), 600.0 / 260, accuracy: 0.01)
     }
 
@@ -301,7 +318,7 @@ final class SettingsTogglesExplainTests: XCTestCase {
 final class SlitChoosesWhatItReadsTests: XCTestCase {
     func testPhraseModeChoosesPhrases() throws {
         let screen = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Reader/SlitScreen.swift"), encoding: .utf8)
-        XCTAssertEqual(screen.components(separatedBy: "words = unit == .phrase ? chunks : Slit.chunks(").count - 1, 2,
+        XCTAssertEqual(screen.components(separatedBy: "words = chunks").count - 1, 2,
                        "Por frase la columna en pausa elige frases, al abrir y al cambiar de modo")
         let theme = try String(contentsOf: DesignRulesTests.root.appendingPathComponent("App/Shared/Design/Theme.swift"), encoding: .utf8)
         XCTAssertTrue(theme.contains("static let slitShare: CGFloat = 0.38") && theme.contains("static let slitShareAboveFold: CGFloat = 0.62"), "La ranura va cerca del centro, no pegada arriba; en el Duo de pie, baja hacia el doblez")

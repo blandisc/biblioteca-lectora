@@ -33,6 +33,7 @@ struct NoteScreen: View {
     @State private var hidden: [String] = []
     @State private var fileName: String?
     @State private var editing = false
+    @State private var original: String?
     /// Empezar a escribir en la nota que abrió sola la página derecha la vuelve tuya: al doblar ya no se quita (C2).
     @Environment(\.foldKeep) private var foldKeep
     @Environment(\.foldDepth) private var depth
@@ -88,9 +89,10 @@ struct NoteScreen: View {
                 Button("Borrar la nota", role: .destructive) { deleteNote() }
                 Button("Conservar la nota", role: .cancel) {}
             } message: {
-                Text("Borro su archivo de la carpeta Notas de tu Gabinete. Tus libros y subrayados se quedan.")
+                Text("Muevo el archivo a Recuperación dentro de Notas. Puedes devolverlo a Notas desde esa carpeta.")
             }
             .errorAlert("No pude guardar la nota", message: $errorMessage, back: "Seguir editando")
+            .errorAlert("Guardé una copia", message: $notes.conflictCopy, back: "Volver a la nota")
             .onAppear(perform: load)
             .onDisappear { if editing { save() } }
             .onChange(of: text) { _, _ in remember() }
@@ -174,11 +176,13 @@ struct NoteScreen: View {
             fileName = kept.fileName
             text = kept.text
             hidden = kept.hidden
+            original = kept.original
             if kept.editing { startEditing() }
             return
         }
         if let name = ref.fileName, let existing = notes.note(fileName: name) {
             fileName = name
+            original = existing.text
             (text, hidden) = NoteMarkdown.editable(existing.text)
             if ref.writes { startEditing() }
         } else {
@@ -193,7 +197,12 @@ struct NoteScreen: View {
     }
 
     private func finishEditing() {
-        save()
+        if let original, NoteMarkdown.isBlank(text) {
+            (text, hidden) = NoteMarkdown.editable(original)
+            errorMessage = "Recuperé el texto anterior. Si quieres eliminar la nota, usa Borrar nota en Editar."
+            return
+        }
+        guard save() else { return }
         focused = false
         if fileName == nil {
             notes.closeNote(ref.token)
@@ -203,17 +212,22 @@ struct NoteScreen: View {
         }
     }
 
-    private func save() {
+    @discardableResult
+    private func save() -> Bool {
         do {
             // Vacía se borra, también la de una sesión: la marca no vuelve a una nota sin nada (auditoría 4).
             // El archivo es el de esta nota abierta aunque otra pantalla de ella ya la haya guardado:
             // así una nota nueva nunca queda en dos archivos.
             let current = notes.openNote(ref.token)?.fileName ?? fileName
-            let saved = try notes.save(text: NoteMarkdown.savedText(text, restoring: hidden), fileName: current)
+            let saved = try notes.save(text: NoteMarkdown.savedText(text, restoring: hidden), fileName: current, original: original)
             fileName = saved?.fileName
+            original = saved?.text
             remember(file: fileName)
+            return true
         } catch {
+            remember()
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -222,7 +236,7 @@ struct NoteScreen: View {
     private func remember(file: String?? = nil) {
         guard loaded else { return }
         let name = file ?? (notes.openNote(ref.token)?.fileName ?? fileName)
-        notes.keepOpen(.init(fileName: name, text: text, hidden: hidden, editing: editing), for: ref.token)
+        notes.keepOpen(.init(fileName: name, text: text, hidden: hidden, editing: editing, original: original), for: ref.token)
         // La pila la olvida cuando se vacía (C16).
         let token = ref.token, notes = notes
         foldKeep?.forgetOnReset(token) { notes.closeNote(token) }
@@ -231,7 +245,7 @@ struct NoteScreen: View {
     private func deleteNote() {
         guard let fileName else { return }
         do {
-            try notes.delete(fileName: fileName)
+            try notes.delete(fileName: fileName, original: original)
             notes.closeNote(ref.token)
             dismiss()
         } catch {

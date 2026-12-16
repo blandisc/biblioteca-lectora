@@ -18,6 +18,61 @@ final class GabineteAppTests: XCTestCase {
         return library
     }
 
+    func testTwoEditorsKeepBothVersionsAndBlankDoesNotDelete() throws {
+        let root = try cabinet()
+        let first = NotesStore(folder: root)
+        let base = try XCTUnwrap(first.save(text: "# Sol\nInicio", fileName: nil))
+        let second = NotesStore(folder: root)
+        try first.save(text: "# Sol\nMac", fileName: base.fileName)
+        try second.save(text: "# Sol\niPhone", fileName: base.fileName)
+        XCTAssertNotNil(second.conflictCopy)
+        XCTAssertEqual(Set(second.folder.all().map(\.text)), ["# Sol\nMac", "# Sol\niPhone"])
+        XCTAssertThrowsError(try first.save(text: "", fileName: base.fileName))
+        XCTAssertThrowsError(try first.delete(fileName: base.fileName, original: base.text))
+        try first.delete(fileName: base.fileName)
+        let recovery = root.appendingPathComponent("Recuperación")
+        let copies = try FileManager.default.contentsOfDirectory(at: recovery, includingPropertiesForKeys: nil)
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(NoteFolder(url: try XCTUnwrap(copies.first)).all().first?.text, "# Sol\nMac")
+    }
+
+    func testPageSurvivesChangingFromPDFToComic() {
+        XCTAssertEqual(ComicReader.place(from: "pdf:36")?.page, 36)
+        XCTAssertEqual(ComicReader.place(from: "pdf:36")?.panel, 0)
+        XCTAssertEqual(ComicReader.place(from: "comic:36:2")?.panel, 2)
+        XCTAssertNil(ComicReader.place(from: "pdf:-1"))
+    }
+
+    func testNewShelfCanBeCreatedWithoutBooks() throws {
+        let library = store(try cabinet())
+        try library.newShelf(named: "Estante de prueba", with: [])
+        XCTAssertTrue(library.shelves.contains { $0.name == "Estante de prueba" })
+    }
+
+    func testPendingProgressSurvivesFailureOfBothDestinations() throws {
+        let root = try cabinet()
+        let library = store(root)
+        let directory = root.appendingPathComponent(".lectora/registro")
+        let blocked = root.appendingPathComponent("respaldo")
+        try FileManager.default.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: directory)
+        try Data().write(to: blocked)
+        library.pendingWrites = PendingWrites(directory: blocked)
+        let book = UUID()
+        library.savePosition(.init(cfi: "pdf:17", fraction: 0.5), for: book)
+        XCTAssertEqual(library.noticeTitle, "Cambios sin guardar")
+        XCTAssertThrowsError(try library.use(cabinet: root))
+        try FileManager.default.removeItem(at: blocked)
+        library.writePendingChanges()
+        XCTAssertTrue(library.pendingWrites.has(LibraryStore.pendingChangesName))
+        try FileManager.default.removeItem(at: directory)
+        library.writePendingChanges()
+        XCTAssertTrue(library.pendingWrites.isEmpty)
+        let log = ChangeLog(directory: directory, deviceID: "otro")
+        let written = try log.readAll().changes.filter { $0.entityID == book && $0.field == "cfi" }
+        XCTAssertEqual(written.map(\.value), [.string("pdf:17")])
+    }
+
     private func store(_ root: URL) -> LibraryStore {
         let library = LibraryStore(root: root)
         library.identifiesAfterImport = false

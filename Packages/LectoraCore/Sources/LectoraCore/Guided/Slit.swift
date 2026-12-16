@@ -19,6 +19,7 @@ public enum Slit {
     public struct Chunk: Equatable, Sendable {
         public var text: String
         public var offset: Int
+        public var endOffset: Int
         public var words: Int
         public var endsSentence: Bool
         public var endsClause: Bool
@@ -26,7 +27,7 @@ public enum Slit {
         /// el párrafo entero se ve alrededor del pedazo (LR3).
         public var endsBlock = false
         /// Una nota al pie o una imagen que se brincó: solo su seña (NP1).
-        public var isMarker: Bool { text == Slit.marker }
+        public var isMarker: Bool { words == 0 && text == Slit.marker }
     }
 
     /// La seña de lo que se brincó (una nota al pie, una imagen): pasa sola por la ranura, sin
@@ -93,10 +94,13 @@ public enum Slit {
     /// Corta el texto en pedazos. Los espacios no cuentan; un salto de renglón separa dos
     /// bloques (el título del capítulo y su primera frase, dos párrafos): ningún pedazo los
     /// junta y el último de un bloque termina con el respiro de una oración (UX-8b).
-    public static func chunks(_ text: String, unit: Unit) -> [Chunk] {
+    public static func chunks(_ text: String, unit: Unit, markers: Set<Int>? = nil) -> [Chunk] {
+        func marked(_ token: Token) -> Bool {
+            token.text == marker && (markers?.contains(token.offset) ?? true)
+        }
         let words = tokens(text)
         guard unit == .phrase else {
-            return words.map { Chunk(text: $0.text, offset: $0.offset, words: $0.text == marker ? 0 : 1,
+            return words.map { Chunk(text: $0.text, offset: $0.offset, endOffset: $0.offset + $0.text.utf16.count, words: marked($0) ? 0 : 1,
                                      endsSentence: $0.endsBlock || endsSentence($0.text), endsClause: endsClause($0.text),
                                      endsBlock: $0.endsBlock) }
         }
@@ -105,7 +109,8 @@ public enum Slit {
         func close() {
             guard let first = current.first, let last = current.last else { return }
             chunks.append(Chunk(text: current.map(\.text).joined(separator: " "), offset: first.offset,
-                                words: current.filter { $0.text != marker }.count, endsSentence: last.endsBlock || endsSentence(last.text),
+                                endOffset: last.offset + last.text.utf16.count,
+                                words: current.filter { !marked($0) }.count, endsSentence: last.endsBlock || endsSentence(last.text),
                                 endsClause: endsClause(last.text), endsBlock: last.endsBlock))
             current = []
         }
@@ -113,7 +118,7 @@ public enum Slit {
             current.append(word)
             let next = index + 1 < words.count ? words[index + 1].text : nil
             let opener = next.map { openers.contains(bare($0)) } ?? false
-            if word.text == marker || next == marker || word.endsBlock || endsSentence(word.text) || endsClause(word.text) || current.count >= phraseMax
+            if marked(word) || (index + 1 < words.count && marked(words[index + 1])) || word.endsBlock || endsSentence(word.text) || endsClause(word.text) || current.count >= phraseMax
                 || (current.count >= phraseMin && opener) {
                 close()
             }
@@ -173,7 +178,7 @@ public enum Slit {
         let first = chunks.firstIndex { $0.offset >= offset } ?? chunks.count - 1
         let inside = index(atOffset: offset, in: chunks)
         // `offset` en el espacio o el salto después de un pedazo: cuenta el que sigue.
-        let after = chunks[inside].offset + chunks[inside].text.utf16.count <= offset
+        let after = chunks[inside].endOffset <= offset
         // Con una palabra elegida, el pedazo que la tiene (por palabra, ella misma).
         if selection { return after ? first : inside }
         if isSentenceStart(inside, in: chunks), chunks[inside].offset >= offset { return inside }
@@ -223,6 +228,17 @@ public enum Slit {
         let seconds = chunks[(index + 1)...].reduce(0) { $0 + duration(of: $1, wordsPerMinute: wordsPerMinute, scale: scale) }
         guard seconds > 0 else { return 0 }
         return max(1, Int((seconds / 60).rounded()))
+    }
+
+    /// Una pasada por capítulo y cambio de ritmo. Consultar al avanzar cuesta lo mismo en cada página.
+    public static func minutesByChunk(_ chunks: [Chunk], wordsPerMinute: Int, scale: Double) -> [Int] {
+        var result = Array(repeating: 0, count: chunks.count)
+        var seconds = 0.0
+        for i in chunks.indices.reversed() {
+            if seconds > 0 { result[i] = max(1, Int((seconds / 60).rounded())) }
+            seconds += duration(of: chunks[i], wordsPerMinute: wordsPerMinute, scale: scale)
+        }
+        return result
     }
 
     /// El pedazo de `chunks` donde cae la palabra `word` de `words` (la columna de palabras en pausa

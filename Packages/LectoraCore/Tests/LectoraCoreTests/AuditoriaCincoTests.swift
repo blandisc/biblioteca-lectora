@@ -252,7 +252,7 @@ final class AuditoriaCincoTests: XCTestCase {
     // MARK: B3 · Si no pude leer el registro, no se vacía la biblioteca
 
     func testUnreadableLogKeepsTheLibrary() {
-        let apply = body(of: "private func apply(_ changes: [Change]?, notDownloaded: [URL] = []) {", in: store)
+        let apply = body(of: "private func apply(_ changes: [Change]?", in: store)
         XCTAssertTrue(apply.contains("if let changes { fresh.apply(changes) } else { fresh = state }"))
     }
 

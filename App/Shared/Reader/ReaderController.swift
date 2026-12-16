@@ -344,7 +344,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             guard let text = value?["text"] as? String else { return nil }
             return SlitOpening(text: text, start: (value?["start"] as? NSNumber)?.intValue ?? 0,
                                chosen: (value?["chosen"] as? Bool) ?? false,
-                               notes: (value?["notes"] as? [String]) ?? [])
+                               notes: (value?["notes"] as? [String]) ?? [], markers: (value?["markers"] as? [Int]).map { Set($0) })
         }
     }
     /// Marca en la página la oración donde empieza la hendidura (AR2), y la quita.
@@ -938,6 +938,7 @@ struct SlitOpening: Equatable, Sendable {
     var chosen: Bool
     /// Lo que dice cada seña ✦ del texto, en orden (NP1): se abre al tocarla en pausa.
     var notes: [String] = []
+    var markers: Set<Int>?
 }
 
 /// Lo que se busca en el libro, aparte de `ReaderController` (AU-2, 9 dic 2026): con `@Published`
