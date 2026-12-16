@@ -152,9 +152,13 @@ struct CoverView: View {
             // Preguntarle a iCloud cuesta: fuera de la pantalla, como descifrar (con mil portadas a la vez
             // se formaban en el hilo de la interfaz).
             let here = await Task.detached(priority: .userInitiated) { CloudFiles.isDownloaded(image) }.value
+            guard !Task.isCancelled else { return }
             if !here {
                 fromCloud = true
-                _ = await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait)
+                // Si iCloud tarda más de un minuto, seguir solo mientras esté visible.
+                while !(await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait)) {
+                    guard !Task.isCancelled else { return }
+                }
             }
             guard !Task.isCancelled else { return }
             let pixels = pixels

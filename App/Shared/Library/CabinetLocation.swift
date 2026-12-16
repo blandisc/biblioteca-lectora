@@ -253,14 +253,8 @@ enum CloudFiles {
 
     /// ¿Está el archivo en el dispositivo? (Fuera de iCloud, siempre.)
     static func isDownloaded(_ url: URL) -> Bool {
-        // Solo su marcador de iCloud está aquí (auditoría 8, A1): no está bajado. Antes, sin archivo
-        // no había valores que leer y contaba como bajado, y el lector decía «Load failed».
         if CloudFile.isPlaceholder(url) { return false }
-        guard let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
-              values.isUbiquitousItem == true else { return true }
-        // «.downloaded» es una copia aquí con una versión más nueva en camino: se puede abrir ya
-        // (antes solo valía «.current» y el libro esperaba hasta rendirse).
-        return values.ubiquitousItemDownloadingStatus != .notDownloaded
+        return statusWithoutPlaceholder(url).downloaded
     }
 
     /// Dónde está un libro, en una sola consulta: armar la Biblioteca preguntaba tres veces por
@@ -270,9 +264,21 @@ enum CloudFiles {
         var downloaded: Bool
     }
 
+    static func freshValues(_ url: URL, keys: Set<URLResourceKey>) -> URLResourceValues? {
+        // Foundation conserva el estado en la URL. La misma ruta podía seguir como
+        // «sin descargar» un minuto después de que iCloud ya hubiera entregado la imagen.
+        var current = url
+        current.removeAllCachedResourceValues()
+        return try? current.resourceValues(forKeys: keys)
+    }
+
     static func status(_ url: URL) -> Status {
         if CloudFile.isPlaceholder(url) { return Status(inCloud: true, downloaded: false) }
-        guard let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+        return statusWithoutPlaceholder(url)
+    }
+
+    private static func statusWithoutPlaceholder(_ url: URL) -> Status {
+        guard let values = freshValues(url, keys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
               values.isUbiquitousItem == true else { return Status(inCloud: false, downloaded: true) }
         return Status(inCloud: true, downloaded: values.ubiquitousItemDownloadingStatus != .notDownloaded)
     }
@@ -280,7 +286,7 @@ enum CloudFiles {
     /// Lo que pesa el archivo aunque no esté en el aparato (AL1: la nube dice cuánto bajaría).
     /// En el Mac lo da el archivo; en el iPhone, su marcador «.nombre.icloud».
     static func size(of url: URL) -> Int64? {
-        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize { return Int64(size) }
+        if let size = freshValues(url, keys: [.fileSizeKey])?.fileSize { return Int64(size) }
         guard let data = try? Data(contentsOf: CloudFile.placeholder(for: url)),
               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let size = plist["NSURLFileSizeKey"] as? NSNumber else { return nil }
@@ -297,7 +303,7 @@ enum CloudFiles {
 
     /// ¿El archivo vive en iCloud (se puede quitar del aparato y volver a bajar)?
     static func isInCloud(_ url: URL) -> Bool {
-        CloudFile.isPlaceholder(url) || (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true
+        status(url).inCloud
     }
 
     /// Lo quita de este aparato; sigue en iCloud y en tu biblioteca.
@@ -312,11 +318,14 @@ enum CloudFiles {
 
     /// Pide bajarlo y espera (hasta `timeout`) a que llegue.
     static func ensureDownloaded(_ url: URL, timeout: TimeInterval = 120) async -> Bool {
+        guard !Task.isCancelled else { return false }
         if isDownloaded(url) { return true }
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            try? await Task.sleep(for: CloudFiles.poll)
+            do { try await Task.sleep(for: CloudFiles.poll) }
+            catch { return false }
+            guard !Task.isCancelled else { return false }
             if isDownloaded(url) { return true }
         }
         return isDownloaded(url)

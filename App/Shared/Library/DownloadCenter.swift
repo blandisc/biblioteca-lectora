@@ -89,10 +89,26 @@ final class DownloadCenter {
         }
         #endif
         _ = revision
-        guard CloudFiles.isInCloud(file) else { return .local }
         if let entry = progress[Self.key(file)] { return .downloading(entry.done) }
-        if CloudFiles.isDownloaded(file) { return .here }
+        let status = CloudFiles.status(file)
+        guard status.inCloud else { return .local }
+        if status.downloaded { return .here }
         return requested.contains(Self.key(file)) ? .downloading(0) : .inCloud
+    }
+
+    /// Si la ficha aparece antes que los metadatos del libro, actualizar solo
+    /// este estado sin esperar a que se termine de recorrer toda la biblioteca.
+    func waitForMetadata(_ file: URL) async {
+        for _ in 0..<CloudFiles.waitAttempts {
+            do { try await Task.sleep(for: CloudFiles.poll) }
+            catch { return }
+            let available = await OffMain.run(priority: .userInitiated) { CloudFiles.isInCloud(file) }
+            guard !Task.isCancelled else { return }
+            if available {
+                revision += 1
+                return
+            }
+        }
     }
 
     func download(_ file: URL) {
@@ -197,7 +213,14 @@ struct DownloadButton: View {
     private func content(_ state: DownloadCenter.State) -> some View {
         switch state {
         case .local:
-            EmptyView()
+            if CabinetLocation.isAppCloud(file) {
+                // Reserva el lugar desde el primer dibujo sin habilitar una acción no confirmada.
+                Color.clear
+                    .frame(width: Theme.Size.control, height: Theme.Size.control)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .task(id: file) { await center.waitForMetadata(file) }
+            }
         case .inCloud:
             RoundIconButton(systemImage: "icloud.and.arrow.down", label: downloadLabel) { start() }
                 .transition(.scale.combined(with: .opacity))
@@ -212,7 +235,8 @@ struct DownloadButton: View {
                 DownloadRing(done: done, lineWidth: Theme.Size.quoteRule)
                     .overlay { Image(systemName: "stop.fill").font(.footnote).foregroundStyle(Theme.accent) }
                     .frame(width: Theme.Size.playRing, height: Theme.Size.playRing)
-                    .sizeTarget()
+                    .frame(width: Theme.Size.control, height: Theme.Size.control)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .transition(.scale.combined(with: .opacity))
@@ -230,7 +254,9 @@ struct DownloadButton: View {
                     .background(Theme.field, in: Circle())
             }
             .menuStyle(.button)
+            .menuIndicator(.hidden)
             .buttonStyle(.plain)
+            .frame(width: Theme.Size.control, height: Theme.Size.control)
             .transition(.scale.combined(with: .opacity))
             .accessibilityLabel("En \(here). Opciones")
         }
