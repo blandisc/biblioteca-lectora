@@ -152,6 +152,15 @@ final class AnnotationStore: ObservableObject {
     /// mandan a Readwise las notas editadas y los borrados.
     var onChange: ((_ before: Annotation?, _ after: Annotation?) -> Void)?
 
+    /// Conserva el vínculo para «Deshacer» sin reactivar el subrayado ni tocar su nota.
+    func recordReadwiseReference(id: UUID, remoteID: String) throws {
+        try requireReady()
+        let change = Annotation.readwiseReference(id: id, remoteID: remoteID, clock: clock)
+        try log.append([change])
+        state.apply(change)
+        revision += 1
+    }
+
     func isDeleted(id: UUID) -> Bool {
         state.isDeleted(.annotation, id: id)
     }

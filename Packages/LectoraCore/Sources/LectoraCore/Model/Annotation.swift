@@ -115,6 +115,10 @@ extension Annotation {
         }
     }
 
+    public static func readwiseReference(id: UUID, remoteID: String, clock: HybridLogicalClock) -> Change {
+        Change(hlc: clock.tick(), entity: .annotation, entityID: id, field: Field.readwiseID, value: .string(remoteID))
+    }
+
     /// Cambio que borra el subrayado (tombstone; nunca se elimina del registro).
     public static func deletion(id: UUID, clock: HybridLogicalClock) -> Change {
         Change(hlc: clock.tick(), entity: .annotation, entityID: id, field: Change.deletedField, value: .bool(true))

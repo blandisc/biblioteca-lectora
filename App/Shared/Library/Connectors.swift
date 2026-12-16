@@ -266,6 +266,7 @@ final class ConnectorsStore: ObservableObject {
                     // Hasta ahora no había identificador para encolar el cambio local.
                     // Solo una lápida explícita justifica pedir el borrado en Readwise.
                     if annotations.isDeleted(id: id) {
+                        try annotations.recordReadwiseReference(id: id, remoteID: readwiseID)
                         library.enqueueJob(kind: Kind.readwiseDelete, target: readwiseID, reopen: true)
                     } else if var annotation = annotations.annotation(id: id) {
                         annotation.readwiseID = readwiseID
@@ -287,9 +288,12 @@ final class ConnectorsStore: ObservableObject {
         // Notas editadas y borrados, uno por uno.
         for job in jobs where job.kind != Kind.readwiseSend {
             do {
+                try annotations.requireReady()
+                let active = annotations.allAnnotations().first { $0.readwiseID == job.target }
                 if job.kind == Kind.readwiseDelete {
-                    try await client.delete(id: job.target)
-                } else if let annotation = annotations.allAnnotations().first(where: { $0.readwiseID == job.target }) {
+                    // «Deshacer» puede haber recuperado la cita mientras esperaba el envío.
+                    if active == nil { try await client.delete(id: job.target) }
+                } else if let annotation = active {
                     try await client.update(id: job.target, text: nil, note: annotation.note ?? "")
                 }
                 guard opening == annotations.openingID else { throw CancellationError() }
@@ -367,7 +371,7 @@ final class ConnectorsStore: ObservableObject {
     private func annotationChanged(before: Annotation?, after: Annotation?) {
         guard isConnected(.readwise), sendsToReadwise, let readwiseID = before?.readwiseID ?? after?.readwiseID else { return }
         if after == nil {
-            library.enqueueJob(kind: Kind.readwiseDelete, target: readwiseID)
+            library.enqueueJob(kind: Kind.readwiseDelete, target: readwiseID, reopen: true)
         } else if before?.note != after?.note {
             library.enqueueJob(kind: Kind.readwiseNote, target: readwiseID, payload: .string(after?.note ?? ""), reopen: true)
         }

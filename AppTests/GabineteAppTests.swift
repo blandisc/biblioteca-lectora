@@ -224,6 +224,33 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(Set(AnnotationStore(directory: destination).allAnnotations().map(\.quote)), ["Nueva", "Guardada"])
     }
 
+    func testReadwiseRespetaDeshacerAntesDeEnviarElBorrado() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let notes = AnnotationStore(directory: root.appendingPathComponent("RegistroPrueba"))
+        var mark = Annotation(bookID: UUID(), cfi: nil, quote: "Sol", note: "Inicial")
+        mark.readwiseID = "7"
+        try notes.save(mark)
+        let kind = ConnectorsStore.Kind.readwiseDelete
+        let pending = { library.pendingJobs(kinds: [kind]) }
+        try notes.delete(id: mark.id)
+        library.enqueueJob(kind: kind, target: "7")
+        try notes.restore(mark)
+        let client = ReadwiseClient(token: "prueba", transport: ReadwiseSample {
+            XCTFail("El subrayado restaurado no debe borrarse en Readwise")
+        })
+        XCTAssertEqual(pending().count, 1)
+        try await ConnectorsStore.runReadwiseJobs(client, jobs: pending(), library: library, annotations: notes)
+        XCTAssertTrue(pending().isEmpty)
+        try notes.delete(id: mark.id)
+        library.enqueueJob(kind: kind, target: "7", reopen: true)
+        let deleted = expectation(description: "El segundo borrado sí se envía")
+        let retry = ReadwiseClient(token: "prueba", transport: ReadwiseSample { deleted.fulfill() })
+        try await ConnectorsStore.runReadwiseJobs(retry, jobs: pending(), library: library, annotations: notes)
+        await fulfillment(of: [deleted], timeout: 1)
+        XCTAssertTrue(pending().isEmpty)
+    }
+
     func testReadwiseReenviaElCambioHechoDuranteElPrimerEnvio() async throws {
         for delete in [true, false] {
             let root = try cabinet()
@@ -251,6 +278,14 @@ final class GabineteAppTests: XCTestCase {
             if delete {
                 XCTAssertNil(saved)
                 XCTAssertEqual(pending().first?.kind, ConnectorsStore.Kind.readwiseDelete)
+                let reopened = AnnotationStore(directory: path)
+                try reopened.restore(mark)
+                XCTAssertEqual(reopened.annotation(id: mark.id)?.readwiseID, "7")
+                let undo = ReadwiseClient(token: "prueba", transport: ReadwiseSample {
+                    XCTFail("Deshacer conserva el vínculo del primer envío")
+                })
+                try await ConnectorsStore.runReadwiseJobs(undo, jobs: pending(), library: library, annotations: reopened)
+                XCTAssertTrue(pending().isEmpty)
             } else {
                 XCTAssertEqual(saved?.note, "Actualizada")
                 XCTAssertEqual(saved?.readwiseID, "7")
