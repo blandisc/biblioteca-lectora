@@ -10,7 +10,7 @@ struct SessionRef: Hashable {
 }
 
 /// Diario de lectura: tu semana, tu mes y tu año. Sin metas ni rachas: lo que
-/// leíste y cuánto sostuviste la atención, contado en palabras.
+/// leíste y en qué momentos.
 struct DiaryScreen: View {
     enum Part: String, CaseIterable, Identifiable {
         case week = "Semana"
@@ -47,7 +47,7 @@ struct DiaryScreen: View {
                 .padding(.top, Theme.Space.l)
             if store.sessions.isEmpty {
                 EmptyState(title: "Tu diario empieza al leer",
-                           message: "Cada vez que abres un libro, Gabinete anota la sesión: cuánto leíste, a qué ritmo y cuánto tiempo sostuviste la atención. No hay metas que cumplir ni rachas que perder. Todo se queda en tu Gabinete.",
+                           message: "Las sesiones de lectura en EPUB se guardan a partir de un minuto. Aquí podrás ver cuánto tiempo dedicas a tus libros y en qué momentos lees.",
                            actionTitle: model.currentBook.map { $0.state.openAction },
                            action: continueAction)
             } else {
@@ -84,16 +84,19 @@ struct DiaryScreen: View {
     private var week: some View {
         let interval = weekInterval
         let period = all.between(interval.start, interval.end)
-        let previous = all.between(interval.start.addingTimeInterval(-7 * 86_400), interval.start)
+        let through = offset == 0 ? Date() : interval.end
+        let previous = all.between(calendar.date(byAdding: .day, value: -7, to: interval.start) ?? interval.start,
+                                   calendar.date(byAdding: .day, value: -7, to: through) ?? interval.start)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             PeriodStepper(title: weekTitle(interval), canGoForward: offset > 0,
                           back: { offset += 1 }, forward: { offset -= 1 })
             PeriodTotal(period: period, days: calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 7, calendar: calendar,
-                        emptyTitle: offset == 0 ? "No leíste esta semana" : "No leíste esa semana")
+                        emptyTitle: offset == 0 ? "Sin sesiones registradas esta semana" : "Sin sesiones registradas esa semana")
             // Sin lectura, el título lo dice y no quedan siete rayitas vacías (ronda 5, A10).
             if !period.sessions.isEmpty {
                 WeekBars(days: period.days(from: interval.start, to: interval.end, calendar: calendar))
                 StageLegend { period.seconds(in: $0) }
+                FactRow(label: "Palabras leídas", value: ReadingFormat.words(period.words))
             }
             if let line = comparison(period, previous) {
                 Text(line).font(.subheadline).foregroundStyle(Theme.secondaryInk)
@@ -145,13 +148,12 @@ struct DiaryScreen: View {
         }
     }
 
-    /// «Leíste 23 min más que la semana pasada, y casi la mitad del tiempo fue inmersa».
+    /// Compara el tiempo registrado.
     private func comparison(_ period: ReadingPeriod, _ previous: ReadingPeriod) -> String? {
         let difference = period.readingSeconds - previous.readingSeconds
         guard period.readingSeconds > 0, previous.readingSeconds > 0, abs(difference) >= 60 else { return nil }
         let direction = difference > 0 ? "más" : "menos"
-        let share = period.immersedShare.percentText
-        return "Leíste \(ReadingFormat.duration(abs(difference))) \(direction) que la semana pasada; el \(share) del tiempo fue inmersa."
+        return "Leíste \(ReadingFormat.duration(abs(difference))) \(direction) que en el mismo periodo de la semana anterior."
     }
 
     // MARK: Mes
@@ -170,7 +172,7 @@ struct DiaryScreen: View {
             PeriodStepper(title: interval.start.es(.dateTime.month(.wide).year()),
                           canGoForward: offset > 0, back: { offset += 1 }, forward: { offset -= 1 })
             PeriodTotal(period: period, days: calendar.range(of: .day, in: .month, for: interval.start)?.count ?? 30, calendar: calendar,
-                        emptyTitle: offset == 0 ? "No leíste este mes" : "No leíste ese mes")
+                        emptyTitle: offset == 0 ? "Sin sesiones registradas este mes" : "Sin sesiones registradas ese mes")
             // En una ventana baja el calendario va en la otra columna, entero: abajo del total quedaba
             // cortado a la mitad (ronda 3, A52). Abierto de pie, en la mitad de abajo: arriba solo se veía
             // su primera fila, en la orilla del pliegue (ronda 8, B5).
@@ -193,6 +195,7 @@ struct DiaryScreen: View {
         let period = all.between(interval.start, interval.end)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             if calendarApart { calendarView(period, interval) }
+            moments(period)
             let longest = period.sessions.sorted { $0.readingSeconds > $1.readingSeconds }.prefix(Theme.Lists.longestSessions)
             if !longest.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -237,25 +240,57 @@ struct DiaryScreen: View {
         }
     }
 
-    /// Tu atención y lo terminado del año.
+    /// Tu lectura y lo terminado del año.
     @ViewBuilder
     private var yearDetails: some View {
         let interval = yearInterval
         let period = all.between(interval.start, interval.end)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            attention(period, interval: interval)
+            moments(period)
+            readingDetails(period)
             finishedSection(period)
         }
     }
 
-    /// «Tu atención»: tiempo inmersa este año frente al primer mes con lecturas.
-    private func attention(_ period: ReadingPeriod, interval: DateInterval) -> some View {
-        let first = period.sessions.first.map { calendar.dateInterval(of: .month, for: $0.start) } ?? nil
-        let firstShare = first.map { all.between($0.start, $0.end).immersedShare }
+    @ViewBuilder
+    private func moments(_ period: ReadingPeriod) -> some View {
+        if !period.sessions.isEmpty {
+            let names = ["Mañana", "Tarde", "Noche"]
+            let groups = period.moments(calendar: calendar)
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                SectionHeader("Cuándo lees")
+                ForEach(groups.indices, id: \.self) { index in
+                    let seconds = groups[index].readingSeconds
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        AdaptiveStack {
+                            Text(names[index]).font(.bodyMedium)
+                            Text(["6–12 h", "12–19 h", "19–6 h"][index])
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondaryInk)
+                            Spacer(minLength: 0)
+                            Text(ReadingFormat.duration(seconds)).font(.body).monospacedDigit()
+                        }
+                        .font(.subheadline)
+                        ThinProgress(value: seconds / max(1, period.readingSeconds))
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let index = period.longestMoment(calendar: calendar) {
+                    Text("Tus sesiones más largas en promedio empiezan por la \(names[index].lowercased()).")
+                        .font(.subheadline)
+                }
+                if part == .month && period.words > 0 {
+                    FactRow(label: "Palabras leídas", value: ReadingFormat.words(period.words))
+                }
+            }
+        }
+    }
+
+    private func readingDetails(_ period: ReadingPeriod) -> some View {
         let typical = period.sessions.map(\.readingSeconds).sorted()
         return VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader("Tu atención")
-            FactRow(label: "Tiempo inmersa", value: shareLine(period.immersedShare, since: firstShare, month: first?.start))
+            SectionHeader("Tu lectura")
             if !typical.isEmpty {
                 FactRow(label: "Sesión típica", value: ReadingFormat.duration(typical[typical.count / 2]))
             }
@@ -265,11 +300,6 @@ struct DiaryScreen: View {
         }
     }
 
-    private func shareLine(_ share: Double, since first: Double?, month: Date?) -> String {
-        let now = share.percentText
-        guard let first, let month, abs(first - share) >= 0.02 else { return now }
-        return "\(now) · en \(month.es(.dateTime.month(.wide))) \(first.percentText)"
-    }
 
     // MARK: Secciones
 
@@ -319,7 +349,7 @@ struct DiaryScreen: View {
         let books = finished(period)
         if !books.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                SectionHeader("Terminados")
+                SectionHeader(books.count.counted("libro terminado", "libros terminados"))
                 CoverGrid {
                     ForEach(books) { book in
                         NavigationLink(value: book) { CoverCell(book: book) }.buttonStyle(PressableStyle())
@@ -351,7 +381,7 @@ private struct PeriodStepper: View {
             }
                 .accessibilityLabel("Periodo anterior")
             Spacer()
-            if roman { CapsText(text: title) } else { Text(title).font(.subheadline).foregroundStyle(Theme.secondaryInk) }
+            if roman { CapsText(text: title) } else { Text(title).font(.bookTitleShort).foregroundStyle(Theme.ink).multilineTextAlignment(.center) }
             Spacer()
             Button(action: forward) {
                 Image(systemName: "chevron.right").frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget, alignment: .trailing)
@@ -370,7 +400,7 @@ private struct PeriodTotal: View {
     let days: Int
     let calendar: Calendar
 
-    /// Qué dice si en el periodo no leíste: «No leíste esta semana», «No leíste ese mes».
+    /// Qué dice si en el periodo no leíste: «Sin sesiones registradas esta semana», «Sin sesiones registradas ese mes».
     let emptyTitle: String
 
     var body: some View {
@@ -384,14 +414,9 @@ private struct PeriodTotal: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryInk)
             } else {
-                Text(ReadingFormat.duration(period.readingSeconds))
-                    .screenTitleFont()
-                // Con `DotLine`: en una columna angosta el «·» quedaba colgando al final (ronda 3, A7).
-                DotLine(parts: [period.words.counted("palabra", "palabras", shown: ReadingFormat.words(period.words)),
-                                period.sessions.count.counted("sesión", "sesiones"),
-                                "\(period.days(calendar: calendar).counted("día", "días")) de \(days)"])
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondaryInk)
+                ReadingHeadline(value: ReadingFormat.duration(period.readingSeconds),
+                                context: ["\(period.days(calendar: calendar).counted("día", "días")) de \(days)",
+                                          period.sessions.count.counted("sesión", "sesiones")])
             }
         }
     }

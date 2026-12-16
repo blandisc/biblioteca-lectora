@@ -1,6 +1,6 @@
 import Foundation
 
-/// Etapa de una sesión de lectura: cuánto sostienes la atención, no qué tan rápido lees.
+/// Etapa de una sesión de lectura: cuánto dura el tramo, no qué tan rápido lees.
 public enum ReadingStage: String, Codable, CaseIterable, Sendable {
     /// Saliste de la app o te quedaste mucho rato sin avanzar.
     case interrupted
@@ -17,9 +17,9 @@ public enum ReadingStage: String, Codable, CaseIterable, Sendable {
         switch self {
         case .interrupted: "Interrumpida"
         case .skimming: "Hojeo"
-        case .light: "Ligera"
-        case .active: "Activa"
-        case .immersed: "Inmersa"
+        case .light: "0–5 min"
+        case .active: "5–15 min"
+        case .immersed: "Más de 15 min"
         }
     }
 
@@ -84,6 +84,25 @@ public struct ReadingSession: Codable, Identifiable, Hashable, Sendable {
     public var segments: [StageSegment]
     /// El tramo más largo sin interrupciones, en segundos.
     public var longestStreak: TimeInterval
+    /// En registros anteriores se desconoce si se usó el índice.
+    public var hasJump: Bool? = nil
+
+    /// Una pausa o un hojeo separan dos tramos. Cambiar de etapa dentro del mismo
+    /// tramo no lo divide. Se suma solo el tiempo registrado, sin rellenar huecos.
+    public var readingRuns: [(start: Date, seconds: TimeInterval)] {
+        var runs: [(start: Date, seconds: TimeInterval)] = []
+        var follows = false
+        for segment in segments {
+            guard segment.stage.isReading else { follows = false; continue }
+            if follows {
+                runs[runs.count - 1].seconds += segment.duration
+            } else {
+                runs.append((segment.start, segment.duration))
+            }
+            follows = true
+        }
+        return runs
+    }
 
     public var elapsed: TimeInterval { max(0, end.timeIntervalSince(start)) }
 

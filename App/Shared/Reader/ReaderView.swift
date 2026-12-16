@@ -934,11 +934,11 @@ extension ReaderView {
             let seconds = Double(words) / perMinute * 60
             return (seconds < 60 ? "Menos de 1 min" : ReadingFormat.duration(seconds), "para terminar el capítulo")
         case .bookTime:
-            // Con tus sesiones en este libro, a tu ritmo en él; mientras no hay, por su largo.
+            // Primero el texto pendiente. Si falta, usa el avance de las sesiones sin saltos.
             let estimate = controller.folioLocation?.bookWordsLeft.map { words in
                 Double(words) / (sessions.usualWordsPerMinute ?? SessionStore.defaultWordsPerMinute) * 60
             }
-            guard let seconds = bookID.flatMap({ sessions.remaining(forBook: $0, progress: fraction) }) ?? estimate
+            guard let seconds = estimate ?? bookID.flatMap({ sessions.remaining(forBook: $0, progress: fraction) })
             else { return nil }
             return (seconds < 60 ? "Menos de 1 min" : ReadingFormat.duration(seconds), "para terminar el libro")
         case .page:
@@ -973,6 +973,12 @@ extension ReaderView {
     private var footerText: String {
         if footer == .percent { return (controller.folioLocation?.fraction ?? 0).percentText }
         guard let parts = footerParts(footer) else { return (controller.folioLocation?.fraction ?? 0).percentText }
+        if footer == .chapterTime, let book = footerParts(.bookTime) {
+            func estimate(_ value: String) -> String {
+                value == "Menos de 1 min" ? "< 1 min" : "≈ " + value
+            }
+            return "Capítulo \(estimate(parts.value)) · Libro \(estimate(book.value))"
+        }
         return "\(parts.value) \(parts.caption)"
     }
 

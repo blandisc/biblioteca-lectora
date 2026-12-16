@@ -292,3 +292,18 @@ pruebas) y usa las mismas piezas, así un iPhone de pie no cambia y un iPhone ac
   también la orientación de verdad. La pantalla de afuera es `--display=primary` y la de adentro,
   `--display=primary-1`. `scripts/duo-estudio.sh todos comparar` toma cada pantalla en los cuatro modos y en
   un iPhone normal, con la hoja de contactos en `/tmp/gabinete-duo-estudio/ronda-N/index.html`.
+
+## Memoria de lectura
+
+- En la ficha, «Tu lectura» precede a los datos editoriales. La posición y el último fragmento disponible
+  permiten retomar el libro aunque aún no haya sesiones. El historial se cuenta desde la primera sesión
+  registrada. La gráfica muestra siete días hasta hoy o, si pasó más de una semana, hasta la última sesión.
+  El ritmo y las últimas cinco sesiones se consultan al desplegar el detalle.
+- En EPUB, el pie de tiempo de capítulo también muestra el de libro si cabe. Se prioriza el texto pendiente
+  y el ritmo habitual. Si falta el total de palabras, se estima por las sesiones con avance positivo.
+  Las sesiones nuevas con saltos quedan fuera de esa extrapolación. Los registros anteriores no distinguen saltos.
+- El resumen cuenta los subrayados del libro creados durante la sesión. Solo destaca la más larga si supera
+  otra de la misma semana, sin empates. Los tramos describen continuidad, sin inferir atención.
+- Mes y año agrupan el tiempo por hora local de inicio de sesión. Mañana de 6 a 12, tarde de 12 a 19 y
+  noche el resto. La comparación de duración media exige tres días distintos en al menos dos franjas
+  y un minuto de diferencia con las demás. Los totales corresponden a las sesiones registradas en EPUB.

@@ -288,8 +288,9 @@ largo). Cinzel (OFL) va en `App/Resources/Fonts`.
 | `ReaderPillButton` | Botón en cápsula del panel del lector; el destacado en tinta | «Escuchar» (apagado hasta el audiolibro; la lectura guiada va junto a «Aa») |
 | `PlayRingButton`, `EqualizerBars` | Reproducir con el avance en anillo; barras de audio sonando | Mini reproductor (apagado) |
 | `StatTrio` | Tres cifras en serif, centradas, con su leyenda en versalitas, que baja a un segundo renglón si no cabe («LIBROS TERMINADOS», UX-4c); con la letra más grande, una cifra bajo otra, a la izquierda; en una ventana baja, en `.bookTitleShort` (ronda 10, A21) | Sesión actual, resumen, ficha › Lectura, Diario |
+| `ReadingHeadline` | Duración en serif, contexto centrado y cifras alineadas | Diario, sesión y resumen |
 | `StageBar`, `StageLegend` | La sesión como barra de etapas; leyenda con minutos | Resumen al cerrar, ficha, Diario |
-| `StageChart` | Etapas en el tiempo, una fila por etapa (Swift Charts) | Sesión actual, una sesión pasada |
+| `StageChart` | Una barra por tramo continuo, con hora de inicio y duración | Detalle de sesión |
 | `WordCounter` | Contador de palabras de la sesión, en verde | Lector, abajo a la izquierda |
 | `FlowRow` | Fila que baja a otra línea si no cabe | Leyendas · filtros de «Internet» en Buscar |
 | `WeekBars` | Una barra por día (lunes a domingo), partida en etapas; hoy en tinta. Una semana sin lectura no la lleva: lo dice en un renglón («No leíste esta semana»; siete rayitas vacías dejaban un hueco, ronda 5, A10) | Mesa › Esta semana, Diario › Semana |

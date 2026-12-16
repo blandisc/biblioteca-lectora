@@ -1,4 +1,3 @@
-import Charts
 import LectoraCore
 import SwiftUI
 
@@ -37,6 +36,33 @@ enum ReadingFormat {
         let minutes = Swift.max(0, (seconds / 60).safeInt ?? 0)
         if minutes < 60 { return "\(minutes) min" }
         return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+    }
+}
+
+/// Una sola cifra protagonista. El contexto baja entero en las columnas angostas.
+struct ReadingHeadline: View {
+    let value: String
+    let context: [String]
+    private var figure: AttributedString {
+        FigureRuns.split(value).reduce(into: AttributedString()) { result, run in
+            var part = AttributedString(run.text)
+            part.font = run.isFigure ? .readingDuration : .rowTitleMedium
+            part.foregroundColor = run.isFigure ? Theme.ink : Theme.secondaryInk
+            result += part
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: Theme.Space.s) {
+            Text(figure)
+                .fixedSize(horizontal: false, vertical: true)
+            DotLine(parts: context, alignment: .center)
+                .font(.body)
+                .foregroundStyle(Theme.secondaryInk)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -103,7 +129,7 @@ struct StageBar: View {
     }
 }
 
-/// Leyenda de las etapas con su tiempo («Inmersa 8 min»).
+/// Duración acumulada en cada rango de lectura continua.
 struct StageLegend: View {
     let seconds: (ReadingStage) -> TimeInterval
 
@@ -118,7 +144,7 @@ struct StageLegend: View {
                             .frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
                             // «Interrumpida» es del color de las pistas: sin su filo no se veía (ronda 3, A53).
                             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.cover).stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
-                        Text("\(stage.title) \(ReadingFormat.duration(time))")
+                        DotLine(parts: [stage.title, time < 60 ? "menos de 1 min" : ReadingFormat.duration(time)])
                     }
                 }
             }
@@ -181,35 +207,43 @@ private struct WrapLayout: Layout {
     }
 }
 
-/// Las etapas en el tiempo: una fila por etapa, de interrumpida (arriba) a inmersa.
+/// Cada tramo tiene su hora de inicio, duración y escala común. La pausa queda fuera.
 struct StageChart: View {
-    let segments: [StageSegment]
-    /// Una fila por etapa y una más para las horas.
-    private let chartRows = ReadingStage.allCases.count + 1
+    let session: ReadingSession
+    @State private var expanded = false
 
     var body: some View {
-        Chart(Array(segments.enumerated()), id: \.offset) { _, segment in
-            RectangleMark(
-                xStart: .value("Inicio", segment.start),
-                xEnd: .value("Fin", segment.end),
-                y: .value("Etapa", segment.stage.title),
-                height: .fixed(Theme.Size.stageMark)
-            )
-            .foregroundStyle(Theme.stage(segment.stage))
-            .cornerRadius(Theme.Radius.cover)
-        }
-        .chartYScale(domain: ReadingStage.allCases.map(\.title))
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: Theme.Size.chartTimeMarks)) { _ in
-                AxisValueLabel(format: .dateTime.hour().minute().locale(.gabinete))
+        let runs = session.readingRuns
+        let maximum = runs.map { $0.seconds }.max() ?? 0
+        let count = expanded ? runs.count : min(Theme.Lists.detailSessions, runs.count)
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            AdaptiveStack {
+                Text("Inicio")
+                Spacer(minLength: 0)
+                Text("Duración")
+            }
+            .font(.footnoteMedium)
+            .foregroundStyle(Theme.secondaryInk)
+            ForEach(0..<count, id: \.self) { index in
+                let run = runs[index]
+                AdaptiveStack(spacing: Theme.Space.l) {
+                    Text(run.start.es(.dateTime.hour().minute()))
+                        .foregroundStyle(Theme.secondaryInk)
+                    ThinProgress(value: run.seconds / max(1, maximum), height: Theme.Size.stageBar)
+                        .accessibilityHidden(true)
+                    Text(ReadingFormat.clock(run.seconds))
+                        .font(.bodyMedium)
+                        .foregroundStyle(Theme.ink)
+                }
+                .font(.body)
+                .monospacedDigit()
+                .accessibilityElement(children: .combine)
+            }
+            if runs.count > Theme.Lists.detailSessions {
+                TextAction(title: expanded ? "Ver menos" : "Ver todos los tramos") { expanded.toggle() }
+                    .frame(minHeight: Theme.Size.tapTarget)
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .leading) { _ in AxisValueLabel() }
-        }
-        .chartPlotStyle { $0.background(Theme.paper) }
-        .frame(height: Theme.Size.stageChart(rows: chartRows))
-        .accessibilityLabel("Etapas de la sesión en el tiempo")
     }
 }
 

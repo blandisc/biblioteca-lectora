@@ -246,7 +246,7 @@ extension SettingsScreen {
             ReadingArt(counter: showsCounter, summary: showsSummary)
         } content: {
             ToggleRow(title: "Contador de palabras", detail: "Las palabras que llevas, al pie.", isOn: $showsCounter)
-            ToggleRow(title: "Resumen al cerrar el libro", detail: "Tu tiempo y tu atención de la sesión.", isOn: $showsSummary)
+            ToggleRow(title: "Resumen al cerrar el libro", detail: "Tiempo, avance y subrayados de la sesión.", isOn: $showsSummary)
         }
     }
 

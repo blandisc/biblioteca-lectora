@@ -84,14 +84,14 @@ struct MonthCalendar: View {
     var body: some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         let grid = self.grid
-        VStack(spacing: Theme.Space.s) {
+        VStack(spacing: Theme.Space.l) {
             // L M M J V S D, del lunes al domingo, como el renglón de la semana. En su propia
             // rejilla: en la de los días, el domingo 1 tenía la misma identidad que el día 1 y lo borraba.
             LazyVGrid(columns: columns, spacing: Theme.Space.s) {
                 ForEach(grid.weekdays, id: \.self) { day in
-                    Text(day.es(.dateTime.weekday(.narrow)).uppercased())
-                        .font(.caption)
-                        .foregroundStyle(Theme.tertiaryInk)
+                    Text(Calendar.current.component(.weekday, from: day) == 4 ? "X" : day.es(.dateTime.weekday(.narrow)).uppercased())
+                        .font(.footnoteMedium)
+                        .foregroundStyle(Theme.secondaryInk)
                         .accessibilityHidden(true)
                 }
             }
@@ -109,19 +109,24 @@ struct MonthCalendar: View {
                     Circle().fill(Theme.stage(stage)).frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
                         .overlay { Circle().stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
                 }
-                Text("Más tiempo")
+                Text("Más")
             }
-            .font(.caption)
+            .font(.footnoteMedium)
             .foregroundStyle(Theme.secondaryInk)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.vertical, Theme.Space.l)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.tile))
     }
 
     private func dayCell(_ day: ReadingDay) -> some View {
         let future = day.date > today
         let isToday = Calendar.current.isDate(day.date, inSameDayAs: today)
         return Text(day.date.es(.dateTime.day()))
-            .font(.footnote)
+            .font(.subheadlineMedium)
+            .lineLimit(1)
+            .minimumScaleFactor(Theme.Scale.labelMin)
             .monospacedDigit()
             .foregroundStyle(future ? Theme.tertiaryInk : (day.level.map { $0 == .active || $0 == .immersed } == true ? Theme.paper : Theme.ink))
             .frame(width: Theme.Size.dayCell, height: Theme.Size.dayCell)
@@ -342,7 +347,7 @@ struct ShareCard: View {
                 Spacer()
                 cardNumber(ReadingFormat.words(session.words), "palabras")
                 Spacer()
-                cardNumber(ReadingFormat.duration(session.seconds(in: .immersed)), "inmersa")
+                cardNumber(ReadingFormat.duration(session.longestStreak), "seguidos")
             }
             .padding(.top, Theme.Space.l)
         }

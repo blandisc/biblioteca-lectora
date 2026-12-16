@@ -114,7 +114,7 @@ public struct SessionClassifier: Sendable {
             start: first.start, end: max(last.end, first.start),
             words: words, readingSeconds: reading,
             fromFraction: first.fraction, toFraction: last.fraction,
-            segments: segments, longestStreak: longest
+            segments: segments, longestStreak: longest, hasJump: pages.contains { $0.jumped }
         )
     }
 }

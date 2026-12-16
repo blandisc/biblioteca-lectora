@@ -572,12 +572,6 @@ enum Theme {
         static let excerptReach = 60
         /// Lo que se mueve el dedo antes de saber si arrastra la barra (de lado) o sube el panel.
         static let dragSlop: CGFloat = 6
-        /// Alto de una fila de la gráfica de etapas, y de su marca.
-        fileprivate static let stageRow: CGFloat = 26
-        /// La gráfica de etapas entera: una fila por etapa.
-        static func stageChart(rows: Int) -> CGFloat { Size.stageRow * CGFloat(rows) }
-        /// El lugar de la marca de color junto a cada etapa.
-        static let stageMark: CGFloat = 16
         /// Muestra de color en la leyenda de etapas.
         static let legendSwatch: CGFloat = 8
         /// Separación entre las etapas de la barra.
@@ -605,8 +599,6 @@ enum Theme {
         /// Alto de las barras de la semana y del año en el diario.
         static let weekChart: CGFloat = 112
         static let yearChart: CGFloat = 80
-        /// Cuántas horas marca el eje de una sesión: más se encimaban en el iPhone.
-        static let chartTimeMarks = 3
         /// Ancho de una barra de la semana.
         static let weekBar: CGFloat = 18
         /// Día del calendario del mes.
@@ -1284,6 +1276,8 @@ extension Theme {
 }
 
 extension Font {
+    /// Tiempo protagonista de una sesión o periodo. Las unidades quedan en el cuerpo de lectura.
+    static let readingDuration = Font.system(.largeTitle, design: .serif, weight: .medium).monospacedDigit()
     /// Título de un libro protagonista (Mesa, ficha). Los de abajo siguen el
     /// tamaño de texto de iOS (28, 17 y 16 pt con el tamaño de siempre).
     static let bookTitle = Font.system(.title, design: .serif, weight: .medium)

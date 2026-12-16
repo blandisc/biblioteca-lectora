@@ -18,6 +18,39 @@ final class SessionTests: XCTestCase {
         return result
     }
 
+    func testJumpDoesNotShortenForecast() throws {
+        var views = pages(from: t0, count: 10)
+        views[8].jumped = true
+        views[9].fraction = 0.5
+        let jump = try XCTUnwrap(SessionClassifier().session(bookID: book, device: "A", pages: views))
+        XCTAssertNil(ReadingPeriod([jump]).remainingSeconds(progress: 0.5))
+        var linear = jump
+        linear.hasJump = nil
+        linear.fromFraction = 0.45
+        XCTAssertEqual(ReadingPeriod([linear, jump]).remainingSeconds(progress: 0.5),
+                       ReadingPeriod([linear]).remainingSeconds(progress: 0.5))
+    }
+
+    func testMomentsAndWeeklyBest() throws {
+        let calendar = Calendar.current
+        let base = try XCTUnwrap(calendar.dateInterval(of: .weekOfYear, for: t0)?.start)
+        var items: [ReadingSession] = []
+        for day in 1...3 {
+            for hour in [6, 12, 19] {
+                let date = try XCTUnwrap(calendar.date(byAdding: .day, value: day, to: base))
+                let start = try XCTUnwrap(calendar.date(bySettingHour: hour, minute: 0, second: 0, of: date))
+                let views = pages(from: start, count: hour == 19 ? day + 5 : 3)
+                items.append(try XCTUnwrap(SessionClassifier().session(bookID: book, device: "A", pages: views)))
+            }
+        }
+        let period = ReadingPeriod(items)
+        XCTAssertEqual(period.moments().map { $0.sessions.count }, [3, 3, 3])
+        XCTAssertEqual(period.longestMoment(), 2)
+        XCTAssertNil(ReadingPeriod(Array(items.prefix(3))).longestMoment())
+        XCTAssertTrue(period.isWeeklyBest(items[8]))
+        XCTAssertFalse(ReadingPeriod([items[8]]).isWeeklyBest(items[8]))
+    }
+
     func testSustainedReadingBecomesImmersed() throws {
         // 20 minutos seguidos: 5 ligera, 10 activa, 5 inmersa.
         let views = pages(from: t0, count: 19) // ~65 s por página
@@ -28,6 +61,16 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.words, 19 * 250)
         XCTAssertEqual(session.wordsPerMinute, 230)
         XCTAssertEqual(session.times(in: .interrupted), 0)
+        XCTAssertEqual(session.readingRuns.count, 1)
+        XCTAssertEqual(session.readingRuns.first?.seconds ?? 0, session.longestStreak, accuracy: 0.01)
+    }
+
+    func testReadingRunsExcludeBreaksAndKeepTheirClockTimes() throws {
+        let second = t0.addingTimeInterval(900)
+        let views = pages(from: t0, count: 7, wpm: 250) + pages(from: second, count: 3, wpm: 250)
+        let session = try XCTUnwrap(SessionClassifier().session(bookID: book, device: "A", pages: views))
+        XCTAssertEqual(session.readingRuns.map { $0.start }, [t0, second])
+        XCTAssertEqual(session.readingRuns.map { $0.seconds }, [420, 180])
     }
 
     func testLeavingTheAppInterruptsAndRestartsTheStreak() throws {

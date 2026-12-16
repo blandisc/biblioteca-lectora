@@ -124,6 +124,7 @@ struct SessionSummarySheet: View {
         // pantalla «Escribir sobre ella» y «Cerrar el resumen» quedaban fuera, sin cómo llegar (auditoría 2).
         ScrollView {
             summary
+                .padding(.top, Theme.Space.s)
                 .screenContent(card: true)
                 #if os(macOS)
                 // Una hoja no tiene la barra de la ventana que deja su aire arriba.
@@ -147,35 +148,32 @@ struct SessionSummarySheet: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                SectionHeader(title: "Sesión terminada") {
-                    ShareSessionButton(card: ShareCard(session: session, title: book?.title ?? "", author: book?.author ?? ""))
-                        .foregroundStyle(Theme.ink)
-                }
-                Text("\(ReadingFormat.duration(session.readingSeconds)) de lectura")
-                    .font(window.isShort ? .bookTitleShort : .bookTitle)
-                // El libro y su avance como datos aparte: en un solo texto, acostado se cortaba en
-                // «de 31 % a 36…» (ronda 6, A9).
-                DotLine(parts: progressParts)
-                    .font(.subheadline)
+        let marks = model.annotations.annotations(forBook: session.bookID)
+            .filter { $0.createdAt >= session.start && $0.createdAt <= session.end }.count
+        return VStack(alignment: .leading, spacing: window.isShort ? Theme.Space.l : Theme.Space.xl) {
+            SectionHeader(title: "Sesión terminada") {
+                ShareSessionButton(card: ShareCard(session: session, title: book?.title ?? "", author: book?.author ?? ""))
+                    .foregroundStyle(Theme.ink)
+            }
+            VStack(spacing: Theme.Space.s) {
+                ReadingHeadline(value: ReadingFormat.duration(session.readingSeconds),
+                                context: [session.words.counted("palabra", "palabras", shown: ReadingFormat.words(session.words)),
+                                          marks > 0 ? marks.counted("subrayado", "subrayados") : nil].compactMap { $0 })
+                Text("\(session.start.es(.dateTime.hour().minute())) – \(session.end.es(.dateTime.hour().minute()))")
+                    .font(.footnote)
+                    .monospacedDigit()
                     .foregroundStyle(Theme.secondaryInk)
-            }
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                StageBar(segments: session.segments)
-                AdaptiveStack {
-                    Text(session.start.es(.dateTime.hour().minute()))
-                    Spacer(minLength: 0)
-                    Text(session.end.es(.dateTime.hour().minute()))
+                if SessionStore.shared.all.isWeeklyBest(session) {
+                    Text("Tu sesión más larga de la semana")
+                        .font(.rowTitleMedium)
+                        .multilineTextAlignment(.center)
                 }
-                .font(.caption)
-                .foregroundStyle(Theme.tertiaryInk)
             }
-            StatTrio(items: [
-                .init(value: ReadingFormat.words(session.words), label: "palabras"),
-                .init(value: ReadingFormat.duration(session.seconds(in: .immersed)), label: "inmersa"),
-                .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
-            ])
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                DotLine(parts: progressParts)
+                    .font(.subheadlineMedium)
+                ThinProgress(value: session.toFraction)
+            }
             if closePanel == nil { buttons }
         }
     }
@@ -185,7 +183,7 @@ struct SessionSummarySheet: View {
         // cabía en medio ancho y con la letra de siempre iban uno bajo otro (auditoría 4). Cerrar no hace
         // nada: va en el botón claro, y escribir en el oscuro (ronda 6, A8).
         ButtonPair {
-            PrimaryButton(title: "Escribir sobre ella", fillsWidth: true) {
+            PrimaryButton(title: "Escribir nota", fillsWidth: true) {
                 do { writing = try SessionNote.open(session, bookTitle: book?.title ?? MetadataCleaner.untitled) } catch {
                     notice = error.localizedDescription
                 }
@@ -212,36 +210,19 @@ struct SessionDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            if live { WholeWordsText(bookTitle).font(.rowTitle) }
+            ReadingHeadline(value: live ? ReadingFormat.clock(session.elapsed) : ReadingFormat.duration(session.readingSeconds),
+                            context: [session.words.counted("palabra", "palabras", shown: ReadingFormat.words(session.words)),
+                                      session.wordsPerMinute.map { "\($0) palabras/min" }].compactMap { $0 })
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                WholeWordsText(bookTitle)
-                    .font(.rowTitle)
-                HStack(spacing: Theme.Space.s) {
-                    ThinProgress(value: fraction)
-                    Text((fraction).percentText)
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.secondaryInk)
-                }
-            }
-            StatTrio(items: [
-                .init(value: ReadingFormat.words(session.words), label: "palabras"),
-                .init(value: live ? ReadingFormat.clock(session.elapsed) : ReadingFormat.duration(session.readingSeconds),
-                      label: live ? "minutos" : "leyendo"),
-                .init(value: session.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
-            ])
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                SectionHeader(title: "Etapas") {
-                    let immersed = session.seconds(in: .immersed)
-                    if immersed >= 60 {
-                        Text("\(ReadingFormat.duration(immersed)) inmersa")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondaryInk)
-                    }
-                }
-                StageChart(segments: session.segments)
+                FactRow(label: "Posición en el libro", value: fraction.percentText)
+                SectionHeader("Tramo más largo")
+                    .padding(.top, Theme.Space.s)
                 Text(streakLine)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondaryInk)
+                    .font(.bookTitleShort)
+                    .monospacedDigit()
+                StageChart(session: session)
+                    .padding(.vertical, Theme.Space.s)
             }
             SecondaryButton(title: "Escribir sobre ella", systemImage: "square.and.pencil", action: onWrite)
         }
@@ -251,7 +232,7 @@ struct SessionDetail: View {
     private var streakLine: String {
         let streak = max(0, session.longestStreak.safeInt ?? 0)
         let text = streak >= 60 ? "\(streak / 60) min \(streak % 60) s" : "\(streak) s"
-        return "Tu tramo más largo sin interrupciones fue de \(text). La etapa mide cuánto sostienes la atención, no qué tan rápido lees."
+        return "\(text) sin pausas"
     }
 }
 
@@ -279,7 +260,7 @@ enum SessionNote {
         # \(bookTitle), \(day)
         \(NoteMarkdown.sessionMarker(session.id))
 
-        Sesión de \(ReadingFormat.duration(session.readingSeconds)) en [[\(bookTitle)]]: \(session.words.counted("palabra", "palabras", shown: ReadingFormat.words(session.words))), \(ReadingFormat.duration(session.seconds(in: .immersed))) inmersa.
+        Sesión de \(ReadingFormat.duration(session.readingSeconds)) en [[\(bookTitle)]]: \(session.words.counted("palabra", "palabras", shown: ReadingFormat.words(session.words))), \(ReadingFormat.duration(session.longestStreak)) seguidos.
 
 
         """

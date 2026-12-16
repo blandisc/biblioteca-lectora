@@ -143,10 +143,39 @@ public struct ReadingPeriod: Sendable {
     /// avance (de sus sesiones) entre palabras por minuto. `nil` si aún no hay
     /// datos suficientes (al menos 2 % del libro leído en sesiones).
     public func remainingSeconds(progress: Double) -> TimeInterval? {
-        let advanced = sessions.reduce(0) { $0 + max(0, $1.toFraction - $1.fromFraction) }
-        guard advanced >= 0.02, let wpm = wordsPerMinute, wpm > 0 else { return nil }
-        let wordsPerBook = Double(words) / advanced
+        let linear = ReadingPeriod(sessions.filter { $0.hasJump != true && $0.toFraction > $0.fromFraction })
+        let advanced = linear.sessions.reduce(0) { $0 + max(0, $1.toFraction - $1.fromFraction) }
+        guard advanced >= 0.02, let wpm = linear.wordsPerMinute, wpm > 0 else { return nil }
+        let wordsPerBook = Double(linear.words) / advanced
         return max(0, 1 - progress) * wordsPerBook / Double(wpm) * 60
+    }
+
+    /// Agrupa por la hora local de inicio. Cada sesión pertenece a una sola franja.
+    public func moments(calendar: Calendar = .current) -> [ReadingPeriod] {
+        var groups = Array(repeating: ReadingPeriod([]), count: 3)
+        for session in sessions {
+            let hour = calendar.component(.hour, from: session.start)
+            let index = (6..<12).contains(hour) ? 0 : (12..<19).contains(hour) ? 1 : 2
+            groups[index].sessions.append(session)
+        }
+        return groups
+    }
+
+    /// Solo destaca una tendencia si se repite en días diferentes y hay con qué comparar.
+    public func longestMoment(calendar: Calendar = .current) -> Int? {
+        let groups = moments(calendar: calendar)
+        let averages = groups.map { $0.readingSeconds / Double(max(1, $0.sessions.count)) }
+        guard let best = averages.indices.max(by: { averages[$0] < averages[$1] }),
+              groups[best].days(calendar: calendar) >= 3,
+              groups.indices.contains(where: { $0 != best && groups[$0].days(calendar: calendar) >= 3 }),
+              averages.indices.allSatisfy({ $0 == best || averages[best] - averages[$0] >= 60 }) else { return nil }
+        return best
+    }
+
+    public func isWeeklyBest(_ session: ReadingSession, calendar: Calendar = .current) -> Bool {
+        let others = week(of: session.start, calendar: calendar).sessions.filter { $0.id != session.id }
+        guard let previous = ReadingPeriod(others).longest else { return false }
+        return session.readingSeconds > previous.readingSeconds
     }
 
     /// La semana (lunes a domingo) que contiene `date`.

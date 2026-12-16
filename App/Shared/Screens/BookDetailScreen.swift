@@ -107,14 +107,13 @@ struct BookDetailScreen: View {
     /// Sus datos, duplicados, lectura, notas y subrayados.
     private var factsPart: some View {
         VStack(spacing: Theme.Space.l) {
+            readingSection
             if let record {
                 BookFacts(book: record)
             }
             duplicateSection
             formatsSection
 
-            readingSection
-                .padding(.top, Theme.Space.l)
             notesSection
                 .padding(.top, Theme.Space.l)
             highlightsSection
@@ -239,25 +238,59 @@ extension BookDetailScreen {
     @ViewBuilder
     private var readingSection: some View {
         let sessions = live.bookID.map { sessionStore.sessions(forBook: $0) } ?? []
-        if !sessions.isEmpty {
+        if !sessions.isEmpty || (live.isReading && live.state == .reading) {
             let period = ReadingPeriod(sessions)
             let remaining = live.bookID.flatMap { sessionStore.remaining(forBook: $0, progress: live.progress) }
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                SectionHeader("Lectura")
-                StatTrio(items: [
-                    .init(value: ReadingFormat.duration(period.readingSeconds), label: "leído"),
-                    .init(value: remaining.map { "~" + ReadingFormat.duration($0) } ?? "—", label: "te faltan"),
-                    .init(value: period.wordsPerMinute.map(String.init) ?? "—", label: "por minuto"),
-                ])
-                StageBar(segments: sessions.flatMap(\.segments))
-                Text("\(period.immersedShare.percentText) del tiempo inmersa")
-                    .font(.caption)
-                    .foregroundStyle(Theme.tertiaryInk)
-                VStack(spacing: 0) {
-                    ForEach(sessions.reversed().prefix(Theme.Lists.detailSessions)) { session in
-                        NavigationLink(value: SessionRef(id: session.id)) { SessionRow(session: session) }
-                            .buttonStyle(.plain)
+                SectionHeader("Tu lectura")
+                if live.isReading && live.state == .reading {
+                    if let sentence = live.lastSentence, !sentence.isEmpty {
+                        QuoteBlock(label: "Donde lo dejaste", text: sentence, hanging: true)
                     }
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        ThinProgress(value: live.progress)
+                        let position = live.progress.percentNumber == 100 ? "Más del 99 %" : live.progress.percentText
+                        DotLine(parts: [position, remaining.map { "≈ \(ReadingFormat.duration($0)) para terminar" }].compactMap { $0 })
+                            .font(.subheadline)
+                    }
+                }
+                if let first = sessions.first {
+                    let marks = model.annotations.annotations(forBook: first.bookID).count
+                    let notes = model.notes.notes(linking: live.title).count
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        Text("Desde el \(first.start.es(.dateTime.day().month(.wide).year()))")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.secondaryInk)
+                        Text("\(ReadingFormat.duration(period.readingSeconds)) en \(sessions.count.counted("sesión", "sesiones"))")
+                            .font(.rowTitle)
+                        if marks + notes > 0 {
+                            DotLine(parts: [marks > 0 ? marks.counted("subrayado", "subrayados") : nil,
+                                            notes > 0 ? notes.counted("nota", "notas") : nil].compactMap { $0 })
+                                .font(.subheadline)
+                        }
+                    }
+                    let calendar = Calendar.current
+                    let today = calendar.startOfDay(for: Date())
+                    if let start = calendar.date(byAdding: .day, value: -6, to: today),
+                       let end = calendar.date(byAdding: .day, value: 1, to: today),
+                       let last = sessions.last {
+                        let active = last.start >= start
+                        let anchor = active ? today : calendar.startOfDay(for: last.start)
+                        let since = calendar.date(byAdding: .day, value: -6, to: anchor) ?? start
+                        let until = calendar.date(byAdding: .day, value: 1, to: anchor) ?? end
+                        SectionHeader(active ? "Últimos 7 días" : "Semana hasta el \(anchor.esShort)")
+                        WeekBars(days: period.days(from: since, to: until, calendar: calendar))
+                    }
+                    DisclosureGroup("Ritmo y sesiones recientes") {
+                        if let pace = period.wordsPerMinute {
+                            FactRow(label: "Ritmo estimado", value: "\(pace) palabras/min")
+                        }
+                        ForEach(sessions.reversed().prefix(Theme.Lists.detailSessions)) { session in
+                            NavigationLink(value: SessionRef(id: session.id)) { SessionRow(session: session) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .font(.subheadline)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
