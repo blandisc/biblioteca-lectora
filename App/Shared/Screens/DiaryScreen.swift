@@ -409,10 +409,10 @@ private struct PeriodTotal: View {
                 // Un periodo sin lectura lo dice en palabras: «0 min» y «0 palabras · 0 sesiones» solos
                 // parecían un error (ronda 3, B8).
                 Text(emptyTitle)
-                    .screenTitleFont()
-                Text("Lo que leas aparece aquí, con su tiempo y sus palabras.")
-                    .font(.subheadline)
+                    .font(.bodyMedium)
                     .foregroundStyle(Theme.secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             } else {
                 ReadingHeadline(value: ReadingFormat.duration(period.readingSeconds),
                                 context: ["\(period.days(calendar: calendar).counted("día", "días")) de \(days)",

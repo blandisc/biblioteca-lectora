@@ -746,7 +746,8 @@ enum Theme {
         static let benchWait: Duration = .seconds(90)
         /// Una sesión larga: desde 20 minutos seguidos. La Mesa la nombra («tu sesión más larga de la
         /// semana») y un día con menos en el Diario es de hojear (ronda 7, C14).
-        static let longSession: TimeInterval = 20 * 60
+        static let longSessionMinutes = 20
+        static let longSession: TimeInterval = TimeInterval(longSessionMinutes * 60)
         /// Toques en la página: izquierda (atrás) y derecha (adelante) son
         /// franjas iguales; el centro muestra los controles.
         static let edgeZone = 0.28

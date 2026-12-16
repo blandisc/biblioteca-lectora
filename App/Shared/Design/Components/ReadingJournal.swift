@@ -8,15 +8,13 @@ import SwiftUI
 // MARK: - Diario de lectura
 
 extension ReadingDay {
-    /// Intensidad del día en el calendario: nada, poco… mucho (como las etapas).
+    /// Una sola escala para el color del día y la leyenda, en minutos.
+    static let thresholds: [(stage: ReadingStage, minutes: Int)] = [
+        (.skimming, 1), (.light, Theme.Reader.longSessionMinutes), (.active, 40), (.immersed, 55)
+    ]
+
     var level: ReadingStage? {
-        switch seconds {
-        case ..<60: nil
-        case ..<Theme.Reader.longSession: .skimming
-        case ..<(40 * 60): .light
-        case ..<(55 * 60): .active
-        default: .immersed
-        }
+        Self.thresholds.last { seconds >= Double($0.minutes * 60) }?.stage
     }
 }
 
@@ -78,61 +76,109 @@ struct MonthCalendar: View {
     let days: [ReadingDay]
     var today = Date()
 
+    @State private var selected: Date?
+    private var selection: ReadingDay? { days.first { $0.date == selected } }
+
     /// Los huecos, los días y el renglón de arriba, cada uno con su identidad (`MonthGrid`).
     private var grid: MonthGrid { MonthGrid(days: days.map(\.date)) }
 
     var body: some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         let grid = self.grid
-        VStack(spacing: Theme.Space.l) {
+        VStack(spacing: Theme.Space.s) {
             // L M M J V S D, del lunes al domingo, como el renglón de la semana. En su propia
             // rejilla: en la de los días, el domingo 1 tenía la misma identidad que el día 1 y lo borraba.
             LazyVGrid(columns: columns, spacing: Theme.Space.s) {
                 ForEach(grid.weekdays, id: \.self) { day in
                     Text(Calendar.current.component(.weekday, from: day) == 4 ? "X" : day.es(.dateTime.weekday(.narrow)).uppercased())
-                        .font(.footnoteMedium)
+                        .font(.captionStrong)
                         .foregroundStyle(Theme.secondaryInk)
                         .accessibilityHidden(true)
                 }
             }
-            LazyVGrid(columns: columns, spacing: Theme.Space.s) {
+            Hairline()
+            LazyVGrid(columns: columns, spacing: 0) {
                 ForEach(grid.cells) { cell in
                     switch cell {
-                    case .blank: Color.clear.frame(height: Theme.Size.dayCell)
+                    case .blank: Color.clear.frame(height: Theme.Size.tapTarget)
                     case .day(let index): dayCell(days[index])
                     }
                 }
             }
-            HStack(spacing: Theme.Space.s) {
-                Text("Menos")
-                ForEach([ReadingStage.skimming, .light, .active, .immersed], id: \.self) { stage in
-                    Circle().fill(Theme.stage(stage)).frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
-                        .overlay { Circle().stroke(Theme.tertiaryInk, lineWidth: Theme.Size.hairline) }
+            if days.contains(where: { $0.level != nil }) { Hairline() }
+            if let day = selection {
+                AdaptiveStack(spacing: Theme.Space.s) {
+                    Text(day.date.es(.dateTime.day().month(.wide)))
+                        .font(.subheadlineMedium)
+                    Spacer()
+                    DotLine(parts: [ReadingFormat.duration(day.seconds),
+                                    day.period.sessions.count.counted("sesión", "sesiones")])
+                        .font(.subheadlineMedium)
+                        .foregroundStyle(Theme.ink)
                 }
-                Text("Más")
+                .padding(.horizontal, Theme.Space.s)
+                .accessibilityElement(children: .combine)
+            } else if days.contains(where: { $0.level != nil }) {
+                AdaptiveStack(spacing: Theme.Space.s) {
+                    Text("Minutos")
+                    HStack(spacing: Theme.Space.l) {
+                        ForEach(ReadingDay.thresholds, id: \.stage) { step in
+                            HStack(spacing: Theme.Space.xs) {
+                                Circle().fill(Theme.stage(step.stage))
+                                    .frame(width: Theme.Size.legendSwatch, height: Theme.Size.legendSwatch)
+                                Text("\(step.minutes)+")
+                            }
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(Theme.Scale.labelMin)
+                }
+                .font(.footnoteMedium)
+                .foregroundStyle(Theme.secondaryInk)
+                .padding(.horizontal, Theme.Space.s)
+                .accessibilityHidden(true)
             }
-            .font(.footnoteMedium)
-            .foregroundStyle(Theme.secondaryInk)
-            .frame(maxWidth: .infinity, alignment: .center)
         }
         .padding(.horizontal, Theme.Space.s)
         .padding(.vertical, Theme.Space.l)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.tile))
+        .onChange(of: days.first?.date) { _, _ in selected = nil }
     }
 
     private func dayCell(_ day: ReadingDay) -> some View {
         let future = day.date > today
         let isToday = Calendar.current.isDate(day.date, inSameDayAs: today)
-        return Text(day.date.es(.dateTime.day()))
-            .font(.subheadlineMedium)
-            .lineLimit(1)
-            .minimumScaleFactor(Theme.Scale.labelMin)
-            .monospacedDigit()
-            .foregroundStyle(future ? Theme.tertiaryInk : (day.level.map { $0 == .active || $0 == .immersed } == true ? Theme.paper : Theme.ink))
-            .frame(width: Theme.Size.dayCell, height: Theme.Size.dayCell)
-            .background(day.level.map(Theme.stage) ?? Color.clear, in: Circle())
-            .overlay { if isToday { Circle().stroke(Theme.ink, lineWidth: Theme.Size.selection) } }
-            .accessibilityLabel("\(day.date.es(.dateTime.day().month(.wide))): \(ReadingFormat.duration(day.seconds))")
+        let chosen = selected == day.date
+        let hasReading = day.level != nil
+        let label = Text(day.date.es(.dateTime.day()))
+                .font(hasReading || isToday ? .subheadlineStrong : .subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Scale.labelMin)
+                .monospacedDigit()
+                .foregroundStyle(future ? Theme.tertiaryInk : (day.level == .active || day.level == .immersed ? Theme.onInk : Theme.ink))
+                .frame(maxWidth: Theme.Size.dayCell, minHeight: Theme.Size.dayCell)
+                .background {
+                    Circle().fill(day.level.map(Theme.stage) ?? Color.clear)
+                        .padding(chosen ? Theme.Space.xs : 0)
+                }
+                .overlay {
+                    if chosen || isToday {
+                        Circle().strokeBorder(chosen ? Theme.ink : Theme.secondaryInk, lineWidth: Theme.Size.selection)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+        return Group {
+            if hasReading {
+                Button { selected = chosen ? nil : day.date } label: { label }
+                    .buttonStyle(.plain)
+            } else {
+                label
+            }
+        }
+        .accessibilityLabel("\(isToday ? "Hoy, " : "")\(day.date.es(.dateTime.day().month(.wide))): \(ReadingFormat.duration(day.seconds))")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("diario-dia-\(Calendar.current.component(.day, from: day.date))")
     }
 }
 
