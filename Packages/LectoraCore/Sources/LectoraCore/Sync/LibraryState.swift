@@ -31,12 +31,10 @@ public struct LibraryState: Sendable {
 
     public mutating func apply(_ change: Change) {
         let key = EntityKey(kind: change.entity, id: change.entityID)
-        var fields = entities[key, default: [:]]
-        if let current = fields[change.field], current.hlc >= change.hlc {
+        if let current = entities[key]?[change.field], current.hlc >= change.hlc {
             return
         }
-        fields[change.field] = FieldValue(hlc: change.hlc, value: change.value)
-        entities[key] = fields
+        entities[key, default: [:]][change.field] = FieldValue(hlc: change.hlc, value: change.value)
         if latest.map({ change.hlc > $0 }) ?? true {
             latest = change.hlc
         }

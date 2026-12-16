@@ -126,6 +126,20 @@ public struct ChangeLog: Sendable {
         public var isComplete: Bool { skipped.isEmpty && skippedLines == 0 }
     }
 
+    /// Cada campo distinto necesita al menos una línea. Si ya pasamos de la mitad,
+    /// compactar no puede ahorrar lo exigido, aunque todas las demás líneas se repitan.
+    static func mayCompact(_ changes: [Change], skipped: Int, threshold: Int = compactionThreshold) -> Bool {
+        struct Field: Hashable { let entity: EntityKind; let id: UUID; let name: String }
+        let count = changes.count + skipped
+        guard count >= threshold else { return false }
+        var fields = Set<Field>()
+        for change in changes {
+            fields.insert(Field(entity: change.entity, id: change.entityID, name: change.field))
+            if fields.count + skipped > count / 2 { return false }
+        }
+        return true
+    }
+
     /// Lee los cambios de todos los dispositivos. Solo lanza si no se puede listar la carpeta:
     /// un archivo o una línea dañada se salta y se reporta, sin perder los demás.
     public func readAll() throws -> ReadResult {
@@ -146,9 +160,6 @@ public struct ChangeLog: Sendable {
                   !present.contains(name) else { return nil }
             return directory.appendingPathComponent(name)
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        // Antes de leer, el registro propio se compacta si ya creció mucho (AU-3): así no se
-        // lee ni se copia entero en cada arranque.
-        _ = try? compactOwnLog()
         var changes: [Change] = []
         var skipped = 0
         var skippedFiles: [URL] = notDownloaded
@@ -164,7 +175,19 @@ public struct ChangeLog: Sendable {
                 continue
             }
             let before = skipped
-            parse(data)
+            var snapshot = data
+            var decoded = Self.decode(lines: data.split(separator: 0x0A, omittingEmptySubsequences: true))
+            // Solo si vale la pena se vuelve a leer bajo coordinación. Nunca se escribe
+            // a partir de esta primera lectura, que podría haber quedado atrás.
+            if file.lastPathComponent == ownFile.lastPathComponent,
+               Self.mayCompact(decoded.changes, skipped: decoded.skipped),
+               let removed = try? compactOwnLog(), removed > 0,
+               let current = try? Data(contentsOf: file) {
+                snapshot = current
+                decoded = Self.decode(lines: current.split(separator: 0x0A, omittingEmptySubsequences: true))
+            }
+            changes += decoded.changes
+            skipped += decoded.skipped
             guard let copy = cacheDirectory?.appendingPathComponent(file.lastPathComponent) else { continue }
             // El mismo tamaño no significa el mismo texto. Nunca sustituir una copia sana por una parcial.
             LineFile.writing.lock()
@@ -172,8 +195,8 @@ public struct ChangeLog: Sendable {
             let prior = try? Data(contentsOf: copy, options: .mappedIfSafe)
             if skipped != before {
                 if let prior { parse(prior) }
-            } else if prior != data, (try? Data(contentsOf: file, options: .mappedIfSafe)) == data {
-                try? data.write(to: copy, options: .atomic)
+            } else if prior != snapshot, (try? Data(contentsOf: file, options: .mappedIfSafe)) == snapshot {
+                try? snapshot.write(to: copy, options: .atomic)
             }
         }
         // Lo que no se pudo leer de iCloud, de la última copia de este aparato.
