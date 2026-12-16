@@ -335,13 +335,20 @@ final class RondaCincoDuoTests: XCTestCase {
         XCTAssertTrue(mesa.contains("if compact {\n                HStack(alignment: .top, spacing: Theme.Space.l) {"))
     }
 
-    /// «Aa» en una página o en la mitad de abajo deja aire bajo su última fila (ronda 5, B28), poco: el margen
-    /// de la raya de inicio ya está, y con 24 pt más sobraban ~80 pt vacíos (1 dic 2026). Y en una página arriba,
-    /// su ✕ baja bajo la hora.
+    /// T2. La tarjeta respeta el reloj, se apoya en la orilla inferior y usa una sola mitad.
     func testAppearancePanelEndsWithAir() {
         // Una sola tarjeta para libro, PDF y cómic (`readSheet`, 6 dic 2026).
         let sheet = source("ReadSheet.swift")
-        XCTAssertTrue(sheet.contains(".contentMargins(.top, ReadSheetClock.inset, for: .scrollContent)"))
+        XCTAssertTrue(sheet.contains("max(ReadSheetClock.inset, Theme.Size.tapTarget)"))
+        XCTAssertTrue(sheet.contains("ZStack(alignment: .bottom)"))
+        XCTAssertTrue(sheet.contains("docked: true"))
+        let layout = source("Layout.swift")
+        XCTAssertTrue(layout.contains("paper?.readingCard == true && window.tabletop"))
+        XCTAssertTrue(layout.contains("sheet.frame(height: halves.bottom.height - window.spineHalf)"))
+        XCTAssertTrue(layout.contains("isPresented && !inPage && canPresentSheet"))
+        for file in ["ReaderView.swift", "ComicScreen.swift", "PDFDocumentScreen.swift"] {
+            XCTAssertTrue(source(file).contains("PanelPaper(readingCard: true"), file)
+        }
     }
 
     /// A medio abrir, lo de arriba baja sus botones a una franja bajo el pliegue y la lista empieza
@@ -485,8 +492,8 @@ final class RondaCincoDuoTests: XCTestCase {
         let indexStack = library.range(of: "// Bajo el conteo, todo deja libre la columna del índice A–Z")!.lowerBound
         XCTAssertLessThan(count, indexStack, "El orden va a la orilla de las acciones, fuera del margen del índice (A14)")
         let appearance = source("ReaderAppearance.swift")
-        XCTAssertTrue(appearance.contains("wide ? AnyLayout(VStackLayout"),
-                      "Ancha, la muestra va sobre el nombre y los nombres van enteros (A39, A-1)")
+        XCTAssertTrue(appearance.contains("wide || narrow ? AnyLayout(VStackLayout") && appearance.contains("Text(item.name).font(.subheadlineMedium).lineLimit(nil)"),
+                      "En panel estrecho y en vista ancha, la muestra va sobre el nombre y los nombres van enteros (A39, A-1)")
         let detail = source("BookDetailScreen.swift")
         XCTAssertTrue(detail.contains("window.fold == nil && (!window.isShort || typeSize.isAccessibilitySize)"),
                       "Con la letra más grande en una ventana baja, «Empezar a leer» fijo al pie (A1)")

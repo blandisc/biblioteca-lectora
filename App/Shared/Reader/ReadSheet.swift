@@ -30,22 +30,27 @@ private struct ReadSheet: ViewModifier {
     @State private var lastAsked: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if inPanel != nil {
-            // En una página (el Duo abierto acostado, una ventana baja): baja lo que ocupa la hora y no se estira de orilla a orilla. Si cabe, es
-            // una pantalla fija, pegada arriba y sin desplazarse; solo si no cabe se desplaza (6 dic 2026:
-            // el libro, el PDF y el cómic se portaban distinto).
-            let sized = content
-                .frame(maxWidth: Theme.Size.readingPanel)
-                .frame(maxWidth: .infinity)
-            ViewThatFits(in: .vertical) {
-                sized
-                    .padding(.top, ReadSheetClock.inset)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                ScrollView { sized }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .contentMargins(.top, ReadSheetClock.inset, for: .scrollContent)
+        if let close = inPanel {
+            ZStack(alignment: .bottom) {
+                Theme.shade.opacity(Theme.Emphasis.ghost)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+                    .accessibilityLabel("Cerrar ajustes de lectura")
+                    .accessibilityAddTraits(.isButton)
+                FloatingCard(paper: panelPaper ?? Theme.paper, docked: true, close: { close() }) {
+                    ViewThatFits(in: .vertical) {
+                        content.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { content.fixedSize(horizontal: false, vertical: true) }
+                            .scrollBounceBehavior(.basedOnSize)
+                            .softScrollEdge()
+                    }
+                }
+                .frame(maxWidth: Theme.Window.phoneWidth)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, max(ReadSheetClock.inset, Theme.Size.tapTarget))
             }
-            .background((panelPaper ?? Theme.paper).ignoresSafeArea())
+            .ignoresSafeArea(.container, edges: .bottom)
         } else if typeSize.isAccessibilitySize {
             ScrollView { content }
                 .presentationDetents([.large])

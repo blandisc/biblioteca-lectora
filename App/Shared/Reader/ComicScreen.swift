@@ -654,11 +654,11 @@ struct ComicReaderView: View {
             let size = proxy.size
             accessible(touchable(size))
         }
-        .overlay(alignment: .top) { if reader.chrome, coachSeen { topBar.transition(.opacity) } }
+        .overlay(alignment: .top) { if reader.chrome, coachSeen, !showsLook { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) {
-            if reader.chrome, coachSeen {
+            if reader.chrome, coachSeen, !showsLook {
                 bottomBar.transition(.opacity)
-            } else {
+            } else if !showsLook {
                 Text(reader.positionText)
                     .font(.footnote)
                     .monospacedDigit()
@@ -678,7 +678,7 @@ struct ComicReaderView: View {
         .transaction { if inkOn { $0.animation = nil } }
         .sidePanel(isPresented: $showsAllPages, closeLabel: "Cerrar todas las páginas") { ComicPageGrid(reader: reader) }
         .sidePanel(isPresented: $showsLook, lowerHalf: true,
-                   paper: PanelPaper(color: Theme.Reader.comicSheet, scheme: .dark)) {
+                   paper: PanelPaper(readingCard: true, color: Theme.Reader.comicSheet, scheme: .dark)) {
             ReadLookSheet(tab: .comic, showsTabs: readAsPage != nil,
                           choose: { if $0 == .page { readAsPage?() } },
                           comicView: $reader.view,

@@ -507,7 +507,7 @@ extension ReaderView {
             }
         }
         .sidePanel(isPresented: $showsAppearance, lowerHalf: true,
-                   paper: PanelPaper(color: palette.background, scheme: palette.scheme)) {
+                   paper: PanelPaper(readingCard: true, color: palette.background, scheme: palette.scheme)) {
             ReaderAppearanceSheet(spreadOnly: ReaderFlow.spreadOnly(in: window))
         }
         .overlay(alignment: .bottom) {

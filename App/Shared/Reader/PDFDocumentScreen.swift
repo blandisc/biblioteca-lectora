@@ -448,8 +448,8 @@ struct PDFDocumentScreen: View {
             .onAppear { isWide = wide }
             .onChange(of: wide) { _, now in isWide = now }
         }
-        .safeAreaInset(edge: .top) { if controlsShown { topControls.transition(.opacity) } }
-        .safeAreaInset(edge: .bottom) { if controlsShown || model.selection != nil { bottom.transition(.opacity) } }
+        .safeAreaInset(edge: .top) { if controlsShown, !showingLook { topControls.transition(.opacity) } }
+        .safeAreaInset(edge: .bottom) { if !showingLook, controlsShown || model.selection != nil { bottom.transition(.opacity) } }
         .scrubBubbleHost()
         .environment(\.colorScheme, pageScheme)
         .environment(\.plainSurfaces, ink.plainSurfaces)
@@ -469,7 +469,7 @@ struct PDFDocumentScreen: View {
         .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil; noPanels = false } }
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
         .sidePanel(isPresented: $showingLook, lowerHalf: true,
-                   paper: PanelPaper(color: backdrop, scheme: pageScheme)) { lookSheet }
+                   paper: PanelPaper(readingCard: true, color: backdrop, scheme: pageScheme)) { lookSheet }
         .errorAlert("No pude bajar el PDF de iCloud", isPresented: $model.cloudFailed,
                     message: "Revisa tu conexión.", back: "Volver a la biblioteca",
                     onRetry: { model.loading = true; Task { await model.open(); if model.wantsComic { readAsComic(false) } } },

@@ -429,7 +429,8 @@ struct ReaderAppearanceSheet: View {
     }
 
     private var fontLayout: AnyLayout {
-        wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        let narrow = inPanel != nil && panelWidth > 0 && panelWidth < Theme.Size.appearanceStacked
+        return wide || narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
     }
 
     private var fontGrid: some View {
@@ -455,7 +456,7 @@ struct ReaderAppearanceSheet: View {
     /// Nombre y detalle en dos renglones si no caben («Clásica y compa…»).
     private func fontNames(_ item: ReaderFont) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(item.name).font(.subheadlineMedium).lineLimit(Theme.Size.labelLines)
+            Text(item.name).font(.subheadlineMedium).lineLimit(nil)
             Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).lineLimit(Theme.Size.labelLines)
         }
         .fixedSize(horizontal: false, vertical: true)

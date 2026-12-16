@@ -543,6 +543,7 @@ enum Theme {
         static let appearanceSheet: CGFloat = 584
         /// Desde este ancho, «Aa» en un panel extiende su columna: las cuatro letras en un renglón (A-1).
         static let appearanceWide: CGFloat = 600
+        static let appearanceStacked: CGFloat = 390
         /// La hoja chiquita que enseña cada estilo de pasar la hoja en «Aa».
         static let turnPreview = CGSize(width: 18, height: 24)
         /// TB2 · el ícono de las pestañas Página y Cómic.

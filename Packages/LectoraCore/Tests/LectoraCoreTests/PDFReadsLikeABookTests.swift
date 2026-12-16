@@ -213,7 +213,7 @@ final class PDFReadsLikeABookTests: XCTestCase {
     /// PC-2: «Aa» en panel junto al libro toma el tono del libro.
     func testBookPanelTakesTheBookTone() {
         XCTAssertTrue(raw("App/Shared/Reader/ReaderAppearance.swift").contains("readSheet(panelPaper: palette.background)"))
-        XCTAssertTrue(raw("App/Shared/Reader/ReadSheet.swift").contains("(panelPaper ?? Theme.paper)"))
+        XCTAssertTrue(raw("App/Shared/Reader/ReadSheet.swift").contains("FloatingCard(paper: panelPaper ?? Theme.paper"))
     }
 
     /// Todo menú de orden lleva un ícono por opción (7 dic 2026).

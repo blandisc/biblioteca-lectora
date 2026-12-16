@@ -561,7 +561,8 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     /// Dónde se abre (`PanelPlacement`, del paquete, con su prueba): regla 9, nada sobre el pliegue.
     private var placement: PanelPlacement {
         #if os(iOS)
-        PanelPlacement.choose(fold: window.fold?.axis,
+        if paper?.readingCard == true && window.tabletop { return .page }
+        return PanelPlacement.choose(fold: window.fold?.axis,
                               sideBySide: window.sideBySide(of: frame, minPage: Theme.Window.minPage) != nil,
                               lowerHalf: lowerHalf, beside: beside, typing: typing,
                               toolsTallSheet: Duo.toolsTallSheet, toolsAsSheets: Duo.toolsAsSheets)
@@ -571,6 +572,15 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
     }
 
     private var inPage: Bool { placement != .sheet }
+    // Esperar la geometría del lector evita presentar a la vez la hoja nativa y la tarjeta.
+    @State private var readerReady = false
+    private var canPresentSheet: Bool {
+        #if os(iOS)
+        paper?.readingCard != true || readerReady
+        #else
+        true
+        #endif
+    }
     /// El papel del panel en una página: el suyo, o el de quien lo abre si no es el de la app (Calibre
     /// dentro de Ajustes, en su papel hondo). Sin esto el panel era una franja clara sobre lo hondo (ronda 11, B8).
     private var pagePaper: PanelPaper? {
@@ -629,7 +639,17 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
             .transformPreference(PanelCoversKey.self) { if isPresented && inPage { $0 = true } }
             // Al pasar de hoja a panel (doblar, girar), iOS cierra la hoja y avisa «ya no está»: eso no
             // cierra el panel (C19).
-            .sheet(isPresented: Binding(get: { isPresented && !inPage }, set: { if $0 || !inPage { isPresented = $0 } })) {
+            .task(id: paper?.readingCard == true ? window : WindowLayout()) {
+                guard paper?.readingCard == true else { return }
+                readerReady = false
+                guard !inPage, window.size != .zero else { return }
+                // La división puede llegar después del tamaño en el primer trazado del Duo.
+                // Si cambia la postura, SwiftUI cancela la espera antes de abrir la hoja.
+                do { try await Task.sleep(for: .seconds(Theme.Motion.sheetSettle)) }
+                catch { return }
+                readerReady = true
+            }
+            .sheet(isPresented: Binding(get: { isPresented && !inPage && canPresentSheet }, set: { if $0 || !inPage { isPresented = $0 } })) {
                 // Una hoja es otra ventana: sus avisos van en ella, no en la raíz de atrás (C3).
                 // Y su propia forma: sin el pliegue ni la mitad de quien la abrió (ronda 4, C1 y C3).
                 inside.sheetWindow().environment(\.inFoldDetail, false).environment(\.cardHost, nil)
@@ -642,7 +662,7 @@ private struct SidePanelModifier<Panel: View>: ViewModifier {
                         // Un panel es su propia página: sin la franja de quien lo abrió (ronda 7, C6).
                         inside.environment(\.bridgeBelow, nil)
                     }
-                        .transition(.opacity)
+                        .transition(pagePaper?.readingCard == true ? Theme.Motion.slide(.move(edge: .bottom)) : .opacity)
                 }
             }
             // Subido a la raíz, lo de adentro se rehace cada vez que quien lo abrió cambia.
@@ -691,6 +711,8 @@ struct PanelCoversKey: PreferenceKey {
 
 /// El papel de un panel que no es el de la app: su color y si es claro u oscuro.
 struct PanelPaper: Equatable {
+    /// «Aa» conserva su propia superficie y su asa cuando se abre en una página.
+    var readingCard = false
     var color: Color
     var scheme: ColorScheme
 }
@@ -809,7 +831,12 @@ private struct PanelPage<Panel: View>: View {
             // Abierto y de pie: lo que se escribe, en la mitad de arriba; lo demás va como hoja de iOS.
             // El panel empieza donde acaba el pliegue: la mitad de arriba llega a la línea del pliegue y el
             // panel caía en medio del lomo, con «Volver al libro» sobre la arista (ronda 7, B1).
-            if upperHalf {
+            if paper?.readingCard == true {
+                VStack(spacing: 0) {
+                    shade
+                    sheet.frame(height: halves.bottom.height - window.spineHalf)
+                }
+            } else if upperHalf {
                 // Lo que se escribe, arriba hasta el lomo; abajo, lo de atrás atenuado y luego el teclado.
                 VStack(spacing: 0) {
                     sheet.frame(height: halves.top.height - window.spineHalf)
@@ -849,7 +876,7 @@ private struct PanelPage<Panel: View>: View {
             .environment(\.inFoldList, false)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(KeepsOffWindowEdges())
-            .background((paper?.color ?? Theme.paper).ignoresSafeArea())
+            .background((paper?.readingCard == true ? Color.clear : (paper?.color ?? Theme.paper)).ignoresSafeArea())
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let closeLabel { CloseButton(label: closeLabel, style: .panel, action: close) }
             }
@@ -904,7 +931,7 @@ private struct PanelHostLayer: View {
                           paper: shown.paper, close: shown.close) { shown.content }
                     .frame(width: shown.frame.width, height: shown.frame.height)
                     .offset(x: shown.frame.minX - origin.x, y: shown.frame.minY - origin.y)
-                    .transition(.opacity)
+                    .transition(shown.paper?.readingCard == true ? Theme.Motion.slide(.move(edge: .bottom)) : .opacity)
             }
             if let card = host.card {
                 // Lo que la página deja a la vista arriba del teclado.
