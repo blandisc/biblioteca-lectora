@@ -93,6 +93,15 @@ final class PDFDocumentModel {
         return Int(parts[1])
     }
 
+    // La portada va sola. PDFKit puede anunciar la hoja izquierda de un pliego
+    // aunque se haya llegado a la derecha desde una búsqueda o un marcador.
+    @ObservationIgnored var changingLayout = false
+    func displayedPage(_ index: Int, spread: Bool) {
+        guard !changingLayout, (0..<pageCount).contains(index) else { return }
+        if spread, (index + 1) / 2 == (page + 1) / 2 { return }
+        pageChanged(to: index)
+    }
+
     func pageChanged(to index: Int) {
         guard index != page || !savedOnce, pageCount > 0 else { return }
         page = index
@@ -209,6 +218,10 @@ final class PDFDocumentModel {
         guard matches.indices.contains(match) else { return }
         view?.setCurrentSelection(matches[match], animate: true)
         view?.go(to: matches[match])
+        if let document, let target = matches[match].pages.first {
+            let index = document.index(for: target)
+            if (0..<pageCount).contains(index) { pageChanged(to: index) }
+        }
     }
 }
 
@@ -354,6 +367,8 @@ struct PDFDocumentScreen: View {
     @Environment(\.dismiss) private var dismiss
     /// Un título de libro: con letra de accesibilidad baja a dos renglones en vez de cortarse en uno.
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.windowLayout) private var layoutWindow
+    private var toolsAbove: Bool { layoutWindow.readerToolsAbove }
     @State private var searching = false
     @FocusState private var searchFocused: Bool
     @State private var controlsShown = true
@@ -469,6 +484,7 @@ struct PDFDocumentScreen: View {
             CloseButton(label: "Cerrar «\(model.title.isolated)»", style: .glass, mark: .down) { dismiss() }
             Spacer()
             if model.pageCount > 0 {
+                if toolsAbove && !searching && model.selection == nil { pdfTools }
                 Button(action: toggleBookmark) {
                     BookmarkGlyph(on: currentBookmark != nil).glassCircle()
                 }
@@ -479,6 +495,7 @@ struct PDFDocumentScreen: View {
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.Reader.chromeInset)
+        .padding(.top, toolsAbove ? Theme.Reader.chromeEdge : 0)
     }
 
     private var currentBookmark: Bookmark? {
@@ -505,7 +522,11 @@ struct PDFDocumentScreen: View {
                         .glassPanel(cornerRadius: Theme.Radius.panel)
                 }
             } else if model.pageCount > 0 {
-                panel { searching ? AnyView(searchCard) : AnyView(readingCard) }
+                panel {
+                    if searching { searchCard }
+                    else if toolsAbove { compactCard }
+                    else { readingCard }
+                }
             }
         }
         .buttonStyle(.plain)
@@ -516,7 +537,7 @@ struct PDFDocumentScreen: View {
     private func panel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
             .padding(.horizontal, Theme.Reader.panelInset)
-            .padding(.vertical, Theme.Reader.panelInset)
+            .padding(.vertical, toolsAbove && !searching ? Theme.Space.xs : Theme.Reader.panelInset)
             .glassPanel(cornerRadius: Theme.Radius.panel, clipped: true)
             .frame(maxWidth: Theme.Size.readingPanel)
             .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
@@ -527,6 +548,50 @@ struct PDFDocumentScreen: View {
 
     /// Arriba del capítulo, el título del PDF; sin índice, «Índice» invita a abrirlo.
     private var eyebrow: String { chapter == nil ? "Índice" : model.title }
+
+    @ViewBuilder private var pdfTools: some View {
+        Button { searching = true; searchFocused = true } label: {
+            Image(systemName: "magnifyingglass").roundInGlass()
+        }
+        .accessibilityLabel(SearchWording.inBook)
+        Button(action: openLook) {
+            Text("Aa").roundInGlass()
+        }
+        .accessibilityLabel("Cómo se ve el PDF")
+    }
+
+    private var pdfScrubber: some View {
+        PageScrubber(page: model.page, count: model.pageCount, label: "Avance en el PDF",
+                     thumbnail: { await model.thumbnail($0) },
+                     jump: { model.go(to: $0) },
+                     dragging: $scrubbing)
+    }
+
+    private var compactCard: some View {
+        HStack(spacing: Theme.Space.l) {
+            Button { showingIndex = true } label: {
+                ViewThatFits(in: .horizontal) {
+                    Text(chapter?.title ?? model.title)
+                        .font(.rowTitle)
+                        .lineLimit(typeSize.isAccessibilitySize ? Theme.Size.labelLines : 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "list.bullet").font(.icon)
+                }
+                .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Índice y marcadores")
+            .accessibilityValue(chapter?.title ?? model.title)
+            pdfScrubber.frame(minWidth: Theme.Size.scrubberMin)
+            ViewThatFits(in: .horizontal) {
+                Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
+                Text("\((scrubbing ?? model.page) + 1)/\(model.pageCount)")
+            }
+            .font(.footnote.monospacedDigit())
+            .lineLimit(1)
+            .layoutPriority(1)
+        }
+    }
 
     private var readingCard: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -544,19 +609,9 @@ struct PDFDocumentScreen: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Índice y marcadores")
-                Button { searching = true; searchFocused = true } label: {
-                    Image(systemName: "magnifyingglass").roundInGlass()
-                }
-                .accessibilityLabel(SearchWording.inBook)
-                Button(action: openLook) {
-                    Text("Aa").roundInGlass()
-                }
-                .accessibilityLabel("Cómo se ve el PDF")
+                pdfTools
             }
-            PageScrubber(page: model.page, count: model.pageCount, label: "Avance en el PDF",
-                         thumbnail: { await model.thumbnail($0) },
-                         jump: { model.go(to: $0) },
-                         dragging: $scrubbing)
+            pdfScrubber
             Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
@@ -703,7 +758,9 @@ struct PDFDocumentScreen: View {
             // Solo se recuerda si se pudieron mirar todas las muestras.
             if counts.count == samples.count {
                 plan = plans.load(key).merging(found: plan.pages, hasPanels: has)
-                try? plans.save(plan, for: key)
+                do { try plans.save(plan, for: key) } catch {
+                    library.explain("No pude guardar los cuadros", "Al volver a abrir el PDF podría tener que buscarlos otra vez. \(error.localizedDescription)")
+                }
             }
             if has { openAsComic() } else { noPanels = true }
         }
@@ -798,7 +855,9 @@ private struct PDFKitView: ViewRepresentable {
         #else
         guard view.displayMode != mode || view.document == nil else { return }
         #endif
-        let page = view.currentPage
+        let page = document.page(at: model.page) ?? view.currentPage
+        model.changingLayout = true
+        defer { model.changingLayout = false }
         view.displayMode = mode
         view.displaysAsBook = layout == .spread
         view.displayDirection = layout == .scroll ? .vertical : .horizontal
@@ -816,7 +875,7 @@ private struct PDFKitView: ViewRepresentable {
 
         @objc func pageChanged(_ note: Notification) {
             guard let view = note.object as? PDFView, let page = view.currentPage, let document = view.document else { return }
-            model.pageChanged(to: document.index(for: page))
+            model.displayedPage(document.index(for: page), spread: view.displayMode == .twoUp && view.displaysAsBook)
         }
 
         @objc func selectionChanged(_ note: Notification) {

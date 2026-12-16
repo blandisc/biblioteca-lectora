@@ -694,6 +694,10 @@ final class RondaCincoDuoTests: XCTestCase {
     /// dibujo de lista como el índice (ronda 7, A9 y A10).
     func testReaderBarStaysUsable() {
         let reader = source("ReaderView.swift")
+        XCTAssertTrue(reader.contains("if !toolsAbove { tools }"))
+        XCTAssertTrue(reader.contains("window.readerToolsAbove ? BookTools"))
+        XCTAssertTrue(source("PDFDocumentScreen.swift").contains("else if toolsAbove { compactCard }"))
+        XCTAssertTrue(reader.contains("GridRow { note; toNote }"))
         XCTAssertTrue(reader.contains("scrubber.frame(minWidth: Theme.Size.scrubberMin)"), "A9")
         XCTAssertTrue(reader.contains("Text(positionShort)"), "A9")
         XCTAssertTrue(reader.contains("Image(systemName: \"eyeglasses\").roundInGlass()"), "A10")

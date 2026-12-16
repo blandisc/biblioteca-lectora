@@ -399,6 +399,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         var leading: CGFloat = 0
         var trailing: CGFloat = 0
         var bottom: CGFloat = 0
+        var toolsAbove = false
         var columns = 1
         /// El lomo entre las dos páginas (o el aire entre columnas): el del pliegue, `Space.fold`.
         var spine: CGFloat = Theme.Space.fold
@@ -417,10 +418,12 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         // renglón en letras. En un iPhone, una página con margen igual a los dos lados; en el Duo
         // abierto y acostado, dos páginas centradas en el pliegue.
         let box = pageBox ?? PageBox()
+        let extraTop: CGFloat = box.toolsAbove ? Theme.Space.l : 0
         let measure = ", pageGap: \(Int(box.spine)), measureEms: \(Theme.Reader.lineEms), "
             + "sideLeading: \(Int(box.leading)), sideTrailing: \(Int(box.trailing)), sideBottom: \(Int(box.bottom)), "
             + "columns: \(box.columns)"
         #else
+        let extraTop: CGFloat = 0
         let curl = "false"
         // En la Mac el renglón no se estira con la ventana: una columna centrada de unas 66
         // letras (`Size.readingMeasure`), aunque la ventana sea ancha (MX-B).
@@ -428,8 +431,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         #endif
         // En continuo el texto llega hasta la orilla de la pantalla (sin margen arriba);
         // el principio del capítulo sí empieza debajo de la isla.
-        let top = scrolled ? 0 : Int(Theme.Reader.pageMarginTop)
-        let scrollTop = Int(Self.safeTop + Theme.Reader.pageMarginTop)
+        let top = scrolled ? 0 : Int(Theme.Reader.pageMarginTop + extraTop)
+        let scrollTop = Int(Self.safeTop + Theme.Reader.pageMarginTop + extraTop)
         let script = "window.lectora.setStyle({ flow: '\(scrolled ? "scrolled" : "paginated")', curl: \(curl), "
             + "margin: \(top), marginBottom: \(Int(Theme.Reader.pageMarginBottom)), "
             + "scrollTop: \(scrollTop), textMargin: \(Int(Theme.Reader.textMargin))\(measure) })"

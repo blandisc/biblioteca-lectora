@@ -177,7 +177,7 @@ struct ReaderView: View {
         if Duo.bookAboveFold && flow == .paged, let fold = window.fold, fold.axis == .horizontal {
             bottom = window.size.height - fold.position + window.spineHalf
         }
-        return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, columns: spread.pages, spine: spread.spine)
+        return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, toolsAbove: window.readerToolsAbove, columns: spread.pages, spine: spread.spine)
     }
 
     /// Tus subrayados del capítulo que lees, para la página de margen: los del mismo documento del
@@ -793,7 +793,10 @@ extension ReaderView {
                 // A medio abrir sobre la mesa, cerrar y el marcador van con lo demás en la mitad de abajo,
                 // la que se toca; arriba solo se lee (R2-D4-B, ronda 4, C4).
                 if showsChrome && !window.tabletop {
-                    TopControls(bookmarked: currentBookmark != nil, onBookmark: toggleBookmark, onClose: { dismiss() })
+                    TopControls(tools: window.readerToolsAbove ? BookTools(
+                        onSearch: { tools = .search }, onAppearance: { showsAppearance = true },
+                        onGuideSheet: { withAnimation(Theme.Motion.sheet) { showsGuide = true } }) : nil,
+                        bookmarked: currentBookmark != nil, onBookmark: toggleBookmark, onClose: { dismiss() })
                         #if os(iOS)
                         .padding(.top, chromeTop)
                         #else
@@ -845,7 +848,8 @@ extension ReaderView {
                 }
                 if showsChrome && !cardCoversFooter {
                     BottomPanel(title: title, location: controller.location,
-                                compact: (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.roomyHeight)) && !Duo.footerCard,
+                                toolsAbove: window.readerToolsAbove,
+                                compact: window.readerToolsAbove || (window.isShort || (dynamicTypeSize.isAccessibilitySize && window.size.height < Theme.Window.roomyHeight)) && !Duo.footerCard,
                                 session: showsCounter ? controller.session : nil,
                                 onSession: openSession,
                                 onContents: { tools = .contents },
@@ -1200,13 +1204,47 @@ extension ReaderView {
     }
 }
 
+extension WindowLayout {
+    var readerToolsAbove: Bool {
+        isShort && size.width > size.height && fold == nil && !tabletop
+    }
+}
+
+private struct BookTools: View {
+    let onSearch: () -> Void
+    let onAppearance: () -> Void
+    let onGuideSheet: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Button(action: onSearch) {
+                Image(systemName: "magnifyingglass")
+                    .roundInGlass()
+            }
+            .accessibilityLabel(SearchWording.inBook)
+            Button(action: onAppearance) {
+                Text("Aa").roundInGlass()
+            }
+            .accessibilityLabel("Apariencia")
+            // Lectura guiada (EN-1): el renglón o la hendidura.
+            // HR1: una hoja que explica y enseña cada modo, no un menú de nombres sueltos.
+            // Unos lentes: con el renglón y su flecha se confundía con el índice (ronda 7, A10).
+            Button(action: onGuideSheet) {
+                Image(systemName: "eyeglasses").roundInGlass()
+            }
+            .accessibilityLabel("Lectura guiada")
+        }
+    }
+}
+
 private struct TopControls: View {
+    var tools: BookTools? = nil
     let bookmarked: Bool
     let onBookmark: () -> Void
     let onClose: () -> Void
 
     var body: some View {
-        // Arriba solo cerrar y el marcador; buscar y letra van en la tarjeta de abajo (BB-C, 25 nov 2026).
+        // En horizontal las herramientas dejan libre la barra de avance.
         HStack {
             // En la Mac el libro se cierra con el botón rojo de su ventana (o ⌘W): la flecha
             // de iOS chocaba con los botones de la ventana.
@@ -1214,6 +1252,7 @@ private struct TopControls: View {
             CloseButton(label: "Cerrar libro", style: .glass, mark: .down, action: onClose)
             #endif
             Spacer()
+            if let tools { tools }
             Button {
                 withAnimation(Theme.Motion.standard) { onBookmark() }
             } label: {
@@ -1242,6 +1281,7 @@ private struct BottomPanel: View {
     let location: ReaderController.Location?
     /// En una ventana baja (un iPhone acostado, el Duo cerrado acostado), un solo renglón: la
     /// tarjeta de tres tapaba un tercio de la página, y con la letra más grande, casi toda.
+    var toolsAbove = false
     var compact = false
     let session: SessionTracker?
     let onSession: () -> Void
@@ -1346,7 +1386,7 @@ private struct BottomPanel: View {
                 .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
                 .lineLimit(1)
                 .layoutPriority(2)
-            tools
+            if !toolsAbove { tools }
         }
     }
 
@@ -1396,24 +1436,7 @@ private struct BottomPanel: View {
 
     /// Buscar, letra y lectura guiada, junto al capítulo: al alcance del pulgar.
     private var tools: some View {
-                HStack(spacing: Theme.Space.s) {
-                    Button(action: onSearch) {
-                        Image(systemName: "magnifyingglass")
-                            .roundInGlass()
-                    }
-                    .accessibilityLabel(SearchWording.inBook)
-                    Button(action: onAppearance) {
-                        Text("Aa").roundInGlass()
-                    }
-                    .accessibilityLabel("Apariencia")
-                    // Lectura guiada (EN-1): el renglón o la hendidura.
-                    // HR1: una hoja que explica y enseña cada modo, no un menú de nombres sueltos.
-                    // Unos lentes: con el renglón y su flecha se confundía con el índice (ronda 7, A10).
-                    Button(action: onGuideSheet) {
-                        Image(systemName: "eyeglasses").roundInGlass()
-                    }
-                    .accessibilityLabel("Lectura guiada")
-                }
+        BookTools(onSearch: onSearch, onAppearance: onAppearance, onGuideSheet: onGuideSheet)
     }
 
     /// Barra propia, fina y editorial: lo leído en tinta, una perilla chica.
@@ -1515,18 +1538,29 @@ private struct SelectionBar: View {
     let perform: (Action) -> Void
 
     var body: some View {
-        // Con la letra más grande, una acción bajo otra, cada una con su nombre entero.
-        AdaptiveStack(spacing: Theme.Space.s) {
-            Button { perform(.underline) } label: {
-                IconTile(symbol: SelectionAction.highlight.symbol, title: SelectionAction.highlight.title, prominent: true)
+        ViewThatFits(in: .horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.xs) {
+                GridRow { underline; lookup }
+                Hairline().gridCellUnsizedAxes(.horizontal)
+                GridRow { note; toNote }
+                Hairline().gridCellUnsizedAxes(.horizontal)
+                GridRow { copy; bookmark }
             }
-            .buttonStyle(PressableStyle())
-            item(.lookUp, .lookup)
-            item(.note, .note)
-            item(.toNote, .toNote)
-            item(.copy, .copy)
-            Button { perform(.bookmark) } label: { IconTile(symbol: "bookmark", title: "Marcar aquí") }
-                .buttonStyle(PressableStyle())
+            .fixedSize(horizontal: true, vertical: true)
+            // En una ventana angosta con letra grande, se conserva el nombre completo.
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    underline
+                    lookup
+                    note
+                    toNote
+                    copy
+                    bookmark
+                }
+                .screenContent(card: true)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: Theme.Reader.selectionHeight)
         }
         .padding(Theme.Space.s)
         .glassPanel(cornerRadius: Theme.Radius.panel)
@@ -1536,9 +1570,26 @@ private struct SelectionBar: View {
         .padding(.bottom, Theme.Reader.chromeInset)
     }
 
-    private func item(_ kind: Action, _ shared: SelectionAction) -> some View {
-        Button { perform(kind) } label: { IconTile(symbol: shared.symbol, title: shared.title) }
-            .buttonStyle(PressableStyle())
+    private var underline: some View { item(.underline, SelectionAction.highlight.title, SelectionAction.highlight.symbol) }
+    private var lookup: some View { item(.lookUp, SelectionAction.lookup.title, SelectionAction.lookup.symbol) }
+    private var note: some View { item(.note, "Anotar", SelectionAction.note.symbol) }
+    private var toNote: some View { item(.toNote, "Llevar a una nota", SelectionAction.toNote.symbol) }
+    private var copy: some View { item(.copy, SelectionAction.copy.title, SelectionAction.copy.symbol) }
+    private var bookmark: some View { item(.bookmark, "Marcar página", "bookmark").accessibilityHint("Marcar aquí") }
+
+    private func item(_ kind: Action, _ title: String, _ symbol: String) -> some View {
+        Button { perform(kind) } label: {
+            Label(title, systemImage: symbol)
+                .font(.subheadlineMedium)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: true)
+                .foregroundStyle(kind == .underline ? Theme.onInk : Theme.ink)
+                .padding(.horizontal, Theme.Space.s)
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
+                .tileSurface(fill: kind == .underline ? Theme.ink : .clear)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
     }
 }
 

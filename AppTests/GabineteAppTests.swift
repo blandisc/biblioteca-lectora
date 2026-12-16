@@ -265,6 +265,28 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(reader.direction, .rightToLeft, "El plan sale de la carpeta que le pasé")
     }
 
+    func testRightPageStaysSelectedAcrossSpreadChanges() throws {
+        let library = store(try cabinet())
+        let id = UUID()
+        let model = PDFDocumentModel(file: try pdf("Viaje"), bookID: id, library: library)
+        model.pageCount = 500
+        model.pageChanged(to: 316)
+        model.displayedPage(315, spread: true)
+        XCTAssertEqual(model.page, 316)
+        model.changingLayout = true
+        model.displayedPage(0, spread: false)
+        model.changingLayout = false
+        XCTAssertEqual(library.position(for: id)?.cfi, "pdf:316")
+        model.displayedPage(317, spread: true)
+        XCTAssertEqual(model.page, 317)
+        model.displayedPage(0, spread: true)
+        XCTAssertEqual(model.page, 0)
+        model.displayedPage(1, spread: true)
+        XCTAssertEqual(model.page, 1)
+        model.displayedPage(2, spread: false)
+        XCTAssertEqual(model.page, 2)
+    }
+
     func testPDFPositionGoesToTheInjectedLibrary() throws {
         let root = try cabinet()
         let library = store(root)

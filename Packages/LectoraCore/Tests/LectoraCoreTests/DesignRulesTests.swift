@@ -1082,7 +1082,11 @@ final class DesignRulesTests: XCTestCase {
         let card = ["struct BottomPanel", "struct HighlightCard", "struct SelectionBar"].filter { name in
             guard let start = reader.range(of: name) else { return true }
             let rest = reader[start.upperBound...]
-            return !rest[..<(rest.range(of: "\nstruct ")?.lowerBound ?? rest.range(of: "\nprivate struct ")?.lowerBound ?? rest.endIndex)].contains("AdaptiveStack")
+            let body = rest[..<(rest.range(of: "\nstruct ")?.lowerBound ?? rest.range(of: "\nprivate struct ")?.lowerBound ?? rest.endIndex)]
+            if name == "struct SelectionBar" {
+                return !["ViewThatFits(in: .horizontal)", "GridRow", "ScrollView", ".fixedSize(horizontal: true, vertical: true)"].allSatisfy { body.contains($0) }
+            }
+            return !body.contains("AdaptiveStack")
         }.map { "ReaderView \($0) no usa AdaptiveStack" }
         check(adaptive + grows + card, "Fila que no se acomoda con la letra más grande")
 

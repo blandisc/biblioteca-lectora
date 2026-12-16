@@ -775,6 +775,7 @@ enum Theme {
         static let curlWarmup = CGSize(width: 32, height: 48)
         static let curlWarmupTime: CGFloat = 0.5
         /// Margen de los controles de vidrio, igual arriba y abajo, izquierda y derecha.
+        static let selectionHeight = Size.tapTarget * 6 + Space.xs * 5 + Space.screenTop + Space.gutter
         static let chromeInset: CGFloat = 16
         /// Los botones de arriba suben esto hacia la isla, sin tocarla.
         static let chromeLift: CGFloat = 8
