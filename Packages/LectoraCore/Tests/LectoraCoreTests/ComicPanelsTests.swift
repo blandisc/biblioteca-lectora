@@ -76,10 +76,12 @@ final class ComicPanelsTests: XCTestCase {
         try store.save(plan, for: "libro/1")
         XCTAssertEqual(store.load("libro/1"), plan)
 
+        plan.hasPanels = false
         plan.version = ComicPlan.finderVersion - 1
         try store.save(plan, for: "libro/1")
         let again = store.load("libro/1")
         XCTAssertTrue(again.pages.isEmpty)
+        XCTAssertNil(again.hasPanels)
         XCTAssertEqual(again.direction, .rightToLeft)
         XCTAssertEqual(again.page, 4)
     }

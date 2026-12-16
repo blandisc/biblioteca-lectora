@@ -220,6 +220,15 @@ public enum ComicPanelFinder {
         }
         let light = Paper(low: Int(paperLevel), high: 255), dark = Paper(low: 0, high: Int(darkPaperLevel))
         guard total > 0, Double(best) / Double(total) >= borderAgreement else { return [light, dark] }
+        // La ventana ganadora puede acabar justo en blanco. Su centro geométrico era
+        // 236 incluso con todo el margen a 255 y borraba los fondos pastel de las viñetas.
+        // Usamos el tono medio de los puntos que realmente hay dentro de esa ventana.
+        let range = max(0, bestCenter - half)...min(255, bestCenter + half)
+        let weight = range.reduce(0) { $0 + counts[$1] }
+        if weight > 0 {
+            let sum = range.reduce(0) { $0 + $1 * counts[$1] }
+            bestCenter = (sum + weight / 2) / weight
+        }
         let found = Paper(low: max(0, bestCenter - paperTolerance), high: min(255, bestCenter + paperTolerance))
         return bestCenter >= 128 ? [found, dark] : [found, light]
     }
@@ -613,7 +622,7 @@ public enum ComicPanelFinder {
 /// lee y dónde ibas. Un archivo por libro.
 public struct ComicPlan: Codable, Equatable, Sendable {
     /// Sube si cambia cómo se buscan los cuadros: los guardados con otra versión se buscan otra vez.
-    public static let finderVersion = 8
+    public static let finderVersion = 9
 
     public var version = ComicPlan.finderVersion
     public var direction: ComicReadingDirection = .leftToRight
@@ -766,6 +775,7 @@ public struct ComicPlanStore: Sendable {
               var plan = try? JSONDecoder().decode(ComicPlan.self, from: data) else { return ComicPlan() }
         if plan.version != ComicPlan.finderVersion {
             plan.pages = [:]
+            plan.hasPanels = nil
             plan.version = ComicPlan.finderVersion
         }
         return plan

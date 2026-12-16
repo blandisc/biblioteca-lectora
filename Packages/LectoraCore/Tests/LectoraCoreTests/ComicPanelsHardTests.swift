@@ -32,6 +32,22 @@ final class ComicPanelsHardTests: XCTestCase {
         var page: GrayPage { GrayPage(width: width, height: height, pixels: pixels) }
     }
 
+    func testWhitePaperKeepsThreePastelPanels() {
+        var canvas = Canvas(600, 900, paper: 255)
+        for (row, gray) in [UInt8(208), 186, 209].enumerated() {
+            let y0 = row * 300 + 15
+            for y in y0..<(y0 + 270) {
+                for x in 20..<580 {
+                    let border = x < 24 || x >= 576 || y < y0 + 4 || y >= y0 + 266
+                    canvas.set(x, y, border ? 0 : gray)
+                }
+            }
+        }
+        let white = ComicPanelFinder.papers(of: canvas.page)[0]
+        XCTAssertGreaterThan(white.low, 209)
+        XCTAssertEqual(ComicPanelFinder.panels(in: canvas.page).count, 3)
+    }
+
     private func grid(paper: UInt8, ink: UInt8 = 20, fill: UInt8 = 120) -> Canvas {
         var c = Canvas(240, 360, paper: paper)
         for (x0, y0, x1, y1) in [(12, 12, 114, 170), (126, 12, 228, 170), (12, 182, 228, 348)] {
