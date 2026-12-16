@@ -198,7 +198,9 @@ final class ConnectorsStore: ObservableObject {
     }
 
     func sync() async {
-        guard !syncing else { return }
+        // Durante la apertura, una lista todavía vacía no significa que se haya
+        // borrado un subrayado. Los envíos esperan a que esté su registro.
+        guard !syncing, !annotations.preparing else { return }
         syncing = true
         defer { syncing = false }
         if let key = ConnectorKeychain.key(for: .readwise) { await syncReadwise(ReadwiseClient(token: key)) }
@@ -238,6 +240,7 @@ final class ConnectorsStore: ObservableObject {
     }
 
     private func runReadwiseJobs(_ client: ReadwiseClient) async throws {
+        let opening = annotations.openingID
         let jobs = library.takeJobs(kinds: Kind.readwise)
         // Nuevos, en un solo envío.
         let sends = jobs.filter { $0.kind == Kind.readwiseSend }
@@ -255,6 +258,7 @@ final class ConnectorsStore: ObservableObject {
         if !outgoing.isEmpty {
             do {
                 let ids = try await client.send(outgoing.map(\.1))
+                guard opening == annotations.openingID else { throw CancellationError() }
                 for (_, highlight) in outgoing {
                     if let readwiseID = ids[highlight.annotationID], var annotation = annotations.annotation(id: highlight.annotationID) {
                         annotation.readwiseID = readwiseID
@@ -264,6 +268,7 @@ final class ConnectorsStore: ObservableObject {
                 // Solo dar por entregado el lote después de guardar las referencias locales.
                 outgoing.forEach { library.completeJob($0.0) }
             } catch {
+                guard opening == annotations.openingID else { throw CancellationError() }
                 outgoing.forEach { library.failJob($0.0, error: error) }
                 throw error
             }
@@ -276,8 +281,10 @@ final class ConnectorsStore: ObservableObject {
                 } else if let annotation = annotations.allAnnotations().first(where: { $0.readwiseID == job.target }) {
                     try await client.update(id: job.target, text: nil, note: annotation.note ?? "")
                 }
+                guard opening == annotations.openingID else { throw CancellationError() }
                 library.completeJob(job)
             } catch {
+                guard opening == annotations.openingID else { throw CancellationError() }
                 library.failJob(job, error: error)
                 throw error
             }
@@ -286,10 +293,14 @@ final class ConnectorsStore: ObservableObject {
 
     static func importFromReadwise(_ client: ReadwiseClient, defaults: UserDefaults,
                                    library: LibraryStore, annotations: AnnotationStore) async throws {
+        try annotations.requireReady()
+        let opening = annotations.openingID
+        let root = library.root
         let since = defaults.object(forKey: ConnectorKeys.readwiseLastImport) as? Date
         let started = Date()
         let incoming = try await client.export(updatedAfter: since)
         try Task.checkCancellation()
+        guard annotations.openingID == opening, library.root == root else { throw CancellationError() }
         let existing = annotations.allAnnotations()
         // Este bloque es síncrono. Lo que llega de Readwise no debe volver a enviarse.
         let hook = annotations.onChange
@@ -334,6 +345,7 @@ final class ConnectorsStore: ObservableObject {
     private var marksFinished: Bool { defaults.object(forKey: ConnectorKeys.hardcoverFinish) as? Bool ?? true }
 
     private func syncHardcover(_ client: HardcoverClient) async {
+        let opening = annotations.openingID
         status[.hardcover] = .syncing
         // Lo que se mandó por libro (porcentaje), para no repetir.
         var sent = defaults.dictionary(forKey: ConnectorKeys.hardcoverSent) as? [String: Double] ?? [:]
@@ -359,8 +371,10 @@ final class ConnectorsStore: ObservableObject {
             for job in library.takeJobs(kinds: Kind.hardcover) {
                 do {
                     try await sendProgress(job, client: client)
+                    guard opening == annotations.openingID else { throw CancellationError() }
                     library.completeJob(job)
                 } catch {
+                    guard opening == annotations.openingID else { throw CancellationError() }
                     library.failJob(job, error: error)
                     throw error
                 }
@@ -378,10 +392,12 @@ final class ConnectorsStore: ObservableObject {
         var hardcoverID = book.identifiers[HardcoverClient.identifierKey].flatMap(Int.init)
         var pages: Int?
         if hardcoverID == nil {
+            let opening = annotations.openingID
             let isbn = book.identifiers["isbn"]
             guard let match = try await client.find(title: book.title, authors: book.authors, isbn: isbn) else {
                 throw ConnectorError.unexpected("No encontré «\(book.title.isolated)» en Hardcover.")
             }
+            guard opening == annotations.openingID else { throw CancellationError() }
             hardcoverID = match.id
             pages = match.pages
             // Como openlibrary: o google:, queda en el catálogo y en el OPF (Calibre lo respeta).

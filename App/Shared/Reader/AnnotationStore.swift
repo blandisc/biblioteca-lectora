@@ -16,6 +16,9 @@ final class AnnotationStore: ObservableObject {
     @Published private(set) var revision = 0
 
     private var log: ChangeLog
+    /// Identifica una apertura, incluso al volver a la misma carpeta después de visitar otra.
+    private(set) var openingID = UUID()
+    private(set) var preparing = false
     private let clock: HybridLogicalClock
     private var state = LibraryState()
 
@@ -27,7 +30,7 @@ final class AnnotationStore: ObservableObject {
             let log = log
             Task.detached(priority: .userInitiated) { [weak self] in
                 let result = try? log.readAll()
-                await self?.adoptFirstRead(log, result)
+                await self?.adopt(log, result)
             }
             return
         }
@@ -44,10 +47,20 @@ final class AnnotationStore: ObservableObject {
 
     /// Usa los subrayados de esta biblioteca. La primera vez trae los que este aparato guardaba
     /// por su cuenta (nunca pisa un archivo que ya esté ahí), así no se pierde ninguno.
-    func use(library root: URL) {
+    func use(library root: URL, legacyDirectory: URL = AnnotationStore.defaultDirectory) {
         let destination = Self.directory(inLibrary: root)
         guard destination.standardizedFileURL != log.directory.standardizedFileURL else { return }
-        let local = Self.defaultDirectory
+        // El cambio de destino no puede esperar a que termine la lectura de iCloud.
+        // Mientras se copia el registro anterior, una escritura podría ocupar su nombre.
+        let destinationLog = ChangeLog(directory: destination, deviceID: Self.deviceID)
+        log = destinationLog
+        let opening = UUID()
+        openingID = opening
+        preparing = true
+        state = LibraryState()
+        stateStamp &+= 1
+        revision += 1
+        let local = legacyDirectory
         Task.detached(priority: .utility) { [weak self] in
             let manager = FileManager.default
             try? manager.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -56,9 +69,8 @@ final class AnnotationStore: ObservableObject {
                 let target = destination.appendingPathComponent(file.lastPathComponent)
                 if !manager.fileExists(atPath: target.path) { try? manager.copyItem(at: file, to: target) }
             }
-            let log = ChangeLog(directory: destination, deviceID: Self.deviceID)
-            let result = try? log.readAll()
-            await self?.adopt(log, result)
+            let result = try? destinationLog.readAll()
+            await self?.finishOpening(opening, log: destinationLog, result: result)
         }
     }
 
@@ -72,25 +84,31 @@ final class AnnotationStore: ObservableObject {
         }
     }
 
-    /// La primera lectura llega después: se suma a lo que ya hay (si guardaste algo mientras tanto, no se
-    /// pierde) y solo si la app sigue en el mismo archivo; si ya cambió al de la biblioteca, se descarta.
-    private func adoptFirstRead(_ log: ChangeLog, _ result: ChangeLog.ReadResult?) {
-        guard let result, log.directory.standardizedFileURL == self.log.directory.standardizedFileURL else { return }
+    private func finishOpening(_ opening: UUID, log: ChangeLog, result: ChangeLog.ReadResult?) {
+        guard openingID == opening else { return }
+        preparing = false
+        adopt(log, result)
+    }
+
+    /// Una lectura tardía nunca elige la carpeta activa. El registro es acumulativo:
+    /// los cambios locales más nuevos y las lápidas ganan incluso si la lectura fue parcial.
+    func adopt(_ source: ChangeLog, _ result: ChangeLog.ReadResult?) {
+        guard source.directory.standardizedFileURL == log.directory.standardizedFileURL,
+              let result else { return }
         state.apply(result.changes)
         if let latest = state.latest { clock.receive(latest) }
         stateStamp &+= 1
         revision += 1
     }
 
-    private func adopt(_ log: ChangeLog, _ result: ChangeLog.ReadResult?) {
-        guard let result else { return }
-        self.log = log
-        var fresh = LibraryState()
-        fresh.apply(result.changes)
-        if let latest = fresh.latest { clock.receive(latest) }
-        state = fresh
-        stateStamp &+= 1
-        revision += 1
+    private struct OpeningError: LocalizedError {
+        var errorDescription: String? { "Estoy abriendo los subrayados de esta biblioteca. Vuelve a intentarlo en un momento." }
+    }
+
+    func requireReady() throws {
+        guard !preparing else {
+            throw OpeningError()
+        }
     }
 
     /// Libros que se juntaron en este, también en otro dispositivo (RB-3): sus subrayados
@@ -140,6 +158,7 @@ final class AnnotationStore: ObservableObject {
 
     /// Guarda un subrayado nuevo o actualiza uno existente (mismo `id`).
     func save(_ annotation: Annotation) throws {
+        try requireReady()
         let before = self.annotation(id: annotation.id)
         // Solo lo que cambió: cambiar el color aquí no pisa la nota que se escribió en otro dispositivo (RB-3).
         let previous = Dictionary((before?.changes(clock: clock) ?? []).map { ($0.field, $0.value) }, uniquingKeysWith: { a, _ in a })
@@ -152,6 +171,7 @@ final class AnnotationStore: ObservableObject {
     }
 
     func delete(id: UUID) throws {
+        try requireReady()
         let before = annotation(id: id)
         let change = Annotation.deletion(id: id, clock: clock)
         try log.append([change])
@@ -163,6 +183,7 @@ final class AnnotationStore: ObservableObject {
     /// «Deshacer» tras quitar un subrayado (P1): la lápida se levanta con un cambio más nuevo, así
     /// vuelve el mismo subrayado (con su nota) en todos tus aparatos.
     func restore(_ annotation: Annotation) throws {
+        try requireReady()
         let change = Change(hlc: clock.tick(), entity: .annotation, entityID: annotation.id,
                             field: Change.deletedField, value: .bool(false))
         try log.append([change])

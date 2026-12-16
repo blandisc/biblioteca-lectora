@@ -183,8 +183,75 @@ final class GabineteAppTests: XCTestCase {
         return url
     }
 
+    func testLateRefreshPreservesNewHighlightAndDeletion() throws {
+        let folder = try cabinet()
+        let store = AnnotationStore(directory: folder)
+        let book = UUID()
+        let old = Annotation(bookID: book, cfi: nil, quote: "Primero")
+        let new = Annotation(bookID: book, cfi: nil, quote: "Segundo")
+        try store.save(old)
+        let log = ChangeLog(directory: folder, deviceID: AnnotationStore.deviceID)
+        let delayed = try log.readAll()
+        try store.delete(id: old.id)
+        try store.save(new)
+        store.adopt(log, delayed)
+        XCTAssertEqual(store.allAnnotations().map(\.id), [new.id])
+        XCTAssertEqual(AnnotationStore(directory: folder).allAnnotations().map(\.id), [new.id])
+    }
+
+    func testLateRefreshCannotReopenPreviousCabinet() async throws {
+        let first = try cabinet()
+        let second = try cabinet()
+        let old = AnnotationStore.directory(inLibrary: first)
+        let destination = AnnotationStore.directory(inLibrary: second)
+        let store = AnnotationStore(directory: old)
+        let book = UUID()
+        try store.save(Annotation(bookID: book, cfi: nil, quote: "Anterior"))
+        let log = ChangeLog(directory: old, deviceID: AnnotationStore.deviceID)
+        let delayed = try log.readAll()
+        let other = AnnotationStore(directory: destination)
+        try other.save(Annotation(bookID: book, cfi: nil, quote: "Nueva"))
+        store.use(library: second, legacyDirectory: first.appendingPathComponent("Sin migración"))
+        XCTAssertTrue(store.allAnnotations().isEmpty)
+        XCTAssertThrowsError(try store.save(Annotation(bookID: book, cfi: nil, quote: "Durante el traslado")))
+        for _ in 0..<100 where store.allAnnotations().first?.quote != "Nueva" {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(store.allAnnotations().map(\.quote), ["Nueva"])
+        store.adopt(log, delayed)
+        try store.save(Annotation(bookID: book, cfi: nil, quote: "Guardada"))
+        XCTAssertEqual(AnnotationStore(directory: old).allAnnotations().map(\.quote), ["Anterior"])
+        XCTAssertEqual(Set(AnnotationStore(directory: destination).allAnnotations().map(\.quote)), ["Nueva", "Guardada"])
+    }
+
+    func testReadwiseCannotDeliverToAnotherCabinet() async throws {
+        let root = try cabinet()
+        let other = try cabinet()
+        let library = store(root)
+        let notes = AnnotationStore(directory: AnnotationStore.directory(inLibrary: root))
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sample = ReadwiseSample(beforeReply: {
+            notes.use(library: other, legacyDirectory: root.appendingPathComponent("Sin migración"))
+        })
+        let client = ReadwiseClient(token: "prueba", transport: sample)
+        do {
+            try await ConnectorsStore.importFromReadwise(client, defaults: defaults, library: library, annotations: notes)
+            XCTFail("La respuesta era para otra biblioteca")
+        } catch is CancellationError { }
+        XCTAssertNil(defaults.object(forKey: ConnectorKeys.readwiseLastImport))
+        for _ in 0..<100 where notes.preparing { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(notes.preparing)
+        for folder in [root, other] {
+            XCTAssertTrue(AnnotationStore(directory: AnnotationStore.directory(inLibrary: folder)).allAnnotations().isEmpty)
+        }
+    }
+
     private struct ReadwiseSample: HTTPTransport {
+        var beforeReply: (@MainActor @Sendable () -> Void)? = nil
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            await beforeReply?()
             let body = #"{"results":[{"title":"Viaje","highlights":[{"id":7,"text":"Sol"}]}]}"#
             let response = try XCTUnwrap(HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 200,
                                                          httpVersion: nil, headerFields: nil))
