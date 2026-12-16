@@ -36,6 +36,26 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(NoteFolder(url: try XCTUnwrap(copies.first)).all().first?.text, "# Sol\nMac")
     }
 
+    func testComicUsesOriginalFileNameInsteadOfWebViewPath() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let file = root.deletingLastPathComponent().appendingPathComponent("Las_islas.cbz")
+        // ZIP de una página PNG de un píxel, sin ficha bibliográfica.
+        let bytes = try XCTUnwrap(Data(base64Encoded: "UEsDBBQAAAAAAOexj10zMwpxRAAAAEQAAAAGAAAAMDEucG5niVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYIJQSwECFAMUAAAAAADnsY9dMzMKcUQAAABEAAAABgAAAAAAAAAAAAAAgAEAAAAAMDEucG5nUEsFBgAAAAABAAEANAAAAGgAAAAAAA=="))
+        try bytes.write(to: file)
+        _ = try await library.importFile(file)
+        XCTAssertEqual(library.books.first?.title, "Las islas")
+        let other = try cabinet()
+        let single = other.deletingLastPathComponent().appendingPathComponent("Paneles.cbz")
+        try bytes.write(to: single)
+        let second = store(other)
+        _ = try await second.importFile(single)
+        XCTAssertEqual(second.books.first?.title, "Paneles")
+        for name in ["a03.cbz", "deadbeef.cbz", "a03.epub"] {
+            XCTAssertEqual(MetadataCleaner.clean(Book(title: ""), fileName: name).title, MetadataCleaner.untitled)
+        }
+    }
+
     func testPageSurvivesChangingFromPDFToComic() {
         XCTAssertEqual(ComicReader.place(from: "pdf:36")?.page, 36)
         XCTAssertEqual(ComicReader.place(from: "pdf:36")?.panel, 0)

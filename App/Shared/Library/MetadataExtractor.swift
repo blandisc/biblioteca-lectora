@@ -67,7 +67,13 @@ final class MetadataExtractor: NSObject, WKNavigationDelegate {
             }) { @MainActor in
                 let result = try await webView.callAsyncJavaScript("return await window.lectora.extract(url)",
                                                                    arguments: ["url": url], contentWorld: .page)
-                return Self.metadata(from: result)
+                var metadata = Self.metadata(from: result)
+                // Foliate usa la ruta temporal del visor si el cómic no trae título.
+                // Sin ese nombre, la importación usa la oferta o el archivo original.
+                if let title = metadata.title, title == URL(string: url)?.path {
+                    metadata.title = nil
+                }
+                return metadata
             }
         } catch {
             tearDown(webView)

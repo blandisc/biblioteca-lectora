@@ -24,7 +24,11 @@ public enum MetadataCleaner {
         if title.isEmpty, let fileName {
             // «a03.epub» o un hash no son títulos: mejor «Sin título», que va a «Por revisar».
             let fromFile = titleFromFileName(fileName)
-            if looksLikeTitle(fromFile) { title = fromFile }
+            // Un CBZ sin ficha suele traer solo el nombre de la obra, por ejemplo «Mafalda».
+            let comicWord = (fileName as NSString).pathExtension.lowercased() == "cbz"
+                && (2...30).contains(fromFile.count) && fromFile.allSatisfy(\.isLetter)
+                && !(fromFile.count >= 8 && fromFile.allSatisfy(\.isHexDigit))
+            if comicWord || looksLikeTitle(fromFile) { title = fromFile }
         }
         // «Juego de tronos (Canción de hielo y fuego 1)»: la serie va en su campo.
         if let parsed = SeriesParser.split(title) {
