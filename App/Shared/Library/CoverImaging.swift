@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import LectoraCore
 import UniformTypeIdentifiers
 #if os(iOS)
 import UIKit
@@ -42,7 +43,34 @@ enum CoverImaging {
     private final class Entry {
         let image: CGImage
         let pixels: Int
-        init(image: CGImage, pixels: Int) { self.image = image; self.pixels = pixels }
+        let stamp: Stamp?
+        init(image: CGImage, pixels: Int, stamp: Stamp?) {
+            self.image = image
+            self.pixels = pixels
+            self.stamp = stamp
+        }
+    }
+
+    /// iCloud puede sustituir cover.jpg en la misma ruta sin una edición local.
+    private struct Stamp: Equatable {
+        let modified: Date?
+        let bytes: Int?
+
+        init?(_ url: URL) {
+            guard url.isFileURL, let values = CloudFiles.freshValues(url, keys: [.contentModificationDateKey, .fileSizeKey]) else { return nil }
+            modified = values.contentModificationDate
+            bytes = values.fileSize
+        }
+    }
+
+    /// Solo la Mesa y la recomendación, sin adelantar la biblioteca completa.
+    static func prepare(_ url: URL?) -> Task<Void, Never>? {
+        guard let url else { return nil }
+        return Task.detached(priority: .userInitiated) {
+            guard !Task.isCancelled, await CloudFiles.ensureDownloaded(url, timeout: Theme.Motion.coverWait),
+                  !Task.isCancelled else { return }
+            _ = image(at: url)
+        }
     }
 
     private static let cache: NSCache<NSURL, Entry> = {
@@ -54,14 +82,18 @@ enum CoverImaging {
     /// El tamaño de siempre (la ficha, la Mesa): el lado mayor, en píxeles.
     static let defaultPixels = 600
 
-    private static func keep(_ image: CGImage, pixels: Int, for url: URL) {
-        cache.setObject(Entry(image: image, pixels: pixels), forKey: url as NSURL, cost: image.bytesPerRow * image.height)
+    private static func keep(_ image: CGImage, pixels: Int, for url: URL, stamp: Stamp? = nil) {
+        cache.setObject(Entry(image: image, pixels: pixels, stamp: stamp), forKey: url as NSURL, cost: image.bytesPerRow * image.height)
     }
 
     /// Imagen lista para mostrar, reducida a `pixels` (el lado mayor): la cuadrícula pide el tamaño
     /// en que la dibuja, no 600 px por portada (revisión de rendimiento, 7 dic 2026).
     static func image(at url: URL, pixels: Int = defaultPixels) -> CGImage? {
-        if let cached = cached(url, pixels: pixels) { return cached }
+        let stamp = Stamp(url)
+        if let entry = cache.object(forKey: url as NSURL) {
+            if entry.stamp != stamp { forget(url) }
+            else if entry.pixels >= pixels { return entry.image }
+        }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -69,7 +101,7 @@ enum CoverImaging {
             kCGImageSourceCreateThumbnailWithTransform: true,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        keep(image, pixels: pixels, for: url)
+        keep(image, pixels: pixels, for: url, stamp: stamp)
         return image
     }
 

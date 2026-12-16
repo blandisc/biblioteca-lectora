@@ -183,6 +183,31 @@ final class GabineteAppTests: XCTestCase {
         return url
     }
 
+    func testLaBibliotecaTieneSugerenciaAntesDeCrearSuPantalla() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let files = try (0..<10).map { try pdf("Libro \($0)") }
+        _ = await library.importFiles(files)
+        let model = AppModel(library: library, annotations: AnnotationStore(directory: AnnotationStore.directory(inLibrary: root)),
+                             notes: NotesStore(folder: root.deletingLastPathComponent().appendingPathComponent("Notas")))
+        for _ in 0..<200 where model.daily.state.pick == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let pick = try XCTUnwrap(model.daily.state.pick)
+        XCTAssertTrue(model.daily.canSkip)
+        XCTAssertFalse(model.daily.state.shelves.contains { strip in strip.items.contains { $0.id == pick.id } })
+        model.rebuildShelf()
+        XCTAssertEqual(model.daily.state.pick?.id, pick.id)
+        let id = try XCTUnwrap(pick.bookID)
+        library.savePosition(.init(cfi: "pdf:1", fraction: 0.5), for: id)
+        model.rebuildShelf()
+        for _ in 0..<200 where model.daily.state.pick?.id == pick.id {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let replacement = try XCTUnwrap(model.daily.state.pick)
+        XCTAssertNotEqual(replacement.id, pick.id)
+    }
+
     func testLateRefreshPreservesNewHighlightAndDeletion() throws {
         let folder = try cabinet()
         let store = AnnotationStore(directory: folder)

@@ -280,7 +280,11 @@ enum CloudFiles {
     private static func statusWithoutPlaceholder(_ url: URL) -> Status {
         guard let values = freshValues(url, keys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
               values.isUbiquitousItem == true else { return Status(inCloud: false, downloaded: true) }
-        return Status(inCloud: true, downloaded: values.ubiquitousItemDownloadingStatus != .notDownloaded)
+        // Para leer un libro basta la copia local. Una portada cambiada en otro equipo
+        // necesita la versión vigente, no la anterior que iCloud llama «downloaded».
+        let status = values.ubiquitousItemDownloadingStatus
+        let outdatedCover = status == .downloaded && CloudFile.isCover(url)
+        return Status(inCloud: true, downloaded: status != .notDownloaded && !outdatedCover)
     }
 
     /// Lo que pesa el archivo aunque no esté en el aparato (AL1: la nube dice cuánto bajaría).

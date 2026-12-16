@@ -46,10 +46,11 @@ struct CoverView: View {
     @State private var fromCloud = false
     /// Alto en que se dibuja: la imagen se descifra a ese tamaño (por la escala), no a 600 px.
     @State private var height: CGFloat = 0
+    @Environment(\.scenePhase) private var phase
     @Environment(\.displayScale) private var scale
     private var pixels: Int { CoverImaging.pixels(forHeight: height, scale: scale) }
-    private var picture: CGImage? { image.flatMap { CoverImaging.cached($0, pixels: pixels) } ?? loaded }
-    private struct Wanted: Equatable { let image: URL?; let pixels: Int }
+    private var picture: CGImage? { image.flatMap { CoverImaging.cached($0, pixels: pixels) } ?? (loadedFor == image ? loaded : nil) }
+    private struct Wanted: Equatable { let image: URL?; let pixels: Int; let active: Bool }
 
     var body: some View {
         GeometryReader { proxy in
@@ -142,10 +143,10 @@ struct CoverView: View {
         // Ilegible también se suelta al salir: «no pude leerla» era para siempre mientras la celda
         // viviera, y una portada que iCloud aún escribía se quedaba tipográfica hasta reiniciar.
         .onDisappear { loaded = nil; unreadable = nil; fromCloud = false }
-        .task(id: Wanted(image: image, pixels: pixels)) {
+        .task(id: Wanted(image: image, pixels: pixels, active: phase == .active)) {
             // Otra portada: se suelta la de antes. Solo otro tamaño: se queda mientras llega la nueva.
             if loadedFor != image { loaded = nil }
-            guard height > 0, let image, CoverImaging.cached(image, pixels: pixels) == nil else { return }
+            guard height > 0, let image else { return }
             // Debajo de lo que se ve: al recorrer rápido, las portadas visibles van primero.
             // Aún no baja de iCloud (7 dic 2026: en el iPhone casi todas llegaban después y se quedaban
             // tipográficas): se pide y se espera antes de leerla, en vez de darla por ilegible.
@@ -154,6 +155,8 @@ struct CoverView: View {
             let here = await Task.detached(priority: .userInitiated) { CloudFiles.isDownloaded(image) }.value
             guard !Task.isCancelled else { return }
             if !here {
+                CoverImaging.forget(image)
+                loaded = nil
                 fromCloud = true
                 // Si iCloud tarda más de un minuto, seguir solo mientras esté visible.
                 while !(await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait)) {

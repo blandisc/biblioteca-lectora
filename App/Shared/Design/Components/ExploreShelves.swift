@@ -94,3 +94,74 @@ struct TodayPick: View {
         return [book.year.map(String.init), language, book.series].compactMap { $0 }
     }
 }
+
+/// La sugerencia pertenece al estante. Cambiar de pestaña no la borra ni inicia otro cálculo.
+@MainActor @Observable
+final class DailyExplore {
+    private(set) var state = ExploreState()
+    private(set) var canSkip = false
+    @ObservationIgnored private var books: [ShelfBook] = []
+    @ObservationIgnored private var version: Int?
+    @ObservationIgnored private var day = Discovery.day(Date())
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var coverWork: Task<Void, Never>?
+    @ObservationIgnored private var currentCover: URL?
+    @ObservationIgnored private var currentWork: Task<Void, Never>?
+
+    func prepare(_ shelf: [ShelfBook], version: Int, current: URL?) {
+        if current != currentCover {
+            currentCover = current
+            currentWork?.cancel()
+            currentWork = CoverImaging.prepare(current)
+        }
+        guard self.version != version else { return }
+        self.version = version
+        books = shelf
+        day = Discovery.day(Date())
+        rebuild(skips: ExploreSkips.count(day: day))
+    }
+
+    func refreshDay() {
+        let today = Discovery.day(Date())
+        guard today != day else { return }
+        day = today
+        rebuild(skips: ExploreSkips.count(day: day))
+    }
+
+    func skip() {
+        day = Discovery.day(Date())
+        rebuild(skips: ExploreSkips.next(day: day))
+    }
+
+    private func rebuild(skips: Int) {
+        work?.cancel()
+        coverWork?.cancel()
+        guard books.count >= Theme.Size.shelfStripMinimumBooks else {
+            state = ExploreState()
+            canSkip = false
+            return
+        }
+        let books = books, day = day
+        let year = Calendar.current.component(.year, from: Date())
+        work = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let result = await OffMain.run(priority: .userInitiated) {
+                let items = books.map(\.discoveryItem)
+                let candidates = Discovery.candidates(items, day: day)
+                let count = candidates.count
+                let pickID = count == 0 ? nil : candidates[((skips % count) + count) % count].id
+                let shelves = Task.isCancelled ? [] : Discovery.shelves(items, day: day, currentYear: year, excluding: pickID)
+                return (pickID, shelves, count)
+            }
+            guard let self, !Task.isCancelled else { return }
+            let byID = Dictionary(books.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let pick = result.0.flatMap { byID[$0] }
+            let next = ExploreState(pick: pick, shelves: result.1.map {
+                ShelfStrip(title: $0.title, items: $0.ids.compactMap { byID[$0] }, showsTitles: $0.showsTitles)
+            })
+            canSkip = result.2 > 1
+            if state != next { state = next }
+            coverWork = CoverImaging.prepare(pick?.coverImage)
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import LectoraCore
 import XCTest
@@ -46,5 +47,46 @@ final class PortadasICloudTests: XCTestCase {
         await task.value
         XCTAssertGreaterThan(center.revision, before)
         XCTAssertEqual(center.state(of: file), .inCloud)
+    }
+
+    private func portada(_ width: Int) throws -> Data {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 90,
+            bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        return try XCTUnwrap(bitmap.representation(using: .jpeg, properties: [:]))
+    }
+
+    func testPortadaReemplazadaEnLaMismaRuta() async throws {
+        let url = try archivo()
+        try portada(60).write(to: url)
+        await CoverImaging.prepare(url)?.value
+        XCTAssertEqual(CoverImaging.cached(url)?.width, 60)
+        try portada(120).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 20)], ofItemAtPath: url.path)
+        await CoverImaging.prepare(url)?.value
+        XCTAssertEqual(CoverImaging.cached(url)?.width, 120)
+    }
+
+    func testParaHoySePreparaSinAbrirBiblioteca() async throws {
+        let url = try archivo()
+        try portada(60).write(to: url)
+        let books = (0..<12).map { i in
+            ShelfBook(id: String(i), title: "Título \(i)", author: "Autor", progress: 0,
+                      addedDaysAgo: 1, inCloudOnly: false, cover: .generated(for: "Libro"), coverImage: url)
+        }
+        let daily = DailyExplore()
+        daily.prepare(books, version: 1, current: nil)
+        for _ in 0..<200 where daily.state.pick == nil || CoverImaging.cached(url) == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let day = Discovery.day(Date())
+        let expected = Discovery.pick(books.map(\.discoveryItem), day: day, skips: ExploreSkips.count(day: day))
+        XCTAssertNotNil(expected)
+        XCTAssertEqual(daily.state.pick?.id, expected?.id)
+        XCTAssertTrue(daily.canSkip)
+        XCTAssertNotNil(CoverImaging.cached(url))
+        daily.prepare([], version: 2, current: nil)
+        XCTAssertTrue(daily.state.isEmpty)
+        XCTAssertFalse(daily.canSkip)
     }
 }

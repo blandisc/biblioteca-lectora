@@ -109,10 +109,14 @@ struct RootView: View {
                 scene?.requestGeometryUpdate(.iOS(interfaceOrientations: turn == "landscape" ? .landscapeRight : .portrait))
             }
             #endif
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                model.daily.refreshDay()
+            }
             // Al volver a la app: lo que cambió en tus otros dispositivos (iCloud).
             .onChange(of: scenePhase) { _, phase in
                 if LaunchOptions.frozen { return }
                 if phase == .active {
+                    model.daily.refreshDay()
                     model.library.refreshFromCloud()
                     model.notes.refreshFromCloud()
                     model.annotations.refreshFromCloud()
