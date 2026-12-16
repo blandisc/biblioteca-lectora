@@ -2,6 +2,7 @@ import Foundation
 
 /// El librero solo trabaja con fichas locales. Las estrellas importadas nunca son una señal.
 public enum Bookseller {
+    public static let preferenceLimit = 5
     public static let savedShelf = "Para después"
 
     public struct Record: Sendable {
@@ -9,9 +10,11 @@ public enum Bookseller {
         let genres: [String]
         let saved: Bool
         let reading: Bool
+        let summary: String
         let recent: Date?
         public init(_ item: Discovery.Item, genres: [String] = [], saved: Bool = false,
-                    reading: Bool = false, recent: Date? = nil) {
+                    reading: Bool = false, recent: Date? = nil, summary: String = "") {
+            self.summary = summary
             self.item = item
             self.genres = genres
             self.saved = saved
@@ -45,7 +48,7 @@ public enum Bookseller {
         ("El costo de elegir", "¿Cuándo tener más opciones empieza a jugar en contra?",
          ["thinking fast and slow", "thinking in systems", "decisions", "decisiones", "elegir", "choices", "dedicated", "paradox of choice"]),
         ("Diseñar lo invisible", "¿Qué decisiones hay detrás de un producto que parece sencillo?",
-         ["design", "diseño", "usabilidad", "usability", "ux", "creative selection"]),
+         ["design", "diseno", "usabilidad", "usability", "ux", "creative selection"]),
         ("Cómo cambia el mundo", "Distintas escalas para entender el pasado y sus consecuencias.",
          ["historia del mundo", "world history", "civilization", "civilizacion", "imperio", "empire"])
     ]
@@ -79,7 +82,9 @@ public enum Bookseller {
         }
     }
 
-    public static func plan(_ records: [Record], day: Int, postponed: Set<String> = []) -> Plan {
+    public static func plan(_ records: [Record], day: Int, postponed: Set<String> = [], seen: [String: Int] = [:],
+                            shownTables: [String: Int] = [:], preferred: Set<String> = [], index ready: Index? = nil) -> Plan {
+        let index = ready ?? Index(records)
         let byID = Dictionary(records.map { ($0.item.id, $0) }, uniquingKeysWith: { first, _ in first })
         let savedIDs = Set(records.filter(\.saved).map { $0.item.id })
         let unique = Discovery.onePerBook(records.map { record in
@@ -98,6 +103,7 @@ public enum Bookseller {
             Discovery.mix(day, $0.item.id) < Discovery.mix(day, $1.item.id)
         }.prefix(6)
         let anchors = (Array(reading) + saved).map(Profile.init)
+        let favorites = preferred.sorted().compactMap { byID[$0] }.prefix(preferenceLimit).map(Profile.init)
         var groups = Array(repeating: [String](), count: themes.count)
         var ranked: [(order: Int, score: Int, source: String, choice: Choice)] = []
         for (order, record) in available.enumerated() {
@@ -113,18 +119,22 @@ public enum Bookseller {
                 ?? "Un hallazgo entre los libros que aún no has abierto."
             if let i = profile.topics.min() { reason = themes[i].1 }
             if let note = profile.note { reason = note }
-            for (position, anchor) in anchors.enumerated() {
+            for (position, anchor) in (Array(favorites) + anchors).enumerated() {
+                guard anchor.record.item.id != item.id else { continue }
                 let title = anchor.record.item.title.components(separatedBy: ": ").first ?? anchor.record.item.title
-                let origin = anchor.record.saved ? "Guardaste «\(title)»." : "Abriste «\(title)»."
+                let favorite = preferred.contains(anchor.record.item.id)
+                let origin = favorite ? "Pediste más como «\(title)»." : anchor.record.saved ? "Guardaste «\(title)»." : "Abriste «\(title)»."
                 let match: (Int, String)
                 if !profile.authors.isDisjoint(with: anchor.authors) {
                     match = (5, "Aquí puedes seguir con el mismo autor.")
                 } else if let i = profile.topics.intersection(anchor.topics).min() {
                     match = (4, profile.note ?? themes[i].1)
+                } else if let connection = index.link(item.id, anchor.record.item.id) {
+                    match = connection
                 } else if let genre = record.genres.first(where: { anchor.genres.contains(LibraryQuery.fold($0)) }) {
                     match = (2, "Ambos comparten la categoría «\(genre)».")
                 } else { continue }
-                let value = match.0 * 2 + (anchor.record.saved ? 5 : max(0, 8 - position * 2))
+                let value = match.0 * 2 + (favorite ? 12 : anchor.record.saved ? 5 : max(0, 8 - position * 2))
                 if value > score { score = value; source = anchor.record.item.id; reason = origin + " " + match.1 }
             }
             ranked.append((order, score, source, Choice(id: item.id, reason: reason)))
@@ -140,12 +150,29 @@ public enum Bookseller {
             if seen == 0 && row.score > 0 { first.append(row.choice) }
             else { rest.append(row.choice) }
         }
-        let choices = first + rest
+        // Una sugerencia vista hoy se conserva al volver. Con poca oferta se recupera la más antigua.
+        let order = first + rest
+        var fresh: [Choice] = [], recent: [Choice] = []
+        for choice in order {
+            if let last = seen[choice.id], last < day, day - last <= 30 { recent.append(choice) }
+            else { fresh.append(choice) }
+        }
+        if day.isMultiple(of: 5), let surprise = fresh.firstIndex(where: { id in
+            !first.contains(where: { $0.id == id.id })
+        }) { fresh.insert(fresh.remove(at: surprise), at: 0) }
+        let choices = fresh + recent.sorted { (seen[$0.id] ?? 0) < (seen[$1.id] ?? 0) }
         let tables = themes.indices.compactMap { i -> Table? in
             let ids = groups[i].filter { $0 != choices.first?.id && !postponed.contains($0) }
             guard ids.count >= 2 else { return nil }
             return Table(title: themes[i].0, question: themes[i].1, ids: Array(ids.prefix(6)))
         }
-        return Plan(choices: choices, tables: tables)
+        let generated = index.tables(choices.dropFirst().map(\.id), day: day)
+        let ordered = (tables + generated).sorted { a, b in
+            let left = shownTables[a.title].flatMap { $0 < day ? $0 : nil } ?? Int.min
+            let right = shownTables[b.title].flatMap { $0 < day ? $0 : nil } ?? Int.min
+            if left != right { return left < right }
+            return Discovery.mix(day, a.title) < Discovery.mix(day, b.title)
+        }
+        return Plan(choices: choices, tables: ordered)
     }
 }

@@ -390,7 +390,7 @@ final class AppModel: ObservableObject {
         let opened = shelf.filter { $0.lastReadAt != nil }.sorted { $0.lastReadAt! > $1.lastReadAt! }
         let current = opened.first ?? recent.first
         currentBook = current
-        daily.prepare(shelf, version: shelfVersion, current: current?.coverImage)
+        daily.prepare(shelf, version: shelfVersion, current: current?.coverImage, scope: library.root.path)
         recentlyOpened = Array(opened.prefix(Theme.Reader.recentBooks))
         let rest = opened.filter { $0.id != current?.id }
         let pinned = deskPinned.compactMap { shelfByID[$0] }.filter { $0.id != current?.id }

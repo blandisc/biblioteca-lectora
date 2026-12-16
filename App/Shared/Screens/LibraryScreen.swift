@@ -18,7 +18,11 @@ struct LibraryScreen: View {
     /// CO2: «Estante nuevo» a la vista en la Biblioteca (antes solo en Editar de un libro).
     @State private var justSaved: UUID?
     @State private var saveFailure: String?
-    @State private var tableIndex = 0
+    private enum Section: String, Identifiable, CaseIterable {
+        case discover = "Descubrir", catalog = "Catálogo", saved = "Guardados"
+        var id: Self { self }
+    }
+    @State private var section: Section = .discover
     @State private var creatingShelf = false
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Dónde termina el renglón del conteo y el orden: el índice A–Z empieza debajo.
@@ -69,7 +73,7 @@ struct LibraryScreen: View {
 
     var body: some View {
         let books = self.books
-        let indexed = showsLetterIndex(books)
+        let indexed = section == .catalog && showsLetterIndex(books)
         // Con el Duo abierto, la biblioteca a la izquierda y el libro que tocas a la derecha, con la lista |
         // detalle de iOS (D-9B). Al llegar, la derecha ya trae la ficha del libro que lees (D2-B).
         return NativeSplit(path: $path, opens: { path in if let book = model.currentBook { path.append(book) } }, listing: filter) {
@@ -81,7 +85,7 @@ struct LibraryScreen: View {
                             SettingsButton()
                             #endif
                             // Sin libros (o mientras bajo, o si dejé de esperar) no hay nada que acomodar.
-                            if !model.shelf.isEmpty {
+                            if !model.shelf.isEmpty && section == .catalog {
                                 IconButton(systemImage: layout == .covers ? "list.bullet" : "square.grid.2x2",
                                            label: layout == .covers ? "Ver como lista" : "Ver portadas") {
                                     withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { layout = layout == .covers ? .list : .covers }
@@ -95,6 +99,10 @@ struct LibraryScreen: View {
                         // PB1: mientras bajan las portadas, el estante dice cómo va (con libros ya a la vista).
                         // Sin libros no hay nada que filtrar (auditoría 8): el vacío dice qué hacer.
                         if !model.shelf.isEmpty {
+                            FilterBar(items: Section.allCases, selection: $section) { $0.rawValue }
+                                .padding(.top, Theme.Space.s)
+                        }
+                        if section == .catalog && !model.shelf.isEmpty {
                             FilterBar(items: LibraryFilter.options(for: model.shelf), selection: $filter) { $0.title }
                                 .padding(.top, Theme.Space.s)
                         }
@@ -108,7 +116,7 @@ struct LibraryScreen: View {
                         // Ni «0 libros» si dejé de esperar: el vacío dice que no ha bajado (auditoría 6).
                         // Ni «0 libros» junto a «Todavía no hay libros» (auditoría 8); mientras añado, sí digo cómo voy.
                         // Ni «0 libros» sobre un filtro vacío: lo dice el vacío (ronda 3 del Duo, A37).
-                        if (!model.shelf.isEmpty && !books.isEmpty) || (model.library.progressLine != nil && !cloudEmpty) {
+                        if (section == .catalog && !model.shelf.isEmpty && !books.isEmpty) || (model.library.progressLine != nil && !cloudEmpty) {
                             CountLine(text: summary(books)) {
                                 // Sin libros a la vista no hay nada que ordenar (auditoría 4).
                                 if genres.count > 2 {
@@ -164,6 +172,11 @@ struct LibraryScreen: View {
                                 EmptyState(library: LibraryEmptyKind(waitingForCloud: model.library.waitingForCloud,
                                                                          cloudGaveUp: model.library.cloudGaveUp),
                                                   add: { model.addBooks() }, welcome: { model.welcomeRequested = true })
+                            } else if section == .discover {
+                                LibrarianHome(save: saveForLater, catalog: { section = .catalog })
+                                    .padding(.top, Theme.Space.l)
+                            } else if section == .saved {
+                                savedBooks.padding(.top, Theme.Space.l)
                             } else if books.isEmpty {
                                 EmptyState(title: EmptyCopy.noMatch(filter).title, message: EmptyCopy.noMatch(filter).message,
                                            actionTitle: EmptyCopy.showAll) { filter = .all; genre = .any }
@@ -171,35 +184,8 @@ struct LibraryScreen: View {
                                 switch layout {
                                 case .covers:
                                     InsideFold { inner, _ in
-                                        // DS-A: en «Todos», las repisas arriba y la cuadrícula de siempre abajo.
-                                        let explore = filter == .all && genre == .any ? model.daily.state : ExploreState()
-                                        // El libro de «Para hoy» no se repite en «Sin abrir» (EX-B).
-                                        let strips = filter == .all && genre == .any ? ShelfStrip.strips(from: model.shelf, excluding: explore.pick?.id) : []
-                                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                                            if let pick = explore.pick {
-                                                TodayPick(book: pick, recommendation: explore.reason, save: { saveForLater(pick) },
-                                                          canSkip: model.daily.canSkip) { model.daily.skip() }
-                                            }
-                                            if !explore.tables.isEmpty {
-                                                let index = tableIndex % explore.tables.count
-                                                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                                                    if explore.tables.count > 1 {
-                                                        SectionHeader(title: "Mesas del librero") {
-                                                            TextAction(title: "Otra mesa", systemImage: "arrow.right") {
-                                                                tableIndex = (index + 1) % explore.tables.count
-                                                            }
-                                                        }
-                                                    }
-                                                    explore.tables[index].equatable().id(explore.tables[index].title)
-                                                }
-                                            }
-                                            ForEach(strips, id: \.title) { $0.equatable() }
-                                            ForEach(explore.shelves, id: \.title) { $0.equatable() }
-                                            if !strips.isEmpty || !explore.isEmpty { SectionHeader("Todos") }
-                                        }
-                                        .padding(.top, strips.isEmpty && explore.isEmpty ? 0 : Theme.Space.l)
                                         LibraryCovers(items: model.coverItems(sortedBy: sort, filter: filter, genre: genre)).equatable()
-                                            .padding(.top, strips.isEmpty ? (inner.isShort ? Theme.Space.s : Theme.Space.l) : Theme.Space.l)
+                                            .padding(.top, inner.isShort ? Theme.Space.s : Theme.Space.l)
                                     }
                                 case .list: list(books).padding(.top, Theme.Space.s)
                                 }
@@ -256,6 +242,21 @@ struct LibraryScreen: View {
         }
     }
 
+    private var savedBooks: some View {
+        let saved = model.shelf.filter(\.savedForLater)
+        return VStack(alignment: .leading, spacing: Theme.Space.l) {
+            SectionHeader("Para después")
+            if saved.isEmpty {
+                Text("Guarda un libro desde Descubrir y lo encontrarás aquí.")
+                    .foregroundStyle(Theme.secondaryInk)
+                TextAction(title: "Volver a Descubrir") { section = .discover }
+            } else {
+                list(saved)
+            }
+            LibrarianPreferences()
+        }
+    }
+
     private func saveForLater(_ book: ShelfBook) {
         guard let id = book.bookID else { return }
         let name = Bookseller.savedShelf
@@ -278,7 +279,7 @@ struct LibraryScreen: View {
 
     private var hasLinks: Bool {
         // «Estante nuevo» ya es un ícono del conteo: aquí solo «Por revisar» y tus estantes.
-        !model.library.reviews.isEmpty || !model.library.filled.isEmpty || !model.library.shelves.isEmpty
+        section == .catalog && (!model.library.reviews.isEmpty || !model.library.filled.isEmpty || !model.library.shelves.isEmpty)
     }
 
     /// «Por revisar» y los estantes guardados (CB-1: búsquedas que se llenan solas).
@@ -317,6 +318,7 @@ struct LibraryScreen: View {
     private func applyScreenshotFilter() {
         if let wanted = LaunchOptions.filter,
            let chosen = LibraryFilter.options(for: model.shelf).first(where: { $0.title == wanted }) {
+            section = .catalog
             filter = chosen
         }
     }
@@ -393,7 +395,13 @@ struct ShelfStrip: View, Equatable {
                 // («¿Duplicado?» bajo el tercero) se encimaba en el rótulo de la repisa de abajo. Son 12 a lo más.
                 HStack(alignment: .top, spacing: Theme.Space.l) {
                     ForEach(items) { book in
-                        FoldLink(value: book) { CoverCell(book: book, caption: showsTitles ? nil : book.caption) }
+                        FoldLink(value: book) {
+                            if question != nil {
+                                ShelfCover(book: book).accessibilityLabel(book.title + ", " + book.author)
+                            } else {
+                                CoverCell(book: book, caption: showsTitles ? nil : book.caption)
+                            }
+                        }
                             .buttonStyle(PressableStyle())
                             .deviceCopyMenu(book)
                             .frame(width: Theme.Size.shelfStripCover)
@@ -437,6 +445,78 @@ struct LibraryCovers: View, Equatable {
                 .buttonStyle(PressableStyle())
                 .deviceCopyMenu(book)
             }
+        }
+    }
+}
+
+
+/// El catálogo conserva sus filtros y la vista elegida al explorar.
+private struct LibrarianHome: View {
+    @EnvironmentObject private var model: AppModel
+    let save: (ShelfBook) -> Void
+    let catalog: () -> Void
+    @State private var tableIndex = 0
+
+    var body: some View {
+        let explore = model.daily.state
+        let strips = ShelfStrip.strips(from: model.shelf, excluding: explore.pick?.id)
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            if let pick = explore.pick {
+                TodayPick(book: pick, recommendation: explore.reason, save: { save(pick) },
+                          canSkip: model.daily.canSkip, prefer: { model.daily.prefer(pick.id) }) { model.daily.skip() }
+                    .onAppear { model.daily.seen(pick.id) }
+                    .onChange(of: pick.id) { _, id in model.daily.seen(id) }
+            }
+            if !explore.tables.isEmpty {
+                let index = tableIndex % explore.tables.count
+                let table = explore.tables[index]
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    SectionHeader(title: "Mesa del día") {
+                        if explore.tables.count > 1 {
+                            TextAction(title: "Otra mesa", systemImage: "arrow.right") {
+                                tableIndex = (index + 1) % explore.tables.count
+                            }
+                        }
+                    }
+                    table.equatable().id(table.title)
+                        .onAppear { model.daily.seenTable(table.title) }
+                        .onChange(of: table.title) { _, title in model.daily.seenTable(title) }
+                }
+            }
+            if explore.isEmpty && strips.isEmpty && !model.daily.preparing {
+                Text("Puedes elegir tu próxima lectura en el catálogo.").foregroundStyle(Theme.secondaryInk)
+            }
+            ForEach(strips, id: \.title) { $0.equatable() }
+            ForEach(explore.shelves, id: \.title) { $0.equatable() }
+            TextAction(title: "Ver catálogo", systemImage: "books.vertical", action: catalog)
+        }
+    }
+}
+
+private struct LibrarianPreferences: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var confirming = false
+
+    var body: some View {
+        let daily = model.daily
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            SectionHeader("Tu librero")
+            Text("Tus lecturas, los libros guardados y tus últimas cinco preferencias orientan las recomendaciones.")
+                .font(.subheadline).foregroundStyle(Theme.secondaryInk)
+            ForEach(daily.favorites, id: \.id) { book in
+                HStack {
+                    WholeWordsText(book.title).frame(maxWidth: .infinity, alignment: .leading)
+                    TextAction(title: "Quitar") { daily.removePreference(book.id) }
+                }
+            }
+            ShareLink(item: daily.markdown) { Label("Compartir perfil", systemImage: "square.and.arrow.up") }
+            TextAction(title: "Olvidar sugerencias recientes") { confirming = true }
+                .question("¿Olvidar las sugerencias y mesas recientes?", isPresented: $confirming) {
+                    Button("Olvidar", role: .destructive) { daily.forgetHistory() }
+                    Button("Conservar historial", role: .cancel) {}
+                } message: {
+                    Text("Conservarás tus preferencias y los libros guardados.")
+                }
         }
     }
 }

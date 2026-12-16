@@ -53,3 +53,18 @@ final class BooksellerTests: XCTestCase {
         XCTAssertNotEqual(first.choices.first?.id, Bookseller.plan(records, day: 43).choices.first?.id)
     }
 }
+
+extension BooksellerTests {
+    func testMemoryAndCachedIndex() {
+        let books = (1...6).map { Bookseller.Record(Discovery.Item(id: String($0), title: String($0), authors: [], unopened: true),
+                                                     summary: $0 == 1 ? "fear fear death death" : "miedo miedo muerte muerte") }
+        let index = Bookseller.Index(books)
+        XCTAssertNotNil(index.link("1", "2"))
+        let plan = Bookseller.plan(books, day: 9, index: index)
+        XCTAssertEqual(plan.tables.first?.title, "Miedo y muerte")
+        XCTAssertEqual(plan.tables.first?.ids, Bookseller.plan(books, day: 9).tables.first?.ids)
+        let first = plan.choices[0].id
+        XCTAssertNotEqual(first, Bookseller.plan(books, day: 9, seen: [first: 8]).choices.first?.id)
+        XCTAssertEqual(first, Bookseller.plan(books, day: 9, seen: [first: 9]).choices.first?.id)
+    }
+}

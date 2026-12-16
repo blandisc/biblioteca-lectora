@@ -50,6 +50,7 @@ struct ShelfBook: Identifiable, Hashable {
     var year: Int? = nil
     var authors: [String] = []
     var savedForLater = false
+    var discoverySummary = ""
 
     var isReading: Bool { progress > 0 && progress < 1 }
     var isFinished: Bool { progress >= 1 }
@@ -131,6 +132,7 @@ extension ShelfBook {
             state: ReadingState(book.readingStatus, progress: progress)
         )
         pendingCover = facts.pendingCover
+        discoverySummary = book.summary ?? ""
         savedForLater = book.tags.contains { LibraryQuery.fold($0) == LibraryQuery.fold(SavedShelf.handTag(Bookseller.savedShelf)) }
         genres = GenreChoice.genres(of: book.tags)
         inCloud = facts.inCloud

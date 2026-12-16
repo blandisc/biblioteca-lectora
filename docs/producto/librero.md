@@ -1,6 +1,6 @@
-# El librero de Gabinete · Primer piloto
+# El librero de Gabinete · Descubrir · 667
 
-En Biblioteca → Todos → Portadas, «Para hoy» elige un libro sin abrir y explica el motivo. «Para después» lo añade a un estante normal y permite deshacer la incorporación. Si el estante se acaba de crear, queda disponible vacío al deshacer. «Hoy no» aplaza el título en este dispositivo hasta el día siguiente. Sigue localizable en el catálogo. «Otra mesa» cambia la selección editorial y al tocar una portada se abre la ficha. Las vistas filtradas y la lista siguen sirviendo para buscar directamente.
+En Biblioteca → Descubrir, «Para hoy» elige un libro sin abrir y explica el motivo. «Para después» lo añade a un estante normal y permite deshacer la incorporación. Si el estante se acaba de crear, queda disponible vacío al deshacer. «Hoy no» aplaza el título en este dispositivo hasta el día siguiente. Sigue localizable en el catálogo. «Otra mesa» cambia la selección editorial y al tocar una portada se abre la ficha. Las vistas filtradas y la lista siguen sirviendo para buscar directamente.
 
 ## Criterio
 
@@ -10,6 +10,14 @@ En Biblioteca → Todos → Portadas, «Para hoy» elige un libro sin abrir y ex
 - Las mesas se forman con dos a seis títulos disponibles. Los criterios bilingües y los textos editoriales iniciales viven en Bookseller. Se comparan palabras completas del título principal. Ni un subtítulo ni una etiqueta entre paréntesis bastan para definir un tema. Una coincidencia léxica aún puede ser ambigua. Sin mesa suficiente se conservan las repisas habituales.
 - El cálculo corre fuera del hilo principal y vuelve a prepararse al cambiar el estante o el día. No depende de Hardcover, de una llamada a un modelo ni de que hayan terminado de bajar las imágenes.
 
+## Memoria y control
+
+«Más como este» prioriza afinidades con hasta cinco referencias. En Guardados se pueden quitar, olvidar el historial y compartir el perfil como texto Markdown. Las sugerencias vistas pierden prioridad durante 30 días y las mesas durante 60. La memoria se guarda por biblioteca en el dispositivo. «Hoy no» se mantiene aparte y no penaliza el gusto.
+
+## Mesas dinámicas
+
+Se indexan títulos y hasta 3000 caracteres de cada sinopsis. El vocabulario bilingüe y las palabras poco frecuentes aportan señales de afinidad. Cada mesa generada exige al menos tres obras con dos temas respaldados por el título o repeticiones en la ficha. El índice se reutiliza mientras no cambien las fuentes. Los temas son combinaciones de un vocabulario limitado, con posibles falsos positivos. El motor no lee el contenido integral ni usa IA generativa.
+
 ## Siguiente evaluación
 
-Comparar siete días de sugerencias con la selección anterior sobre el mismo catálogo. Revisar repeticiones, motivos equivocados, elecciones que se abren y lecturas que se retoman o terminan. No registrar eventos fuera del dispositivo. Antes de añadir preferencias explícitas, diseñar su corrección y exportación legible. Quedan fuera de este piloto la comprensión semántica, el análisis de notas y la sincronización del aplazamiento entre dispositivos.
+Comparar aperturas que se convierten en lectura y lecturas retomadas con el piloto anterior. La variedad simulada no mide satisfacción. No registrar eventos fuera del dispositivo.
