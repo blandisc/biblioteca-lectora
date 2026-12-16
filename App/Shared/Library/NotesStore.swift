@@ -35,7 +35,7 @@ final class NotesStore: ObservableObject {
     func refreshFromCloud() {
         let url = folder.url
         Task.detached(priority: .utility) { [weak self] in
-            CloudFiles.requestSmallFiles(in: url)
+            CloudFiles.requestSmallFiles(in: url, preserveNotes: true)
             try? await Task.sleep(for: CloudFiles.settle)
             await self?.reload(ifStillAt: url)
         }

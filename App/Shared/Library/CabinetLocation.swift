@@ -325,15 +325,17 @@ enum CloudFiles {
     /// Pide bajar (sin esperar) los archivos pequeños que la app necesita a
     /// mano: registros del catálogo, portadas, metadata.opf y notas. Los libros
     /// se bajan al abrirlos.
-    static func requestSmallFiles(in folder: URL) {
+    static func requestSmallFiles(in folder: URL, preserveNotes: Bool = false) {
         // Fuera de iCloud no hay nada que bajar.
         guard isInCloud(folder) else { return }
         let manager = FileManager.default
         // Lo que dice iCloud de cada archivo viene con el recorrido: preguntarlo otra vez por archivo (y buscar su
         // marcador) eran tres consultas al disco por libro en cada arranque (con 5000 libros, ~1 s, 10 dic 2026).
-        let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+        var keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+        if preserveNotes { keys.insert(.ubiquitousItemHasUnresolvedConflictsKey) }
         guard let walker = manager.enumerator(at: folder, includingPropertiesForKeys: Array(keys),
                                               options: []) else { return }
+        var conflicts: [URL] = []
         var covers: [URL] = []
         for case let url as URL in walker {
             let name = url.lastPathComponent
@@ -343,13 +345,32 @@ enum CloudFiles {
                 wanted = url.deletingLastPathComponent().appendingPathComponent(real)
             } else {
                 guard isSmall(name), let values = try? url.resourceValues(forKeys: keys),
-                      values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus == .notDownloaded else { continue }
+                      values.isUbiquitousItem == true else { continue }
+                if preserveNotes, values.ubiquitousItemHasUnresolvedConflicts == true,
+                   url.pathExtension.lowercased() == NoteFolder.fileExtension,
+                   url.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path {
+                    conflicts.append(url)
+                }
+                guard values.ubiquitousItemDownloadingStatus == .notDownloaded else { continue }
                 wanted = url
             }
             guard isSmall(wanted.lastPathComponent) else { continue }
             if CloudFile.isCover(wanted) { covers.append(wanted) } else { try? manager.startDownloadingUbiquitousItem(at: wanted) }
         }
         requestCoversLater(covers)
+        // Fuera del recorrido para no enumerar las copias que acabamos de crear.
+        let notes = NoteFolder(url: folder)
+        for file in conflicts {
+            for version in NSFileVersion.unresolvedConflictVersionsOfItem(at: file) ?? [] {
+                // Si falta descargarla, se vuelve a examinar al regresar a la app.
+                guard version.hasLocalContents else { continue }
+                do {
+                    try notes.preserveConflict(of: file, bytes: Data(contentsOf: version.url))
+                } catch {
+                    Bitacora.archivos.error("Sigue pendiente una copia de nota en conflicto: \(error.localizedDescription, privacy: .private)")
+                }
+            }
+        }
     }
 
     /// Las portadas se piden después: pedir mil al abrir formaba en la fila de iCloud a las que tienes en
@@ -369,7 +390,7 @@ enum CloudFiles {
     static let coversLater: Duration = .seconds(20)
 
     private static func isSmall(_ name: String) -> Bool {
-        name.hasSuffix(".jsonl") || name.hasSuffix(".json") || name == "cover.jpg" || name == "metadata.opf" || name.hasSuffix(".md")
+        name.hasSuffix(".jsonl") || name.hasSuffix(".json") || name == "cover.jpg" || name == "metadata.opf" || name.lowercased().hasSuffix(".md")
     }
 }
 
