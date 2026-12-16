@@ -298,15 +298,35 @@ final class ConnectorsStore: ObservableObject {
         let root = library.root
         let since = defaults.object(forKey: ConnectorKeys.readwiseLastImport) as? Date
         let started = Date()
+        let before = annotations.allAnnotations()
+        let revision = annotations.revision
         let incoming = try await client.export(updatedAfter: since)
         try Task.checkCancellation()
         guard annotations.openingID == opening, library.root == root else { throw CancellationError() }
         let existing = annotations.allAnnotations()
+        // No devolver al Cuaderno una versión vieja de lo que se acaba de editar o borrar.
+        // Las demás citas sí se importan. La fecha espera hasta que se pueda conciliar todo.
+        var protected = Set(library.pendingJobs(kinds: [Kind.readwiseNote, Kind.readwiseDelete]).map(\.target))
+        var changed = Set<UUID>()
+        if annotations.revision != revision {
+            let previous = Dictionary(uniqueKeysWithValues: before.map { ($0.id, $0) })
+            let current = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+            for id in Set(previous.keys).union(current.keys) {
+                let old = previous[id], new = current[id]
+                guard old?.note != new?.note || old?.quote != new?.quote || old?.readwiseID != new?.readwiseID else { continue }
+                changed.insert(id)
+                if let key = old?.readwiseID { protected.insert(key) }
+                if let key = new?.readwiseID { protected.insert(key) }
+            }
+        }
+        let available = incoming.filter { item in
+            !protected.contains(item.id) && !(item.gabineteAnnotationID.map(changed.contains) ?? false)
+        }
         // Este bloque es síncrono. Lo que llega de Readwise no debe volver a enviarse.
         let hook = annotations.onChange
         annotations.onChange = nil
         defer { annotations.onChange = hook }
-        for action in ReadwiseMerge.actions(incoming: incoming, existing: existing) {
+        for action in ReadwiseMerge.actions(incoming: available, existing: existing) {
             switch action {
             case .create(let highlight):
                 let book = ReadwiseMerge.book(for: highlight, in: library.books)
@@ -327,7 +347,9 @@ final class ConnectorsStore: ObservableObject {
                 try annotations.delete(id: id)
             }
         }
-        defaults.set(started, forKey: ConnectorKeys.readwiseLastImport)
+        if available.count == incoming.count {
+            defaults.set(started, forKey: ConnectorKeys.readwiseLastImport)
+        }
     }
 
     /// Editaste la nota o borraste un subrayado que ya está en Readwise: allá también.

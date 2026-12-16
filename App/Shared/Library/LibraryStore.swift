@@ -1453,11 +1453,20 @@ extension LibraryStore {
         JobBoard.jobs(in: state).filter { !$0.done && kinds.contains($0.kind) }
     }
 
+    /// Una edición puede reemplazar el contenido mientras el aparato espera la respuesta.
+    /// Solo el envío que sigue vigente se confirma o entra en espera para reintentar.
+    private func isCurrent(_ job: Job) -> Bool {
+        guard let current = JobBoard.job(id: job.id, in: state) else { return false }
+        return !current.done && current.payload == job.payload
+    }
+
     func completeJob(_ job: Job) {
+        guard isCurrent(job) else { return }
         record(Self.jobBoard.complete(job.id, device: AnnotationStore.deviceID, clock: clock))
     }
 
     func failJob(_ job: Job, error: Error) {
+        guard isCurrent(job) else { return }
         record(Self.jobBoard.fail(job, device: AnnotationStore.deviceID, error: error.localizedDescription, clock: clock))
     }
 

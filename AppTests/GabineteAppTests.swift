@@ -224,6 +224,60 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(Set(AnnotationStore(directory: destination).allAnnotations().map(\.quote)), ["Nueva", "Guardada"])
     }
 
+    func testReadwiseRespetaNotasYBorradosDuranteLaDescarga() async throws {
+        for delete in [false, true] {
+            let root = try cabinet()
+            let library = store(root)
+            let path = root.appendingPathComponent("RegistroPrueba")
+            let notes = AnnotationStore(directory: path)
+            let suite = UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let mark = Annotation(bookID: UUID(), cfi: nil, quote: "Sol", readwiseID: "7", source: "readwise")
+            try notes.save(mark)
+            let sample = ReadwiseSample(beforeReply: {
+                do {
+                    if delete { try notes.delete(id: mark.id) }
+                    else {
+                        var changed = mark
+                        changed.note = "Edición local"
+                        try notes.save(changed)
+                    }
+                } catch { XCTFail(error.localizedDescription) }
+            })
+            let client = ReadwiseClient(token: "prueba", transport: sample)
+            do { try await ConnectorsStore.importFromReadwise(client, defaults: defaults, library: library, annotations: notes) }
+            catch is CancellationError { }
+            let saved = AnnotationStore(directory: path).allAnnotations()
+            if delete { XCTAssertTrue(saved.isEmpty) }
+            else { XCTAssertEqual(saved.first?.note, "Edición local") }
+            XCTAssertNil(defaults.object(forKey: ConnectorKeys.readwiseLastImport))
+            // En el siguiente ciclo aún puede estar pendiente el envío del cambio local.
+            let kind = delete ? ConnectorsStore.Kind.readwiseDelete : ConnectorsStore.Kind.readwiseNote
+            library.enqueueJob(kind: kind, target: "7", payload: .string("Edición local"), reopen: true)
+            let retry = ReadwiseClient(token: "prueba", transport: ReadwiseSample())
+            try await ConnectorsStore.importFromReadwise(retry, defaults: defaults, library: library, annotations: notes)
+            XCTAssertEqual(AnnotationStore(directory: path).allAnnotations(), saved)
+            XCTAssertNil(defaults.object(forKey: ConnectorKeys.readwiseLastImport))
+        }
+    }
+
+    func testConfirmarUnaNotaAnteriorNoCierraElNuevoEnvio() throws {
+        let library = store(try cabinet())
+        let kind = ConnectorsStore.Kind.readwiseNote
+        library.enqueueJob(kind: kind, target: "7", payload: .string("Primera"), reopen: true)
+        let first = try XCTUnwrap(library.pendingJobs(kinds: [kind]).first)
+        library.enqueueJob(kind: kind, target: "7", payload: .string("Segunda"), reopen: true)
+        library.failJob(first, error: URLError(.timedOut))
+        library.completeJob(first)
+        let waiting = try XCTUnwrap(library.pendingJobs(kinds: [kind]).first)
+        XCTAssertEqual(waiting.payload, .string("Segunda"))
+        XCTAssertEqual(waiting.attempts, 0)
+        let newer = try XCTUnwrap(library.pendingJobs(kinds: [kind]).first)
+        library.completeJob(newer)
+        XCTAssertTrue(library.pendingJobs(kinds: [kind]).isEmpty)
+    }
+
     func testReadwiseCannotDeliverToAnotherCabinet() async throws {
         let root = try cabinet()
         let other = try cabinet()
