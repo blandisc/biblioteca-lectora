@@ -86,17 +86,39 @@ public struct ReadwiseClient: Sendable {
         let body = try JSONSerialization.data(withJSONObject: ["highlights": highlights.map(\.json)])
         let (data, response) = try await transport.send(request("highlights/", method: "POST", body: body))
         try ConnectorError.check(response, data)
-        return Self.ids(from: data, for: highlights)
+        return try Self.ids(from: data, for: highlights)
     }
 
-    /// Readwise responde los libros tocados con sus `modified_highlights`; se
-    /// emparejan con lo mandado por el enlace de cada subrayado o, si no viene,
-    /// por orden.
-    static func ids(from data: Data, for highlights: [Outgoing]) -> [UUID: String] {
-        guard let books = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [:] }
-        let ids = books.flatMap { ($0["modified_highlights"] as? [Any]) ?? [] }.map { "\($0)" }
+    /// Readwise agrupa los identificadores por libro, aunque se envíen intercalados.
+    /// Si no se puede reconocer un grupo, no vincular el subrayado con otro libro.
+    static func ids(from data: Data, for highlights: [Outgoing]) throws -> [UUID: String] {
+        let incomplete = ConnectorError.unexpected("Readwise no confirmó todos los subrayados. El envío quedó pendiente.")
+        guard let books = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw incomplete }
+        struct BookKey: Hashable {
+            let title: String
+            let author: String
+        }
+        var groups = Dictionary(grouping: highlights) { BookKey(title: $0.title, author: $0.author ?? "") }
         var result: [UUID: String] = [:]
-        for (highlight, id) in zip(highlights, ids) { result[highlight.annotationID] = id }
+        var confirmed: Set<Int> = []
+        for book in books {
+            guard let title = book["title"] as? String,
+                  let ids = book["modified_highlights"] as? [Int] else { throw incomplete }
+            let key: BookKey
+            if let author = book["author"] as? String {
+                key = BookKey(title: title, author: author)
+            } else {
+                let matches = groups.keys.filter { $0.title == title }
+                guard matches.count == 1, let match = matches.first else { throw incomplete }
+                key = match
+            }
+            guard let sent = groups.removeValue(forKey: key), sent.count == ids.count else { throw incomplete }
+            for (item, id) in zip(sent, ids) {
+                guard id > 0, confirmed.insert(id).inserted else { throw incomplete }
+                result[item.annotationID] = String(id)
+            }
+        }
+        guard groups.isEmpty, result.count == highlights.count else { throw incomplete }
         return result
     }
 
@@ -147,14 +169,30 @@ public struct ReadwiseClient: Sendable {
     public func export(updatedAfter: Date?) async throws -> [Incoming] {
         var cursor: String?
         var all: [Incoming] = []
+        var cursors: Set<String> = []
+        var indices: [String: Int] = [:]
         repeat {
+            try Task.checkCancellation()
             var query: [URLQueryItem] = []
             if let updatedAfter { query.append(URLQueryItem(name: "updatedAfter", value: ISO8601DateFormatter().string(from: updatedAfter))) }
             if let cursor { query.append(URLQueryItem(name: "pageCursor", value: cursor)) }
             let (data, response) = try await transport.send(request("export/", query: query))
             try ConnectorError.check(response, data)
             let page = try Self.parseExport(data)
-            all += page.highlights
+            if let next = page.next, !cursors.insert(next).inserted {
+                throw ConnectorError.unexpected("Readwise repitió una página. La importación quedó pendiente.")
+            }
+            // Al cambiar la biblioteca durante la consulta, dos páginas pueden compartir un subrayado.
+            for highlight in page.highlights {
+                if let index = indices[highlight.id] {
+                    if (highlight.updatedAt ?? .distantPast) >= (all[index].updatedAt ?? .distantPast) {
+                        all[index] = highlight
+                    }
+                } else {
+                    indices[highlight.id] = all.count
+                    all.append(highlight)
+                }
+            }
             cursor = page.next
         } while cursor != nil
         return all
@@ -172,21 +210,36 @@ public struct ReadwiseClient: Sendable {
             return iso.date(from: text) ?? plain.date(from: text)
         }
         var highlights: [Incoming] = []
-        for book in (object["results"] as? [[String: Any]]) ?? [] {
+        let incomplete = ConnectorError.unexpected("Readwise envió datos incompletos. La importación quedó pendiente.")
+        guard let books = object["results"] as? [[String: Any]] else { throw incomplete }
+        for book in books {
             let title = (book["readable_title"] as? String) ?? (book["title"] as? String) ?? "Sin título"
             let author = book["author"] as? String
             let source = book["source"] as? String
-            for item in (book["highlights"] as? [[String: Any]]) ?? [] {
-                guard let id = item["id"].map({ "\($0)" }), let text = item["text"] as? String else { continue }
+            guard let items = book["highlights"] as? [[String: Any]] else { throw incomplete }
+            for item in items {
+                let id: String
+                if let number = item["id"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                    id = number.stringValue
+                } else if let value = item["id"] as? String, !value.isEmpty {
+                    id = value
+                } else { throw incomplete }
+                let deleted = item["is_deleted"] as? Bool ?? false
+                guard deleted || item["text"] is String else { throw incomplete }
+                let text = item["text"] as? String ?? ""
                 let note = (item["note"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 highlights.append(Incoming(
                     id: id, text: text, note: note,
                     highlightedAt: date(item["highlighted_at"]), updatedAt: date(item["updated_at"]),
-                    url: item["url"] as? String, isDeleted: (item["is_deleted"] as? Bool) ?? false,
+                    url: item["url"] as? String, isDeleted: deleted,
                     bookTitle: title, bookAuthor: author, bookSource: source))
             }
         }
-        let next = object["nextPageCursor"].flatMap { $0 is NSNull ? nil : "\($0)" }
+        var next: String?
+        if let value = object["nextPageCursor"], !(value is NSNull) {
+            guard let cursor = value as? String else { throw incomplete }
+            next = cursor.isEmpty ? nil : cursor
+        }
         return (highlights, next)
     }
 }

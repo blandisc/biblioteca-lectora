@@ -183,6 +183,48 @@ final class GabineteAppTests: XCTestCase {
         return url
     }
 
+    private struct ReadwiseSample: HTTPTransport {
+        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            let body = #"{"results":[{"title":"Viaje","highlights":[{"id":7,"text":"Sol"}]}]}"#
+            let response = try XCTUnwrap(HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 200,
+                                                         httpVersion: nil, headerFields: nil))
+            return (Data(body.utf8), response)
+        }
+    }
+
+    func testReadwiseRetriesAfterFailedWriteWithoutEchoOrDuplicate() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let path = root.appendingPathComponent("RegistroPrueba")
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = ConnectorKeys.readwiseLastImport
+        let before = Date(timeIntervalSince1970: 100)
+        defaults.set(before, forKey: key)
+        let client = ReadwiseClient(token: "prueba", transport: ReadwiseSample())
+        let notes = AnnotationStore(directory: path)
+        var sent = 0
+        notes.onChange = { _, _ in sent += 1 }
+        try Data().write(to: path)
+        do {
+            try await ConnectorsStore.importFromReadwise(client, defaults: defaults, library: library, annotations: notes)
+            XCTFail("Sin registro no se puede completar la importación")
+        } catch {
+            XCTAssertNotNil(notes.onChange)
+        }
+        XCTAssertEqual(defaults.object(forKey: key) as? Date, before)
+        XCTAssertTrue(notes.allAnnotations().isEmpty)
+        try FileManager.default.removeItem(at: path)
+        for _ in 0..<2 {
+            try await ConnectorsStore.importFromReadwise(client, defaults: defaults, library: library, annotations: notes)
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(defaults.object(forKey: key) as? Date), before)
+        XCTAssertEqual(AnnotationStore(directory: path).allAnnotations().map(\.readwiseID), ["7"])
+        XCTAssertEqual(sent, 0)
+        XCTAssertNotNil(notes.onChange)
+    }
+
     // MARK: Importar
 
     func testImportAddsOnceAndNamesTheDuplicate() async throws {

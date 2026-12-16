@@ -74,6 +74,50 @@ final class ReadwiseTests: XCTestCase {
         XCTAssertEqual(actions, [.create(incoming[0]), .update(annotationID: mine, text: "Andábamos", note: "nota nueva")])
     }
 
+    func testReadwiseMatchesInterleavedBooksAndRejectsIncompleteAcknowledgment() async throws {
+        let items = ["Sol", "Luna", "Sol"].enumerated().map { index, title in
+            ReadwiseClient.Outgoing(annotationID: UUID(), text: "Frase \(index)", title: title, author: nil,
+                                    note: nil, location: nil, highlightedAt: Date())
+        }
+        let reordered = #"[{"title":"Luna","modified_highlights":[20]},{"title":"Sol","modified_highlights":[10,30]}]"#
+        let partial = #"[{"title":"Sol","modified_highlights":[10,30]}]"#
+        let transport = FakeTransport([(200, reordered), (200, partial)])
+        let client = ReadwiseClient(token: "t", transport: transport)
+        let ids = try await client.send(items)
+        XCTAssertEqual(items.map { ids[$0.annotationID] }, ["10", "20", "30"])
+        do {
+            _ = try await client.send(items)
+            XCTFail("Falta la confirmación de Luna")
+        } catch ConnectorError.unexpected { }
+    }
+
+    func testRepeatedCursorStopsWithoutReturningPartialImport() async throws {
+        let a = #"{"results":[],"nextPageCursor":"A"}"#
+        let b = #"{"results":[],"nextPageCursor":"B"}"#
+        let transport = FakeTransport([(200, a), (200, b), (200, a), (200, #"{"results":[]}"#)])
+        do {
+            _ = try await ReadwiseClient(token: "t", transport: transport).export(updatedAfter: nil)
+            XCTFail("Un ciclo no termina la importación")
+        } catch ConnectorError.unexpected { }
+        XCTAssertEqual(transport.requests.count, 3)
+    }
+
+    func testIncompletePageIsNotAnEmptyImport() throws {
+        for page in ["{}", #"{"results":[{}]}"#, #"{"results":[{"highlights":[{"id":null,"text":"X"}]}]}"#,
+                     #"{"results":[{"highlights":[{"id":5}]}]}"#, #"{"results":[],"nextPageCursor":{}}"#] {
+            XCTAssertThrowsError(try ReadwiseClient.parseExport(Data(page.utf8)), page)
+        }
+        XCTAssertTrue(try ReadwiseClient.parseExport(Data(#"{"results":[]}"#.utf8)).highlights.isEmpty)
+    }
+
+    func testOverlappingPagesCreateEachHighlightOnce() async throws {
+        let page = #"{"results":[{"highlights":[{"id":1,"text":"Sol"}]}]}"#
+        let first = #"{"nextPageCursor":"otra","results":[{"highlights":[{"id":1,"text":"Sol"}]}]}"#
+        let transport = FakeTransport([(200, first), (200, page)])
+        let incoming = try await ReadwiseClient(token: "t", transport: transport).export(updatedAfter: nil)
+        XCTAssertEqual(ReadwiseMerge.actions(incoming: incoming, existing: []).count, 1)
+    }
+
     func testDeletedInReadwiseIsDeletedHere() {
         let annotation = Annotation(bookID: UUID(), cfi: nil, quote: "x", readwiseID: "5", source: "readwise")
         let gone = ReadwiseClient.Incoming(id: "5", text: "x", note: nil, highlightedAt: nil, updatedAt: nil, url: nil,
@@ -130,6 +174,42 @@ final class HardcoverTests: XCTestCase {
         XCTAssertEqual(HardcoverClient.status(for: 0), .wantToRead)
         XCTAssertEqual(HardcoverClient.status(for: 0.4), .reading)
         XCTAssertEqual(HardcoverClient.status(for: 1), .read)
+    }
+
+    func testMalformedLibraryDoesNotStartAWritingRequest() async throws {
+        for reply in ["{}", #"{"data":{"me":[]}}"#, #"{"data":{"me":[{"user_books":[{}]}]}}"#] {
+            let transport = FakeTransport([(200, reply)])
+            let client = HardcoverClient(token: "t", transport: transport)
+            do {
+                try await client.apply(.init(bookID: 11, status: .reading, progress: 0.5, pages: 200,
+                                             startedAt: nil, finishedAt: nil, rating: nil))
+                XCTFail("No se comprobó si el libro ya estaba en la biblioteca")
+            } catch ConnectorError.unexpected { }
+            XCTAssertEqual(transport.requests.count, 1)
+        }
+    }
+
+    func testHardcoverRequiresConfirmationForBookAndProgress() async throws {
+        let existing = #"{"data":{"me":[{"user_books":[{"id":77,"user_book_reads":[{"id":5}]}]}]}}"#
+        let accepted = #"{"data":{"update_user_book":{"id":77,"error":null}}}"#
+        let problem = #"{"data":{"update_user_book":{"id":77,"error":"No guardado"}}}"#
+        let rejected = #"{"data":{"update_user_book_read":{"id":null,"error":"No guardado"}}}"#
+        let confirmed = #"{"data":{"update_user_book_read":{"id":5,"error":null}}}"#
+        let valid = FakeTransport([(200, existing), (200, accepted), (200, confirmed)])
+        try await HardcoverClient(token: "t", transport: valid).apply(
+            .init(bookID: 11, status: .reading, progress: 0.5, pages: 200,
+                  startedAt: nil, finishedAt: nil, rating: nil))
+        XCTAssertEqual(valid.requests.count, 3)
+        for replies in [[existing, problem], [existing, accepted, rejected], [existing, accepted, "{}"]] {
+            let transport = FakeTransport(replies.map { (200, $0) })
+            do {
+                try await HardcoverClient(token: "t", transport: transport).apply(
+                    .init(bookID: 11, status: .reading, progress: 0.5, pages: 200,
+                          startedAt: nil, finishedAt: nil, rating: nil))
+                XCTFail("Un error dentro de la respuesta no confirma el avance")
+            } catch is ConnectorError { }
+            XCTAssertEqual(transport.requests.count, replies.count)
+        }
     }
 
     func testApplyCreatesTheBookThenItsRead() async throws {

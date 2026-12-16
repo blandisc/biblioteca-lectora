@@ -228,7 +228,9 @@ final class ConnectorsStore: ObservableObject {
                 }
                 try await runReadwiseJobs(client)
             }
-            if receivesFromReadwise { try await importFromReadwise(client) }
+            if receivesFromReadwise {
+                try await Self.importFromReadwise(client, defaults: defaults, library: library, annotations: annotations)
+            }
             finish(.readwise, error: nil)
         } catch {
             finish(.readwise, error: error)
@@ -253,13 +255,14 @@ final class ConnectorsStore: ObservableObject {
         if !outgoing.isEmpty {
             do {
                 let ids = try await client.send(outgoing.map(\.1))
-                for (job, highlight) in outgoing {
+                for (_, highlight) in outgoing {
                     if let readwiseID = ids[highlight.annotationID], var annotation = annotations.annotation(id: highlight.annotationID) {
                         annotation.readwiseID = readwiseID
-                        try? annotations.save(annotation)
+                        try annotations.save(annotation)
                     }
-                    library.completeJob(job)
                 }
+                // Solo dar por entregado el lote después de guardar las referencias locales.
+                outgoing.forEach { library.completeJob($0.0) }
             } catch {
                 outgoing.forEach { library.failJob($0.0, error: error) }
                 throw error
@@ -281,11 +284,17 @@ final class ConnectorsStore: ObservableObject {
         }
     }
 
-    private func importFromReadwise(_ client: ReadwiseClient) async throws {
+    static func importFromReadwise(_ client: ReadwiseClient, defaults: UserDefaults,
+                                   library: LibraryStore, annotations: AnnotationStore) async throws {
         let since = defaults.object(forKey: ConnectorKeys.readwiseLastImport) as? Date
         let started = Date()
         let incoming = try await client.export(updatedAfter: since)
+        try Task.checkCancellation()
         let existing = annotations.allAnnotations()
+        // Este bloque es síncrono. Lo que llega de Readwise no debe volver a enviarse.
+        let hook = annotations.onChange
+        annotations.onChange = nil
+        defer { annotations.onChange = hook }
         for action in ReadwiseMerge.actions(incoming: incoming, existing: existing) {
             switch action {
             case .create(let highlight):
@@ -296,33 +305,18 @@ final class ConnectorsStore: ObservableObject {
                     createdAt: highlight.highlightedAt ?? highlight.updatedAt ?? Date(),
                     readwiseID: highlight.id, source: ReadwiseClient.source,
                     bookTitle: highlight.bookTitle, bookAuthor: highlight.bookAuthor)
-                try? saveQuietly(annotation)
+                try annotations.save(annotation)
             case .update(let id, let text, let note):
                 if var annotation = annotations.annotation(id: id) {
                     annotation.quote = text
                     annotation.note = note
-                    try? saveQuietly(annotation)
+                    try annotations.save(annotation)
                 }
             case .delete(let id):
-                try? deleteQuietly(id)
+                try annotations.delete(id: id)
             }
         }
         defaults.set(started, forKey: ConnectorKeys.readwiseLastImport)
-    }
-
-    /// Lo que llega de Readwise no se vuelve a mandar allá.
-    private func saveQuietly(_ annotation: Annotation) throws {
-        let hook = annotations.onChange
-        annotations.onChange = nil
-        defer { annotations.onChange = hook }
-        try annotations.save(annotation)
-    }
-
-    private func deleteQuietly(_ id: UUID) throws {
-        let hook = annotations.onChange
-        annotations.onChange = nil
-        defer { annotations.onChange = hook }
-        try annotations.delete(id: id)
     }
 
     /// Editaste la nota o borraste un subrayado que ya está en Readwise: allá también.

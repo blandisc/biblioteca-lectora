@@ -45,7 +45,10 @@ public struct HardcoverClient: Sendable {
             if message.lowercased().contains("jwt") || message.lowercased().contains("auth") { throw ConnectorError.badKey }
             throw ConnectorError.server(status: 200, message: message)
         }
-        return (object["data"] as? [String: Any]) ?? [:]
+        guard let payload = object["data"] as? [String: Any] else {
+            throw ConnectorError.unexpected("Hardcover no devolvió los datos. La sincronización quedó pendiente.")
+        }
+        return payload
     }
 
     /// ¿Sirve la llave? Devuelve tu nombre de usuario.
@@ -135,6 +138,16 @@ public struct HardcoverClient: Sendable {
         }
     }
 
+    /// Una respuesta HTTP correcta puede incluir un error dentro de la operación.
+    private func confirmation(_ payload: [String: Any], field: String, expected: Int? = nil) throws -> Int {
+        guard let result = payload[field] as? [String: Any],
+              result["error"] == nil || result["error"] is NSNull,
+              let id = result["id"] as? Int, id > 0, expected == nil || expected == id else {
+            throw ConnectorError.unexpected("Hardcover no confirmó el cambio. Volveré a intentarlo.")
+        }
+        return id
+    }
+
     /// Pone el libro en tu Hardcover con su estado y su avance. Idempotente:
     /// si ya estaba, lo actualiza.
     public func apply(_ update: Update) async throws {
@@ -143,21 +156,30 @@ public struct HardcoverClient: Sendable {
         let existing = try await run(
             "query Mio($b: Int!) { me { user_books(where: {book_id: {_eq: $b}}) { id user_book_reads(order_by: {id: desc}, limit: 1) { id } } } }",
             ["b": update.bookID])
-        let me = (existing["me"] as? [[String: Any]])?.first
-        let userBook = (me?["user_books"] as? [[String: Any]])?.first
-        var userBookID = userBook?["id"] as? Int
+        let me = (existing["me"] as? [[String: Any]])?.first ?? (existing["me"] as? [String: Any])
+        let incomplete = ConnectorError.unexpected("Hardcover no devolvió tu biblioteca completa. Volveré a intentarlo.")
+        guard let books = me?["user_books"] as? [[String: Any]] else { throw incomplete }
+        let userBookID: Int
+        let readID: Int?
         var object: [String: Any] = ["status_id": update.status.rawValue]
         if let rating = update.rating { object["rating"] = rating }
-        if let id = userBookID {
-            _ = try await run("mutation Estado($id: Int!, $o: UserBookUpdateInput!) { update_user_book(id: $id, object: $o) { id error } }",
+        if let book = books.first {
+            guard let id = book["id"] as? Int, id > 0,
+                  let reads = book["user_book_reads"] as? [[String: Any]] else { throw incomplete }
+            if let latest = reads.first {
+                guard let value = latest["id"] as? Int, value > 0 else { throw incomplete }
+                readID = value
+            } else { readID = nil }
+            let updated = try await run("mutation Estado($id: Int!, $o: UserBookUpdateInput!) { update_user_book(id: $id, object: $o) { id error } }",
                               ["id": id, "o": object])
+            userBookID = try confirmation(updated, field: "update_user_book", expected: id)
         } else {
+            readID = nil
             object["book_id"] = update.bookID
             let inserted = try await run("mutation Nuevo($o: UserBookCreateInput!) { insert_user_book(object: $o) { id error } }",
                                          ["o": object])
-            userBookID = (inserted["insert_user_book"] as? [String: Any])?["id"] as? Int
+            userBookID = try confirmation(inserted, field: "insert_user_book")
         }
-        guard let userBookID else { throw ConnectorError.unexpected("Hardcover no devolvió el libro") }
 
         // 2. La lectura: avance en páginas y fechas.
         var read: [String: Any] = [:]
@@ -165,13 +187,14 @@ public struct HardcoverClient: Sendable {
         if let started = day(update.startedAt) { read["started_at"] = started }
         if let finished = day(update.finishedAt) { read["finished_at"] = finished }
         guard !read.isEmpty else { return }
-        let readID = ((userBook?["user_book_reads"] as? [[String: Any]])?.first?["id"]) as? Int
         if let readID {
-            _ = try await run("mutation Avance($id: Int!, $r: DatesReadInput!) { update_user_book_read(id: $id, object: $r) { id error } }",
+            let updated = try await run("mutation Avance($id: Int!, $r: DatesReadInput!) { update_user_book_read(id: $id, object: $r) { id error } }",
                               ["id": readID, "r": read])
+            _ = try confirmation(updated, field: "update_user_book_read", expected: readID)
         } else {
-            _ = try await run("mutation Lectura($ub: Int!, $r: DatesReadInput!) { insert_user_book_read(user_book_id: $ub, user_book_read: $r) { id error } }",
+            let inserted = try await run("mutation Lectura($ub: Int!, $r: DatesReadInput!) { insert_user_book_read(user_book_id: $ub, user_book_read: $r) { id error } }",
                               ["ub": userBookID, "r": read])
+            _ = try confirmation(inserted, field: "insert_user_book_read")
         }
     }
 
