@@ -90,6 +90,36 @@ final class LectorGuardadoTests: XCTestCase {
         XCTAssertEqual(reader.annotations.annotations(forBook: book).count, 1)
     }
 
+    func testDosVentanasConservanLaNotaDelPasajeYElBorrador() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = AnnotationStore(directory: root)
+        let mark = Annotation(bookID: UUID(), cfi: "p1", quote: "La lámpara", note: "Inicio")
+        try store.save(mark)
+        let first = ReaderController()
+        let second = ReaderController()
+        first.annotations = store
+        second.annotations = store
+        first.noteDraft = "Desde la primera ventana"
+        first.saveNote(for: mark)
+        let revision = store.revision
+        second.noteDraft = "  Inicio "
+        second.saveNote(for: mark)
+        XCTAssertEqual(store.revision, revision, "Guardar sin editar no revierte la otra ventana")
+        second.noteDraft = "Mi interpretación"
+        second.saveNote(for: mark)
+        XCTAssertNotNil(second.noteError)
+        XCTAssertEqual(second.noteDraft, "Mi interpretación")
+        XCTAssertEqual(AnnotationStore(directory: root).annotation(id: mark.id)?.note, "Desde la primera ventana")
+        second.resumeNote()
+        let updated = try XCTUnwrap(second.noteTarget)
+        XCTAssertEqual(updated.note, "Desde la primera ventana")
+        second.noteDraft = "Desde la primera ventana y mi interpretación"
+        second.saveNote(for: updated)
+        XCTAssertTrue(second.noteDraft.isEmpty)
+        XCTAssertEqual(AnnotationStore(directory: root).annotation(id: mark.id)?.note, "Desde la primera ventana y mi interpretación")
+    }
+
     func testFailedPassageNoteKeepsDraftForRetry() throws {
         try withBlockedFolder { reader, mark, recover in
             reader.noteDraft = "  Mi idea "

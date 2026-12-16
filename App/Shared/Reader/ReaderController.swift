@@ -619,10 +619,19 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         // El aviso ya se encarga de cerrar su enlace. Publicar el cierre dos veces
         // durante la actualización de SwiftUI puede interrumpir el siguiente aviso.
         let trimmed = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { noteDraft = ""; return }
+        let original = (target.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != original else { noteDraft = ""; return }
         guard var annotation = annotations.annotations(forBook: target.bookID).first(where: { $0.id == target.id }) else {
             failedNote = target
             noteError = "Ya no encuentro este subrayado. Copia tu texto antes de salir."
+            return
+        }
+        // Otra ventana o una sincronización pueden cambiar la nota durante la edición.
+        let current = (annotation.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != current else { noteDraft = ""; return }
+        guard current == original else {
+            failedNote = annotation
+            noteError = "La nota cambió mientras escribías. Tu borrador sigue en el editor. Si lo guardas de nuevo, reemplazará la nota actual."
             return
         }
         annotation.note = trimmed
