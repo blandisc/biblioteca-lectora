@@ -20,6 +20,36 @@ public struct ComicPanel: Codable, Equatable, Hashable, Sendable {
 
     public var area: Double { width * height }
 
+    /// Las dos mitades comparten una franja para no perder texto sobre el corte.
+    public enum Adjustment: Sendable { case columns, rows, expand }
+
+    public func adjusted(_ adjustment: Adjustment) -> [ComicPanel]? {
+        let minimum = ComicPanelFinder.panelMinimumSide
+        let half = 0.5 + ComicPlan.spreadOverlap / 2
+        switch adjustment {
+        case .columns:
+            guard width >= 2 * minimum else { return nil }
+            return [ComicPanel(x: x, y: y, width: width * half, height: height),
+                    ComicPanel(x: x + width * (1 - half), y: y, width: width * half, height: height)]
+        case .rows:
+            guard height >= 2 * minimum else { return nil }
+            return [ComicPanel(x: x, y: y, width: width, height: height * half),
+                    ComicPanel(x: x, y: y + height * (1 - half), width: width, height: height * half)]
+        case .expand:
+            guard self != .wholePage else { return nil }
+            let margin = 0.05
+            let left = max(0, x - margin), top = max(0, y - margin)
+            return [ComicPanel(x: left, y: top, width: min(1, x + width + margin) - left,
+                               height: min(1, y + height + margin) - top)]
+        }
+    }
+
+    fileprivate func intersectionArea(_ other: ComicPanel) -> Double {
+        let w = min(x + width, other.x + other.width) - max(x, other.x)
+        let h = min(y + height, other.y + other.height) - max(y, other.y)
+        return max(0, w) * max(0, h)
+    }
+
     /// Si `inner` cabe entero dentro de este cuadro.
     public func contains(_ inner: ComicPanel) -> Bool {
         let e = 1e-6
@@ -124,12 +154,13 @@ public enum ComicPanelFinder {
         // En dos tamaños: el grande separa calles de un par de puntos (Little Nemo, tiras de periódico), el chico
         // junta mejor el dibujo suelto de manga y color.
         let large = panelsAtOneSize(page)
-        guard page.width > Int(smallWidth) + 40 else { return large }
         // La chica solo si la grande no encontró cuadros: antes ganaba la que tuviera más, y la chica parte
         // cuadros en pedazos que el autor no dibujó (13 dic 2026, La Liga: 1 de cada 4 páginas).
-        guard large.count <= 1 else { return large }
-        let small = panelsAtOneSize(page.scaled(toWidth: Int(smallWidth)))
-        return small.count > large.count ? small : large
+        if large.count <= 1, page.width > Int(smallWidth) + 40 {
+            let small = panelsAtOneSize(page.scaled(toWidth: Int(smallWidth)))
+            if small.count > large.count { return readingColumns(small, in: page) }
+        }
+        return readingColumns(refining(large, in: page), in: page)
     }
 
     /// Qué parte de lo dibujado tienen que cubrir los cuadros para leer la página cuadro a cuadro.
@@ -152,8 +183,50 @@ public enum ComicPanelFinder {
         let drawn = content(in: page)
         let covered = best.reduce(0) { $0 + $1.area }
         if Double(covered) < minimumCoverage * drawn.area * Double(page.width * page.height) { return [.wholePage] }
-        return best.map { ComicPanel(x: Double($0.x0) / Double(page.width), y: Double($0.y0) / Double(page.height),
+        return normalized(best, in: page)
+    }
+
+    static func normalized(_ boxes: [Box], in page: GrayPage) -> [ComicPanel] {
+        boxes.map { ComicPanel(x: Double($0.x0) / Double(page.width), y: Double($0.y0) / Double(page.height),
                                      width: Double($0.width) / Double(page.width), height: Double($0.height) / Double(page.height)) }
+    }
+
+    /// Solo reconsideramos una región con espacio para dos cuadros grandes. En los
+    /// escaneos las calles pueden estar en sombra aunque el margen sea blanco.
+    static func refining(_ first: [ComicPanel], in page: GrayPage) -> [ComicPanel] {
+        guard let index = first.indices.max(by: { first[$0].area < first[$1].area }),
+              first[index].area >= 2 * refineArea,
+              let paper = papers(of: page).first, paper.low > 128 else { return first }
+        let shaded = Paper(low: max(128, paper.low - paperTolerance), high: 255)
+        let region = first[index]
+        let boxes = find(page, paper: shaded).filter { box in
+            let x = Double(box.x0 + box.x1) / (2 * Double(page.width))
+            let y = Double(box.y0 + box.y1) / (2 * Double(page.height))
+            return x >= region.x && x <= region.x + region.width && y >= region.y && y <= region.y + region.height
+        }
+        // Exigir una distribución de cuadros, no una raya aislada. Conservar
+        // el orden de los demás cuadros y no sustituirlos por el segundo análisis.
+        guard boxes.count >= 3 else { return first }
+        let candidate = normalized(readingOrder(boxes), in: page)
+        var covered = 0.0
+        for (i, box) in candidate.enumerated() {
+            let inside = box.intersectionArea(region)
+            guard inside >= innerCoverage * box.area else { return first }
+            for (j, other) in first.enumerated() where j != index {
+                if box.intersectionArea(other) > (1 - innerCoverage) * min(other.area, box.area) { return first }
+            }
+            covered += inside
+            for earlier in candidate[..<i] {
+                let overlap = box.intersectionArea(earlier)
+                guard overlap <= (1 - innerCoverage) * min(box.area, earlier.area) else { return first }
+                covered -= overlap
+            }
+        }
+        let required = region == .wholePage ? minimumCoverage : innerCoverage
+        guard covered >= required * region.area else { return first }
+        var result = first
+        result.replaceSubrange(index...index, with: candidate)
+        return result
     }
 
     /// Lo dibujado de la página sin sus márgenes de papel (con un poco de aire), para que la página completa use
@@ -276,6 +349,20 @@ public enum ComicPanelFinder {
             paper = page.pixels.map { Int($0) >= tone.low && Int($0) <= tone.high ? 1 : 0 }
         }
         @inline(__always) func isPaper(_ x: Int, _ y: Int) -> Bool { paper[y * width + x] == 1 }
+
+        /// Trazos de tinta separados por papel y densidad compatible con letras.
+        func strokes(at y: Int, in span: Range<Int>) -> (runs: Int, spaced: Bool) {
+            var marks = 0, runs = 0, ink = false
+            for x in span {
+                let dark = !isPaper(x, y)
+                if dark {
+                    marks += 1
+                    if !ink { runs += 1 }
+                }
+                ink = dark
+            }
+            return (runs, marks * 10 > span.count && marks * 2 < span.count)
+        }
     }
 
     static func find(_ page: GrayPage, paper: Paper) -> [Box] {
@@ -306,6 +393,31 @@ public enum ComicPanelFinder {
         return find(page, mask: mask, content: content)
     }
 
+    /// En una fila con marcos cerrados, los blancos de los globos no separan cuadros.
+    /// Se busca tinta a lo largo de los cuatro lados, tolerando inclinación y esquinas redondeadas.
+    static func framed(_ box: Box, mask: Mask) -> Bool {
+        func edge(_ horizontal: Bool, _ end: Bool) -> Bool {
+            let length = horizontal ? box.width : box.height
+            let side = horizontal ? box.height : box.width
+            let band = min(side, max(2, side / 25))
+            var gaps = 0
+            for i in 0..<length {
+                var marked = false
+                for j in 0..<band {
+                    let offset = end ? side - 1 - j : j
+                    if !mask.isPaper(box.x0 + (horizontal ? i : offset), box.y0 + (horizontal ? offset : i)) {
+                        marked = true
+                        break
+                    }
+                }
+                if !marked { gaps += 1 }
+                if gaps * 10 > length { return false }
+            }
+            return true
+        }
+        return edge(true, false) && edge(true, true) && edge(false, false) && edge(false, true)
+    }
+
     static func find(_ page: GrayPage, mask: Mask, content: Box) -> [Box] {
         var cut: [Box] = []
         split(content, mask: mask, horizontal: true, depth: 0, into: &cut)
@@ -315,11 +427,151 @@ public enum ComicPanelFinder {
             // Un pedazo grande puede esconder cuadros separados por una calle inclinada: se buscan sus manchas.
             if Double(piece.area) / pageArea >= refineArea {
                 let inside = valid(blobs(in: piece, mask: mask), page: page)
-                if inside.count >= 2 { result.append(contentsOf: readingOrder(inside)); continue }
+                // Dos manchas que ocupan casi el mismo lugar dentro de una franja ya
+                // separada son partes del dibujo. No repetirlas como cuadros distintos.
+                if inside.count >= 2 {
+                    let repeated = cut.count > 1 && inside.indices.contains { i in
+                        inside[..<i].contains { inside[i].overlap($0) * 2 > min(inside[i].area, $0.area) }
+                    }
+                    if !repeated { result.append(contentsOf: inside); continue }
+                }
             }
             result.append(piece)
         }
-        return valid(result, page: page, keepOrder: true)
+        return includingCaptions(valid(result, page: page, keepOrder: true), mask: mask)
+    }
+
+    /// Una columna de prosa suele quedar en fragmentos separados por renglones
+    /// que la búsqueda de cuadros descartó. Reconstruirla solo si todas las
+    /// columnas tienen líneas de texto repetidas y hay tinta en un hueco.
+    static func readingColumns(_ panels: [ComicPanel], in page: GrayPage) -> [ComicPanel] {
+        let frames = includingColumnStarts(panels, in: page)
+        guard frames.count >= 4 else { return frames }
+        var columns: [[ComicPanel]] = []
+        for frame in frames.sorted(by: { $0.x < $1.x }) {
+            if let last = columns.last?.first, frame.x < last.x + last.width {
+                let span = max(last.width, frame.x + frame.width - last.x)
+                guard min(last.width, frame.width) >= innerCoverage * span else { return frames }
+                columns[columns.count - 1].append(frame)
+            } else {
+                columns.append([frame])
+            }
+        }
+        guard columns.count >= 2, columns.allSatisfy({ $0.count >= 2 }),
+              let paper = papers(of: page).first, paper.low > 128 else { return frames }
+        let mask = Mask(page, paper)
+        var result: [ComicPanel] = []
+        var missing = false
+        for column in columns {
+            let sorted = column.sorted { $0.y < $1.y }
+            let x = sorted.map(\.x).min() ?? 0
+            let right = sorted.map { $0.x + $0.width }.max() ?? 0
+            if let prior = result.last, x < prior.x + prior.width { return frames }
+            let span = Int((x * Double(page.width)).rounded())..<Int((right * Double(page.width)).rounded())
+            var lines = 0, inLine = false
+            for (i, box) in sorted.enumerated() {
+                let bottom = box.y + box.height
+                let end = i + 1 < sorted.count ? sorted[i + 1].y : bottom
+                guard bottom <= end + 1e-6 else { return frames }
+                let gap = Int((bottom * Double(page.height)).rounded())
+                let first = Int((box.y * Double(page.height)).rounded())
+                var skipped = 0
+                for row in first..<Int((end * Double(page.height)).rounded()) {
+                    let ink = mask.strokes(at: row, in: span)
+                    if ink.spaced && ink.runs >= 5 {
+                        if !inLine { lines += 1 }
+                        inLine = true
+                        if row >= gap { skipped += 1 }
+                    } else if ink.runs <= 1 { inLine = false }
+                }
+                if skipped >= 3 { missing = true }
+                result.append(ComicPanel(x: x, y: box.y, width: right - x, height: end - box.y))
+            }
+            guard lines >= 6 else { return frames }
+        }
+        return missing ? result : frames
+    }
+
+    /// Si dos columnas contiguas empiezan a distinta altura, comprobar si falta
+    /// el comienzo de una de ellas. Hacerlo al final para que ampliar el texto
+    /// nunca sirva como evidencia para aceptar otra división de página.
+    static func includingColumnStarts(_ panels: [ComicPanel], in page: GrayPage) -> [ComicPanel] {
+        guard panels.count > 1, let top = panels.map(\.y).min() else { return panels }
+        lazy var columnMask: Mask? = {
+            guard let paper = papers(of: page).first, paper.low > 128 else { return nil }
+            return Mask(page, paper)
+        }()
+        return panels.map { box in
+            guard box.y - top >= panelMinimumSide,
+                  panels.contains(where: { other in
+                      other.y == top && other.y + other.height > box.y &&
+                      min(box.width, other.width) >= innerCoverage * max(box.width, other.width)
+                  }),
+                  !panels.contains(where: { $0.y < box.y && $0.x < box.x + box.width && $0.x + $0.width > box.x })
+            else { return box }
+            guard let mask = columnMask else { return box }
+            let first = Int((top * Double(page.height)).rounded())
+            let end = Int((box.y * Double(page.height)).rounded())
+            let x0 = Int((box.x * Double(page.width)).rounded())
+            let x1 = Int(((box.x + box.width) * Double(page.width)).rounded())
+            var lines = 0, inLine = false
+            for y in first..<end {
+                let ink = mask.strokes(at: y, in: x0..<x1)
+                if ink.spaced && ink.runs >= 3 {
+                    if !inLine { lines += 1 }
+                    inLine = true
+                } else if ink.runs == 0 { inLine = false }
+            }
+            guard lines >= 3 else { return box }
+            return ComicPanel(x: box.x, y: top, width: box.width, height: box.height + (box.y - top))
+        }
+    }
+
+    /// Entre dos filas puede quedar narración sin marco. Si varias líneas de píxeles
+    /// contienen tinta repartida a lo ancho, darle un turno antes de la fila siguiente.
+    static func includingCaptions(_ panels: [Box], mask: Mask) -> [Box] {
+        guard panels.count > 1 else { return panels }
+        var result: [Box] = []
+        var bottom = panels[0].y1
+        for (index, panel) in panels.enumerated() {
+            if panel.y0 > bottom {
+                let top = panels[index...].map(\.y0).min() ?? panel.y0
+                let gap = top - bottom
+                if gap >= mask.height / 40, gap <= mask.height / 10 {
+                    // Un texto breve puede ocupar menos de media página. Varias
+                    // letras separadas lo distinguen de un borde o una raya continua.
+                    var lines = 0, brokenLines = 0
+                    let minimumLines = max(3, mask.height / 150)
+                    for y in bottom..<top {
+                        let ink = mask.strokes(at: y, in: 0..<mask.width)
+                        if ink.spaced {
+                            lines += 1
+                            if ink.runs >= 3 { brokenLines += 1 }
+                        }
+                    }
+                    if lines >= minimumLines {
+                        let pad = max(1, mask.height / 80)
+                        let band = Box(x0: 0, y0: bottom, x1: mask.width, y1: top)
+                        if let text = band.trimmed(in: mask), text.width * 2 > mask.width || brokenLines >= minimumLines {
+                            // Si continúa una columna, leerlo con ella antes de pasar a la vecina.
+                            if text.width * 2 <= mask.width, let column = result.lastIndex(where: {
+                                $0.y1 == bottom && abs($0.x0 - text.x0) <= pad && abs($0.x1 - text.x1) <= pad
+                            }) {
+                                result[column].x0 = min(result[column].x0, text.x0)
+                                result[column].x1 = max(result[column].x1, text.x1)
+                                result[column].y1 = min(top, text.y1 + pad)
+                            } else {
+                                result.append(Box(x0: max(0, text.x0 - pad), y0: max(bottom, text.y0 - pad),
+                                                  x1: min(mask.width, text.x1 + pad), y1: min(mask.height, text.y1 + pad)))
+                            }
+                        }
+                    }
+                }
+            }
+            result.append(panel)
+            bottom = max(bottom, panel.y1)
+        }
+        return result
     }
 
     /// Las cajas que pueden ser cuadros: ni muy chicas ni metidas dentro de otra.
@@ -348,7 +600,22 @@ public enum ComicPanelFinder {
                 rows.append([box])
             }
         }
-        return rows.flatMap { $0.sorted { $0.x0 < $1.x0 } }
+        // Una caja alta puede reunir en la misma fila varias cajas apiladas.
+        // Leer cada columna de arriba abajo aunque sus bordes no estén alineados.
+        return rows.flatMap { row -> [Box] in
+            var columns: [[Box]] = []
+            for box in row.sorted(by: { $0.x0 < $1.x0 }) {
+                if let column = columns.last, column.allSatisfy({ other in
+                    let common = min(other.x1, box.x1) - max(other.x0, box.x0)
+                    return common * 2 > min(other.width, box.width) && !shared(other, box)
+                }) {
+                    columns[columns.count - 1].append(box)
+                } else {
+                    columns.append([box])
+                }
+            }
+            return columns.flatMap { $0.sorted { $0.y0 < $1.y0 } }
+        }
     }
 
     private static func shared(_ a: Box, _ b: Box) -> Bool {
@@ -427,8 +694,15 @@ public enum ComicPanelFinder {
 
     static func split(_ box: Box, mask: Mask, horizontal: Bool, depth: Int) -> [Box] {
         let pieces = cut(box, mask: mask, horizontal: horizontal)
+        // Una calle casi vacía puede atravesar el marco fino de un cartucho.
+        // Preferir las calles sin tinta cuando delimitan cuadros completos.
         if pieces.count >= 2 {
             guard depth < maximumDepth else { return pieces }
+            let intact = cut(box, mask: mask, horizontal: horizontal, strict: true)
+            if intact.count >= 2, intact.allSatisfy({ panelSized($0, mask: mask) }),
+               intact.contains(where: { framed($0, mask: mask) }) {
+                return joined(box, intact, mask: mask, horizontal: !horizontal, depth: depth + 1)
+            }
             return joined(box, pieces, mask: mask, horizontal: !horizontal, depth: depth + 1)
         }
         guard depth < maximumDepth else { return [box] }
@@ -452,6 +726,10 @@ public enum ComicPanelFinder {
     /// cielo o papel dentro del dibujo, y la caja va entera (13 dic 2026, La Liga p2: un cielo sin borde partía la
     /// fila de arriba y el último cuadro).
     static func joined(_ box: Box, _ pieces: [Box], mask: Mask, horizontal: Bool, depth: Int) -> [Box] {
+        // Un corte pequeño dentro de un marco cerrado suele aislar el globo de su dibujo.
+        if Double(box.area) <= 0.24 * Double(mask.width * mask.height),
+           pieces.contains(where: { $0.width * 8 < mask.width || $0.height * 8 < mask.height }),
+           panelSized(box, mask: mask), framed(box, mask: mask) { return [box] }
         let parts = pieces.map { split($0, mask: mask, horizontal: horizontal, depth: depth) }
         // Un texto también se deshace en migajas (sus renglones), pero en muchas y delgadas: eso no es un cuadro.
         // (`horizontal` es el sentido en que se parten los pedazos: el corte de la caja fue en el otro.)
@@ -481,16 +759,14 @@ public enum ComicPanelFinder {
     }
 
     /// Los pedazos que quedan entre calles; arriba abajo (horizontal) o izquierda a derecha.
-    static func cut(_ box: Box, mask: Mask, horizontal: Bool) -> [Box] {
+    static func cut(_ box: Box, mask: Mask, horizontal: Bool, strict: Bool = false) -> [Box] {
         let length = horizontal ? box.height : box.width
         let minimum = max(1, Int((Double(horizontal ? mask.height : mask.width) * gutterMinimum).rounded()))
         var pieces: [Box] = []
         var start: Int? = nil
         var paperRun = 0
         for i in 0..<length {
-            let paper = horizontal
-                ? isPaper(row: box.y0 + i, from: box.x0, to: box.x1, mask: mask)
-                : isPaper(column: box.x0 + i, from: box.y0, to: box.y1, mask: mask)
+            let paper = paperShare(box, i, mask: mask, horizontal: horizontal) >= (strict ? 1 : gutterShare)
             if paper {
                 paperRun += 1
                 if paperRun >= minimum, let s = start {
@@ -528,6 +804,9 @@ public enum ComicPanelFinder {
         let minimum = max(1, Int((Double(horizontal ? mask.height : mask.width) * gutterMinimum).rounded()))
         let shares = (0..<length).map { paperShare(box, $0, mask: mask, horizontal: horizontal) }
         let reach = max(2, minimum)
+        // En escaneos estrechos bastan dos líneas si hay papel claro entre ambos
+        // bordes y queda espacio para un cuadro a cada lado.
+        let margin = Int(Double(horizontal ? mask.height : mask.width) * panelMinimumSide)
         func border(_ range: some Sequence<Int>) -> Bool {
             range.contains { $0 >= 0 && $0 < length && 1 - shares[$0] >= borderShare }
         }
@@ -537,7 +816,9 @@ public enum ComicPanelFinder {
             guard shares[i] >= crossedGutterShare else { i += 1; continue }
             var j = i
             while j < length, shares[j] >= crossedGutterShare { j += 1 }
-            if j - i >= minimum, i > 0, j < length, border((i - reach)..<i), border(j..<(j + reach)) { cuts.append((i, j)) }
+            let thin = j - i >= 2 && i - (cuts.last?.1 ?? 0) >= margin && length - j >= margin
+                && shares[i..<j].contains { $0 >= 0.80 }
+            if j - i >= minimum || thin, i > 0, j < length, border((i - reach)..<i), border(j..<(j + reach)) { cuts.append((i, j)) }
             i = j
         }
         guard !cuts.isEmpty else { return [] }
@@ -622,7 +903,7 @@ public enum ComicPanelFinder {
 /// lee y dónde ibas. Un archivo por libro.
 public struct ComicPlan: Codable, Equatable, Sendable {
     /// Sube si cambia cómo se buscan los cuadros: los guardados con otra versión se buscan otra vez.
-    public static let finderVersion = 10
+    public static let finderVersion = 14
 
     public var version = ComicPlan.finderVersion
     public var direction: ComicReadingDirection = .leftToRight
@@ -637,6 +918,26 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     /// que encontró el buscador y no se borran al subir `finderVersion`: son tuyas.
     public var corrected: [Int: [ComicPanel]]?
 
+    /// El sondeo del PDF puede guardar el plan actualizado antes de abrir el lector.
+    /// Se conserva solo el encuadre pendiente, nunca toda la caché anterior.
+    fileprivate var previousFocus: ComicPanel?
+
+    /// Se llama al recibir una imagen válida. Si el índice cambió, recuperar el
+    /// mismo dibujo por área común. En un empate manda el orden de lectura.
+    public mutating func resumeIndex(on target: Int, requested: Int, in ordered: [ComicPanel]) -> Int {
+        defer { previousFocus = nil }
+        let fallback = min(max(0, requested), max(0, ordered.count - 1))
+        guard page == target, panel == requested, let old = previousFocus else { return fallback }
+        var best = fallback, score = 0.0
+        for (index, box) in ordered.enumerated() {
+            let common = old.intersectionArea(box)
+            guard common > 0 else { continue }
+            let overlap = common / (old.area + box.area - common)
+            if overlap > score { best = index; score = overlap }
+        }
+        return best
+    }
+
     public init() {}
 
     /// Para analizar la página sin aplicar todavía el sentido de lectura. Ordenar dos veces
@@ -648,6 +949,18 @@ public struct ComicPlan: Codable, Equatable, Sendable {
 
     /// Si la página tiene una corrección tuya.
     public func isCorrected(_ page: Int) -> Bool { corrected?[page] != nil }
+
+    /// El índice visible es de lectura. Guardar las mitades en el orden original
+    /// para que al cambiar de sentido el manga no se invierta dos veces.
+    public func adjusting(page: Int, panel: Int, adjustment: ComicPanel.Adjustment) -> (plan: Self, focus: ComicPanel)? {
+        guard var base = unorderedPanels(on: page), base.indices.contains(panel) else { return nil }
+        let current = Self.ordered(base, direction: direction)[panel]
+        guard let index = base.firstIndex(of: current), let parts = current.adjusted(adjustment) else { return nil }
+        base.replaceSubrange(index...index, with: parts)
+        var plan = self
+        plan.corrected = (corrected ?? [:]).merging([page: base]) { _, new in new }
+        return (plan, Self.ordered(parts, direction: direction)[0])
+    }
 
     /// CC-5 · Une el cuadro `panel` (en el orden de lectura) con el que sigue en uno solo: el rectángulo
     /// que cubre a los dos, para que ninguno se parta. Devuelve nil si no hay siguiente.
@@ -696,14 +1009,6 @@ public struct ComicPlan: Codable, Equatable, Sendable {
         return plan
     }
 
-    /// Este plan con los cuadros recién buscados y lo que salió de mirarlos; dónde ibas no cambia.
-    public func merging(found: [Int: [ComicPanel]], hasPanels: Bool) -> ComicPlan {
-        var plan = self
-        plan.pages.merge(found) { kept, _ in kept }
-        plan.hasPanels = hasPanels
-        return plan
-    }
-
     /// Los cuadros de una página en el orden de este libro. Se guardan de izquierda a derecha; para
     /// manga se reordena cada banda (los cuadros que comparten renglón) de derecha a izquierda.
     public func panels(on page: Int) -> [ComicPanel]? {
@@ -732,6 +1037,29 @@ public struct ComicPlan: Codable, Equatable, Sendable {
 
     public static func ordered(_ panels: [ComicPanel], direction: ComicReadingDirection) -> [ComicPanel] {
         guard direction == .rightToLeft else { return panels }
+        // En prosa se invierten columnas completas, conservando los fragmentos
+        // contiguos de cada columna de arriba abajo.
+        if panels.count >= 4, let first = panels.first {
+            var columns = [[first]]
+            for box in panels.dropFirst() {
+                guard let previous = columns.last?.last else { break }
+                if box.x == previous.x, box.width == previous.width,
+                   abs(box.y - previous.y - previous.height) < 1e-6 {
+                    columns[columns.count - 1].append(box)
+                } else if box.x >= previous.x + previous.width, box.y < previous.y {
+                    columns.append([box])
+                } else {
+                    return byBands(panels)
+                }
+            }
+            if columns.count > 1, columns.allSatisfy({ $0.count >= 2 }) {
+                return columns.reversed().flatMap { $0 }
+            }
+        }
+        return byBands(panels)
+    }
+
+    fileprivate static func byBands(_ panels: [ComicPanel]) -> [ComicPanel] {
         var bands: [[ComicPanel]] = []
         for panel in panels {
             if let last = bands.last?.last, panel.y < last.y + last.height / 2, panel.x != last.x {
@@ -771,10 +1099,25 @@ public struct ComicPlanStore: Sendable {
     }
 
     /// El plan guardado; uno nuevo si no hay o si se buscó con otra versión (pero conserva el sentido y dónde ibas).
-    public func load(_ key: String) -> ComicPlan {
-        guard let data = try? Data(contentsOf: file(for: key)),
-              var plan = try? JSONDecoder().decode(ComicPlan.self, from: data) else { return ComicPlan() }
+    public func load(_ key: String, resuming position: (page: Int, panel: Int)? = nil) -> ComicPlan {
+        var plan = ComicPlan()
+        if let data = try? Data(contentsOf: file(for: key)),
+           let stored = try? JSONDecoder().decode(ComicPlan.self, from: data) { plan = stored }
+        // La posición sincronizada puede ir por delante del último plan local.
+        if let position, position.page != plan.page || position.panel != plan.panel {
+            plan.page = position.page
+            plan.panel = position.panel
+            plan.previousFocus = nil
+        }
         if plan.version != ComicPlan.finderVersion {
+            if !plan.isCorrected(plan.page), let stored = plan.pages[plan.page] {
+                // El índice de la versión anterior de manga se guardó por bandas.
+                let old = plan.direction == .rightToLeft && plan.version < 14
+                    ? ComicPlan.byBands(stored) : ComicPlan.ordered(stored, direction: plan.direction)
+                if old.indices.contains(plan.panel), old[plan.panel] != .wholePage {
+                    plan.previousFocus = old[plan.panel]
+                }
+            }
             plan.pages = [:]
             plan.hasPanels = nil
             plan.version = ComicPlan.finderVersion

@@ -1,5 +1,7 @@
 # Antes de decir «listo»
 
+**Criterio de cierre de Fernando para todas las sesiones de Gabinete.** Los cambios deben estar integrados en `main` y la versión de esa rama debe estar lista para instalarse en el iPhone. Verifica la compilación Release para dispositivo. Si falta la integración o la verificación, informa el pendiente. La instalación en el teléfono es un paso aparte.
+
 Adaptado de Orbital. Cada regla tiene su «Por qué».
 
 1. **Se mide, no se mira a ojo.** Márgenes iguales a ambos lados, títulos a la misma

@@ -102,14 +102,25 @@ solo por una raya negra, iban juntos); los vigilan `testOpenSkyDoesNotSplitAPane
 `testInsetPanelsSharingADarkRule`. La 49 ya salía bien en esta versión. Siguen sin leerse bien la portadilla
 (p1, mejor que antes) y las páginas de anuncios (p26, p30 a p35).
 
+**El texto tiene su turno de lectura.** Los globos se quedan con su dibujo. Una narración entre
+filas puede recibir su propio paso. La muestra que clasifica el PDF no decide el encuadre de lectura.
+Se intenta recorrer los cuadros incluso si un globo cruza una calle estrecha. Se comprueba con
+`ComicPanelsHardTests` y con páginas de otros títulos reservadas antes de modificar el detector.
+La versión 12 revisa las calles en sombra de las regiones grandes cuando varias cajas separadas cubren el dibujo.
+La versión 13 reconoce también líneas breves por los trazos separados, mantiene juntas las viñetas apiladas
+junto a una alta y recupera el dibujo guardado por solapamiento cuando se renueva la detección.
+La versión 14 recupera la prosa que queda entre recortes de una columna. Cuando hay renglones
+repetidos en cada columna y tinta en un hueco, la lectura completa una columna antes de pasar a
+la siguiente. En manga se invierten las columnas y se conserva el orden vertical.
+Las comparaciones de las versiones 11 a 14 están en [la auditoría](auditorias/gabinete-2026-12-15/Cuadros.md).
+
 Un PDF o un CBZ se abre en su propio lector (`BookReader` elige; el lector web no lee PDF) y empieza
 ya en el primer cuadro (E1). Lo demás de la página queda en penumbra, `Reader.comicNight` al
 `Reader.guideShade`, como la guía del renglón (A1); el cuadro ocupa `Reader.comicFit` de la pantalla.
-Tocar la orilla derecha (`Reader.nextZone`) o el centro avanza, la izquierda (`Reader.edgeZone`)
-regresa; deslizar más de `Reader.comicSwipe` también. La vista viaja de cuadro a cuadro con
-`Motion.comicGlide`; con Reducir movimiento se funde (`Motion.comic(_:)`, M1). Doble toque, pellizcar
-(`Reader.comicPinchOut` / `comicPinchIn`) o el botón «Página completa» enseñan la página entera; lo
-mismo la regresa al cuadro (S1). La ✕ de vidrio arriba a la izquierda cierra, como en todo el lector.
+En lectura occidental la derecha avanza y la izquierda regresa. En manga se invierten.
+El centro muestra u oculta los controles. Deslizar más de `Reader.comicSwipe` cambia de cuadro. La vista viaja de cuadro a cuadro con
+`Motion.comicGlide`; con Reducir movimiento se funde (`Motion.comic(_:)`, M1). Desde un cuadro, cerrar dos dedos muestra la página temporalmente.
+Un toque vuelve al cuadro. «Página completa» cambia el modo de lectura (S1). La ✕ de vidrio arriba a la izquierda cierra, como en todo el lector.
 El orden (izquierda a derecha o «Derecha a izquierda (manga)») se elige en el botón de las flechas y
 cada cómic lo recuerda (O1). Al volver de la hoja siguiente o reabrir el libro, la misma viñeta
 muestra el mismo dibujo, también en manga (`testReturnAndReopenKeepThirdDrawing`). VoiceOver lo lee como un control ajustable: «Página 3 de 218 · cuadro 2
@@ -124,8 +135,12 @@ grande, cuadros pegados sin blanco) se lee entera.
   `Reader.comicTurnAspect` (1,8 veces su alto), arriba al centro, entre cerrar y el marcador (fuera del dibujo), aparece un ícono de girar en vidrio, sin texto. De lado el
   cuadro llena la pantalla, entero. Sale solo en cuadros anchos, se calla tras `Reader.comicTurnHintTimes` veces
   (5), al tocarlo, o con «Aa › Más ajustes › Sugerir girar en cuadros anchos». En el iPad y la Mac no sale.
+- **Consultar sin perder el cuadro.** Cierra dos dedos desde el cuadro sin zoom o mantén presionado y elige
+  «Ver página sin perder el cuadro». Un toque en la página vuelve al mismo cuadro. El primer gesto de
+  avance o retroceso sin zoom también vuelve al cuadro. La consulta conserva el progreso y el modo de lectura.
 - **CC-5 · Corregir una página a mano.** Mantener presionado la página, o el botón del cuadro punteado junto a «Aa»,
   ofrece «Unir con el siguiente cuadro» (un solo cuadro que cubre a los dos enteros; si otro queda dentro, sobra),
+  dividir manualmente en dos mitades con una pequeña zona compartida, ampliar el encuadre para incluir texto,
   «Leer esta página entera» y «Volver a los cuadros detectados» (te deja en el cuadro que tiene lo que veías). Se guarda por cómic y página en su plan
   (`ComicPlan.corrected`), en el aparato: el plan de cuadros no viaja por iCloud (solo dónde vas). Lo corregido no
   se borra al subir `finderVersion`. Pruebas: `ComicCorrectionsTests`.

@@ -750,8 +750,6 @@ struct PDFDocumentScreen: View {
                     sampler.image(index, width: width).map(ComicPages.panels(in:))
                 }.value
                 if let found {
-                    // Los cuadros que ya se encontraron se quedan: el lector no los vuelve a buscar.
-                    plan.pages[index] = found
                     counts.append(found.count)
                 }
                 checking = Double(done + 1) / Double(samples.count)
@@ -761,7 +759,10 @@ struct PDFDocumentScreen: View {
             let has = PDFKind.hasPanels(panelsPerSample: counts)
             // Solo se recuerda si se pudieron mirar todas las muestras.
             if counts.count == samples.count {
-                plan = plans.load(key).merging(found: plan.pages, hasPanels: has)
+                // La muestra pequeña sirve para clasificar. El lector calcula los encuadres
+                // sobre la página a tamaño de lectura, como en el resto del libro.
+                plan = plans.load(key)
+                plan.hasPanels = has
                 do { try plans.save(plan, for: key) } catch {
                     library.explain("No pude guardar los cuadros", "Al volver a abrir el PDF podría tener que buscarlos otra vez. \(error.localizedDescription)")
                 }

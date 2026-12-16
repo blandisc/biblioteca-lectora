@@ -38,6 +38,21 @@ final class ComicReader {
     /// Al llegar a una página nueva cuadro por cuadro se ve primero entera, como en Kindle o Marvel: así sabes
     /// dónde estás y ves la página como la dibujaron. El siguiente toque entra al primer cuadro.
     var overview = false
+
+    /// Consulta temporal sin recorte. No altera el modo elegido ni el cuadro guardado.
+    private(set) var inspectingPage = false
+    var canInspect: Bool {
+        view == .panels && !wholePage && !document && !overview && !loading && !pageFailed
+            && panels.indices.contains(panel) && panels[panel] != .wholePage
+    }
+
+    func inspectPage() {
+        guard canInspect else { return }
+        inspectingPage = true
+    }
+
+    func resumePanel() { inspectingPage = false }
+
     /// Ancho entre alto de la pantalla: un cuadro mucho más ancho o alto que ella se recorre en pasos.
     private var screenAspect: Double = 0
     private var loadTask: Task<Void, Never>?
@@ -59,12 +74,9 @@ final class ComicReader {
             ?? file.deletingPathExtension().lastPathComponent
         key = bookID?.uuidString ?? file.deletingPathExtension().lastPathComponent
         store = plans ?? .app
-        plan = store.load(key)
-        // EX7: donde ibas en otro aparato (llega con tu biblioteca de iCloud) manda sobre lo de aquí.
-        if let bookID, let cfi = library.position(for: bookID)?.cfi, let synced = Self.place(from: cfi) {
-            plan.page = synced.page
-            plan.panel = synced.panel
-        }
+        // Aplicar la posición sincronizada antes de renovar los cuadros guardados.
+        let synced = bookID.flatMap { library.position(for: $0)?.cfi }.flatMap { Self.place(from: $0) }
+        plan = store.load(key, resuming: synced)
         let saved = Set(UserDefaults.standard.array(forKey: "comicMarks." + key) as? [Int] ?? [])
         if let bookID {
             // Los marcadores son los mismos que en «Página» y viajan a tus otros aparatos. Los que guardaba
@@ -110,6 +122,7 @@ final class ComicReader {
 
     /// El cuadro que se ve, en fracciones de la página.
     var focus: ComicPanel {
+        if inspectingPage { return .wholePage }
         if overview { return look?.content ?? .wholePage }
         if wholePage { return wholeSteps.indices.contains(wholeStep) ? wholeSteps[wholeStep] : .wholePage }
         guard panels.indices.contains(panel), panels[panel] != .wholePage else { return look?.content ?? .wholePage }
@@ -180,7 +193,10 @@ final class ComicReader {
         guard abs(width - self.width) > 1 || reshaped else { return }
         self.width = width
         // Se queda en el mismo lugar de la página aunque los pasos cambien de número.
-        if pages != nil { show(page: page, panel: panel, near: wholePage ? nil : focus) }
+        if pages != nil {
+            let anchor = !wholePage && !overview && panels.indices.contains(panel) ? panels[panel] : nil
+            show(page: page, panel: panel, overview: overview, near: anchor)
+        }
     }
 
     func show(page target: Int, panel wanted: Int, last: Bool = false, overview wantsOverview: Bool = false, near: ComicPanel? = nil) {
@@ -238,6 +254,7 @@ final class ComicReader {
             panels = ordered
             // La vista de la página entera se decide aquí, junto con la imagen: antes se encendía antes de que
             // llegara la página nueva y la vieja se alejaba un instante.
+            if target != page || drawn == nil { resumePanel() }
             overview = wantsOverview && ordered.count > 1
             page = target
             if let pageLook { looks[target] = pageLook }
@@ -245,6 +262,8 @@ final class ComicReader {
             wholeSteps = ComicPlan.wholePageSteps(content: pageLook?.content ?? .wholePage, pageAspect: aspect,
                                                   screenAspect: screenAspect, direction: direction)
             wholeStep = last ? wholeSteps.count - 1 : 0
+            // Solo una imagen válida consume el encuadre de la versión anterior.
+            let restored = drawn == nil ? 0 : plan.resumeIndex(on: target, requested: wanted, in: ordered)
             if let near, near != .wholePage, !last {
                 let cx = near.x + near.width / 2, cy = near.y + near.height / 2
                 panel = ordered.indices.min { a, b in
@@ -252,7 +271,7 @@ final class ComicReader {
                     return hypot(pa.x + pa.width / 2 - cx, pa.y + pa.height / 2 - cy) < hypot(pb.x + pb.width / 2 - cx, pb.y + pb.height / 2 - cy)
                 } ?? 0
             } else {
-                panel = last ? ordered.count - 1 : min(max(0, wanted), ordered.count - 1)
+                panel = last ? ordered.count - 1 : restored
             }
             loading = false
             Perf.end("Página de cómic")
@@ -302,6 +321,7 @@ final class ComicReader {
 
     /// Un paso hacia adelante o hacia atrás: cuadro a cuadro o, con la página completa, página a página.
     func move(forward: Bool) {
+        if inspectingPage { resumePanel(); return }
         if overview {
             overview = false
             if forward { return }
@@ -334,7 +354,15 @@ final class ComicReader {
     /// CC-5 · Esta página la corregiste a mano.
     var corrected: Bool { plan.isCorrected(page) }
     /// Hay un cuadro después del que ves en esta página (para «Unir con el siguiente cuadro»).
-    var canJoin: Bool { !document && !wholePage && panel + 1 < panels.count }
+    var canJoin: Bool { canAdjust && panel + 1 < panels.count }
+    var canAdjust: Bool {
+        !document && !wholePage && !overview && !inspectingPage && view == .panels && !loading && !pageFailed && panels.indices.contains(panel)
+    }
+
+    func adjust(_ adjustment: ComicPanel.Adjustment) {
+        guard canAdjust, let edited = plan.adjusting(page: page, panel: panel, adjustment: adjustment) else { return }
+        applyCorrection(edited.plan, keep: edited.focus)
+    }
     var canReadWhole: Bool { !document && panels != [.wholePage] }
 
     /// CC-5 · Une el cuadro que ves con el siguiente: un solo cuadro que cubre a los dos, entero.
@@ -361,8 +389,8 @@ final class ComicReader {
         panels = ordered
         // Te quedas donde estabas: el cuadro que contiene al que veías (al unir), o el que tiene su centro (al
         // volver a lo detectado), o el más cercano.
-        panel = keep.map { ComicPlan.nearest(to: $0, in: ordered) } ?? 0
-        write()
+        panel = keep.map { ordered.firstIndex(of: $0) ?? ComicPlan.nearest(to: $0, in: ordered) } ?? 0
+        save(closing: true)
     }
 
     /// En un documento no hay cuadros que buscar: siempre la página completa.
@@ -371,6 +399,7 @@ final class ComicReader {
     /// «Aa» · cómo se lee: cuadro por cuadro, la página completa o seguido hacia abajo.
     var view: ComicView = .panels {
         didSet {
+            resumePanel()
             UserDefaults.standard.set(view.rawValue, forKey: "comicView." + key)
             if view != .scroll { wholePage = document || view == .page }
         }
@@ -461,10 +490,11 @@ final class ComicReader {
     func fit(wide: Bool) {
         guard wide != spread else { return }
         spread = wide
-        if pages != nil { show(page: page, panel: panel) }
+        if pages != nil { show(page: page, panel: panel, overview: overview) }
     }
 
     func jump(to target: Int) {
+        resumePanel()
         wholePage = document
         overview = false
         show(page: target, panel: 0)
@@ -507,6 +537,7 @@ final class ComicReader {
 
     var positionText: String {
         let pageText = "Página \(page + 1) de \(pageCount)"
+        if inspectingPage { return "Toca para volver al cuadro \(panel + 1)" }
         guard !wholePage, !overview, panels.count > 1 else { return pageText }
         return "\(pageText) · cuadro \(panel + 1) de \(panels.count)"
     }
@@ -557,10 +588,10 @@ struct ComicReaderView: View {
             .padding(Theme.Space.s)
             .scaleEffect(zoom * liveZoom, anchor: zoomAnchor).offset(pan)
         } else if let image = reader.image {
-            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage && !reader.overview && reader.panels != [.wholePage])
+            ComicStage(image: image, focus: reader.focus, size: size, shaded: !reader.wholePage && !reader.overview && !reader.inspectingPage && reader.panels != [.wholePage])
                 .scaleEffect(zoom * liveZoom, anchor: zoomAnchor).offset(pan)
                 // Con Reducir movimiento la vista no viaja: el cuadro nuevo se funde sobre el anterior.
-                .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)" : "\(reader.page)")
+                .id(fades ? "\(reader.page)-\(reader.panel)-\(reader.wholePage)-\(reader.inspectingPage)" : "\(reader.page)")
                 .transition(.opacity)
         }
         turnHint(size)
@@ -595,7 +626,7 @@ struct ComicReaderView: View {
 
     /// El cuadro que se ve, si es de los que piden girar el teléfono: «página-cuadro».
     private func turnKey(_ size: CGSize, image: CGImage) -> String? {
-        guard reader.view != .scroll, !reader.wholePage, !reader.overview, !reader.document,
+        guard reader.view != .scroll, !reader.wholePage, !reader.overview, !reader.inspectingPage, !reader.document,
               reader.panels != [.wholePage], compactWidth, size.height > size.width else { return nil }
         let focus = reader.focus
         let aspect = focus.width * Double(image.width) / max(focus.height * Double(image.height), 1)
@@ -617,16 +648,16 @@ struct ComicReaderView: View {
         .contentShape(Rectangle())
         .gesture(taps(width: size.width), isEnabled: reader.view != .scroll)
         .simultaneousGesture(swipe, isEnabled: reader.view != .scroll)
-        .simultaneousGesture(pinch, isEnabled: reader.view != .scroll)
         // CC-5: mantener presionado ofrece corregir la página.
         .simultaneousGesture(LongPressGesture().onEnded { _ in if canFix { showsFix = true } },
                              isEnabled: reader.view != .scroll && !reader.document)
         .question("Corregir esta página", isPresented: $showsFix) {
             fixActions
             Button("Dejarla como está", role: .cancel) {}
-        } message: { Text("Si el cómic se partió mal, une cuadros o léela entera. Se guarda para este cómic.") }
+        } message: { Text("Ver la página es temporal. Los ajustes de los cuadros se guardan en este cómic.") }
         .onChange(of: reader.focus) { resetZoom() }
         .onChange(of: reader.page) { resetZoom() }
+        .onChange(of: reader.inspectingPage) { resetZoom() }
         .onChange(of: reader.wholePage) { resetZoom() }
         .onAppear { fit(size); stageSize = size }
         .onChange(of: size) { _, newSize in fit(newSize); stageSize = newSize }
@@ -636,16 +667,28 @@ struct ComicReaderView: View {
     private func accessible(_ page: some View) -> some View {
         page
         .accessibilityElement()
-        .accessibilityLabel(reader.wholePage || reader.overview ? "Página completa" : "Cuadro")
-        .accessibilityValue(reader.positionText)
-        .accessibilityHint(reader.wholePage && !reader.overview ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro.")
+        .accessibilityLabel(reader.wholePage || reader.overview || reader.inspectingPage ? "Página completa" : "Cuadro")
+        .accessibilityValue(reader.inspectingPage ? "Página \(reader.page + 1) de \(reader.pageCount)" : reader.positionText)
+        .accessibilityHint(reader.inspectingPage ? "Desliza arriba o abajo para volver al cuadro \(reader.panel + 1)." :
+            (reader.wholePage ? "Desliza arriba o abajo para cambiar de página." : "Desliza arriba o abajo para cambiar de cuadro."))
         .accessibilityAction(named: reader.chrome ? "Esconder los controles" : "Enseñar los controles") { reader.chrome.toggle() }
         .accessibilityAdjustableAction { direction in
             reader.move(forward: direction == .increment)
         }
-        .accessibilityAction(named: "Corregir esta página") { if canFix { showsFix = true } }
-        .accessibilityAction(named: reader.wholePage ? "Cuadro por cuadro" : "Página completa") {
-            withAnimation(Theme.Motion.comic(fades)) { reader.toggleWholePage() }
+        .accessibilityActions {
+            if reader.inspectingPage {
+                Button("Volver al cuadro \(reader.panel + 1)") { reader.resumePanel() }
+            } else {
+                if canFix { Button("Corregir esta página") { showsFix = true } }
+                if reader.canInspect {
+                    Button("Ver página sin perder el cuadro") { reader.inspectPage() }
+                }
+                if !reader.document && reader.view != .scroll {
+                    Button(reader.wholePage ? "Cuadro por cuadro" : "Página completa") {
+                        withAnimation(Theme.Motion.comic(fades)) { reader.toggleWholePage() }
+                    }
+                }
+            }
         }
     }
 
@@ -654,9 +697,9 @@ struct ComicReaderView: View {
             let size = proxy.size
             accessible(touchable(size))
         }
-        .overlay(alignment: .top) { if reader.chrome, coachSeen, !showsLook { topBar.transition(.opacity) } }
+        .overlay(alignment: .top) { if reader.chrome, coachSeen, !showsLook, !reader.inspectingPage { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) {
-            if reader.chrome, coachSeen, !showsLook {
+            if reader.chrome, coachSeen, !showsLook, !reader.inspectingPage {
                 bottomBar.transition(.opacity)
             } else if !showsLook {
                 Text(reader.positionText)
@@ -665,6 +708,10 @@ struct ComicReaderView: View {
                     .foregroundStyle(Theme.paper)
                     .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
                     .padding(Theme.Space.s)
+                    .background {
+                        if reader.inspectingPage { Theme.Reader.comicNight.opacity(Theme.Reader.comicCoachShade) }
+                    }
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
@@ -843,13 +890,29 @@ struct ComicReaderView: View {
     }
 
     /// CC-5 · Hay algo que corregir en esta página.
-    private var canFix: Bool { reader.canJoin || reader.canReadWhole || reader.corrected }
+    private var canFix: Bool {
+        !reader.inspectingPage && reader.view != .scroll && !reader.loading && !reader.pageFailed && (reader.canAdjust || reader.canReadWhole || reader.corrected)
+    }
 
     /// CC-5 · Corregir a mano lo que el buscador no entendió: el mismo menú al mantener presionado y en la barra.
     @ViewBuilder private var fixActions: some View {
+        if reader.canInspect {
+            Button("Ver página sin perder el cuadro") { reader.inspectPage() }
+        }
         if reader.canJoin {
             Button("Unir con el siguiente cuadro", systemImage: "rectangle.compress.vertical") {
                 withAnimation(Theme.Motion.comic(fades)) { reader.joinWithNext() }
+            }
+        }
+        if reader.canAdjust {
+            if reader.panels[reader.panel].adjusted(.columns) != nil {
+                Button("Dividir en izquierda y derecha") { reader.adjust(.columns) }
+            }
+            if reader.panels[reader.panel].adjusted(.rows) != nil {
+                Button("Dividir en arriba y abajo") { reader.adjust(.rows) }
+            }
+            if reader.panels[reader.panel].adjusted(.expand) != nil {
+                Button("Ampliar el encuadre") { reader.adjust(.expand) }
             }
         }
         if reader.canReadWhole {
@@ -917,6 +980,7 @@ struct ComicReaderView: View {
         // Un toque avanza al instante: sin doble toque que esperar (antes cada toque esperaba unas
         // décimas a ver si venía otro). Ver la página completa es pellizcar o «Aa».
         SpatialTapGesture().onEnded { tap in
+            if reader.inspectingPage { reader.resumePanel(); return }
             let share = tap.location.x / max(width, 1)
             if share >= Theme.Reader.nextZone { reader.move(forward: !forwardIsLeft) }
             else if share <= Theme.Reader.edgeZone { reader.move(forward: forwardIsLeft) }
@@ -931,7 +995,10 @@ struct ComicReaderView: View {
                 guard zoom > 1 else { return }
                 pan = held(CGSize(width: panStart.width + drag.translation.width, height: panStart.height + drag.translation.height))
             }
-            .onEnded { drag in
+            // Un pellizco con desplazamiento también produce arrastre. Resolverlos una vez.
+            .simultaneously(with: pinch)
+            .onEnded { gestures in
+                guard gestures.second == nil, let drag = gestures.first else { panStart = pan; return }
                 guard zoom <= 1 else { panStart = pan; return }
                 guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
                 let towardLeft = drag.translation.width < 0
@@ -954,7 +1021,10 @@ struct ComicReaderView: View {
                 let wasPlain = zoom <= 1
                 liveZoom = 1
                 zoom = min(max(total, 1), Theme.Reader.pdfMaxZoom)
-                if wasPlain, !reader.document, !reader.wholePage, value.magnification < Theme.Reader.comicPinchOut {
+                if wasPlain, reader.canInspect, !reader.inspectingPage, value.magnification < Theme.Reader.comicPinchOut {
+                    zoom = 1
+                    reader.inspectPage()
+                } else if wasPlain, !reader.document, !reader.wholePage, !reader.inspectingPage, value.magnification < Theme.Reader.comicPinchOut {
                     zoom = 1
                     withAnimation(Theme.Motion.comic(fades)) { reader.wholePage = true }
                 } else if wasPlain, !reader.document, reader.wholePage, value.magnification > Theme.Reader.comicPinchIn {

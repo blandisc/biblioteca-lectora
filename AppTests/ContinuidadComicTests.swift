@@ -20,6 +20,46 @@ final class ContinuidadComicTests: XCTestCase {
         return (comic, library, id, plans)
     }
 
+    func testInspectingPageKeepsPanelAndSavedPosition() throws {
+        let (comic, library, id, plans) = try reader()
+        comic.loading = false
+        comic.panels = (0..<3).map { ComicPanel(x: 0, y: Double($0) / 3, width: 1, height: 1.0 / 3) }
+        comic.move(forward: true)
+        comic.flushPosition()
+        let original = plans.load(id.uuidString)
+        for forward in [true, false] {
+            comic.inspectPage()
+            XCTAssertEqual(comic.focus, .wholePage)
+            XCTAssertFalse(comic.canAdjust)
+            comic.fit(width: 844, height: 390)
+            comic.flushPosition()
+            XCTAssertEqual(library.position(for: id)?.cfi, "comic:36:1")
+            XCTAssertEqual(plans.load(id.uuidString), original)
+            comic.move(forward: forward)
+            XCTAssertFalse(comic.inspectingPage)
+            XCTAssertEqual(comic.focus, comic.panels[1])
+        }
+        comic.move(forward: true)
+        XCTAssertEqual(comic.panel, 2)
+    }
+
+    func testInspectRequiresAVisiblePanel() throws {
+        let (comic, _, _, _) = try reader()
+        comic.loading = false
+        comic.panels = [.wholePage]
+        comic.inspectPage()
+        XCTAssertFalse(comic.inspectingPage)
+        comic.panels = [ComicPanel(x: 0, y: 0, width: 1, height: 0.5)]
+        comic.overview = true
+        XCTAssertFalse(comic.canInspect)
+        comic.overview = false
+        comic.pageFailed = true
+        XCTAssertFalse(comic.canInspect)
+        comic.pageFailed = false
+        comic.loading = true
+        XCTAssertFalse(comic.canInspect)
+    }
+
     func testPanelSavedBeforeSceneCanNotify() throws {
         let (comic, library, id, plans) = try reader()
         comic.panels = (0..<3).map { ComicPanel(x: 0, y: Double($0) / 3, width: 1, height: 1.0 / 3) }

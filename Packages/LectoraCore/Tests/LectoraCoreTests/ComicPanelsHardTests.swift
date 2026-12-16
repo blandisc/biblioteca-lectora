@@ -32,6 +32,265 @@ final class ComicPanelsHardTests: XCTestCase {
         var page: GrayPage { GrayPage(width: width, height: height, pixels: pixels) }
     }
 
+    /// Persépolis: el blanco bajo el diálogo deja intactos los bordes laterales del dibujo.
+    func testCaptionStaysInsideFrame() {
+        var c = Canvas(600, 900, paper: 255)
+        for row in 0..<3 { for column in 0..<3 {
+            let x = 20 + 190 * column, y = 20 + 290 * row
+            c.panel(x, y, x + 175, y + 270)
+            for line in (y + 68)..<(y + 80) { for i in (x + 2)..<(x + 173) { c.set(i, line, 255) } }
+        } }
+        let panels = ComicPanelFinder.panels(in: c.page)
+        XCTAssertEqual(panels.count, 9)
+        XCTAssertTrue(panels.allSatisfy { $0.height > 0.29 })
+    }
+
+    /// Un cartucho claro sobre fondo negro sigue siendo un paso aunque el texto tenga mucho aire.
+    func testDarkPageKeepsLastCaption() {
+        var c = Canvas(600, 900, paper: 0)
+        for row in 0..<3 {
+            let y = 20 + 290 * row
+            c.panel(20, y, 360, y + 270, ink: 255)
+            for j in y..<(y + 270) { for i in 390..<570 {
+                let edge = i == 390 || i == 569 || j == y || j == y + 269
+                let text = (410..<540).contains(i) && (j - y) % 32 < 6
+                if edge || text { c.set(i, j, 255) }
+            } }
+        }
+        let panels = ComicPanelFinder.panels(in: c.page)
+        XCTAssertEqual(panels.count, 6)
+        XCTAssertTrue(panels.last?.contains(ComicPanel(x: 0.66, y: 0.68, width: 0.28, height: 0.27)) == true)
+    }
+
+    /// Una calle angosta conserva ambos bordes aun si la cruza un globo.
+    func testNarrowCrossedGutter() {
+        var c = Canvas(600, 900, paper: 255)
+        c.panel(20, 20, 299, 880)
+        c.panel(301, 20, 580, 880)
+        for y in 100..<210 { for x in 299..<301 { c.set(x, y, 10) } }
+        XCTAssertEqual(ComicPanelFinder.panels(in: c.page).count, 2)
+    }
+
+    func testNarrationBetweenRowsGetsAReadingStep() {
+        var c = Canvas(600, 900, paper: 255)
+        c.panel(20, 20, 580, 405)
+        c.panel(20, 470, 580, 880)
+        for y in 422..<434 { for x in 30..<550 where x % 10 < 4 { c.set(x, y, 10) } }
+        let found = ComicPanelFinder.panels(in: c.page)
+        XCTAssertEqual(found.count, 3)
+        XCTAssertTrue(found.contains { $0.contains(ComicPanel(x: 0.05, y: 0.47, width: 0.85, height: 0.01)) })
+    }
+
+    /// Variar la escala, las proporciones, el papel y el número de filas sin depender de un libro.
+    func testFramedGridsAcrossSizesAndPaperTones() {
+        for width in [240, 360, 600] {
+            for paper in [UInt8(12), 230, 255] {
+                let ink: UInt8 = paper < 128 ? 240 : 10
+                for (rows, columns) in [(2, 3), (3, 2), (3, 3)] {
+                    let height = width * 3 / 2
+                    let w = width / columns, h = height / rows
+                    var c = Canvas(width, height, paper: paper)
+                    for row in 0..<rows { for column in 0..<columns {
+                        let x = column * w, y = row * h
+                        c.panel(x + 5, y + 5, x + w - 5, y + h - 5, ink: ink)
+                        for line in (y + h / 4)..<(y + h / 4 + h / 16) {
+                            for i in (x + 7)..<(x + w - 7) { c.set(i, line, paper) }
+                        }
+                    } }
+                    c.noise(4)
+                    let panels = ComicPanelFinder.panels(in: c.page)
+                    XCTAssertEqual(panels.count, rows * columns, "ancho \(width), papel \(paper)")
+                    for (index, panel) in panels.enumerated() {
+                        let x = index % columns * w, y = index / columns * h
+                        XCTAssertTrue(panel.contains(ComicPanel(x: Double(x + 7) / Double(width), y: Double(y + 7) / Double(height),
+                                                                width: Double(w - 14) / Double(width), height: Double(h - 14) / Double(height))))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Con el margen blanco y el interior en sombra, las calles quedan por debajo
+    /// del umbral del primer análisis. La ilustración llega hasta el borde sin marco negro.
+    func testShadowAcrossGuttersKeepsFrames() {
+        for width in [360, 600] {
+            let h = width * 3 / 2
+            var c = Canvas(width, h, paper: 255)
+            for y in 10..<(h - 10) { for x in 10..<(width - 10) { c.set(x, y, 195) } }
+            for row in 0..<3 { for col in 0..<2 {
+                let x = col * width / 2, y = row * h / 3
+                c.panel(x + 12, y + 12, x + width / 2 - 12, y + h / 3 - 12, ink: 120)
+            } }
+            let panels = ComicPanelFinder.panels(in: c.page)
+            XCTAssertEqual(ComicPanelFinder.panelsAtOneSize(c.page), [.wholePage])
+            XCTAssertEqual(panels.count, 6)
+            for (index, panel) in panels.enumerated() {
+                let x = Double(index % 2) / 2, y = Double(index / 2) / 3
+                XCTAssertTrue(panel.contains(ComicPanel(x: x + 0.05, y: y + 0.05, width: 0.4, height: 0.23)))
+            }
+        }
+    }
+
+    private func shadowPage(_ width: Int, rectangles: [(Int, Int, Int, Int, UInt8)]) -> GrayPage {
+        var c = Canvas(width, width * 3 / 2, paper: 255)
+        func scaled(_ n: Int) -> Int { n * width / 360 }
+        for (x, y, w, h, color) in [(10, 10, 340, 520, UInt8(195))] + rectangles {
+            for j in scaled(y)..<scaled(y + h) {
+                for i in scaled(x)..<scaled(x + w) { c.set(i, j, color) }
+            }
+        }
+        return c.page
+    }
+
+    func testShortNarrationSurvivesShadowRefinement() {
+        for width in [360, 600] {
+            let frames = [15, 195, 375].map { (15, $0, 330, 150, UInt8(110)) }
+            var rectangles = frames
+            for y in [172, 352] {
+                for i in 0..<10 { rectangles.append((35 + i * 13, y, 6, 13, 15)) }
+            }
+            let steps = ComicPanelFinder.panels(in: shadowPage(width, rectangles: rectangles))
+            XCTAssertEqual(steps.count, 5)
+            guard steps.count == 5 else { continue }
+            for (index, y) in [172, 352].enumerated() {
+                let text = ComicPanel(x: 35.0 / 360, y: Double(y) / 540, width: 123.0 / 360, height: 13.0 / 540)
+                XCTAssertTrue(steps[2 * index + 1].contains(text))
+            }
+            // Una raya continua entre cuadros no es una línea de letras.
+            let line = frames + [(35, 172, 123, 13, UInt8(15))]
+            XCTAssertEqual(ComicPanelFinder.panels(in: shadowPage(width, rectangles: line)).count, 3)
+        }
+    }
+
+    func testContinuousProseFillsGapsInReadingDirection() {
+        for count in [2, 3] {
+            let width = 600, height = 900
+            var c = Canvas(width, height, paper: 255)
+            let stride = width / count
+            var frames: [ComicPanel] = []
+            for y in [45, 495] {
+                for col in 0..<count {
+                    frames.append(ComicPanel(x: Double(col * stride + 10) / Double(width),
+                                             y: Double(y) / Double(height),
+                                             width: Double(stride - 20) / Double(width), height: 0.4))
+                }
+            }
+            // La misma geometría con ilustraciones o con calles vacías conserva sus filas.
+            for col in 0..<count {
+                for y in [45, 495] { c.panel(col * stride + 10, y, (col + 1) * stride - 10, y + 360) }
+            }
+            XCTAssertEqual(ComicPanelFinder.readingColumns(frames, in: c.page), frames)
+            c = Canvas(width, height, paper: 255)
+            for y in Swift.stride(from: 50, to: 850, by: 20) where y < 400 || y >= 495 {
+                for line in y..<(y + 9) {
+                    for x in 0..<width where x % stride >= 12 && x % stride < stride - 12 && x % 10 < 4 {
+                        c.set(x, line, 15)
+                    }
+                }
+            }
+            XCTAssertEqual(ComicPanelFinder.readingColumns(frames, in: c.page), frames)
+            for y in 430..<440 {
+                for x in 15..<(stride - 15) where x % 10 < 4 { c.set(x, y, 15) }
+            }
+            let found = ComicPanelFinder.readingColumns(frames, in: c.page)
+            XCTAssertEqual(found.count, frames.count)
+            guard found.count == frames.count else { continue }
+            XCTAssertTrue(found[0].contains(ComicPanel(x: 0.04, y: 0.48, width: 0.2, height: 0.008)))
+            for direction in ComicReadingDirection.allCases {
+                let ordered = ComicPlan.ordered(found, direction: direction)
+                for i in 0..<count {
+                    let index = direction == .rightToLeft ? count - 1 - i : i
+                    let upper = ordered[2 * i], lower = ordered[2 * i + 1]
+                    XCTAssertTrue(upper.contains(frames[index]))
+                    XCTAssertTrue(lower.contains(frames[count + index]))
+                    XCTAssertEqual(upper.y + upper.height, lower.y, accuracy: 1e-6)
+                }
+            }
+        }
+    }
+
+    func testParallelColumnIncludesOnlyRepeatedLinesAboveIt() {
+        let left = ComicPanel(x: 0.05, y: 0.1, width: 0.4, height: 0.6)
+        let right = ComicPanel(x: 0.55, y: 0.4, width: 0.4, height: 0.3)
+        let boxes = [left, right]
+        var c = Canvas(360, 540, paper: 255)
+        for y in [60, 90, 120, 150, 180] {
+            for line in y..<(y + 10) {
+                for x in 205..<335 where x % 10 < 4 { c.set(x, line, 20) }
+            }
+            if y == 60 {
+                XCTAssertEqual(ComicPanelFinder.includingColumnStarts(boxes, in: c.page), boxes)
+            }
+        }
+        let result = ComicPanelFinder.includingColumnStarts(boxes, in: c.page)
+        XCTAssertEqual(result.count, 2)
+        XCTAssertEqual(result.first, left)
+        XCTAssertEqual(result.last?.y, left.y)
+        XCTAssertTrue(result.last?.contains(right) == true)
+        let occupied = [left, ComicPanel(x: 0.55, y: 0.1, width: 0.4, height: 0.28), right]
+        XCTAssertEqual(ComicPanelFinder.includingColumnStarts(occupied, in: c.page), occupied)
+    }
+
+    func testBriefContinuationStaysInItsColumn() {
+        typealias Box = ComicPanelFinder.Box
+        var c = Canvas(360, 540, paper: 255)
+        for y in 172..<185 {
+            for x in 35..<158 where (x - 35) % 13 < 6 { c.set(x, y, 15) }
+        }
+        let mask = ComicPanelFinder.Mask(c.page, .init(low: 200, high: 255))
+        let left = Box(x0: 35, y0: 15, x1: 158, y1: 165)
+        let right = Box(x0: 180, y0: 15, x1: 345, y1: 165)
+        let bottom = Box(x0: 15, y0: 195, x1: 345, y1: 525)
+        let found = ComicPanelFinder.includingCaptions([left, right, bottom], mask: mask)
+        XCTAssertEqual(found.count, 3)
+        XCTAssertGreaterThanOrEqual(found.first?.y1 ?? 0, 185)
+        XCTAssertEqual(Array(found.dropFirst()), [right, bottom])
+    }
+
+    func testTallNeighborKeepsVerticalOrder() {
+        for width in [360, 600] {
+            let page = shadowPage(width, rectangles: [
+                (15, 15, 155, 510, 95), (190, 15, 155, 245, 95), (186, 280, 159, 245, 95)
+            ])
+            let detected = ComicPanelFinder.panels(in: page)
+            XCTAssertEqual(detected.count, 3)
+            if detected.count == 3 {
+                XCTAssertGreaterThan(detected[0].height, 0.8)
+                XCTAssertLessThan(detected[1].y, detected[2].y)
+            }
+        }
+    }
+
+    func testStackedPanelsStayTogetherOnEitherSide() {
+        typealias Box = ComicPanelFinder.Box
+        for offset in [-4, 0, 4] {
+            for mirrored in [false, true] {
+                func box(_ x: Int, _ y: Int, _ end: Int, _ bottom: Int) -> Box {
+                    Box(x0: mirrored ? 360 - end : x, y0: y, x1: mirrored ? 360 - x : end, y1: bottom)
+                }
+                let tall = box(15, 15, 170, 525)
+                let top = box(190, 15, 345, 260)
+                let bottom = box(190 + offset, 280, 345, 525)
+                let ordered = ComicPanelFinder.readingOrder([bottom, tall, top])
+                XCTAssertEqual(ordered, mirrored ? [top, bottom, tall] : [tall, top, bottom])
+                let detected = ComicPanelFinder.normalized(ordered, in: Canvas(360, 540, paper: 255).page)
+                let manga = ComicPlan.ordered(detected, direction: .rightToLeft).filter { $0.height < 0.6 }
+                XCTAssertEqual(manga.count, 2)
+                if manga.count == 2 { XCTAssertLessThan(manga[0].y, manga[1].y) }
+            }
+        }
+    }
+
+    func testShadowKeepsTwoExistingFrames() {
+        var c = Canvas(360, 540, paper: 255)
+        for y in 10..<530 { for x in 10..<350 { c.set(x, y, 195) } }
+        c.panel(15, 15, 345, 260)
+        c.panel(15, 280, 345, 525)
+        let first = ComicPanelFinder.panelsAtOneSize(c.page)
+        XCTAssertEqual(first.count, 2)
+        XCTAssertEqual(ComicPanelFinder.panels(in: c.page), first)
+    }
+
     func testWhitePaperKeepsThreePastelPanels() {
         var canvas = Canvas(600, 900, paper: 255)
         for (row, gray) in [UInt8(208), 186, 209].enumerated() {
