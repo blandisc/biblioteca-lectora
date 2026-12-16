@@ -152,8 +152,13 @@ final class AnnotationStore: ObservableObject {
     /// mandan a Readwise las notas editadas y los borrados.
     var onChange: ((_ before: Annotation?, _ after: Annotation?) -> Void)?
 
+    func isDeleted(id: UUID) -> Bool {
+        state.isDeleted(.annotation, id: id)
+    }
+
     func annotation(id: UUID) -> Annotation? {
-        state.fields(of: .annotation, id: id).flatMap { Annotation(id: id, fields: $0) }
+        guard !isDeleted(id: id) else { return nil }
+        return state.fields(of: .annotation, id: id).flatMap { Annotation(id: id, fields: $0) }
     }
 
     /// Guarda un subrayado nuevo o actualiza uno existente (mismo `id`).

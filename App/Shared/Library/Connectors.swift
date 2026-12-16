@@ -228,7 +228,8 @@ final class ConnectorsStore: ObservableObject {
                 for annotation in annotations.allAnnotations() where annotation.isOwn && annotation.readwiseID == nil {
                     library.enqueueJob(kind: Kind.readwiseSend, target: annotation.id.uuidString)
                 }
-                try await runReadwiseJobs(client)
+                try await Self.runReadwiseJobs(client, jobs: library.takeJobs(kinds: Kind.readwise),
+                                                library: library, annotations: annotations)
             }
             if receivesFromReadwise {
                 try await Self.importFromReadwise(client, defaults: defaults, library: library, annotations: annotations)
@@ -239,15 +240,15 @@ final class ConnectorsStore: ObservableObject {
         }
     }
 
-    private func runReadwiseJobs(_ client: ReadwiseClient) async throws {
+    static func runReadwiseJobs(_ client: ReadwiseClient, jobs: [Job], library: LibraryStore,
+                                annotations: AnnotationStore) async throws {
         let opening = annotations.openingID
-        let jobs = library.takeJobs(kinds: Kind.readwise)
         // Nuevos, en un solo envío.
         let sends = jobs.filter { $0.kind == Kind.readwiseSend }
         var outgoing: [(Job, ReadwiseClient.Outgoing)] = []
         for job in sends {
             guard let id = UUID(uuidString: job.target), let annotation = annotations.annotation(id: id),
-                  annotation.readwiseID == nil, annotations.allAnnotations().contains(where: { $0.id == id })
+                  annotation.readwiseID == nil
             else { library.completeJob(job); continue }
             let book = library.book(id: annotation.bookID)
             outgoing.append((job, .init(annotationID: id, text: annotation.quote,
@@ -260,9 +261,19 @@ final class ConnectorsStore: ObservableObject {
                 let ids = try await client.send(outgoing.map(\.1))
                 guard opening == annotations.openingID else { throw CancellationError() }
                 for (_, highlight) in outgoing {
-                    if let readwiseID = ids[highlight.annotationID], var annotation = annotations.annotation(id: highlight.annotationID) {
+                    let id = highlight.annotationID
+                    guard let readwiseID = ids[id] else { continue }
+                    // Hasta ahora no había identificador para encolar el cambio local.
+                    // Solo una lápida explícita justifica pedir el borrado en Readwise.
+                    if annotations.isDeleted(id: id) {
+                        library.enqueueJob(kind: Kind.readwiseDelete, target: readwiseID, reopen: true)
+                    } else if var annotation = annotations.annotation(id: id) {
                         annotation.readwiseID = readwiseID
                         try annotations.save(annotation)
+                        if annotation.note != highlight.note {
+                            library.enqueueJob(kind: Kind.readwiseNote, target: readwiseID,
+                                               payload: .string(annotation.note ?? ""), reopen: true)
+                        }
                     }
                 }
                 // Solo dar por entregado el lote después de guardar las referencias locales.

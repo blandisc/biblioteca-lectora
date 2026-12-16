@@ -224,6 +224,42 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(Set(AnnotationStore(directory: destination).allAnnotations().map(\.quote)), ["Nueva", "Guardada"])
     }
 
+    func testReadwiseReenviaElCambioHechoDuranteElPrimerEnvio() async throws {
+        for delete in [true, false] {
+            let root = try cabinet()
+            let library = store(root)
+            let path = root.appendingPathComponent("RegistroPrueba")
+            let notes = AnnotationStore(directory: path)
+            let mark = Annotation(bookID: UUID(), cfi: nil, quote: "Sol", note: "Inicial", bookTitle: "Viaje")
+            try notes.save(mark)
+            library.enqueueJob(kind: ConnectorsStore.Kind.readwiseSend, target: mark.id.uuidString)
+            let sample = ReadwiseSample(beforeReply: {
+                do {
+                    if delete { try notes.delete(id: mark.id) }
+                    else {
+                        var changed = mark
+                        changed.note = "Actualizada"
+                        try notes.save(changed)
+                    }
+                } catch { XCTFail(error.localizedDescription) }
+            })
+            let client = ReadwiseClient(token: "prueba", transport: sample)
+            let pending = { library.pendingJobs(kinds: ConnectorsStore.Kind.readwise) }
+            try await ConnectorsStore.runReadwiseJobs(client, jobs: pending(), library: library, annotations: notes)
+            XCTAssertEqual(pending().map(\.target), ["7"])
+            let saved = AnnotationStore(directory: path).annotation(id: mark.id)
+            if delete {
+                XCTAssertNil(saved)
+                XCTAssertEqual(pending().first?.kind, ConnectorsStore.Kind.readwiseDelete)
+            } else {
+                XCTAssertEqual(saved?.note, "Actualizada")
+                XCTAssertEqual(saved?.readwiseID, "7")
+                XCTAssertEqual(pending().first?.kind, ConnectorsStore.Kind.readwiseNote)
+                XCTAssertEqual(pending().first?.payload, .string("Actualizada"))
+            }
+        }
+    }
+
     func testReadwiseRespetaNotasYBorradosDuranteLaDescarga() async throws {
         for delete in [false, true] {
             let root = try cabinet()
@@ -306,7 +342,9 @@ final class GabineteAppTests: XCTestCase {
         var beforeReply: (@MainActor @Sendable () -> Void)? = nil
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
             await beforeReply?()
-            let body = #"{"results":[{"title":"Viaje","highlights":[{"id":7,"text":"Sol"}]}]}"#
+            let body = request.httpMethod == "POST"
+                ? #"[{"title":"Viaje","modified_highlights":[7]}]"#
+                : #"{"results":[{"title":"Viaje","highlights":[{"id":7,"text":"Sol"}]}]}"#
             let response = try XCTUnwrap(HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 200,
                                                          httpVersion: nil, headerFields: nil))
             return (Data(body.utf8), response)
