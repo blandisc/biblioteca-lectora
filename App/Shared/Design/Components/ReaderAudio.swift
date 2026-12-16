@@ -337,22 +337,41 @@ struct ScrubberBar: View {
     /// no llega `onEnded`: el número cambiaba y la hoja no (5 dic 2026). Al soltarse, igual se va.
     @GestureState private var touching = false
 
+    // El dedo, las marcas y el centro de la perilla comparten el mismo recorrido útil.
+    static func center(_ value: Double, width: CGFloat) -> CGFloat {
+        let travel = max(0, width - Theme.Size.scrubberKnob)
+        return (width - travel) / 2 + travel * min(max(value, 0), 1)
+    }
+
+    static func fraction(at x: CGFloat, width: CGFloat) -> Double {
+        let travel = width - Theme.Size.scrubberKnob
+        guard travel > 0 else { return x > width / 2 ? 1 : 0 }
+        return min(max((x - center(0, width: width)) / travel, 0), 1)
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            let clamped = min(max(value, 0), 1)
+            let x = Self.center(value, width: width)
+            let start = Self.center(0, width: width)
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.ink.opacity(Theme.Emphasis.faint)).frame(height: Theme.Size.stageBarThin)
-                Capsule().fill(Theme.ink).frame(width: max(width * clamped, Theme.Size.stageBarThin), height: Theme.Size.stageBarThin)
+                Capsule().fill(Theme.ink.opacity(Theme.Emphasis.faint))
+                    .frame(height: Theme.Size.stageBarThin)
+                    .padding(.horizontal, start)
+                Capsule().fill(Theme.accent)
+                    .frame(width: max(Theme.Size.collapsed, x - start), height: Theme.Size.stageBarThin)
+                    .offset(x: start)
                 ForEach(marks.indices, id: \.self) { index in
                     Capsule().fill(Theme.highlight)
+                        .overlay(Capsule().stroke(Theme.paper, lineWidth: Theme.Size.hairline))
                         .frame(width: Theme.Size.scrubberTick.width, height: Theme.Size.scrubberTick.height)
-                        .offset(x: (width - Theme.Size.scrubberTick.width) * min(max(marks[index], 0), 1))
+                        .offset(x: Self.center(marks[index], width: width) - Theme.Size.scrubberTick.width / 2)
                 }
-                Circle().fill(Theme.ink)
+                Circle().fill(Theme.accent)
+                    .overlay(Circle().stroke(Theme.paper, lineWidth: Theme.Size.hairline))
                     .frame(width: Theme.Size.scrubberKnob, height: Theme.Size.scrubberKnob)
                     .scaleEffect(dragging ? Theme.Scale.knobGrow : Theme.Emphasis.full)
-                    .offset(x: (width - Theme.Size.scrubberKnob) * clamped)
+                    .offset(x: x - start)
                     .animation(Theme.Motion.unlessReduced(Theme.Motion.select, reduceMotion), value: dragging)
             }
             .frame(maxHeight: .infinity)
@@ -371,12 +390,12 @@ struct ScrubberBar: View {
                             guard dx >= dy else { vertical = true; return }
                             dragging = true
                         }
-                        onChange(min(max(drag.location.x / width, 0), 1))
+                        onChange(Self.fraction(at: drag.location.x, width: width))
                     }
                     .onEnded { drag in
                         defer { dragging = false; vertical = false }
                         guard enabled, width > 0, !vertical else { return }
-                        if !dragging { onChange(min(max(drag.location.x / width, 0), 1)) }
+                        if !dragging { onChange(Self.fraction(at: drag.location.x, width: width)) }
                         onEnd()
                     }
             )
@@ -391,6 +410,7 @@ struct ScrubberBar: View {
         .opacity(enabled ? Theme.Emphasis.full : Theme.Emphasis.pressed)
         .accessibilityElement()
         .accessibilityAdjustableAction { direction in
+            guard enabled else { return }
             let step = Theme.Reader.scrubStep
             onChange(min(max(value + (direction == .increment ? step : -step), 0), 1))
             onEnd()

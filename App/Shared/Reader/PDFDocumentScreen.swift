@@ -390,6 +390,7 @@ struct PDFDocumentScreen: View {
     @State private var chapters: [PDFChapter] = []
     /// El número de hoja mientras arrastras la barra.
     @State private var scrubbing: Int?
+    @State private var scrubOrigin: Int?
     /// CQ1: la búsqueda de cuadros, de 0 a 1, mientras corre.
     @State private var checking: Double?
     @State private var checkTask: Task<Void, Never>?
@@ -573,13 +574,27 @@ struct PDFDocumentScreen: View {
 
     private var pdfScrubber: some View {
         PageScrubber(page: model.page, count: model.pageCount, label: "Avance en el PDF",
+                     bookmarks: library.bookmarks(for: model.bookID).compactMap { PDFDocumentModel.page(from: $0.cfi) },
                      thumbnail: { await model.thumbnail($0) },
-                     jump: { model.go(to: $0) },
+                     jump: { target in
+                         guard target != model.page else { return }
+                         if scrubOrigin == nil { scrubOrigin = model.page }
+                         model.go(to: target)
+                     },
                      dragging: $scrubbing)
     }
 
+    @ViewBuilder private var scrubReturn: some View {
+        if let origin = scrubOrigin {
+            ScrubReturn(title: "Volver a \(origin + 1)") {
+                model.go(to: origin)
+                scrubOrigin = nil
+            }
+        }
+    }
+
     private var compactCard: some View {
-        HStack(spacing: Theme.Space.l) {
+        HStack(spacing: Theme.Space.s) {
             Button { showingIndex = true } label: {
                 ViewThatFits(in: .horizontal) {
                     Text(chapter?.title ?? model.title)
@@ -601,11 +616,12 @@ struct PDFDocumentScreen: View {
             .font(.footnote.monospacedDigit())
             .lineLimit(1)
             .layoutPriority(1)
+            scrubReturn.labelStyle(.iconOnly)
         }
     }
 
     private var readingCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             HStack(spacing: Theme.Space.s) {
                 Button { showingIndex = true } label: {
                     // Como la tarjeta de abajo del libro: rótulo en tinta de vidrio y su mismo aire.
@@ -623,11 +639,18 @@ struct PDFDocumentScreen: View {
                 pdfTools
             }
             pdfScrubber
-            Text("Pág. \((scrubbing ?? model.page) + 1) de \(model.pageCount)")
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
-                .contentTransition(.numericText())
-                .frame(maxWidth: .infinity, alignment: .leading)
+            let current = scrubbing ?? model.page
+            let progress = Double(current) / Double(max(1, model.pageCount - 1))
+            AdaptiveStack(spacing: Theme.Space.s) {
+                DotLine(parts: ["Pág. \(current + 1) de \(model.pageCount)", progress.percentText])
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
+                    .contentTransition(.numericText())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                scrubReturn
+            }
+            .frame(minHeight: Theme.Size.tapTarget)
+            .padding(.vertical, -Theme.Size.tapBleed)
         }
     }
 

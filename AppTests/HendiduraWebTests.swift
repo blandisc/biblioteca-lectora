@@ -47,6 +47,37 @@ final class HendiduraWebTests: XCTestCase {
         return try XCTUnwrap(valor as? [String: Any])
     }
 
+    func testVolverConservaPrimerSaltoYUsaElPasajeTrasGirar() async throws {
+        let raiz = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let codigo = try String(contentsOf: raiz.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
+        let inicio = try XCTUnwrap(codigo.range(of: "    scrubTo(fraction, remember)"))
+        let fin = try XCTUnwrap(codigo.range(of: "    goToFraction: fraction", range: inicio.upperBound..<codigo.endIndex))
+        let resultado = try await ejecutar("""
+        let scrubOrigin, navigationTarget, pageCFI = 'visible', layout = 'horizontal'
+        const layoutKey = () => layout, localScreen = renderer => renderer.page - 1
+        view.renderer.pages = 8
+        view.renderer.page = 3
+        view.renderer.goTo = async target => { navigationTarget = target }
+        const barra = {
+            \(codigo[inicio.lowerBound..<fin.lowerBound])
+            goToFraction() { entrada.index = 6; pageCFI = 'destino' },
+            goTo(target) { navigationTarget = target }
+        }
+        barra.scrubTo(0.7, true)
+        barra.scrubTo(0.8, false)
+        await barra.returnFromScrub('guardado', 0)
+        const { index, anchor } = navigationTarget
+        pageCFI = 'antes de girar'
+        barra.scrubTo(0.2, true)
+        layout = 'vertical'
+        await barra.returnFromScrub('guardado', 0)
+        return { index, anchor, navigationTarget }
+        """)
+        XCTAssertEqual(resultado["index"] as? Int, 0)
+        XCTAssertEqual(resultado["anchor"] as? Double, 0.4)
+        XCTAssertEqual(resultado["navigationTarget"] as? String, "antes de girar")
+    }
+
     func testAnclajeInterrumpidoRespetaBusquedaDelLector() async throws {
         let resultado = try await ejecutar("""
         let limpiezas = 0

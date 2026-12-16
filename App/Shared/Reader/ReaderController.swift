@@ -336,6 +336,15 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     }
     func goTo(fraction: Double) { evaluate("window.lectora.goToFraction(\(fraction))") }
 
+    func scrub(to fraction: Double, remember: Bool) {
+        evaluate("window.lectora.scrubTo(\(fraction), \(remember))")
+    }
+
+    func returnFromScrub(_ origin: Location) {
+        let target = origin.cfi.map(Self.js) ?? "null"
+        evaluate("window.lectora.returnFromScrub(\(target), \(origin.fraction))")
+    }
+
     // MARK: Lectura guiada
 
     func startGuide() {

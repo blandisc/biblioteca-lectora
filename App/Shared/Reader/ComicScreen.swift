@@ -554,6 +554,7 @@ struct ComicReaderView: View {
     var readAsPage: (() -> Void)? = nil
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.windowLayout) private var readerWindow
     @State private var reader: ComicReader
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -701,7 +702,7 @@ struct ComicReaderView: View {
         .overlay(alignment: .bottom) {
             if reader.chrome, coachSeen, !showsLook, !reader.inspectingPage {
                 bottomBar.transition(.opacity)
-            } else if !showsLook {
+            } else if !showsLook, coachSeen || reader.view == .scroll {
                 Text(reader.positionText)
                     .font(.footnote)
                     .monospacedDigit()
@@ -805,6 +806,7 @@ struct ComicReaderView: View {
         HStack {
             CloseButton(label: reader.document ? "Cerrar el PDF" : "Cerrar el cómic", style: .glass, mark: .down) { dismiss() }
             Spacer()
+            if readerWindow.readerToolsAbove && !reader.document { tools }
             Button { withAnimation(Theme.Motion.standard) { reader.toggleMark() } } label: {
                 BookmarkGlyph(on: reader.marks.contains(reader.page)).glassCircle()
             }
@@ -818,7 +820,40 @@ struct ComicReaderView: View {
     /// Abajo, la misma tarjeta de vidrio del libro: la página encima del título (tocarlo abre todas las
     /// páginas, como el índice), las herramientas redondas, la barra para saltar y dónde vas.
     private var bottomBar: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
+        Group {
+            if readerWindow.readerToolsAbove {
+                HStack(spacing: Theme.Space.s) {
+                    Button { showsAllPages = true } label: {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.icon)
+                            .frame(width: Theme.Size.tapTarget, height: Theme.Size.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Todas las páginas")
+                    comicScrubber.frame(minWidth: Theme.Size.scrubberMin)
+                    Text("\((scrubPage ?? reader.page) + 1)/\(reader.pageCount)")
+                        .font(.footnote.monospacedDigit())
+                        .lineLimit(1)
+                    scrubReturn.labelStyle(.iconOnly)
+                }
+            } else {
+                comicCard
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, Theme.Reader.panelInset)
+        .padding(.vertical, readerWindow.readerToolsAbove ? 0 : Theme.Reader.panelInset)
+        .glassPanel(cornerRadius: Theme.Radius.panel, clipped: true)
+        .contentShape(Rectangle())
+        .onTapGesture {}
+        .frame(maxWidth: Theme.Size.readingPanel)
+        .padding(.horizontal, Theme.Reader.chromeInset)
+        .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+    }
+
+    private var comicCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             AdaptiveStack(spacing: Theme.Space.s) {
                 Button { showsAllPages = true } label: {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -840,29 +875,46 @@ struct ComicReaderView: View {
                     tools
                 }
             }
-            PageScrubber(page: reader.page, count: reader.pageCount,
-                         label: reader.document ? "Avance en el PDF" : "Avance en el cómic",
-                         thumbnail: { await reader.thumbnail($0) },
-                         jump: { reader.jump(to: $0) },
-                         dragging: $scrubPage)
-            HStack {
+            comicScrubber
+            AdaptiveStack(spacing: Theme.Space.s) {
                 Text(scrubPage.map { "Ir a la página \($0 + 1)" } ?? reader.positionText)
                     .monospacedDigit()
                     .foregroundStyle(scrubPage == nil ? Theme.ink.opacity(Theme.Emphasis.glass) : Theme.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                scrubReturn
             }
             .font(.footnote)
+            .frame(minHeight: Theme.Size.tapTarget)
+            .padding(.vertical, -Theme.Size.tapBleed)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(Theme.ink)
-        .padding(Theme.Reader.panelInset)
-        .glassPanel(cornerRadius: Theme.Radius.panel, clipped: true)
-        .contentShape(Rectangle())
-        .onTapGesture {}
-        .frame(maxWidth: Theme.Size.readingPanel)
-        .padding(.horizontal, Theme.Reader.chromeInset)
-        .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+    }
+
+    @State private var scrubOrigin: (page: Int, panel: Int, whole: Bool, overview: Bool)?
+
+    private var comicScrubber: some View {
+        PageScrubber(page: reader.page, count: reader.pageCount,
+                     label: reader.document ? "Avance en el PDF" : "Avance en el cómic",
+                     bookmarks: reader.marks.sorted(),
+                     thumbnail: { await reader.thumbnail($0) },
+                     jump: { target in
+                         guard target != reader.page else { return }
+                         if scrubOrigin == nil {
+                             scrubOrigin = (reader.page, reader.panel, reader.wholePage, reader.overview)
+                         }
+                         reader.jump(to: target)
+                     },
+                     dragging: $scrubPage)
+    }
+
+    @ViewBuilder private var scrubReturn: some View {
+        if let origin = scrubOrigin {
+            ScrubReturn(title: "Volver a \(origin.page + 1)") {
+                reader.resumePanel()
+                reader.wholePage = origin.whole
+                reader.show(page: origin.page, panel: origin.panel, overview: origin.overview)
+                scrubOrigin = nil
+            }
+        }
     }
 
     @State private var scrubPage: Int?
@@ -927,44 +979,9 @@ struct ComicReaderView: View {
         }
     }
 
-    /// Lo que avanza un toque: en un documento, la página; en un cómic, el cuadro.
-    private var step: String { reader.document || reader.wholePage ? "Página" : "Cuadro" }
-
-    /// La primera vez: dónde tocar. Se cierra con cualquier toque.
     private var coach: some View {
-        ZStack {
-            Theme.Reader.comicNight.opacity(Theme.Reader.comicCoachShade).ignoresSafeArea()
-            HStack(spacing: Theme.Space.s) {
-                coachZone("hand.tap", forwardIsLeft ? "\(step) siguiente" : "\(step) anterior")
-                coachZone("circle.dashed", reader.document ? "Enseña o esconde los botones"
-                          : "Enseña o esconde los botones\n\nPellizca para ver la página completa")
-                coachZone("hand.tap", forwardIsLeft ? "\(step) anterior" : "\(step) siguiente")
-            }
-            .padding(Theme.Space.l)
-            VStack {
-                Spacer()
-                Text("Toca para empezar").font(.footnoteStrong).foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Theme.Space.l)
-                    .frame(minHeight: Theme.Size.tapTarget)
-                    .background(Theme.paper, in: Capsule()) // ds-exception: forma del lector
-                    .padding(.bottom, Theme.Space.xxxl)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { coachSeen = true }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { coachSeen = true }
-    }
-
-    private func coachZone(_ symbol: String, _ text: String) -> some View {
-        VStack(spacing: Theme.Space.s) {
-            Image(systemName: symbol).font(.largeGlyph)
-            Text(text).font(.footnote).multilineTextAlignment(.center)
-        }
-        .foregroundStyle(Theme.paper)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile).strokeBorder(Theme.paper.opacity(Theme.Reader.guideShade), style: StrokeStyle(lineWidth: Theme.Size.hairline, dash: [Theme.Space.xs]))) // ds-exception: forma del lector
+        ComicCoach(document: reader.document, wholePage: reader.wholePage,
+                   forwardIsLeft: forwardIsLeft) { coachSeen = true }
     }
 
     /// Las dos páginas del pliego, en el orden en que se leen (manga: la siguiente a la izquierda).
@@ -1289,5 +1306,103 @@ enum ComicZoom {
             return min(max(value, -grown * (1 - unit)), grown * unit)
         }
         return CGSize(width: clamp(offset.width, size.width, anchor.x), height: clamp(offset.height, size.height, anchor.y))
+    }
+}
+
+/// CG1. El fondo es negro en ambos modos. El papel claro se limita a la guía.
+struct ComicCoach: View {
+    let document: Bool
+    let wholePage: Bool
+    let forwardIsLeft: Bool
+    let start: () -> Void
+    @Environment(\.windowLayout) private var window
+
+    private var step: String { document || wholePage ? "Página" : "Cuadro" }
+    var leftTitle: String { forwardIsLeft ? "\(step) siguiente" : "\(step) anterior" }
+    var rightTitle: String { forwardIsLeft ? "\(step) anterior" : "\(step) siguiente" }
+
+    var body: some View {
+        Button(action: start) {
+            VStack(spacing: Theme.Space.l) {
+                GeometryReader { area in
+                    let zoneWidth = area.size.width * Theme.Reader.edgeZone
+                    let edge = max(0, zoneWidth - Theme.Reader.coachEdgeInset)
+                    HStack(spacing: Theme.Space.s) {
+                        zone("arrow.left", leftTitle, forwardIsLeft ? "Avanzar" : "Volver")
+                            .frame(width: edge)
+                        zone("circle.circle", "Mostrar u ocultar controles", "Controles", middle: true)
+                        zone("arrow.right", rightTitle, forwardIsLeft ? "Volver" : "Avanzar")
+                            .frame(width: edge)
+                    }
+                    .padding(.horizontal, Theme.Space.l)
+                }
+                VStack(spacing: Theme.Space.l) {
+                    if !document {
+                        Text(coachGesture).font(.subheadline)
+                            .foregroundStyle(Theme.paper)
+                            .multilineTextAlignment(.center)
+                    }
+                    Text("Empezar").font(.bodyStrong).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, Theme.Space.xl)
+                        .frame(minHeight: Theme.Size.tapTarget)
+                        .background(Theme.paper, in: Capsule()) // ds-exception: forma del lector
+                }
+                .padding(.horizontal, Theme.Space.l)
+                .onToolsPage(ToolsPage(.trailing, in: window))
+            }
+            .padding(.vertical, Theme.Space.l)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(Theme.Reader.comicNight.opacity(Theme.Reader.comicCoachShade).ignoresSafeArea())
+        .environment(\.colorScheme, .light)
+        .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
+        #if os(macOS)
+        .keyboardShortcut(.defaultAction)
+        #endif
+        .accessibilityLabel("Empezar")
+        .accessibilityHint(coachHint)
+    }
+
+    private var coachGesture: String {
+        #if os(macOS)
+        "Junta dos dedos en el trackpad para ver la página completa."
+        #else
+        "Junta dos dedos para ver la página completa."
+        #endif
+    }
+
+    var coachHint: String {
+        let advance = forwardIsLeft ? "izquierda" : "derecha"
+        let back = forwardIsLeft ? "derecha" : "izquierda"
+        let zones = "A la \(advance) avanzas, a la \(back) retrocedes. El centro muestra u oculta los controles."
+        return document ? zones : zones + " " + coachGesture
+    }
+
+    /// En un pliego el texto central queda a la derecha del lomo, dentro de su zona.
+    private var middleInset: CGFloat {
+        guard window.verticalFold != nil else { return 0 }
+        return window.size.width * Theme.Reader.coachCenterShare + window.spineHalf
+    }
+
+    private func zone(_ symbol: String, _ text: String, _ short: String, middle: Bool = false) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            Image(systemName: symbol).font(.largeGlyph)
+            ViewThatFits(in: .horizontal) {
+                Text(text).font(.bodyStrong).lineLimit(1)
+                if !middle {
+                    Text(text.replacingOccurrences(of: " ", with: "\n"))
+                        .font(.subheadlineStrong).multilineTextAlignment(.center).lineLimit(Theme.Size.labelLines)
+                }
+                Text(short).font(.subheadlineStrong).lineLimit(1)
+                Text(short).font(.footnoteStrong).minimumScaleFactor(Theme.Reader.titleShrink).lineLimit(1)
+            }
+            .padding(.horizontal, Theme.Space.xs)
+        }
+        .foregroundStyle(Theme.paper)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.leading, middle ? middleInset : 0)
+        .padding(.bottom, window.fold?.axis == .horizontal ? window.spineHalf + Theme.Space.xxl : 0)
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile).strokeBorder(Theme.paper.opacity(Theme.Reader.guideShade), style: StrokeStyle(lineWidth: Theme.Size.hairline, dash: [Theme.Space.xs]))) // ds-exception: forma del lector
     }
 }

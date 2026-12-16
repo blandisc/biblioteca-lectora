@@ -8,6 +8,7 @@ struct PageScrubber: View {
     let page: Int
     let count: Int
     var label: String = "Avance"
+    var bookmarks: [Int] = []
     /// La miniatura de una hoja (ya hecha o dibujada fuera de la pantalla).
     let thumbnail: (Int) async -> CGImage?
     let jump: (Int) -> Void
@@ -21,6 +22,7 @@ struct PageScrubber: View {
     var body: some View {
         let shown = target ?? page
         ScrubberBar(value: Double(shown) / Double(max(1, count - 1)), enabled: count > 1,
+                    marks: bookmarks.filter { (0..<count).contains($0) }.map { Double($0) / Double(max(1, count - 1)) },
                     onChange: { share in
                         let next = Int((share * Double(count - 1)).rounded())
                         if next != target { target = next; dragging?.wrappedValue = next }
@@ -49,6 +51,7 @@ struct PageScrubber: View {
             .accessibilityLabel(label)
             .accessibilityValue("Página \(page + 1) de \(count)")
             .accessibilityAdjustableAction { direction in
+                guard count > 1 else { return }
                 jump(min(max(0, page + (direction == .increment ? 1 : -1)), count - 1))
             }
     }
@@ -87,7 +90,7 @@ struct ScrubBubble {
     static func spot(over bar: CGRect, at share: CGFloat) -> CGPoint {
         let half = Theme.Reader.scrubThumb.width / 2
         let lift = Theme.Reader.scrubThumbLift
-        let center = bar.minX + bar.width * share
+        let center = bar.minX + ScrubberBar.center(share, width: bar.width)
         return CGPoint(x: min(max(center, bar.minX + half), bar.maxX - half), y: bar.minY - lift)
     }
 }
@@ -109,5 +112,24 @@ extension View {
                 .transition(.opacity)
             }
         }
+    }
+}
+
+
+/// El mismo destino anunciado incluso cuando solo cabe la flecha.
+struct ScrubReturn: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: "arrow.uturn.backward")
+                .font(.footnoteMedium)
+                .lineLimit(1)
+                .foregroundStyle(Theme.accent)
+                .frame(minWidth: Theme.Size.tapTarget, minHeight: Theme.Size.tapTarget)
+                .contentShape(Rectangle())
+        }
+        .transition(.opacity)
     }
 }

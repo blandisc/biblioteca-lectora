@@ -881,10 +881,8 @@ extension ReaderView {
                                 onAppearance: { showsAppearance = true },
                                 onGuideSheet: { withAnimation(Theme.Motion.sheet) { showsGuide = true } },
                                 marks: bookmarkFractions,
-                                onSeek: { controller.goTo(fraction: $0) },
-                                onReturn: { origin in
-                                    if let cfi = origin.cfi { controller.goTo(target: cfi) } else { controller.goTo(fraction: origin.fraction) }
-                                })
+                                onSeek: controller.scrub,
+                                onReturn: controller.returnFromScrub)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomPanelHeight = $0 }
                         // Sube al aparecer; al irse se desvanece rápido en su lugar: así, al
                         // volverse «Esta sesión», nunca se leen las dos tarjetas encimadas.
@@ -1317,7 +1315,7 @@ private struct BottomPanel: View {
     let onGuideSheet: () -> Void
     /// Dónde hay marcadores, para sus rayitas en la barra.
     let marks: [Double]
-    let onSeek: (Double) -> Void
+    let onSeek: (Double, Bool) -> Void
     let onReturn: (ReaderController.Location) -> Void
     @State private var dragValue: Double?
     /// Dónde estabas antes de saltar con la barra: un toque de más ya no te pierde.
@@ -1335,7 +1333,7 @@ private struct BottomPanel: View {
 
     private var position: String {
         guard let page, let count = location?.pageCount else { return fraction.percentText }
-        return dragValue == nil ? "Pág. \(page) de \(count)" : "Pág. \(page) · \(fraction.percentText)"
+        return "Pág. \(page) de \(count) · \(fraction.percentText)"
     }
 
     /// La página en cifras, cuando «Pág. 1 de 300» no cabe junto a la barra.
@@ -1345,7 +1343,7 @@ private struct BottomPanel: View {
     }
 
     private func returnTitle(_ origin: ReaderController.Location) -> String {
-        if let page = origin.page { return "Volver a la pág. \(page)" }
+        if let page = origin.page { return "Volver a \(page)" }
         return "Volver al \(origin.fraction.percentText)"
     }
 
@@ -1383,7 +1381,7 @@ private struct BottomPanel: View {
 
     /// Un renglón: el capítulo, la barra, la página y las herramientas (`ReaderFooter` delgado).
     private var slim: some View {
-        HStack(spacing: Theme.Space.l) {
+        HStack(spacing: Theme.Space.s) {
             Button(action: onContents) {
                 // El capítulo entero; si no cabe, lo que lo distingue («primero», «12»: sin «Capítulo», que
                 // es igual en todos, ronda 5, C8); si ni eso, el dibujo del índice: nunca «Capítulo pr…»
@@ -1403,22 +1401,20 @@ private struct BottomPanel: View {
             // La barra siempre se puede arrastrar: con la letra más grande se quedaba en 40 pt junto a «Pág. 1
             // de 300»; antes de apretarla, la página dice solo sus cifras («1/300», ronda 7, A9).
             scrubber.frame(minWidth: Theme.Size.scrubberMin)
-            ViewThatFits(in: .horizontal) {
-                Text(position)
-                Text(positionShort)
-            }
+            Text(positionShort)
                 .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink.opacity(Theme.Emphasis.glass))
                 .lineLimit(1)
                 .layoutPriority(2)
+            if let origin { returnButton(origin).labelStyle(.iconOnly) }
             if !toolsAbove { tools }
         }
     }
 
     private var card: some View {
         // Entre el capítulo y la barra, un paso de aire: antes la barra iba pegada al título.
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             // El capítulo, completo y con la letra del libro; encima, su número (o el
             // libro, si el capítulo no lo trae). Tocarlo abre el índice. Con la letra más
             // grande, buscar, «Aa» y «Guiada» bajan bajo el capítulo (antes «Aa» era «…»).
@@ -1465,14 +1461,14 @@ private struct BottomPanel: View {
         BookTools(onSearch: onSearch, onAppearance: onAppearance, onGuideSheet: onGuideSheet)
     }
 
-    /// Barra propia, fina y editorial: lo leído en tinta, una perilla chica.
+    /// Barra propia, fina y editorial: lo leído en verde, una perilla con borde.
     private var scrubber: some View {
             ScrubberBar(value: fraction, enabled: location != nil, marks: marks,
                         onChange: { dragValue = $0 },
                         onEnd: {
                             if let value = dragValue {
+                                onSeek(value, origin == nil)
                                 if origin == nil { origin = location }
-                                onSeek(value)
                             }
                             dragValue = nil
                         })
@@ -1480,6 +1476,13 @@ private struct BottomPanel: View {
                 .sensoryFeedback(.selection, trigger: fraction.percentText) { _, _ in dragValue != nil }
                 .accessibilityLabel("Avance en el libro")
                 .accessibilityValue(position)
+    }
+
+    private func returnButton(_ previous: ReaderController.Location) -> some View {
+        ScrubReturn(title: returnTitle(previous)) {
+            onReturn(previous)
+            withAnimation(Theme.Motion.standard) { origin = nil }
+        }
     }
 
     private var positionLine: some View {
@@ -1493,16 +1496,7 @@ private struct BottomPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Tras saltar con la barra, volver a donde ibas (como en Libros de Apple).
                 if let origin, dragValue == nil {
-                    Button {
-                        onReturn(origin)
-                        withAnimation(Theme.Motion.standard) { self.origin = nil }
-                    } label: {
-                        Label(returnTitle(origin), systemImage: "arrow.uturn.backward")
-                            .lineLimit(1)
-                            .frame(minHeight: Theme.Size.tapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .transition(.opacity)
+                    returnButton(origin)
                 } else if let session {
                     SessionLine(tracker: session, compact: true, action: onSession)
                 }

@@ -592,6 +592,9 @@ let lastRange = null
 // a ese punto exacto y se guarda ese, no lo que quedó a la vista. Al salir de la app iOS cambia el tamaño
 // de la pantalla un instante y en continuo cada salida lo regresaba un renglón o dos (8 dic 2026).
 let restingCFI = null
+// «Volver» pertenece a la pantalla desde la que se arrastró. Al girar, el CFI
+// guardado para sincronizar puede señalar otra línea de la página anterior.
+let scrubOrigin = null
 let guide = null // { top, height, pending } — dónde está la guía, en puntos de la pantalla
 
 // Cuántas páginas se ven a la vez (dos en un pliego: el iPhone Duo abierto y acostado) y
@@ -1406,6 +1409,7 @@ window.lectora = {
         moved = false
         lastRange = null
         visitingNote = false
+        scrubOrigin = null
         restingCFI = lastLocation || null
         pushed = false
         screens = new Map()
@@ -1598,6 +1602,31 @@ window.lectora = {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     },
     goTo: target => { navigation = 'jump'; userMoved(); return view?.goTo(target) },
+    scrubTo(fraction, remember) {
+        if (remember) {
+            const renderer = view?.renderer
+            const index = renderer?.getContents?.()?.[0]?.index
+            scrubOrigin = renderer && index != null ? {
+                index, cfi: pageCFI, layout: layoutKey(),
+                anchor: renderer.scrolled ? null : localScreen(renderer) / Math.max(1, renderer.pages - 3)
+            } : null
+        }
+        return this.goToFraction(fraction)
+    },
+    async returnFromScrub(cfi, fraction) {
+        const origin = scrubOrigin
+        scrubOrigin = null
+        if (origin && origin.anchor != null && origin.layout === layoutKey()) {
+            navigation = 'jump'
+            userMoved()
+            try {
+                await view.renderer.goTo({ index: origin.index, anchor: origin.anchor })
+                return
+            } catch { /* Si se recompuso el capítulo, recuperar el pasaje por su texto. */ }
+        }
+        const target = origin?.cfi || cfi
+        return target ? this.goTo(target) : this.goToFraction(fraction)
+    },
     goToFraction: fraction => { navigation = 'jump'; userMoved(); return view?.goToFraction(fraction) },
     // Busca en todo el libro y manda los resultados (con su capítulo y el texto alrededor).
     async search(query) {

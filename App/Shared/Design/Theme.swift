@@ -561,7 +561,7 @@ enum Theme {
         /// Renglón fantasma de esa muestra.
         static let ghostLine: CGFloat = 3
         /// Perilla de la barra de avance del lector.
-        static let scrubberKnob: CGFloat = 14
+        static let scrubberKnob: CGFloat = 16
         /// Alto de la barra de avance: la perilla cómoda de arrastrar sin dejar un hueco.
         static let scrubberHeight: CGFloat = 32
         /// Lo que el área de toque de la barra sobresale de su alto (32 + 2 × 6 = 44).
@@ -1003,6 +1003,8 @@ enum Theme {
         /// Lo fino que se dibuja una miniatura (el ancho de la grande, por la nitidez de la pantalla).
         static let comicThumbDrawn: CGFloat = 288
         /// Lo oscuro que queda detrás de la guía de la primera vez.
+        static let coachEdgeInset = Space.l + Space.s / 2
+        static let coachCenterShare = (nextZone - edgeZone) / 2
         static let comicCoachShade = 0.85
         /// CC-1: desde qué tan ancho (ancho entre alto) un cuadro se ve chico con el teléfono parado y se sugiere girar,
         /// y cuántas veces se sugiere antes de callarse.
