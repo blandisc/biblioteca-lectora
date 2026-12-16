@@ -356,6 +356,67 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(model.page, 2)
     }
 
+    func testComicPDFRespectsOffsetCropAndEveryQuarterTurn() throws {
+        let directory = try cabinet()
+        let source = directory.appendingPathComponent("Origen.pdf")
+        var media = CGRect(x: 0, y: 0, width: 460, height: 650)
+        let crop = CGRect(x: 25, y: 55, width: 400, height: 560)
+        let output = try XCTUnwrap(CGContext(source as CFURL, mediaBox: &media, nil))
+        for _ in 0..<4 {
+            output.beginPDFPage(nil)
+            output.setFillColor(CGColor(gray: 0, alpha: 1))
+            output.fill(crop)
+            output.endPDFPage()
+        }
+        output.closePDF()
+        let document = try XCTUnwrap(PDFDocument(url: source))
+        for i in 0..<4 {
+            let sheet = try XCTUnwrap(document.page(at: i))
+            sheet.setBounds(crop, for: .cropBox)
+            sheet.rotation = i * 90
+        }
+        let file = directory.appendingPathComponent("Giros.pdf")
+        XCTAssertTrue(document.write(to: file))
+        let comic = try ComicPages(file: file)
+        let sampler = try XCTUnwrap(PDFPageSampler(url: file))
+        for i in 0..<4 {
+            let width: CGFloat = i.isMultiple(of: 2) ? 400 : 560
+            let height = i.isMultiple(of: 2) ? 560 : 400
+            for image in [comic.image(i, width: width), sampler.image(i, width: width)] {
+                let rendered = try XCTUnwrap(image)
+                XCTAssertEqual(rendered.width, Int(width))
+                XCTAssertEqual(rendered.height, height, "Giro de \(i * 90) grados")
+                let data = try XCTUnwrap(rendered.dataProvider?.data)
+                let pixels = try XCTUnwrap(CFDataGetBytePtr(data))
+                for x in [3, rendered.width - 4] {
+                    for y in [3, rendered.height - 4] {
+                        XCTAssertLessThan(pixels[y * rendered.bytesPerRow + 4 * x], 10, "Borde blanco en \(i * 90) grados")
+                    }
+                }
+            }
+        }
+    }
+
+    func testPDFSamplerSkipsExpiredRequestsAndLimitsLongSheets() throws {
+        let url = try pdf("Páginas")
+        let document = try XCTUnwrap(PDFDocument(url: url))
+        let page = try XCTUnwrap(document.page(at: 0))
+        let sheet = CGRect(x: 0, y: 0, width: 100, height: 10_000)
+        page.setBounds(sheet, for: .mediaBox)
+        page.setBounds(sheet, for: .cropBox)
+        let copy = url.deletingLastPathComponent().appendingPathComponent("Rollo.pdf")
+        XCTAssertTrue(document.write(to: copy))
+        let sampler = try XCTUnwrap(PDFPageSampler(url: copy))
+        let flag = CancelFlag()
+        flag.cancel()
+        XCTAssertNil(sampler.image(0, width: 100, unless: flag))
+        XCTAssertNil(sampler.image(0, width: .infinity))
+        XCTAssertNil(sampler.image(Int.max, width: 100))
+        let thumb = try XCTUnwrap(sampler.image(0, width: 100))
+        XCTAssertEqual(thumb.height, Int(Theme.Reader.comicLongestSide))
+        XCTAssertEqual(thumb.height, thumb.width * 100)
+    }
+
     func testPDFPositionGoesToTheInjectedLibrary() throws {
         let root = try cabinet()
         let library = store(root)

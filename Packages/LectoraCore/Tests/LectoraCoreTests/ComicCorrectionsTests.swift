@@ -76,6 +76,32 @@ final class ComicCorrectionsTests: XCTestCase {
         XCTAssertEqual(store.load("viejo").page, 1)
     }
 
+    func testNewPDFGeometryKeepsManualPagesAndMangaPosition() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ComicPlanStore(folder: folder)
+        var saved = plan(.rightToLeft).wholePage(1)
+        saved.version = 9
+        saved.hasPanels = false
+        saved.directionChosen = true
+        saved.page = 2
+        saved.panel = 2
+        try store.save(saved, for: "Giros")
+        var loaded = store.load("Giros")
+        XCTAssertNil(loaded.panels(on: 2))
+        XCTAssertNil(loaded.hasPanels)
+        XCTAssertEqual(loaded.panels(on: 1), [.wholePage])
+        XCTAssertEqual(loaded.page, 2)
+        XCTAssertEqual(loaded.panel, 2)
+        XCTAssertEqual(loaded.direction, .rightToLeft)
+        XCTAssertEqual(loaded.directionChosen, true)
+        loaded.pages[2] = [top, left, right, bottom]
+        try store.save(loaded, for: "Giros")
+        let again = store.load("Giros")
+        XCTAssertEqual(again.panels(on: 2), [top, right, left, bottom])
+        XCTAssertEqual(again, loaded)
+    }
+
     /// Al volver a lo detectado te quedas en el cuadro que estabas viendo, no en el primero.
     func testUndoKeepsYouWhereYouWere() throws {
         let joined = try XCTUnwrap(plan().joining(page: 2, panel: 1))

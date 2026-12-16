@@ -62,7 +62,7 @@ struct PageScrubber: View {
         VStack(spacing: Theme.Space.xs) {
             ZStack {
                 Theme.field
-                if let thumb, thumbPage != nil {
+                if let thumb, thumbPage == index {
                     Image(decorative: thumb, scale: 1).resizable().interpolation(.medium).scaledToFit()
                 }
             }

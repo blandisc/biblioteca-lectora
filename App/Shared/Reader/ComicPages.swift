@@ -62,18 +62,23 @@ final class ComicPages: @unchecked Sendable {
         if flag?.isCancelled == true { return nil }
         switch source {
         case .pdf(let document):
-            guard let page = document.page(at: index) else { return nil }
+            guard index >= 0, index < count, width.isFinite, width > 0,
+                  let page = document.page(at: index) else { return nil }
+            // PDFKit devuelve los límites sin girar, pero draw ya aplica el giro y el origen
+            // del recorte. Repetir el desplazamiento corta un borde y deja otro en blanco.
             let box = page.bounds(for: .cropBox)
-            guard box.width > 0, box.height > 0 else { return nil }
-            let scale = min(width / box.width, Theme.Reader.comicLongestSide / max(box.width, box.height))
-            let size = CGSize(width: (box.width * scale).rounded(), height: (box.height * scale).rounded())
+            let source = page.rotation % 180 == 0 ? box.size : CGSize(width: box.height, height: box.width)
+            guard source.width.isFinite, source.height.isFinite, source.width > 0, source.height > 0 else { return nil }
+            let scale = min(width / source.width, Theme.Reader.comicLongestSide / max(source.width, source.height))
+            guard scale.isFinite else { return nil }
+            let size = CGSize(width: (source.width * scale).rounded(), height: (source.height * scale).rounded())
+            guard size.width > 0, size.height > 0 else { return nil }
             guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                           bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                           bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
             context.setFillColor(CGColor(gray: 1, alpha: 1))
             context.fill(CGRect(origin: .zero, size: size))
             context.scaleBy(x: scale, y: scale)
-            context.translateBy(x: -box.minX, y: -box.minY)
             page.draw(with: .cropBox, to: context)
             return context.makeImage()
         case .cbz(let archive):

@@ -342,7 +342,11 @@ extension PDFDocumentModel {
         if let kept = thumbnails[index] { return kept }
         guard let sampler else { return nil }
         let width = Theme.Reader.scrubThumb.width * Theme.Reader.comicSharpness
-        let drawn = await Task.detached(priority: .userInitiated) { sampler.image(index, width: width) }.value
+        let flag = CancelFlag()
+        let drawn = await withTaskCancellationHandler {
+            await Task.detached(priority: .userInitiated) { sampler.image(index, width: width, unless: flag) }.value
+        } onCancel: { flag.cancel() }
+        guard !Task.isCancelled, let drawn else { return nil }
         thumbnails[index] = drawn
         thumbnails.keepNearest(Theme.Reader.comicThumbsKept, to: index)
         return drawn

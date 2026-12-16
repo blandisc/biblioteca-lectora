@@ -622,7 +622,7 @@ public enum ComicPanelFinder {
 /// lee y dónde ibas. Un archivo por libro.
 public struct ComicPlan: Codable, Equatable, Sendable {
     /// Sube si cambia cómo se buscan los cuadros: los guardados con otra versión se buscan otra vez.
-    public static let finderVersion = 9
+    public static let finderVersion = 10
 
     public var version = ComicPlan.finderVersion
     public var direction: ComicReadingDirection = .leftToRight
