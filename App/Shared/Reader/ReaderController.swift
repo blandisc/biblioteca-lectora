@@ -161,6 +161,15 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     private var fontScript: String?
     private var flowScript: String?
     private var bookID: UUID?
+    // Reabrir el mismo EPUB también invalida las selecciones pendientes de WebKit.
+    private var documentID = UUID()
+    private var selectionContext: SelectionContext {
+        SelectionContext(document: documentID, opening: annotations.openingID)
+    }
+    private struct SelectionContext: Equatable {
+        let document: UUID
+        let opening: UUID
+    }
     /// Dónde viven los subrayados de este libro (`ReaderView` pasa el suyo; las pruebas, uno temporal).
     var annotations: AnnotationStore = .shared
     /// Lo último que se pidió abrir, para «Intentar de nuevo» y para recuperarse si WebKit cae.
@@ -196,6 +205,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         if #available(iOS 16.4, macOS 13.3, *) { webView.isInspectable = true }
         #endif
         webView.load(URLRequest(url: ReaderSchemeHandler.readerURL))
+        documentID = UUID()
         self.webView = webView
         return webView
     }
@@ -206,6 +216,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         // Saltar de A a B en menos de `Reader.saveSettle`: la última página de A se guarda en A.
         flushPosition()
         anchorBatch = nil
+        documentID = UUID()
         schemeHandler.bookFile = bookFile
         isSettled = false
         if lastOpen?.file != bookFile { crashes = 0 }
@@ -493,9 +504,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// «Marcar aquí»: el renglón donde empieza lo seleccionado, su CFI y el texto que sigue.
     func selectionLine(_ done: @escaping (_ cfi: String, _ excerpt: String?) -> Void) {
-        webView?.callAsyncJavaScript("return window.lectora.selectionLine()", arguments: [:], in: nil, in: .page) { result in
+        let context = selectionContext
+        webView?.callAsyncJavaScript("return window.lectora.selectionLine()", arguments: [:], in: nil, in: .page) { [weak self] result in
             MainActor.assumeIsolated {
-                guard case .success(let value) = result, let line = value as? [String: Any],
+                guard self?.selectionContext == context,
+                      case .success(let value) = result, let line = value as? [String: Any],
                       let cfi = line["cfi"] as? String else { return }
                 done(cfi, line["excerpt"] as? String)
             }
@@ -520,11 +533,13 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// texto que sigue. Es lo que guarda el marcador (MC-E1). `nil` si no hay renglón.
     func readingLine(_ done: @escaping (_ cfi: String, _ excerpt: String?) -> Void) {
         let y = Double(Self.safeTop + Theme.Reader.topFade)
+        let context = selectionContext
         webView?.callAsyncJavaScript("return window.lectora.readingLine(y, lines)",
                                      arguments: ["y": y, "lines": Theme.Reader.bookmarkLinesBelowFade],
-                                     in: nil, in: .page) { result in
+                                     in: nil, in: .page) { [weak self] result in
             MainActor.assumeIsolated {
-                guard case .success(let value) = result, let line = value as? [String: Any],
+                guard self?.selectionContext == context,
+                      case .success(let value) = result, let line = value as? [String: Any],
                       let cfi = line["cfi"] as? String else { return }
                 done(cfi, line["excerpt"] as? String)
             }
@@ -548,9 +563,11 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// nota del subrayado; con `toNote`, la hoja para llevarlo a una nota del Cuaderno.
     func highlightSelection(withNote: Bool = false, toNote: Bool = false) {
         guard let bookID else { return }
+        let context = selectionContext
         webView?.evaluateJavaScript("window.lectora.takeSelection()") { [weak self] result, _ in
             MainActor.assumeIsolated {
-                guard let self, self.bookID == bookID, let selection = result as? [String: Any] else { return }
+                guard let self, self.selectionContext == context, self.bookID == bookID,
+                      let selection = result as? [String: Any] else { return }
                 self.applySelection(selection, bookID: bookID, withNote: withNote, toNote: toNote)
             }
         }
@@ -582,9 +599,10 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// Copia el texto seleccionado y suelta la selección.
     func copySelection() {
-        webView?.evaluateJavaScript("window.lectora.takeSelection()") { result, _ in
+        let context = selectionContext
+        webView?.evaluateJavaScript("window.lectora.takeSelection()") { [weak self] result, _ in
             MainActor.assumeIsolated {
-                guard let text = (result as? [String: Any])?["text"] as? String else { return }
+                guard self?.selectionContext == context, let text = (result as? [String: Any])?["text"] as? String else { return }
                 #if os(iOS)
                 UIPasteboard.general.string = text
                 #else
@@ -597,9 +615,10 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// «Consultar»: suelta la selección y abre la tarjeta con lo elegido.
     func lookUpSelection() {
+        let context = selectionContext
         webView?.evaluateJavaScript("window.lectora.takeSelection()") { [weak self] result, _ in
             MainActor.assumeIsolated {
-                guard let text = (result as? [String: Any])?["text"] as? String else { return }
+                guard self?.selectionContext == context, let text = (result as? [String: Any])?["text"] as? String else { return }
                 let term = WordLookup.term(from: text)
                 guard !term.isEmpty else { return }
                 self?.hasSelection = false

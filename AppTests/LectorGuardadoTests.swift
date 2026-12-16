@@ -24,6 +24,56 @@ final class LectorGuardadoTests: XCTestCase {
         }
     }
 
+    func testSeleccionYMarcadorSoloEnLaAperturaVigente() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reader = ReaderController()
+        reader.annotations = AnnotationStore(directory: root.appendingPathComponent("A"))
+        let web = reader.makeWebView()
+        defer { web.stopLoading() }
+        web.loadHTMLString("""
+        <script>
+        window.lectora = {
+            open() {}, addHighlight() {},
+            takeSelection() { return {cfi:'cita',text:'Sol'} },
+            selectionLine() { return {cfi:'selección'} },
+            readingLine() { return {cfi:'lectura'} }
+        }
+        </script>
+        """, baseURL: nil)
+        for _ in 0..<150 where web.isLoading { try await Task.sleep(for: .milliseconds(20)) }
+        let book = UUID()
+        let url = root.appendingPathComponent("libro.epub")
+        reader.open(bookFile: url, bookID: book)
+        var lines: [String] = []
+        func request() {
+            reader.highlightSelection()
+            reader.lookUpSelection()
+            reader.selectionLine { cfi, _ in lines.append(cfi) }
+            reader.readingLine { cfi, _ in lines.append(cfi) }
+        }
+        request()
+        reader.open(bookFile: url, bookID: book)
+        _ = try await web.callAsyncJavaScript("return true", contentWorld: .page)
+        XCTAssertTrue(reader.annotations.allAnnotations().isEmpty)
+        XCTAssertTrue(lines.isEmpty)
+        XCTAssertNil(reader.lookup)
+        request()
+        reader.annotations = AnnotationStore(directory: root.appendingPathComponent("B"))
+        _ = try await web.callAsyncJavaScript("return true", contentWorld: .page)
+        XCTAssertTrue(reader.annotations.allAnnotations().isEmpty)
+        XCTAssertTrue(lines.isEmpty)
+        XCTAssertNil(reader.lookup)
+        reader.open(bookFile: url, bookID: book)
+        request()
+        for _ in 0..<100 where lines.count < 2 || reader.annotations.allAnnotations().isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(reader.lookup, "Sol")
+        XCTAssertEqual(lines.sorted(), ["lectura", "selección"])
+        XCTAssertEqual(reader.annotations.allAnnotations().map(\.quote), ["Sol"])
+    }
+
     func testAnclajeSeReintentaAlReabrirEIgnoraResultadosAnteriores() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
