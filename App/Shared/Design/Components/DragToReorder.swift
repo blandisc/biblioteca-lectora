@@ -75,6 +75,7 @@ struct CoverGrid<Content: View>: View {
 struct BookRow<Trailing: View>: View {
     let book: ShelfBook
     var detail: String? = nil
+    var libraryList = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -89,10 +90,31 @@ struct BookRow<Trailing: View>: View {
                     .font(.rowTitle)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(lines)
-                Text(detail ?? book.caption)
+                if libraryList {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                            Text(book.author)
+                            Spacer(minLength: 0)
+                            readingLabel
+                        }
+                        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                            Text(book.author).fixedSize(horizontal: false, vertical: true)
+                            readingLabel
+                        }
+                    }
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryInk)
-                    .lineLimit(lines)
+                    if book.isReading {
+                        ThinProgress(value: book.progress)
+                            .padding(.top, Theme.Space.xs)
+                            .accessibilityHidden(true)
+                    }
+                } else {
+                    Text(detail ?? book.caption)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .lineLimit(lines)
+                }
                 if book.possibleDuplicate { DuplicateMark() }
             }
             Spacer(minLength: 0)
@@ -103,6 +125,20 @@ struct BookRow<Trailing: View>: View {
         .padding(.vertical, Theme.Space.coverRowY)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    @ViewBuilder
+    private var readingLabel: some View {
+        if book.isReading {
+            Text(book.progress.percentText)
+                .monospacedDigit()
+                .foregroundStyle(Theme.accent)
+                .layoutPriority(1)
+        } else if book.isFinished {
+            Text("Leído").layoutPriority(1)
+        } else if book.isNew {
+            Text("Nuevo").layoutPriority(1)
+        }
     }
 }
 

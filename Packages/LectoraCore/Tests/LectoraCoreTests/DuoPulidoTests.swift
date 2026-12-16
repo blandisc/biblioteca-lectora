@@ -105,6 +105,11 @@ final class DuoPulidoTests: XCTestCase {
     /// Regla: una fila con portada deja aire para la portada y su sombra; con el de una fila de texto la
     /// portada de «Don Quijote» casi pisaba la raya en Buscar (1 dic 2026).
     func testCoverRowsBreathe() {
+        let row = DesignRulesTests.piece("BookRow")
+        XCTAssertTrue(source("LibraryScreen.swift").contains("libraryList: true"))
+        XCTAssertTrue(row.contains("Text(book.author)") && row.contains("ViewThatFits(in: .horizontal)"))
+        XCTAssertTrue(flat(row).contains("ifbook.isReading{ThinProgress(value:book.progress)"))
+        XCTAssertTrue(row.contains("Text(book.progress.percentText)") && row.contains(".accessibilityHidden(true)"))
         let components = source("Components.swift")
         for row in components.components(separatedBy: "\nstruct ").dropFirst()
         where (row.contains("CoverView(") || row.contains("CandidateCover(")) && row.contains("Hairline()") {

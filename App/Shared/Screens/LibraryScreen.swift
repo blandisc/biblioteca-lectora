@@ -348,7 +348,7 @@ struct LibraryScreen: View {
         LazyVStack(spacing: 0) {
             ForEach(books) { book in
                 FoldLink(value: book) {
-                    BookRow(book: book) {
+                    BookRow(book: book, libraryList: true) {
                         if book.inCloudOnly {
                             Image(systemName: "icloud").accessibilityLabel("En iCloud")
                         }
