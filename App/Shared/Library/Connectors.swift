@@ -369,7 +369,18 @@ final class ConnectorsStore: ObservableObject {
 
     /// Editaste la nota o borraste un subrayado que ya está en Readwise: allá también.
     private func annotationChanged(before: Annotation?, after: Annotation?) {
-        guard isConnected(.readwise), sendsToReadwise, let readwiseID = before?.readwiseID ?? after?.readwiseID else { return }
+        guard isConnected(.readwise), sendsToReadwise else { return }
+        Self.queueReadwiseChange(before: before, after: after, library: library)
+    }
+
+    static func queueReadwiseChange(before: Annotation?, after: Annotation?, library: LibraryStore) {
+        // «Deshacer» puede recuperar una cita que se descartó antes de su primer envío.
+        // Solo se reabre al crear o restaurar, nunca por una descarga parcial del registro.
+        if before == nil, let after, after.isOwn, after.readwiseID == nil {
+            library.enqueueJob(kind: Kind.readwiseSend, target: after.id.uuidString, reopen: true)
+            return
+        }
+        guard let readwiseID = before?.readwiseID ?? after?.readwiseID else { return }
         if after == nil {
             library.enqueueJob(kind: Kind.readwiseDelete, target: readwiseID, reopen: true)
         } else if before?.note != after?.note {

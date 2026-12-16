@@ -224,6 +224,34 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(Set(AnnotationStore(directory: destination).allAnnotations().map(\.quote)), ["Nueva", "Guardada"])
     }
 
+    func testReadwiseDeshacerRecuperaElPrimerEnvioDescartado() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let notes = AnnotationStore(directory: root.appendingPathComponent("RegistroPrueba"))
+        notes.onChange = { before, after in
+            ConnectorsStore.queueReadwiseChange(before: before, after: after, library: library)
+        }
+        let mark = Annotation(bookID: UUID(), cfi: nil, quote: "Sol", bookTitle: "Viaje")
+        let pending = { library.pendingJobs(kinds: ConnectorsStore.Kind.readwise) }
+        try notes.save(mark)
+        library.enqueueJob(kind: ConnectorsStore.Kind.readwiseSend, target: mark.id.uuidString)
+        let batch = pending()
+        XCTAssertEqual(batch.count, 1)
+        try notes.delete(id: mark.id)
+        let cancelled = ReadwiseClient(token: "prueba", transport: ReadwiseSample {
+            XCTFail("La cita borrada no se envía")
+        })
+        try await ConnectorsStore.runReadwiseJobs(cancelled, jobs: batch, library: library, annotations: notes)
+        XCTAssertTrue(pending().isEmpty)
+        try notes.restore(mark)
+        library.enqueueJob(kind: ConnectorsStore.Kind.readwiseSend, target: mark.id.uuidString)
+        XCTAssertEqual(pending().map(\.target), [mark.id.uuidString])
+        let retry = ReadwiseClient(token: "prueba", transport: ReadwiseSample())
+        try await ConnectorsStore.runReadwiseJobs(retry, jobs: pending(), library: library, annotations: notes)
+        XCTAssertEqual(notes.annotation(id: mark.id)?.readwiseID, "7")
+        XCTAssertTrue(pending().isEmpty)
+    }
+
     func testReadwiseRespetaDeshacerAntesDeEnviarElBorrado() async throws {
         let root = try cabinet()
         let library = store(root)
