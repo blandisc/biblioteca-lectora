@@ -570,6 +570,78 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertEqual(reader.direction, .rightToLeft, "El plan sale de la carpeta que le pasé")
     }
 
+    func testPDFLargoConservaLaUltimaBusquedaYElSubrayadoAlReintentar() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let file = root.appendingPathComponent("Viaje.pdf")
+        var frame = CGRect(x: 0, y: 0, width: 600, height: 800)
+        let context = try XCTUnwrap(CGContext(file as CFURL, mediaBox: &frame, nil))
+        for page in 1...500 {
+            context.beginPDFPage(nil)
+            let text = String(repeating: "El barco navega rumbo al sur. ", count: 4) + (page == 498 ? "Faro" : "Mar")
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 8)]))
+            context.textPosition = CGPoint(x: 20, y: 450)
+            CTLineDraw(line, context)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        let id = UUID()
+        let reader = PDFDocumentModel(file: file, bookID: id, library: library)
+        await reader.open()
+        XCTAssertEqual(reader.pageCount, 500)
+        defer { reader.endSearch() }
+        reader.searchText = "barco"
+        reader.search()
+        reader.searchText = "Faro"
+        reader.search()
+        for _ in 0..<500 where reader.finding { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(reader.finding)
+        XCTAssertEqual(reader.searched, "Faro")
+        XCTAssertEqual(reader.matches.compactMap(\.string), ["Faro"])
+        XCTAssertEqual(reader.page, 497)
+        let found = try XCTUnwrap(reader.matches.first)
+        reader.selection = found
+        let directory = root.appendingPathComponent("Notas")
+        let notes = AnnotationStore(directory: directory)
+        let backup = root.appendingPathComponent("Reserva")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: directory, to: backup)
+        try Data().write(to: directory)
+        reader.underline(notes)
+        XCTAssertEqual(reader.selection?.string, "Faro")
+        XCTAssertTrue(notes.allAnnotations().isEmpty)
+        try FileManager.default.removeItem(at: directory)
+        try FileManager.default.moveItem(at: backup, to: directory)
+        reader.underline(notes)
+        XCTAssertNil(reader.selection)
+        let saved = AnnotationStore(directory: directory).allAnnotations()
+        XCTAssertEqual(saved.map(\.quote), ["Faro"])
+        XCTAssertEqual(saved.first?.cfi.flatMap(PDFAnchor.decode)?.first?.page, 497)
+        let reopened = PDFDocumentModel(file: file, bookID: id, library: library)
+        await reopened.open()
+        XCTAssertEqual(reopened.page, 497)
+        let restored = AnnotationStore(directory: directory)
+        reopened.drawHighlights(restored)
+        reopened.drawHighlights(restored)
+        let page = try XCTUnwrap(reopened.document?.page(at: 497))
+        XCTAssertEqual(page.annotations.filter { $0.userName == PDFAnchor.owner }.count, 1)
+        // La barra no debe dejar seleccionado el resultado anterior al vaciar la búsqueda.
+        reader.selection = found
+        reader.searchText = ""
+        XCTAssertNil(reader.selection)
+        XCTAssertTrue(reader.matches.isEmpty)
+        XCTAssertNil(reader.searched)
+        XCTAssertFalse(reader.finding)
+        XCTAssertEqual(notes.allAnnotations().map(\.quote), ["Faro"])
+        reader.searchText = "barco"
+        reader.search()
+        reader.searchText = ""
+        await Task.yield()
+        XCTAssertFalse(reader.finding)
+        XCTAssertNil(reader.searched)
+        XCTAssertTrue(reader.matches.isEmpty)
+    }
+
     func testRightPageStaysSelectedAcrossSpreadChanges() throws {
         let library = store(try cabinet())
         let id = UUID()

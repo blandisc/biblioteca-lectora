@@ -26,7 +26,12 @@ final class PDFDocumentModel {
     var downloading: Int64?
     /// Hay texto elegido: aparece «Subrayar».
     var selection: PDFSelection?
-    var searchText = ""
+    var searchText = "" {
+        didSet {
+            // El botón de borrar y el teclado cambian el texto sin enviar otra búsqueda.
+            if searchText != oldValue, finding || searched != nil { endSearch() }
+        }
+    }
     var matches: [PDFSelection] = []
     var match = 0
     /// La vista de PDFKit, para ir a una página o enseñar una búsqueda.
@@ -170,8 +175,7 @@ final class PDFDocumentModel {
     /// los demás se van sumando (antes un PDF de cientos de hojas dejaba la app quieta varios segundos).
     func search() {
         guard let document else { return }
-        document.cancelFindString()
-        matches = []; match = 0; searched = nil
+        endSearch()
         guard !searchText.isEmpty else { return }
         finding = true
         let wanted = searchText
@@ -199,10 +203,10 @@ final class PDFDocumentModel {
 
     /// Dejar de buscar: suelta la búsqueda en curso y lo marcado.
     func endSearch() {
-        document?.cancelFindString()
         findObservers.forEach(NotificationCenter.default.removeObserver)
         findObservers = []
-        matches = []; finding = false; searched = nil
+        if finding { document?.cancelFindString() }
+        matches = []; match = 0; finding = false; searched = nil
         clearSelection()
     }
 
@@ -468,7 +472,10 @@ struct PDFDocumentScreen: View {
         .onReceive(appModel.annotations.$revision) { _ in model.drawHighlights(appModel.annotations) }
         .onChange(of: layout) { PDFLook.save(layout, paper, for: model.bookID) }
         .onChange(of: paper) { PDFLook.save(layout, paper, for: model.bookID) }
-        .onDisappear { checkTask?.cancel() }
+        .onDisappear {
+            checkTask?.cancel()
+            if searching { model.endSearch() }
+        }
         // Al cerrar, se olvida el «sin cuadros»: volvía a salir al reabrir.
         .onChange(of: showingLook) { if !showingLook { checkTask?.cancel(); checking = nil; noPanels = false } }
         .sidePanel(isPresented: $showingIndex, lowerHalf: true) { indexSheet }
