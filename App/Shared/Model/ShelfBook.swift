@@ -49,6 +49,7 @@ struct ShelfBook: Identifiable, Hashable {
     var genres: [String] = []
     var year: Int? = nil
     var authors: [String] = []
+    var savedForLater = false
 
     var isReading: Bool { progress > 0 && progress < 1 }
     var isFinished: Bool { progress >= 1 }
@@ -60,7 +61,7 @@ struct ShelfBook: Identifiable, Hashable {
     var discoveryItem: Discovery.Item {
         Discovery.Item(id: id, title: title, authors: authors.isEmpty ? [author] : authors, language: language, year: year,
                        series: series, seriesIndex: seriesIndex,
-                       unopened: progress == 0 && lastReadAt == nil && state != .finished, finished: state == .finished || isFinished)
+                       unopened: progress == 0 && lastReadAt == nil && state == .toRead, finished: state == .finished || isFinished)
     }
 
     /// Línea corta bajo la portada: «43 % · Cervantes», «Nuevo · Kahneman»…
@@ -130,6 +131,7 @@ extension ShelfBook {
             state: ReadingState(book.readingStatus, progress: progress)
         )
         pendingCover = facts.pendingCover
+        savedForLater = book.tags.contains { LibraryQuery.fold($0) == LibraryQuery.fold(SavedShelf.handTag(Bookseller.savedShelf)) }
         genres = GenreChoice.genres(of: book.tags)
         inCloud = facts.inCloud
         language = book.language

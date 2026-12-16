@@ -16,6 +16,9 @@ struct LibraryScreen: View {
     @State private var genre: GenreChoice = .any
     @State private var path = NavigationPath()
     /// CO2: «Estante nuevo» a la vista en la Biblioteca (antes solo en Editar de un libro).
+    @State private var justSaved: UUID?
+    @State private var saveFailure: String?
+    @State private var tableIndex = 0
     @State private var creatingShelf = false
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Dónde termina el renglón del conteo y el orden: el índice A–Z empieza debajo.
@@ -174,7 +177,21 @@ struct LibraryScreen: View {
                                         let strips = filter == .all && genre == .any ? ShelfStrip.strips(from: model.shelf, excluding: explore.pick?.id) : []
                                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                                             if let pick = explore.pick {
-                                                TodayPick(book: pick, canSkip: model.daily.canSkip) { model.daily.skip() }
+                                                TodayPick(book: pick, recommendation: explore.reason, save: { saveForLater(pick) },
+                                                          canSkip: model.daily.canSkip) { model.daily.skip() }
+                                            }
+                                            if !explore.tables.isEmpty {
+                                                let index = tableIndex % explore.tables.count
+                                                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                                    if explore.tables.count > 1 {
+                                                        SectionHeader(title: "Mesas del librero") {
+                                                            TextAction(title: "Otra mesa", systemImage: "arrow.right") {
+                                                                tableIndex = (index + 1) % explore.tables.count
+                                                            }
+                                                        }
+                                                    }
+                                                    explore.tables[index].equatable().id(explore.tables[index].title)
+                                                }
                                             }
                                             ForEach(strips, id: \.title) { $0.equatable() }
                                             ForEach(explore.shelves, id: \.title) { $0.equatable() }
@@ -206,6 +223,8 @@ struct LibraryScreen: View {
                 }
             }
             .screen()
+            .undoNotice($justSaved, text: { _ in "Guardado en Para después" }, undo: undoSave)
+            .errorAlert("No pude cambiar el estante", message: $saveFailure, back: "Volver a Biblioteca")
             .onAppear(perform: openScreenForScreenshots)
             #if DEBUG
             // La lista de duplicados llega después de montar la Biblioteca.
@@ -235,6 +254,26 @@ struct LibraryScreen: View {
         } placeholder: {
             FoldPlaceholder(title: "Elige un libro") { "Toca un libro \($0) y aquí ves su ficha, sin dejar tu biblioteca." }
         }
+    }
+
+    private func saveForLater(_ book: ShelfBook) {
+        guard let id = book.bookID else { return }
+        let name = Bookseller.savedShelf
+        do {
+            if let shelf = model.library.shelves.first(where: { LibraryQuery.fold($0.name) == LibraryQuery.fold(name) }) {
+                try model.library.put([id], in: shelf)
+            } else {
+                try model.library.newShelf(named: name, with: [id])
+            }
+            justSaved = id
+        } catch { saveFailure = error.localizedDescription }
+    }
+
+    private func undoSave(_ id: UUID) {
+        guard let shelf = model.library.shelves.first(where: { LibraryQuery.fold($0.name) == LibraryQuery.fold(Bookseller.savedShelf) }),
+              let current = model.library.book(id: id), shelf.hasByHand(current) else { return }
+        do { try model.library.toggle(id, in: shelf) }
+        catch { saveFailure = error.localizedDescription }
     }
 
     private var hasLinks: Bool {
@@ -338,10 +377,17 @@ struct ShelfStrip: View, Equatable {
     let items: [ShelfBook]
     /// El pie dice el título del libro en vez de su estado y autor (en la repisa de un autor, EX-B).
     var showsTitles = false
+    var question: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader(title)
+            if let question {
+                Text(title).font(.bookTitleShort)
+                Text(question).font(.prose).foregroundStyle(Theme.secondaryInk)
+                    .padding(.bottom, Theme.Space.s)
+            } else {
+                SectionHeader(title)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 // `HStack`, no la perezosa: esa medía su alto con el primer libro y un pie más largo
                 // («¿Duplicado?» bajo el tercero) se encimaba en el rótulo de la repisa de abajo. Son 12 a lo más.

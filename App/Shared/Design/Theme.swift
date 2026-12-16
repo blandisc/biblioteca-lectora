@@ -519,9 +519,9 @@ enum Theme {
         /// más grande, cuatro. Los mosaicos de una fila igual miden lo mismo: la cuadrícula toma el más alto.
         static let coverCaptionLines = 2
         static let coverCaptionLinesLarge = 3
-        /// «Para hoy» (EX-B): la portada un poco más grande que las de las repisas, y su título hasta 3 renglones.
-        static let todayCover: CGFloat = 120
-        /// El alto de esa portada: «Otro» se queda a su pie aunque el título sea corto.
+        /// «Para hoy» (EX-B): la portada del mismo ancho que las repisas, y su título hasta 3 renglones.
+        static let todayCover: CGFloat = shelfStripCover
+        /// El alto de la portada mantiene centrados título y autor.
         static let todayCoverHeight: CGFloat = todayCover * 3 / 2
         static let todayTitleLines = 3
         /// Columnas de las letras en «Aa» (una sola con la letra más grande).

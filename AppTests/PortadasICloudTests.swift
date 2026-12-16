@@ -114,7 +114,7 @@ final class PortadasICloudTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(10))
         }
         let day = Discovery.day(Date())
-        let expected = Discovery.pick(books.map(\.discoveryItem), day: day, skips: ExploreSkips.count(day: day))
+        let expected = Discovery.candidates(books.map(\.discoveryItem), day: day).first { !ExploreSkips.ids(day: day).contains($0.id) }
         XCTAssertNotNil(expected)
         XCTAssertEqual(daily.state.pick?.id, expected?.id)
         XCTAssertTrue(daily.canSkip)
