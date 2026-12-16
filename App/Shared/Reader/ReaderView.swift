@@ -804,7 +804,7 @@ extension ReaderView {
             // En continuo el texto corre hasta la orilla de abajo: el pie y su fundido tapaban dos renglones
             // todo el tiempo. Ahí salen solo al tocar, con los controles, que ya dicen dónde vas (decisión L-2,
             // 1 dic 2026, como Libros de Apple en desplazamiento).
-            if !showsChrome && flow != .scrolled {
+            if !showsChrome && flow != .scrolled && !controller.hasSelection && !showsEnd {
                 ReadingFolio(title: title, location: controller.folioLocation, footerText: footerText, footerShorter: footerShorter,
                              color: palette.textColor,
                              paper: nil,
@@ -1557,11 +1557,12 @@ private struct HighlightCard: View {
     }
 }
 
-/// Al seleccionar texto: una barra de vidrio abajo, en lugar del menú negro
-/// del sistema. «Subrayar», lo que más se usa, va primero y en tinta.
+/// S1. Seis acciones equivalentes y una lista si la letra necesita más ancho.
 private struct SelectionBar: View {
     enum Action { case underline, lookUp, note, toNote, copy, bookmark }
     let perform: (Action) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -1571,34 +1572,44 @@ private struct SelectionBar: View {
                 GridRow { divided(toNote); divided(copy); bookmark }
             }
             .frame(minWidth: Theme.Reader.selectionWideWidth)
-            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-                GridRow { divided(underline); lookup }
-                separator
-                GridRow { divided(note); toNote }
-                separator
-                GridRow { divided(copy); bookmark }
-            }
-            // En una ventana angosta con letra grande, se conserva el nombre completo.
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    underline
-                    lookup
-                    note
-                    toNote
-                    copy
-                    bookmark
+            if !typeSize.isAccessibilitySize {
+                Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                    GridRow { divided(underline); lookup }
+                    separator
+                    GridRow { divided(note); toNote }
+                    separator
+                    GridRow { divided(copy); bookmark }
                 }
-                .screenContent(card: true)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: Theme.Reader.selectionHeight)
+            ViewThatFits(in: .vertical) {
+                rows.padding(.horizontal, Theme.Space.l).fixedSize(horizontal: false, vertical: true)
+                ScrollView { rows.screenContent(card: true) }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
         }
         .padding(Theme.Space.s)
-        .glassPanel(cornerRadius: Theme.Radius.panel)
+        .readingCardSurface()
         .frame(maxWidth: Theme.Size.readingPanel)
         .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
         .padding(.horizontal, Theme.Reader.chromeInset)
         .padding(.bottom, Theme.Reader.chromeInset)
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            underline
+            Hairline()
+            lookup
+            Hairline()
+            note
+            Hairline()
+            toNote
+            Hairline()
+            copy
+            Hairline()
+            bookmark
+        }
+        .environment(\.selectionList, true)
     }
 
     private var underline: some View { item(.underline, SelectionAction.highlight.title, SelectionAction.highlight.symbol) }
@@ -1623,26 +1634,55 @@ private struct SelectionBar: View {
 
     private func item(_ kind: Action, _ title: String, _ symbol: String) -> some View {
         Button { perform(kind) } label: {
+            SelectionLabel(title: title, symbol: symbol)
+                .foregroundStyle(Theme.ink)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var selectionList = false
+}
+
+private struct SelectionLabel: View {
+    let title: String
+    let symbol: String
+    @Environment(\.selectionList) private var list
+    @ScaledMetric(relativeTo: .title2) private var iconSize = Theme.Size.iconColumn
+
+    var body: some View {
+        if list {
+            HStack(spacing: Theme.Space.l) {
+                icon
+                Text(title).font(.subheadlineMedium).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: Theme.Reader.selectionRow, alignment: .leading)
+        } else {
             VStack(spacing: Theme.Space.s) {
-                Image(systemName: symbol)
-                    .font(.largeGlyph)
-                    .frame(height: Theme.Size.iconColumn)
-                    .accessibilityHidden(true)
+                icon
                 ZStack {
-                    // La etiqueta más larga da a todas las columnas el mismo ancho ideal.
                     Text("Marcar página").hidden().accessibilityHidden(true)
                     Text(title)
                 }
-                .font(.bodyMedium)
+                .font(.subheadlineMedium)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: true)
             }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, Theme.Space.xs)
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: Theme.Reader.selectionCell)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol)
+            .resizable()
+            .scaledToFit()
+            .frame(width: iconSize, height: iconSize)
+            .foregroundStyle(Theme.highlight)
+            .accessibilityHidden(true)
     }
 }
 

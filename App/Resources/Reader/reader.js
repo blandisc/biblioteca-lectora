@@ -507,7 +507,9 @@ let moved = false
 // Tú moviste el libro desde el último aviso de dónde va (deslizar, pasar página, saltar). Lo que no
 // viene de ti (salir de la app, girar, cambiar la letra) no cambia dónde lo dejaste (8 dic 2026).
 let pushed = false
-const userMoved = () => { moved = true; pushed = true }
+// Consultar una nota en la última hoja no termina el libro ni sustituye el punto de lectura.
+let visitingNote = false
+const userMoved = (note = false) => { moved = true; pushed = true; visitingNote = note }
 // Lo que sigue deslizándose el texto después de soltarlo cuenta como tuyo.
 const momentumWindow = 3000
 // Si cambia el tamaño de la pantalla (salir de la app, girar), lo que se mueva después ya no es tuyo.
@@ -836,7 +838,7 @@ const onRelocate = ({ detail }) => {
         chapterDone: chapter?.done ?? null,
         bookLeft: bookLeftOf(location, chapter),
         jumped: navigation === 'jump',
-        moved,
+        moved: moved && !visitingNote,
     })
     navigation = null
     pageCFI = cfi
@@ -1077,6 +1079,15 @@ const onLoad = ({ detail: { doc, index } }) => {
         if (!selection || selection.isCollapsed || selection.rangeCount === 0) return
         lastSelection = { doc, index, range: selection.getRangeAt(0).cloneRange() }
     })
+    // Captura antes de que foliate navegue. La vuelta y los saltos normales vuelven a guardar.
+    doc.addEventListener('click', event => {
+        const link = event.target.closest?.('a[href]')
+        if (!link || event.defaultPrevented || movingBookmark || draggedBookmark || annotationTapped) return
+        const href = link.getAttribute('href')?.trim()
+        if (!href || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(href)) return
+        navigation = 'jump'
+        userMoved(/(?:^|\s)(?:doc-)?noteref(?:\s|$)/.test(slitNoteKind(link)))
+    }, true)
     // Los toques se resuelven aquí y no con vistas nativas encima, para que el
     // toque largo llegue al texto y se pueda seleccionar.
     doc.addEventListener('click', event => {
@@ -1393,6 +1404,7 @@ window.lectora = {
     async open(url, lastLocation, fraction) {
         moved = false
         lastRange = null
+        visitingNote = false
         restingCFI = lastLocation || null
         pushed = false
         screens = new Map()
@@ -1408,7 +1420,7 @@ window.lectora = {
         try {
             await view.open(url)
             // En continuo, deslizar con el dedo (o la rueda en la Mac) es avanzar.
-            view.renderer?.addEventListener('scroll', () => { if (Date.now() - touchedAt < momentumWindow) userMoved() })
+            view.renderer?.addEventListener('scroll', () => { if (Date.now() - touchedAt < momentumWindow) userMoved(visitingNote) })
             // Tu letra y tus márgenes antes de la primera página: así no se dibuja dos veces.
             applyStyle()
             const atFraction = !lastLocation && fraction > 0 && fraction < 1

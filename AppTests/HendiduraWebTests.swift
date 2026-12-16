@@ -15,6 +15,9 @@ final class HendiduraWebTests: XCTestCase {
         }
         let extractor = try bloque("const slitBlocks =", hasta: "const hasLines =")
         let siguiente = try bloque("async slitNextSection()", hasta: "\n    },") + "\n    }"
+        let movimiento = try bloque("let navigation = null", hasta: "// Lo que sigue deslizándose")
+        let enlaces = try bloque("// Captura antes de que foliate", hasta: "// Los toques se resuelven")
+        let progreso = try bloque("moved: moved &&", hasta: "\n    })")
         let vista = WKWebView()
         let codigo = """
         const view = new EventTarget()
@@ -27,11 +30,38 @@ final class HendiduraWebTests: XCTestCase {
             return punto
         }
         \(extractor)
+        \(movimiento)
+        function registrar(doc) {
+            const movingBookmark = false, draggedBookmark = false, annotationTapped = false
+            \(enlaces)
+        }
+        const guarda = () => ({ \(progreso) }).moved
         const lector = { \(siguiente) }
         \(ejemplo)
         """
         let valor = try await vista.callAsyncJavaScript(codigo, contentWorld: .page)
         return try XCTUnwrap(valor as? [String: Any])
+    }
+
+    func testConsultarNotaFinalNoTerminaElLibro() async throws {
+        let resultado = try await ejecutar("""
+        const doc = crear('<a href="fin.xhtml#n" epub:type="noteref"><sup>1</sup></a><a href="fin.xhtml#b" role="doc-noteref">2</a><a href="inicio.xhtml">Volver</a>')
+        registrar(doc)
+        const tocar = el => el.dispatchEvent(new Event('click', { bubbles: true }))
+        userMoved()
+        tocar(doc.querySelector('sup'))
+        const nota = guarda()
+        userMoved(visitingNote)
+        const ajuste = guarda()
+        tocar(doc.links[2])
+        const regreso = guarda()
+        tocar(doc.links[1])
+        const otra = guarda()
+        userMoved()
+        return {nota, ajuste, regreso, otra, siguiente: guarda()}
+        """)
+        for clave in ["nota", "ajuste", "otra"] { XCTAssertEqual(resultado[clave] as? Bool, false, clave) }
+        for clave in ["regreso", "siguiente"] { XCTAssertEqual(resultado[clave] as? Bool, true, clave) }
     }
 
     func testLlamadasYPosicionEnAmbosModos() async throws {

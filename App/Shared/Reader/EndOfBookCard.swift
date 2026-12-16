@@ -11,31 +11,77 @@ struct EndOfBookCard: View {
     let stay: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader(title: "Llegaste al final") {
                 CloseButton(label: "Seguir en la página", action: stay)
             }
-            .padding(.vertical, -Theme.Size.tapBleed)
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text(title)
-                    .font(.bookTitle)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Quedó en tus leídos, con la fecha de hoy.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondaryInk)
-            }
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("¿Qué te pareció?")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondaryInk)
-                RatingPicker(rating: $rating)
-                    .padding(.horizontal, -Theme.Size.tapBleed)
+            .frame(minHeight: Theme.Size.tapTarget)
+            ViewThatFits(in: .vertical) {
+                details(compact: false).fixedSize(horizontal: false, vertical: true)
+                details(compact: true)
             }
             PrimaryButton(title: "Cerrar el libro", fillsWidth: true, action: closeBook)
         }
-        .padding(Theme.Space.l)
-        .glassPanel(cornerRadius: Theme.Radius.panel)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, Theme.Space.l)
+        .readingCardSurface()
+        .frame(maxWidth: Theme.Size.readingPanel)
+        .dynamicTypeSize(...Theme.Letter.readerChromeLargest)
         .padding(.horizontal, Theme.Reader.chromeInset)
         .padding(.bottom, Theme.Reader.chromeInset)
+    }
+
+    // En una ventana baja solo se desplaza la ficha. Las estrellas nunca quedan
+    // a medias ni comparten su área de toque con «Cerrar el libro».
+    private func details(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? Theme.Space.s : Theme.Space.l) {
+            if compact {
+                ViewThatFits(in: .vertical) {
+                    summary(.bodyMedium).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { summary(.bodyMedium) }.scrollBounceBehavior(.basedOnSize)
+                }
+            } else {
+                summary(.bookTitle)
+            }
+            ViewThatFits(in: .horizontal) {
+                if compact {
+                    HStack(spacing: Theme.Space.xl) {
+                        question
+                        stars
+                    }
+                }
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    question
+                    stars
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func summary(_ font: Font) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(title)
+                .font(font)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Quedó en tus leídos, con la fecha de hoy.")
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var question: some View {
+        Text("¿Qué te pareció?")
+            .font(.footnote)
+            .foregroundStyle(Theme.secondaryInk)
+    }
+
+    private var stars: some View {
+        RatingPicker(rating: $rating)
+            .font(.icon)
+            .padding(.horizontal, -Theme.Size.tapBleed)
     }
 }

@@ -778,7 +778,7 @@ enum Theme {
         /// Margen de los controles de vidrio, igual arriba y abajo, izquierda y derecha.
         static let selectionCell: CGFloat = 78
         static let selectionWideWidth: CGFloat = 450
-        static let selectionHeight = Size.tapTarget * 6 + Space.xs * 5 + Space.screenTop + Space.gutter
+        static let selectionRow: CGFloat = 56
         static let chromeInset: CGFloat = 16
         /// Los botones de arriba suben esto hacia la isla, sin tocarla.
         static let chromeLift: CGFloat = 8
@@ -1467,6 +1467,12 @@ extension View {
     /// cualquier imagen, separado de la orilla. No es un control, así que no lleva Liquid Glass.
     func coverBadge<S: Shape>(in shape: S) -> some View {
         background(.regularMaterial, in: shape).padding(Theme.Space.xs)
+    }
+
+    /// Papel opaco para que las líneas del libro no atraviesen los controles al leer.
+    func readingCardSurface() -> some View {
+        background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .glassPanel(cornerRadius: Theme.Radius.panel)
     }
 
     /// Superficie de vidrio con esquinas redondeadas para barras flotantes.
