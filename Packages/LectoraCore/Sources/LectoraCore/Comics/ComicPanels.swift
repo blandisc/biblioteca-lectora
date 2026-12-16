@@ -639,11 +639,12 @@ public struct ComicPlan: Codable, Equatable, Sendable {
 
     public init() {}
 
-    /// Los cuadros de una página tal como se leen ahora: los corregidos o los encontrados, sin ordenar.
-    func stored(on page: Int) -> [ComicPanel]? { corrected?[page] ?? pages[page] }
+    /// Para analizar la página sin aplicar todavía el sentido de lectura. Ordenar dos veces
+    /// en manga puede cambiar de fila un cuadro junto a una columna alta.
+    public func unorderedPanels(on page: Int) -> [ComicPanel]? { corrected?[page] ?? pages[page] }
 
     /// Cuántos cuadros tiene una página ya buscada (nil si todavía no).
-    public func count(on page: Int) -> Int? { stored(on: page)?.count }
+    public func count(on page: Int) -> Int? { unorderedPanels(on: page)?.count }
 
     /// Si la página tiene una corrección tuya.
     public func isCorrected(_ page: Int) -> Bool { corrected?[page] != nil }
@@ -651,7 +652,7 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     /// CC-5 · Une el cuadro `panel` (en el orden de lectura) con el que sigue en uno solo: el rectángulo
     /// que cubre a los dos, para que ninguno se parta. Devuelve nil si no hay siguiente.
     public func joining(page: Int, panel: Int) -> ComicPlan? {
-        guard let base = stored(on: page) else { return nil }
+        guard let base = unorderedPanels(on: page) else { return nil }
         let reading = Self.ordered(base, direction: direction)
         guard reading.indices.contains(panel), reading.indices.contains(panel + 1) else { return nil }
         let a = reading[panel], b = reading[panel + 1]
@@ -706,7 +707,7 @@ public struct ComicPlan: Codable, Equatable, Sendable {
     /// Los cuadros de una página en el orden de este libro. Se guardan de izquierda a derecha; para
     /// manga se reordena cada banda (los cuadros que comparten renglón) de derecha a izquierda.
     public func panels(on page: Int) -> [ComicPanel]? {
-        guard let stored = stored(on: page) else { return nil }
+        guard let stored = unorderedPanels(on: page) else { return nil }
         return Self.ordered(stored, direction: direction)
     }
 

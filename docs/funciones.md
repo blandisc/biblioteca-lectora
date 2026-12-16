@@ -111,7 +111,8 @@ regresa; deslizar más de `Reader.comicSwipe` también. La vista viaja de cuadro
 (`Reader.comicPinchOut` / `comicPinchIn`) o el botón «Página completa» enseñan la página entera; lo
 mismo la regresa al cuadro (S1). La ✕ de vidrio arriba a la izquierda cierra, como en todo el lector.
 El orden (izquierda a derecha o «Derecha a izquierda (manga)») se elige en el botón de las flechas y
-cada cómic lo recuerda (O1). VoiceOver lo lee como un control ajustable: «Página 3 de 218 · cuadro 2
+cada cómic lo recuerda (O1). Al volver de la hoja siguiente o reabrir el libro, la misma viñeta
+muestra el mismo dibujo, también en manga (`testReturnAndReopenKeepThirdDrawing`). VoiceOver lo lee como un control ajustable: «Página 3 de 218 · cuadro 2
 de 6», deslizar arriba o abajo cambia de cuadro. Los cuadros se buscan en el aparato cortando la página
 por sus calles claras y se guardan por página: `LectoraCore/Comics` (`ComicPanelFinder`, `ComicPlan`,
 `ComicArchive`), con sus pruebas (`ComicPanelsTests`). Una página sin calles (portada, ilustración

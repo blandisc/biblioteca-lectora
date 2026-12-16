@@ -76,6 +76,41 @@ final class ComicCorrectionsTests: XCTestCase {
         XCTAssertEqual(store.load("viejo").page, 1)
     }
 
+    /// Una columna alta junto a dos cuadros cortos cambia de banda si se ordena dos veces.
+    func testReturnAndReopenKeepThirdDrawing() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ComicPlanStore(folder: folder)
+        let tall = ComicPanel(x: 0, y: 0, width: 0.45, height: 1)
+        let upper = ComicPanel(x: 0.55, y: 0, width: 0.45, height: 0.35)
+        let lower = ComicPanel(x: 0.55, y: 0.4, width: 0.45, height: 0.6)
+        let detected = [tall, upper, lower]
+        for direction in [ComicReadingDirection.rightToLeft, .leftToRight] {
+            var saved = ComicPlan()
+            saved.direction = direction
+            saved.directionChosen = true
+            saved.pages = [0: detected, 1: [.wholePage]]
+            saved.panel = 2
+            let first = ComicPlan.ordered(detected, direction: direction)
+            XCTAssertEqual(first, direction == .rightToLeft ? [upper, tall, lower] : detected)
+            try store.save(saved, for: "columnas")
+            let loaded = store.load("columnas")
+            let known = try XCTUnwrap(loaded.unorderedPanels(on: loaded.page))
+            let reopened = ComicPlan.ordered(known, direction: loaded.direction)
+            XCTAssertEqual(reopened[loaded.panel], lower)
+            XCTAssertEqual(reopened, first)
+            let count = { (page: Int) in loaded.count(on: page) ?? 1 }
+            let next = ComicPlan.step(from: loaded.page, panel: loaded.panel, forward: true, pageCount: 2, panelsOnPage: count)
+            guard case .panel(let page, let panel) = next else { return XCTFail("Falta la segunda página") }
+            XCTAssertEqual(next, .panel(page: 1, panel: 0))
+            let back = ComicPlan.step(from: page, panel: panel, forward: false, pageCount: 2, panelsOnPage: count)
+            XCTAssertEqual(back, .panel(page: 0, panel: 2))
+            guard case .panel(let previous, let index) = back else { return XCTFail("Falta la página anterior") }
+            let returned = try XCTUnwrap(loaded.unorderedPanels(on: previous))
+            XCTAssertEqual(ComicPlan.ordered(returned, direction: loaded.direction)[index], lower)
+        }
+    }
+
     func testNewPDFGeometryKeepsManualPagesAndMangaPosition() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

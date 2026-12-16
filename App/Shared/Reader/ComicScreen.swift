@@ -192,7 +192,7 @@ final class ComicReader {
         let width = drawWidth
         if readyWidth != width { ready = [:]; readyWidth = width }
         // Un documento no tiene cuadros: no los busco (buscarlos en cada página de un PDF de 400 trababa la app).
-        let known = document ? [ComicPanel.wholePage] : plan.panels(on: target)
+        let known = document ? [ComicPanel.wholePage] : plan.unorderedPanels(on: target)
         let cached = ready[target]
         let pair = spread && wholePage && target + 1 < pages.count ? target + 1 : nil
         let cachedFacing = pair.flatMap { ready[$0] }
@@ -287,14 +287,14 @@ final class ComicReader {
                 } onCancel: { flag.cancel() }
                 guard !Task.isCancelled, let drawn, width == readyWidth else { return }
                 ready[index] = drawn
-                let known = document ? [ComicPanel.wholePage] : plan.panels(on: index)
+                let known = document ? [ComicPanel.wholePage] : plan.unorderedPanels(on: index)
                 let appearance = looks[index]
                 guard known == nil || appearance == nil else { continue }
                 let analysis = await Task.detached(priority: .utility) {
                     ComicPages.analyze(drawn, panels: known, look: appearance)
                 }.value
                 guard !Task.isCancelled, width == readyWidth else { return }
-                if known == nil, plan.panels(on: index) == nil { plan.pages[index] = analysis.0 }
+                if known == nil, plan.unorderedPanels(on: index) == nil { plan.pages[index] = analysis.0 }
                 looks[index] = analysis.1
             }
         }
