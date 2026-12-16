@@ -29,6 +29,8 @@ struct CoverView: View {
     var showsRibbon = false
     /// `cover.jpg` del libro; sin imagen, se dibuja la portada tipográfica.
     var image: URL? = nil
+    var pendingImage: URL? = nil
+    private var source: URL? { image ?? pendingImage }
     /// Portada nítida (la Mesa la pide para todo lo que muestra).
     @Environment(\.crispCovers) private var crisp
     /// Con el modo tinta (ET1), las portadas en gris y sin sombra, también en la biblioteca.
@@ -49,8 +51,8 @@ struct CoverView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.displayScale) private var scale
     private var pixels: Int { CoverImaging.pixels(forHeight: height, scale: scale) }
-    private var picture: CGImage? { image.flatMap { CoverImaging.cached($0, pixels: pixels) } ?? (loadedFor == image ? loaded : nil) }
-    private struct Wanted: Equatable { let image: URL?; let pixels: Int; let active: Bool }
+    private var picture: CGImage? { source.flatMap { CoverImaging.cached($0, pixels: pixels) } ?? (loadedFor == source ? loaded : nil) }
+    private struct Wanted: Equatable { let image: URL?; let pending: URL?; let pixels: Int; let active: Bool }
 
     var body: some View {
         GeometryReader { proxy in
@@ -143,45 +145,52 @@ struct CoverView: View {
         // Ilegible también se suelta al salir: «no pude leerla» era para siempre mientras la celda
         // viviera, y una portada que iCloud aún escribía se quedaba tipográfica hasta reiniciar.
         .onDisappear { loaded = nil; unreadable = nil; fromCloud = false }
-        .task(id: Wanted(image: image, pixels: pixels, active: phase == .active)) {
+        .task(id: Wanted(image: image, pending: pendingImage, pixels: pixels, active: phase == .active)) {
             // Otra portada: se suelta la de antes. Solo otro tamaño: se queda mientras llega la nueva.
-            if loadedFor != image { loaded = nil }
-            guard height > 0, let image else { return }
+            if loadedFor != source { loaded = nil; fromCloud = false }
+            guard height > 0, let image = source, phase != .background else { return }
+            if pendingImage != nil {
+                guard await CoverImaging.waitForArrival(image), !Task.isCancelled else { return }
+            }
             // Debajo de lo que se ve: al recorrer rápido, las portadas visibles van primero.
             // Aún no baja de iCloud (7 dic 2026: en el iPhone casi todas llegaban después y se quedaban
             // tipográficas): se pide y se espera antes de leerla, en vez de darla por ilegible.
             // Preguntarle a iCloud cuesta: fuera de la pantalla, como descifrar (con mil portadas a la vez
             // se formaban en el hilo de la interfaz).
-            let here = await Task.detached(priority: .userInitiated) { CloudFiles.isDownloaded(image) }.value
-            guard !Task.isCancelled else { return }
-            if !here {
-                CoverImaging.forget(image)
-                loaded = nil
-                fromCloud = true
-                // Si iCloud tarda más de un minuto, seguir solo mientras esté visible.
-                while !(await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait)) {
-                    guard !Task.isCancelled else { return }
-                }
-            }
-            guard !Task.isCancelled else { return }
             let pixels = pixels
-            // iCloud marca «bajado» el archivo a medio escribir: un solo reintento antes de darla por ilegible.
-            var picture: CGImage?
-            for attempt in 0..<2 {
-                if attempt > 0 { try? await Task.sleep(for: Self.retryAfter) }
+            var delay = Self.retryAfter
+            while !Task.isCancelled {
+                let here = await Task.detached(priority: .userInitiated) { CloudFiles.isDownloaded(image) }.value
                 guard !Task.isCancelled else { return }
-                picture = await Task.detached(priority: .userInitiated) { CoverImaging.image(at: image, pixels: pixels) }.value
-                if picture != nil { break }
+                if !here {
+                    CoverImaging.forget(image)
+                    loaded = nil
+                    fromCloud = true
+                    guard await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait) else { continue }
+                }
+                guard !Task.isCancelled else { return }
+                let picture = await Task.detached(priority: .userInitiated) { CoverImaging.image(at: image, pixels: pixels) }.value
+                guard !Task.isCancelled else { return }
+                fromCloud = false
+                if let picture {
+                    loaded = picture
+                    loadedFor = image
+                    unreadable = nil
+                    return
+                }
+                // Un JPEG parcial de iCloud no equivale a una portada ausente para siempre.
+                unreadable = image
+                do { try await Task.sleep(for: delay) } catch { return }
+                if pendingImage == nil, delay >= .seconds(4),
+                   !(await Task.detached(priority: .userInitiated) { CloudFiles.isInCloud(image) }.value) { return }
+                delay = min(delay * 2, .seconds(30))
             }
-            guard !Task.isCancelled else { return }
-            if let picture { loaded = picture; loadedFor = image } else { unreadable = image }
-            fromCloud = false
         }
     }
 
     /// La nube de la portada que todavía baja: solo donde cabe (en las miniaturas de una lista sería una mancha).
     private func comingFromCloud(_ width: CGFloat) -> Bool {
-        fromCloud && image != nil && width >= Theme.CoverArt.cloudMarkMinWidth
+        fromCloud && source != nil && width >= Theme.CoverArt.cloudMarkMinWidth
     }
 
     private func cloudMark(_ width: CGFloat) -> some View {

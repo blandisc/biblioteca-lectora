@@ -16,7 +16,7 @@ struct ShelfCover: View {
     var showsDownload = true
 
     var body: some View {
-        CoverView(title: book.title, author: book.author, style: book.cover, showsRibbon: showsRibbon, image: book.coverImage)
+        CoverView(title: book.title, author: book.author, style: book.cover, showsRibbon: showsRibbon, image: book.coverImage, pendingImage: book.pendingCover)
             // VT-A (14 dic 2026): el libro terminado lleva una palomita en la esquina, sin tapar la portada.
             .overlay(alignment: .topTrailing) {
                 if book.isFinished {

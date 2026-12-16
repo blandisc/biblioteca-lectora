@@ -28,6 +28,8 @@ struct ShelfBook: Identifiable, Hashable {
     var bookID: UUID? = nil
     /// `cover.jpg` del libro, si tiene.
     var coverImage: URL? = nil
+    /// El catálogo llegó antes que la portada o su marcador de iCloud.
+    var pendingCover: URL? = nil
     var series: String? = nil
     var seriesIndex: Double? = nil
     var addedAt: Date? = nil
@@ -127,6 +129,7 @@ extension ShelfBook {
             lastReadAt: position?.updatedAt,
             state: ReadingState(book.readingStatus, progress: progress)
         )
+        pendingCover = facts.pendingCover
         genres = GenreChoice.genres(of: book.tags)
         inCloud = facts.inCloud
         language = book.language
@@ -184,6 +187,7 @@ struct FileFacts: Equatable, Sendable {
     var inCloud: Bool
     var cloudOnly: Bool
     var hasCover: Bool
+    var pendingCover: URL? = nil
     /// Lo que bajaría, si solo está en iCloud.
     var cloudSize: Int64? = nil
 
@@ -200,8 +204,9 @@ struct FileFacts: Equatable, Sendable {
         if let cover, FileManager.default.fileExists(atPath: cover.path) { CloudFiles.settleConflicts(cover) }
         let status = file.map(CloudFiles.status)
         let cloudOnly = status.map { !$0.downloaded } ?? false
+        let present = cover.map { FileManager.default.fileExists(atPath: $0.path) || CloudFile.isPlaceholder($0) } ?? false
         return FileFacts(inCloud: status?.inCloud ?? false, cloudOnly: cloudOnly,
-                         hasCover: cover.map { FileManager.default.fileExists(atPath: $0.path) || CloudFile.isPlaceholder($0) } ?? false,
+                         hasCover: present, pendingCover: present ? nil : cover,
                          cloudSize: cloudOnly ? file.flatMap(CloudFiles.size) : nil)
     }
 }

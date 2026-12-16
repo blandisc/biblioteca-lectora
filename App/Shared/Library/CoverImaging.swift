@@ -63,6 +63,19 @@ enum CoverImaging {
         }
     }
 
+    /// Solo mientras la celda está visible. Mientras no exista ni el marcador,
+    /// no se solicita una descarga ni se intenta abrir un archivo inexistente.
+    static func waitForArrival(_ url: URL) async -> Bool {
+        var delay = 250
+        while !Task.isCancelled {
+            if CloudFile.isTaken(url) { return true }
+            do { try await Task.sleep(for: .milliseconds(delay)) }
+            catch { return false }
+            delay = min(delay * 2, 30_000)
+        }
+        return false
+    }
+
     /// Solo la Mesa y la recomendación, sin adelantar la biblioteca completa.
     static func prepare(_ url: URL?) -> Task<Void, Never>? {
         guard let url else { return nil }
@@ -114,6 +127,8 @@ enum CoverImaging {
     /// El tamaño que pedir para dibujar algo de `points` de alto con esa escala: en escalones, para
     /// que un cambio mínimo de tamaño no vuelva a descifrar.
     static func pixels(forHeight points: CGFloat, scale: CGFloat) -> Int {
+        // La primera medición debe cambiar la identidad de la tarea incluso en miniaturas.
+        guard points > 0 else { return 0 }
         let step = 120
         let wanted = Int((points * scale).rounded(.up))
         return min(max(step, (wanted + step - 1) / step * step), 1800)

@@ -13,6 +13,40 @@ final class PortadasICloudTests: XCTestCase {
         return folder.appendingPathComponent("cover.jpg")
     }
 
+    func testMiniaturaInicialIniciaLaCargaAlMedirse() {
+        XCTAssertEqual(CoverImaging.pixels(forHeight: 0, scale: 3), 0)
+        XCTAssertEqual(CoverImaging.pixels(forHeight: 36, scale: 3), 120)
+    }
+
+    func testPortadaQueLlegaDespuesDelCatalogo() async throws {
+        let url = try archivo()
+        let facts = FileFacts.read(file: nil, cover: url, inCloudFolder: true)
+        XCTAssertFalse(facts.hasCover)
+        XCTAssertEqual(facts.pendingCover, url)
+        XCTAssertNil(FileFacts.read(file: nil, cover: url, inCloudFolder: false).pendingCover)
+        let waiting = Task { await CoverImaging.waitForArrival(url) }
+        try await Task.sleep(for: .milliseconds(100))
+        try portada(60).write(to: url)
+        let arrived = await waiting.value
+        XCTAssertTrue(arrived)
+        XCTAssertEqual(CoverImaging.image(at: url)?.width, 60)
+        XCTAssertNil(FileFacts.read(file: nil, cover: url).pendingCover)
+    }
+
+    func testMarcadorTardioYCancelacion() async throws {
+        let url = try archivo()
+        let stopped = Task { await CoverImaging.waitForArrival(url) }
+        stopped.cancel()
+        let cancelled = await stopped.value
+        XCTAssertFalse(cancelled)
+        let waiting = Task { await CoverImaging.waitForArrival(url) }
+        try await Task.sleep(for: .milliseconds(100))
+        try Data().write(to: CloudFile.placeholder(for: url))
+        let arrived = await waiting.value
+        XCTAssertTrue(arrived)
+        XCTAssertFalse(CloudFiles.isDownloaded(url))
+    }
+
     func testDescartaEstadoAnteriorDeLaMismaRuta() throws {
         // El mismo caché de Foundation se puede reproducir sin una cuenta de iCloud.
         let url = try archivo()
