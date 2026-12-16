@@ -28,38 +28,27 @@ struct BookDetailScreen: View {
     private var live: ShelfBook { model.shelfBook(id: book.id) ?? book }
     private var record: Book? { model.book(for: live) }
 
-    /// El libro: portada, número, título, autor y serie. En una ventana baja, la portada chica junto a su
-    /// título (ronda 4, A5): una sobre otra, el botón quedaba bajo las pestañas. Con la letra más grande
-    /// también: la portada entera llenaba la pantalla y el autor quedaba cortado (ronda 6, A3).
     private func bookPart(withAction: Bool) -> some View {
         VStack(spacing: Theme.Space.l) {
-            // A medio abrir sobre la mesa también: arriba del pliegue la portada grande no dejaba ver el
-            // título entero (1 dic 2026), como la Mesa (`compact`).
             if window.isShort || window.tabletop || typeSize.isAccessibilitySize {
-                HStack(alignment: .top, spacing: Theme.Space.l) {
-                    ShelfCover(book: live, showsDownload: false).frame(width: Theme.Size.coverHeroShort)
-                    names(alignment: .leading)
-                }
+                identity(alignment: .top, width: Theme.Size.coverArrival)
             } else {
-                ShelfCover(book: live, showsDownload: false)
-                    .frame(width: Theme.Size.coverDetail)
-                    .padding(.top, Theme.Space.l)
-                names(alignment: .center)
+                identity(alignment: .center, width: Theme.Size.coverHeroShort)
             }
             if withAction { action }
+        }
+    }
+
+    private func identity(alignment: VerticalAlignment, width: CGFloat) -> some View {
+        HStack(alignment: alignment, spacing: Theme.Space.l) {
+            ShelfCover(book: live, showsDownload: false).frame(width: width)
+            names(alignment: .leading)
         }
     }
 
     private func names(alignment: HorizontalAlignment) -> some View {
         let text: TextAlignment = alignment == .center ? .center : .leading
         return VStack(alignment: alignment, spacing: Theme.Space.xs) {
-            // Número de ficha, como el id de Calibre que da nombre a la carpeta; también acostado,
-            // como de pie (ronda 3, A50).
-            if let number = record?.calibreID {
-                // «Ficha Nº 11»: solo «Nº 1» sobre «Fundación», libro 1, se leía como su lugar en la serie
-                // (ronda 7, A32).
-                SectionLabel(text: "Ficha Nº \(number)")
-            }
             // Título y autor enteros también en una ventana baja (ronda 3, A51).
             WholeWordsText(live.title)
                 .font(window.isShort || window.tabletop ? .bookTitleShort : .bookTitle)
@@ -106,17 +95,54 @@ struct BookDetailScreen: View {
 
     /// Sus datos, duplicados, lectura, notas y subrayados.
     private var factsPart: some View {
-        VStack(spacing: Theme.Space.l) {
+        let notes = model.notes.notes(linking: live.title).count
+        let marks = live.bookID.map { model.annotations.annotations(forBook: $0).count } ?? 0
+        return VStack(alignment: .leading, spacing: 0) {
             readingSection
-            if let record {
-                BookFacts(book: record)
+            let counts = [notes > 0 ? notes.counted("nota", "notas") : nil,
+                          marks > 0 ? marks.counted("subrayado", "subrayados") : nil].compactMap { $0 }
+            detailRow("Cuaderno", value: counts.joined(separator: " · ")) {
+                notesSection
+                highlightsSection
             }
-            duplicateSection
-            formatsSection
+            if let record {
+                Divider()
+                HStack {
+                    Text("Datos del libro").mediumWeight()
+                    Spacer()
+                    TextAction(title: "Editar", tone: Theme.highlight) { editing = true }
+                        .frame(minHeight: Theme.Size.tapTarget)
+                }
+                .frame(minHeight: Theme.Size.row)
+                BookFacts(book: record)
+                if let number = record.calibreID {
+                    SectionLabel(text: "Ficha Nº \(number)")
+                        .padding(.vertical, Theme.Space.l)
+                }
+                formatsSection
+                duplicateSection
+            }
+        }
+    }
 
-            notesSection
-                .padding(.top, Theme.Space.l)
-            highlightsSection
+    private func detailRow<Content: View>(_ title: String, value: String,
+                                          @ViewBuilder content: @escaping () -> Content) -> some View {
+        VStack(spacing: 0) {
+            Divider()
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: Theme.Space.l) { content() }
+                    .padding(.bottom, Theme.Space.l)
+            } label: {
+                AdaptiveStack {
+                    Text(title).mediumWeight().layoutPriority(1)
+                    Spacer()
+                    if !value.isEmpty {
+                        Text(value).font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+                .frame(minHeight: Theme.Size.row)
+            }
         }
     }
 
@@ -147,8 +173,7 @@ struct BookDetailScreen: View {
         .toolbar {
             if record != nil {
                 ScreenAction {
-                    BarMenu(title: "Editar", systemImage: "square.and.pencil") {
-                        Button { editing = true } label: { Label("Escribir a mano", systemImage: "pencil") }
+                    BarMenu(title: "Más acciones", systemImage: "ellipsis") {
                         Button { searching = true } label: { Label(LibraryAction.findData.title, systemImage: LibraryAction.findData.symbol) }
                         Button { choosingCover = true } label: { Label("Elegir portada de internet", systemImage: "photo.on.rectangle") }
                         // Estantes a mano (CO1), aparte de los datos: marcados los que ya lo tienen.
@@ -242,46 +267,39 @@ extension BookDetailScreen {
             let period = ReadingPeriod(sessions)
             let remaining = live.bookID.flatMap { sessionStore.remaining(forBook: $0, progress: live.progress) }
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                SectionHeader("Tu lectura")
                 if live.isReading && live.state == .reading {
-                    if let sentence = live.lastSentence, !sentence.isEmpty {
-                        QuoteBlock(label: "Donde lo dejaste", text: sentence, hanging: true)
-                    }
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        ThinProgress(value: live.progress)
-                        let position = live.progress.percentNumber == 100 ? "Más del 99 %" : live.progress.percentText
-                        DotLine(parts: [position, remaining.map { "≈ \(ReadingFormat.duration($0)) para terminar" }].compactMap { $0 })
-                            .font(.subheadline)
+                        AdaptiveStack {
+                            Text(remaining.map { "≈ \(ReadingFormat.duration($0)) para terminar" } ?? "Donde lo dejaste")
+                                .font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                            Spacer()
+                            Text(live.progress.percentNumber == 100 ? "Más del 99 %" : live.progress.percentText)
+                                .mediumWeight().foregroundStyle(Theme.highlight).layoutPriority(1)
+                        }
+                        ThinProgress(value: live.progress, height: Theme.Space.xs)
+                    }
+                    if let sentence = live.lastSentence, !sentence.isEmpty {
+                        QuoteBlock(text: sentence, hanging: true)
                     }
                 }
                 if let first = sessions.first {
-                    let marks = model.annotations.annotations(forBook: first.bookID).count
-                    let notes = model.notes.notes(linking: live.title).count
-                    VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        Text("Desde el \(first.start.es(.dateTime.day().month(.wide).year()))")
+                    detailRow("Tu lectura", value: ReadingFormat.duration(period.readingSeconds)) {
+                        DotLine(parts: [sessions.count.counted("sesión", "sesiones"),
+                                        "Desde el \(first.start.es(.dateTime.day().month(.wide).year()))"])
                             .font(.subheadline)
                             .foregroundStyle(Theme.secondaryInk)
-                        Text("\(ReadingFormat.duration(period.readingSeconds)) en \(sessions.count.counted("sesión", "sesiones"))")
-                            .font(.rowTitle)
-                        if marks + notes > 0 {
-                            DotLine(parts: [marks > 0 ? marks.counted("subrayado", "subrayados") : nil,
-                                            notes > 0 ? notes.counted("nota", "notas") : nil].compactMap { $0 })
-                                .font(.subheadline)
+                        let calendar = Calendar.current
+                        let today = calendar.startOfDay(for: Date())
+                        if let start = calendar.date(byAdding: .day, value: -6, to: today),
+                           let end = calendar.date(byAdding: .day, value: 1, to: today),
+                           let last = sessions.last {
+                            let active = last.start >= start
+                            let anchor = active ? today : calendar.startOfDay(for: last.start)
+                            let since = calendar.date(byAdding: .day, value: -6, to: anchor) ?? start
+                            let until = calendar.date(byAdding: .day, value: 1, to: anchor) ?? end
+                            SectionHeader(active ? "Últimos 7 días" : "Semana hasta el \(anchor.esShort)")
+                            WeekBars(days: period.days(from: since, to: until, calendar: calendar))
                         }
-                    }
-                    let calendar = Calendar.current
-                    let today = calendar.startOfDay(for: Date())
-                    if let start = calendar.date(byAdding: .day, value: -6, to: today),
-                       let end = calendar.date(byAdding: .day, value: 1, to: today),
-                       let last = sessions.last {
-                        let active = last.start >= start
-                        let anchor = active ? today : calendar.startOfDay(for: last.start)
-                        let since = calendar.date(byAdding: .day, value: -6, to: anchor) ?? start
-                        let until = calendar.date(byAdding: .day, value: 1, to: anchor) ?? end
-                        SectionHeader(active ? "Últimos 7 días" : "Semana hasta el \(anchor.esShort)")
-                        WeekBars(days: period.days(from: since, to: until, calendar: calendar))
-                    }
-                    DisclosureGroup("Ritmo y sesiones recientes") {
                         if let pace = period.wordsPerMinute {
                             FactRow(label: "Ritmo estimado", value: "\(pace) palabras/min")
                         }
@@ -290,9 +308,9 @@ extension BookDetailScreen {
                                 .buttonStyle(.plain)
                         }
                     }
-                    .font(.subheadline)
                 }
             }
+            .padding(.bottom, sessions.isEmpty ? Theme.Space.l : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

@@ -458,11 +458,10 @@ enum Theme {
         /// Lo más que iOS 26 le suma de más a una hoja que abre a su alto (vio 50 pt): lo que pasa de esto es la
         /// hoja aún animándose, no un sobrante (`fitsSheet`).
         static let sheetSurplusMax: CGFloat = 64
-        /// Portadas por lugar: la de la Mesa (`coverHero`), la de la ficha (`coverDetail`) y la de una fila (`coverRow`).
+        /// Portadas por lugar: la de la Mesa (`coverHero`), la de la ficha (`coverHeroShort`) y la de una fila (`coverRow`).
         static let coverHero: CGFloat = 132
         /// La portada de la Mesa en una ventana baja (un iPhone acostado, el Duo cerrado acostado).
         static let coverHeroShort: CGFloat = 88
-        static let coverDetail: CGFloat = 168
         static let coverRow: CGFloat = 40
         /// DS-A: el ancho de una portada en las repisas de arriba de la Biblioteca; y cuántos libros hay
         /// que tener para que salgan (con pocos, la cuadrícula ya se ve entera).

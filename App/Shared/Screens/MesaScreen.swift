@@ -205,7 +205,7 @@ struct MesaScreen: View {
     /// El avance, su nota y el botón: bajo el libro, o en la tarjeta de la Mac a un lado de la portada.
     @ViewBuilder
     private func progressAndActions(_ book: ShelfBook) -> some View {
-        ThinProgress(value: book.progress)
+        ThinProgress(value: book.progress, height: Theme.Space.xs)
             .padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
         // Con la letra más grande, el avance y la nota uno bajo otro.
         // Sin empezar y sin cálculo, no hay avance que decir: el renglón vacío se estiraba
@@ -213,7 +213,7 @@ struct MesaScreen: View {
         AdaptiveStack(spacing: Theme.Space.xs) {
             let line = progressLine(book)
             if !line.isEmpty {
-                Text(line)
+                Text(line).font(.subheadlineMedium).foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let note = book.note { Text(note) }
