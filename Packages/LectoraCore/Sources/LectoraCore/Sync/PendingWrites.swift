@@ -22,10 +22,34 @@ public struct PendingWrites: Sendable {
             .appendingPathComponent("pendientes", isDirectory: true)
     }
 
+    /// Solo para calcular claves. Los archivos se abren siempre desde la URL vigente.
+    public static func identityPath(for url: URL) -> String {
+        #if os(iOS)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return identityPath(for: url, documents: documents, defaults: .standard)
+        #else
+        return url.standardizedFileURL.path
+        #endif
+    }
+
+    static func identityPath(for url: URL, documents: URL, defaults: UserDefaults) -> String {
+        let path = url.standardizedFileURL.path
+        let current = documents.standardizedFileURL.path
+        guard path == current || path.hasPrefix(current + "/") else { return path }
+        // iOS puede cambiar el contenedor al actualizar. La primera ruta conserva las
+        // claves anteriores y nunca se usa para acceder a otro contenedor.
+        let key = "gabinete.identidad.documentos"
+        if let original = defaults.string(forKey: key) {
+            return original + path.dropFirst(current.count)
+        }
+        defaults.set(current, forKey: key)
+        return path
+    }
+
     /// Un nombre estable para la carpeta de un Gabinete (FNV-1a de su ruta, sin mayúsculas).
     public static func cabinetID(_ cabinet: URL) -> String {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for byte in cabinet.standardizedFileURL.path.lowercased().utf8 {
+        for byte in identityPath(for: cabinet).lowercased().utf8 {
             hash ^= UInt64(byte)
             hash = hash &* 0x0000_0100_0000_01b3
         }

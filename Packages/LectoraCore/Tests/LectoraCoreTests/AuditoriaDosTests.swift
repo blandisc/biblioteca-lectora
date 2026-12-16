@@ -141,6 +141,32 @@ final class AuditoriaDosTests: XCTestCase {
         XCTAssertFalse(pending.directory.path.hasPrefix(cabinet.path))
     }
 
+    func testLaActualizacionConservaPendientesSinMezclarBibliotecas() throws {
+        let base = try tempDir()
+        let suite = UUID().uuidString
+        let settings = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { settings.removePersistentDomain(forName: suite) }
+        func documents(_ version: String) -> URL {
+            base.appendingPathComponent("Application/\(version)/Documents", isDirectory: true)
+        }
+        func name(_ version: String, _ folder: String) -> String {
+            let docs = documents(version)
+            return PendingWrites.identityPath(for: docs.appendingPathComponent(folder), documents: docs, defaults: settings)
+        }
+        func pending(_ version: String, _ folder: String) -> PendingWrites {
+            PendingWrites.forCabinet(URL(fileURLWithPath: name(version, folder)), base: base)
+        }
+        let old = PendingWrites.forCabinet(documents("primera").appendingPathComponent("Gabinete"), base: base)
+        XCTAssertTrue(old.set(["capítulo 17"], "sesiones.json"))
+        XCTAssertEqual(old.directory, pending("primera", "Gabinete").directory)
+        XCTAssertEqual(pending("segunda", "Gabinete").value("sesiones.json", as: [String].self), ["capítulo 17"])
+        XCTAssertTrue(pending("segunda", "Otro").isEmpty)
+        XCTAssertEqual(name("primera", "Gabinete/Biblioteca"), name("segunda", "Gabinete/Biblioteca"))
+        let external = base.appendingPathComponent("Application/segunda/Documents alternos/Gabinete")
+        XCTAssertEqual(PendingWrites.identityPath(for: external, documents: documents("segunda"), defaults: settings),
+                       external.standardizedFileURL.path)
+    }
+
     func testPendingBelongsToItsCabinet() throws {
         let base = try tempDir()
         let mac = PendingWrites.forCabinet(URL(fileURLWithPath: "/Users/fer/iCloud/Gabinete"), base: base)
