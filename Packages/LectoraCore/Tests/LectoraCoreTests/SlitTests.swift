@@ -4,6 +4,18 @@ import XCTest
 final class SlitTests: XCTestCase {
     private let text = "Así pues, ¿cuáles eran las verdaderas razones para mirar hacia Chipre? La idea más extendida, entonces, atribuía la decisión a Nasi."
 
+    func testPlazosNoAcumulanRetrasoNiSaltanPalabrasTrasUnaPausa() {
+        let inicio = ContinuousClock.now
+        var vencimiento = inicio
+        for _ in 0..<100 {
+            vencimiento = Slit.deadline(after: vencimiento, now: vencimiento.advanced(by: .milliseconds(5)), duration: 0.06)
+        }
+        XCTAssertEqual(inicio.duration(to: vencimiento), .seconds(6))
+        let vuelta = vencimiento.advanced(by: .seconds(1))
+        XCTAssertEqual(Slit.deadline(after: vencimiento, now: vuelta, duration: 0.06), vuelta.advanced(by: .milliseconds(60)))
+        XCTAssertEqual(Slit.deadline(after: nil, now: vuelta, duration: 0.06), vuelta.advanced(by: .milliseconds(60)))
+    }
+
     func testOriginalOffsetsAndPrintedStarsSurviveReflow() {
         let text = "Sol          azul mar. Fin."
         let parts = Slit.chunks(text, unit: .phrase)

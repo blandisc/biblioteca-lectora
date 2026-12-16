@@ -64,6 +64,7 @@ struct SlitScreen: View {
     @State private var index = 0
     @State private var columnWord: Int?
     @State private var playing = false
+    @State private var lastDeadline: ContinuousClock.Instant?
     @State private var finished = false
     @State private var loading = true
     /// Lo que se encogen los tiempos para que el capítulo dure lo que dice el ritmo (de verdad).
@@ -72,6 +73,7 @@ struct SlitScreen: View {
     @State private var minutesByChunk: [Int] = []
 
     private func updateTiming() {
+        lastDeadline = nil
         scale = Slit.pacing(chunks, wordsPerMinute: pace)
         minutesByChunk = Slit.minutesByChunk(chunks, wordsPerMinute: pace, scale: scale)
     }
@@ -203,6 +205,7 @@ struct SlitScreen: View {
         .sensoryFeedback(.selection, trigger: taps)
         .sensoryFeedback(.impact(weight: .light), trigger: jumps)
         .onChange(of: playing) { _, now in
+            lastDeadline = nil
             if now {
                 playedSince = Date()
                 hintSeen = true
@@ -689,6 +692,7 @@ struct SlitScreen: View {
     private func move(_ delta: Int, sentence: Bool) {
         guard !chunks.isEmpty else { return }
         finished = false
+        lastDeadline = nil
         if sentence {
             index = Slit.sentenceIndex(from: index, forward: delta > 0, in: chunks)
             jumps += 1
@@ -713,9 +717,14 @@ struct SlitScreen: View {
     /// Espera lo de este pedazo y pasa al siguiente; la tarea vuelve a empezar con cada pedazo.
     private func run() async {
         guard playing, let current else { return }
-        try? await Task.sleep(for: .seconds(Slit.duration(of: current, wordsPerMinute: pace, scale: scale)))
+        let clock = ContinuousClock()
+        let seconds = Slit.duration(of: current, wordsPerMinute: pace, scale: scale)
+        let deadline = Slit.deadline(after: lastDeadline, now: clock.now, duration: seconds)
+        do { try await clock.sleep(until: deadline, tolerance: .zero) }
+        catch { return }
         guard playing, !Task.isCancelled else { return }
         if index + 1 < chunks.count {
+            lastDeadline = deadline
             index += 1
         } else {
             playing = false

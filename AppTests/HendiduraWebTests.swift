@@ -1,0 +1,91 @@
+import LectoraCore
+import WebKit
+import XCTest
+
+/// Ejecuta el extractor real sobre el DOM de WebKit. Solo se simula el paginador del EPUB.
+@MainActor
+final class HendiduraWebTests: XCTestCase {
+    private func ejecutar(_ ejemplo: String) async throws -> [String: Any] {
+        let raiz = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let lector = try String(contentsOf: raiz.appendingPathComponent("App/Resources/Reader/reader.js"), encoding: .utf8)
+        func bloque(_ desde: String, hasta: String) throws -> String {
+            let inicio = try XCTUnwrap(lector.range(of: desde))
+            let fin = try XCTUnwrap(lector.range(of: hasta, range: inicio.upperBound..<lector.endIndex))
+            return String(lector[inicio.lowerBound..<fin.lowerBound])
+        }
+        let extractor = try bloque("const slitBlocks =", hasta: "const hasLines =")
+        let siguiente = try bloque("async slitNextSection()", hasta: "\n    },") + "\n    }"
+        let vista = WKWebView()
+        let codigo = """
+        const view = new EventTarget()
+        const crear = html => new DOMParser().parseFromString(html, 'text/html')
+        let entrada = {index: 0, doc: crear('<p>Inicio</p>')}
+        view.renderer = { getContents: () => [entrada] }
+        function inicio() {
+            const punto = entrada.doc.createRange()
+            punto.setStart(entrada.doc.body, 0)
+            return punto
+        }
+        \(extractor)
+        const lector = { \(siguiente) }
+        \(ejemplo)
+        """
+        let valor = try await vista.callAsyncJavaScript(codigo, contentWorld: .page)
+        return try XCTUnwrap(valor as? [String: Any])
+    }
+
+    func testLlamadasYPosicionEnAmbosModos() async throws {
+        let lectura = try await ejecutar("""
+        entrada.doc = crear('<img alt="Mapa"><p>✦ 🌞 Sol          azul<sup><a href="#n1">1</a></sup><br>Mar</p><aside id="n1">Nota uno</aside><aside>Nota dos</aside><p>Fin</p>')
+        const punto = entrada.doc.createRange()
+        const nodo = entrada.doc.querySelector('p').firstChild
+        punto.setStart(nodo, nodo.data.indexOf("azul"))
+        const lectura = slitFrom(punto, punto)
+        const vuelta = slitRangeOf(lectura.start, lectura.start + 4)
+        return {...lectura, vuelta: vuelta.toString()}
+        """)
+        XCTAssertEqual(lectura["vuelta"] as? String, "azul")
+        XCTAssertEqual(lectura["notes"] as? [String], ["Mapa", "Nota uno\n\nNota dos"])
+        let texto = try XCTUnwrap(lectura["text"] as? String)
+        XCTAssertTrue(texto.contains("azul\nMar"))
+        let senas = try XCTUnwrap(lectura["markers"] as? [Int])
+        let inicio = try XCTUnwrap(lectura["start"] as? Int)
+        for modo in Slit.Unit.allCases {
+            let partes = Slit.chunks(texto, unit: modo, markers: Set(senas))
+            let indice = Slit.startIndex(atOffset: inicio, in: partes, selection: true)
+            XCTAssertTrue(partes[indice].text.contains("azul"))
+            XCTAssertEqual(partes.filter(\.isMarker).map(\.offset), senas)
+            XCTAssertEqual(partes.indices.compactMap { Slit.noteIndex(at: $0, in: partes) }, [0, 1])
+        }
+    }
+
+    func testCapituloLentoIgnoraReubicacionAnterior() async throws {
+        let resultado = try await ejecutar("""
+        slitFrom(inicio(), null)
+        view.renderer.nextSection = async () => {
+            view.dispatchEvent(new Event('relocate'))
+            await new Promise(resolve => setTimeout(resolve, 1700))
+            entrada = {index: 2, doc: crear('<p>Capítulo siguiente</p>')}
+        }
+        const nuevo = await lector.slitNextSection()
+        view.renderer.nextSection = async () => {}
+        const fin = await lector.slitNextSection()
+        return {texto: nuevo?.text ?? '', fin: fin === null}
+        """)
+        XCTAssertEqual(resultado["texto"] as? String, "Capítulo siguiente")
+        XCTAssertEqual(resultado["fin"] as? Bool, true)
+    }
+
+    func testNoReemplazaUnaLecturaNuevaAlCompletarLaAnterior() async throws {
+        let resultado = try await ejecutar("""
+        slitFrom(inicio(), null)
+        view.renderer.nextSection = async () => {
+            entrada = {index: 1, doc: crear('<p>Otra lectura</p>')}
+            slitFrom(inicio(), null)
+        }
+        const anterior = await lector.slitNextSection()
+        return {descartada: anterior === null}
+        """)
+        XCTAssertEqual(resultado["descartada"] as? Bool, true)
+    }
+}

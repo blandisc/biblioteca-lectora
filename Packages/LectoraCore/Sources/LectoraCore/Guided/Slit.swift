@@ -142,6 +142,17 @@ public enum Slit {
         return seconds * scale
     }
 
+    /// Cada pedazo sigue al vencimiento previsto del anterior. Si el sistema se demoró
+    /// demasiado, se vuelve a contar desde ahora para no pasar palabras de golpe.
+    public static func deadline(after previous: ContinuousClock.Instant?, now: ContinuousClock.Instant,
+                                duration: TimeInterval) -> ContinuousClock.Instant {
+        let interval = Duration.seconds(duration)
+        guard let previous, previous <= now, previous.duration(to: now) < interval / 4 else {
+            return now.advanced(by: interval)
+        }
+        return previous.advanced(by: interval)
+    }
+
     /// Lo que se encogen los tiempos de este capítulo para que, en promedio, se lea al ritmo elegido:
     /// sus palabras entre el ritmo es lo que dura, respiros y palabras largas incluidos (8 dic 2026: antes
     /// los respiros y un piso fijo de 0,16 s se sumaban y a 1000 se leía a menos de 400).

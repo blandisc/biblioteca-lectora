@@ -1524,14 +1524,14 @@ window.lectora = {
     async slitNextSection() {
         const renderer = view?.renderer
         if (!renderer || !slitStart) return null
-        const before = slitStart.index
-        await new Promise(resolve => {
-            view.addEventListener('relocate', resolve, { once: true })
-            renderer.nextSection()
-            setTimeout(resolve, 1500)
-        })
-        const contents = renderer.getContents().find(c => c.index !== before) ?? renderer.getContents()[0]
-        if (!contents?.doc?.body || contents.index === before) return null
+        // Un cambio de tamaño también manda relocate, incluso con el capítulo anterior.
+        // El paginador termina su promesa al cargar y colocar la nueva sección. Swift
+        // limita la espera completa y descarta el resultado si el lector cambió.
+        const opening = slitStart
+        await renderer.nextSection()
+        if (view?.renderer !== renderer || slitStart !== opening) return null
+        const contents = renderer.getContents().find(c => Number.isInteger(c.index) && c.index > opening.index)
+        if (!contents?.doc?.body || contents.doc === opening.doc) return null
         const range = contents.doc.createRange()
         range.setStart(contents.doc.body, 0)
         return slitFrom(range, null)
