@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LectoraCore
 import Observation
@@ -204,6 +205,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         Perf.begin("Abrir libro")
         // Saltar de A a B en menos de `Reader.saveSettle`: la última página de A se guarda en A.
         flushPosition()
+        anchorBatch = nil
         schemeHandler.bookFile = bookFile
         isSettled = false
         if lastOpen?.file != bookFile { crashes = 0 }
@@ -658,10 +660,6 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             return true
         } catch {
             // Si el archivo vuelve a estar disponible se intenta al volver a abrir.
-            let defaults = UserDefaults.standard
-            if let tried = defaults.stringArray(forKey: Self.anchorTriedKey), tried.contains(target.id.uuidString) {
-                defaults.set(tried.filter { $0 != target.id.uuidString }, forKey: Self.anchorTriedKey)
-            }
             saveError = "No pude guardar la ubicación del subrayado. Lo intentaré al volver a abrir el libro."
             return false
         }
@@ -726,24 +724,49 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         evaluate("window.lectora.setHighlights(\(array))")
     }
 
-    /// Subrayados que llegaron sin posición (Calibre, Kindle): se buscan una
-    /// vez por su cita; los que se encuentran se pintan y se guardan con su lugar.
+    // Solo un resultado negativo completo se recuerda. Al interrumpir la búsqueda
+    // se reintentan las citas pendientes la próxima vez que se abre el libro.
+    private struct AnchorBatch {
+        let id = UUID().uuidString
+        let opening: UUID
+        let book: UUID
+        var quotes: [UUID: String]
+    }
+    private var anchorBatch: AnchorBatch?
+
+    private static func missKey(_ mark: Annotation, book: UUID) -> String {
+        let digest = Data(SHA256.hash(data: Data(mark.quote.utf8))).base64EncodedString()
+        return "subrayados.sinCoincidencia.v3.\(book).\(mark.id).\(digest)"
+    }
+
     private func anchorPending() {
         guard let bookID else { return }
-        var tried = Set(UserDefaults.standard.stringArray(forKey: Self.anchorTriedKey) ?? [])
         let pending = annotations.annotations(forBook: bookID)
-            .filter { $0.cfi == nil && !tried.contains($0.id.uuidString) }
+            .filter { $0.cfi == nil && !UserDefaults.standard.bool(forKey: Self.missKey($0, book: bookID)) }
         guard !pending.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: pending.map { ["id": $0.id.uuidString, "queries": QuoteAnchor.queries(for: $0.quote)] as [String: Any] }),
               let array = String(data: data, encoding: .utf8)
         else { return }
-        pending.forEach { tried.insert($0.id.uuidString) }
-        UserDefaults.standard.set(Array(tried), forKey: Self.anchorTriedKey)
-        evaluate("window.lectora.anchor(\(array))")
+        let batch = AnchorBatch(opening: annotations.openingID, book: bookID,
+                                quotes: Dictionary(pending.map { ($0.id, $0.quote) }, uniquingKeysWith: { _, last in last }))
+        anchorBatch = batch
+        evaluate("window.lectora.anchor(\(array), \(Self.js(batch.id)))")
     }
 
-    /// v2 (22 nov 2026): con `QuoteAnchor` se vuelven a buscar los que no aparecieron antes.
-    private static let anchorTriedKey = "subrayados.anclajeIntentado.v2"
+    private func receiveAnchor(_ body: [String: Any]) {
+        guard let batch = body["batch"] as? String, batch == anchorBatch?.id,
+              let bookID, bookID == anchorBatch?.book, annotations.openingID == anchorBatch?.opening,
+              let id = (body["id"] as? String).flatMap(UUID.init(uuidString:)),
+              let quote = anchorBatch?.quotes.removeValue(forKey: id),
+              let mark = annotations.annotation(id: id), mark.cfi == nil, mark.quote == quote,
+              mark.bookID == bookID || annotations.mergedIDs(bookID).contains(mark.bookID) else { return }
+        if body["cfi"] is NSNull {
+            UserDefaults.standard.set(true, forKey: Self.missKey(mark, book: bookID))
+            return
+        }
+        guard let cfi = body["cfi"] as? String, !cfi.isEmpty, saveAnchor(mark, cfi: cfi) else { return }
+        evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
+    }
 
     /// Literal de cadena JavaScript seguro.
     private static func js(_ string: String) -> String {
@@ -881,10 +904,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             if searchedQuery.count >= 2, let bookID { _ = RecentSearches.add(searchedQuery, count: searchResults.count, for: bookID) }
             searchProgress = nil
         case "anchored":
-            guard let id = (body["id"] as? String).flatMap(UUID.init(uuidString:)), let cfi = body["cfi"] as? String,
-                  let annotation = annotations.annotation(id: id), annotation.cfi == nil,
-                  saveAnchor(annotation, cfi: cfi) else { break }
-            evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
+            receiveAnchor(body)
         case "guide":
             if let top = body["top"] as? Double, let height = body["height"] as? Double {
                 // La página donde está el renglón (con dos páginas, solo esa se aclara).

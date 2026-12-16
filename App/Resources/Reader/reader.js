@@ -1402,6 +1402,7 @@ window.lectora = {
 
     // `fraction`: sin CFI, a qué altura del libro abrir (0 a 1).
     async open(url, lastLocation, fraction) {
+        searchToken++
         moved = false
         lastRange = null
         visitingNote = false
@@ -1647,20 +1648,28 @@ window.lectora = {
     // Busca en el libro la cita de cada subrayado que llegó sin posición (de
     // Calibre o de Kindle vía Readwise) y manda dónde quedó, uno por uno. Cada uno
     // trae sus búsquedas de la más exacta a la más suelta (QuoteAnchor en LectoraCore).
-    async anchor(items) {
+    async anchor(items, batch) {
+        const book = view
+        const token = searchToken
+        const current = () => book && book === view && token === searchToken
         for (const { id, queries } of items) {
+            if (!current()) return
             let cfi = null
+            let failed = false
             for (const query of queries ?? []) {
-                if (!view || cfi) break
                 try {
-                    for await (const result of view.search({ query })) {
+                    for await (const result of book.search({ query })) {
+                        if (!current()) return
                         if (result === 'done') break
-                        if (result.subitems?.length) { cfi = result.subitems[0].cfi; break }
+                        if (result.subitems?.[0]?.cfi) { cfi = result.subitems[0].cfi; break }
                     }
-                } catch {}
-                view.clearSearch()
+                } catch { failed = true }
+                // Una búsqueda manual puede haber empezado mientras esperábamos al capítulo.
+                if (!current()) return
+                book.clearSearch()
+                if (cfi) break
             }
-            post('anchored', { id, cfi })
+            if (cfi || !failed) post('anchored', { id, cfi, batch })
         }
     },
     setStyle(partial) {

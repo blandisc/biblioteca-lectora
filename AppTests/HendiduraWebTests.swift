@@ -18,6 +18,7 @@ final class HendiduraWebTests: XCTestCase {
         let movimiento = try bloque("let navigation = null", hasta: "// Lo que sigue deslizándose")
         let enlaces = try bloque("// Captura antes de que foliate", hasta: "// Los toques se resuelven")
         let progreso = try bloque("moved: moved &&", hasta: "\n    })")
+        let anclaje = try bloque("async anchor(", hasta: "    setStyle(partial)")
         let vista = WKWebView()
         let codigo = """
         const view = new EventTarget()
@@ -36,11 +37,46 @@ final class HendiduraWebTests: XCTestCase {
             \(enlaces)
         }
         const guarda = () => ({ \(progreso) }).moved
-        const lector = { \(siguiente) }
+        let searchToken = 0
+        const respuestas = []
+        const post = (type, data) => respuestas.push({type, ...data})
+        const lector = { \(anclaje) \(siguiente) }
         \(ejemplo)
         """
         let valor = try await vista.callAsyncJavaScript(codigo, contentWorld: .page)
         return try XCTUnwrap(valor as? [String: Any])
+    }
+
+    func testAnclajeInterrumpidoRespetaBusquedaDelLector() async throws {
+        let resultado = try await ejecutar("""
+        let limpiezas = 0
+        view.clearSearch = () => limpiezas++
+        view.search = async function* () {
+            searchToken++
+            yield {subitems: [{cfi: 'respuesta tardía'}]}
+        }
+        await lector.anchor([{id: 'uno', queries: ['luz']}], 'lote')
+        return {limpiezas, total: respuestas.length}
+        """)
+        XCTAssertEqual(resultado["limpiezas"] as? Int, 0)
+        XCTAssertEqual(resultado["total"] as? Int, 0)
+    }
+
+    func testAnclajeDistingueErrorDeCitaAusente() async throws {
+        let resultado = try await ejecutar("""
+        view.clearSearch = () => {}
+        view.search = async function* ({query}) {
+            if (query === 'error') throw Error('temporal')
+            if (query === 'luz') yield {subitems:[{cfi:'encontrada'}]}
+            yield 'done'
+        }
+        await lector.anchor([{id:'uno',queries:['error']}, {id:'dos',queries:['otra']},
+                             {id:'tres',queries:['luz']}], 'lote')
+        return {ids: respuestas.map(r=>r.id), lotes: respuestas.map(r=>r.batch), cfi: respuestas.at(-1).cfi}
+        """)
+        XCTAssertEqual(resultado["ids"] as? [String], ["dos", "tres"])
+        XCTAssertEqual(resultado["lotes"] as? [String], ["lote", "lote"])
+        XCTAssertEqual(resultado["cfi"] as? String, "encontrada")
     }
 
     func testConsultarNotaFinalNoTerminaElLibro() async throws {

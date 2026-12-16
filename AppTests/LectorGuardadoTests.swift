@@ -1,4 +1,5 @@
 import LectoraCore
+import WebKit
 import XCTest
 @testable import Gabinete
 
@@ -21,6 +22,52 @@ final class LectorGuardadoTests: XCTestCase {
             try files.removeItem(at: folder)
             try files.moveItem(at: backup, to: folder)
         }
+    }
+
+    func testAnclajeSeReintentaAlReabrirEIgnoraResultadosAnteriores() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reader = ReaderController()
+        reader.annotations = AnnotationStore(directory: root)
+        let book = UUID()
+        let mark = Annotation(bookID: book, cfi: nil, quote: "Un cielo lleno de estrellas")
+        try reader.annotations.save(mark)
+        let web = reader.makeWebView()
+        defer { web.stopLoading() }
+        // Se retienen los resultados en el otro extremo del puente real de WebKit.
+        web.loadHTMLString("""
+        <script>
+        window.batches = []
+        window.lectora = {
+            open() { webkit.messageHandlers.lectora.postMessage({type:'opened'}) },
+            anchor(items, batch) { batches.push({id:items[0].id, batch}) },
+            addHighlight() {}
+        }
+        webkit.messageHandlers.lectora.postMessage({type:'ready'})
+        </script>
+        """, baseURL: nil)
+        for _ in 0..<150 where web.isLoading { try await Task.sleep(for: .milliseconds(20)) }
+        func openAndWait(_ expected: Int) async throws {
+            reader.open(bookFile: root.appendingPathComponent("libro.epub"), bookID: book)
+            for _ in 0..<100 {
+                let count = try await web.callAsyncJavaScript("return window.batches?.length ?? 0", contentWorld: .page)
+                if count as? Int == expected { return }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTFail("No se recibió la solicitud de anclaje")
+        }
+        try await openAndWait(1)
+        try await openAndWait(2)
+        _ = try await web.callAsyncJavaScript("""
+        for (const [index, item] of batches.entries()) {
+            webkit.messageHandlers.lectora.postMessage({type:'anchored', ...item, cfi:index ? 'vigente' : 'anterior'})
+        }
+        return true
+        """, contentWorld: .page)
+        for _ in 0..<100 where reader.annotations.annotation(id: mark.id)?.cfi == nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(AnnotationStore(directory: root).annotation(id: mark.id)?.cfi, "vigente")
     }
 
     func testSelectingHighlightedPassageReopensItsNote() throws {
