@@ -59,7 +59,8 @@ struct ReaderToolsSheet: View {
             .undoNotice($controller.removedHighlight, lasts: Theme.Motion.readingUndoWindow, symbol: "highlighter",
                         text: { _ in "Quité el subrayado." }) { controller.undoRemove($0) }
             .undoNotice($removedLoose, lasts: Theme.Motion.readingUndoWindow, symbol: "highlighter",
-                        text: { _ in "Quité el subrayado." }) { try? annotations.restore($0) }
+                        text: { _ in "Quité el subrayado." }) { _ = controller.changeLoose($0, restoring: true) }
+            .errorAlert("No pude cambiar el subrayado", message: $controller.looseError, back: "Volver a las marcas")
             .oneNoticeAtATime($removedMark, $controller.removedHighlight)
             .oneNoticeAtATime($controller.removedHighlight, $removedLoose)
             .oneNoticeAtATime($removedLoose, $removedMark)
@@ -223,7 +224,7 @@ struct ReaderToolsSheet: View {
     }
 
     private func removeLoose(_ highlight: Annotation) {
-        guard (try? annotations.delete(id: highlight.id)) != nil else { return }
+        guard controller.changeLoose(highlight, restoring: false) else { return }
         withAnimation(Theme.Motion.standard) { removedLoose = highlight }
     }
 

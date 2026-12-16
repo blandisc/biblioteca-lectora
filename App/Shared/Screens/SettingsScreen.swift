@@ -59,6 +59,9 @@ enum MetadataKeys {
 /// Cuenta, conexiones y apariencia. Se abre desde el Cuaderno.
 struct SettingsScreen: View {
     @State private var space: SpaceUsage?
+    @State private var removalError: String?
+    @State private var remainingCopies: [URL] = []
+    @State private var removingCopies = false
     @EnvironmentObject private var model: AppModel
     /// Cierra la hoja o, en un pliego, su panel (`SidePanel`).
     private let dismiss = SheetDismiss()
@@ -109,6 +112,9 @@ struct SettingsScreen: View {
             get: { model.library.tidyReport.map(describe) }, set: { if $0 == nil { model.library.tidyReport = nil } }
         ), back: "Volver a Ajustes")
         .errorAlert("No pude mover tu Gabinete", message: $errorMessage, back: "Volver a Ajustes")
+        .errorAlert("Quedaron copias en este dispositivo", message: $removalError, back: "Volver a Ajustes",
+                    retry: "Intentar de nuevo", onRetry: { freeSpace(remainingCopies) },
+                    onBack: { remainingCopies = [] })
         .preferredColorScheme(mode.colorScheme)
     }
 }
@@ -390,9 +396,10 @@ extension SettingsScreen {
                 }
             }
             if !space.finishedHere.isEmpty {
-                Button { freeSpace(space) } label: {
+                Button { freeSpace(space.finishedHere) } label: {
                     LinkRow(title: "Quitar de \(here) los que ya leíste · \(CloudFiles.sizeText(space.finishedBytes))")
                 }
+                .disabled(removingCopies)
                 .accessibilityHint("Siguen en tu biblioteca de iCloud y se vuelven a bajar al abrirlos.")
             }
         } else {
@@ -408,10 +415,24 @@ extension SettingsScreen {
             ?? file.deletingPathExtension().lastPathComponent
     }
 
-    private func freeSpace(_ usage: SpaceUsage) {
-        for url in usage.finishedHere { try? CloudFiles.removeFromDevice(url) }
-        space = nil
-        model.library.objectWillChange.send()
+    private func freeSpace(_ files: [URL]) {
+        guard !removingCopies else { return }
+        let cabinet = model.library.cabinet
+        removingCopies = true
+        Task {
+            defer { removingCopies = false }
+            let usage = await model.library.measureSpace()
+            guard cabinet == model.library.cabinet else { return }
+            let pending = files.filter(Set(usage.finishedHere).contains)
+            let failed = await Task.detached(priority: .utility) {
+                LocalCopies.failures(in: pending, remove: CloudFiles.removeFromDevice)
+            }.value
+            self.space = nil
+            model.library.objectWillChange.send()
+            guard cabinet == model.library.cabinet, let first = failed.first else { return }
+            remainingCopies = failed
+            removalError = LocalCopies.message(total: pending.count, failed: failed.count, title: title(of: first))
+        }
     }
 
     /// Otro trabajo de toda la biblioteca está corriendo: mover, traer de Calibre y ordenar esperan.
@@ -628,3 +649,19 @@ private struct SettingsSheet: ViewModifier {
     }
 }
 #endif
+
+/// Quitar una copia local puede fallar sin afectar a las demás.
+enum LocalCopies {
+    static func failures(in files: [URL], remove: (URL) throws -> Void) -> [URL] {
+        files.filter { file in
+            do { try remove(file); return false }
+            catch { return true }
+        }
+    }
+
+    static func message(total: Int, failed: Int, title: String) -> String {
+        let removed = (total - failed).counted("copia", "copias")
+        let rest = failed == 1 ? "Queda «\(title.isolated)»." : "Quedan \(failed.counted("copia", "copias")), entre ellas «\(title.isolated)»."
+        return "Quité \(removed). \(rest) Los originales siguen en iCloud."
+    }
+}

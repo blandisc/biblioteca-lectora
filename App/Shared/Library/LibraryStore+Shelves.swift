@@ -10,20 +10,74 @@ import UniformTypeIdentifiers
 extension LibraryStore {
     // MARK: Estantes (CB-1)
 
-    /// Guarda un estante nuevo o los cambios de uno que ya existe.
-    func saveShelf(_ shelf: SavedShelf) {
-        // Renombrar mueve también los libros puestos a mano (su etiqueta lleva el nombre).
-        if let old = self.shelf(id: shelf.id), old.name != shelf.name {
-            for book in books where old.hasByHand(book) {
-                var edited = book
-                edited.tags = edited.tags.filter { LibraryQuery.fold($0) != LibraryQuery.fold(old.handTag) } + [shelf.handTag]
-                _ = try? update(edited)
+    /// Solo cambia las etiquetas. Una edición general también podría mover el archivo o
+    /// recuperar metadatos antiguos mientras se ordena la biblioteca.
+    private func changeMembership(_ ids: [UUID], removing old: SavedShelf?, adding new: SavedShelf?) throws {
+        try ensureCanEdit()
+        var edits: [(Book, Book)] = []
+        var seen = Set<UUID>()
+        for id in ids where seen.insert(id).inserted {
+            guard let original = current(id) else { throw LibraryError.bookNotFound }
+            var book = original
+            if let old {
+                let tag = LibraryQuery.fold(old.handTag)
+                book.tags.removeAll { LibraryQuery.fold($0) == tag }
             }
+            if let new, !new.hasByHand(book) { book.tags.append(new.handTag) }
+            if book.tags != original.tags { edits.append((original, book)) }
+        }
+        guard !edits.isEmpty else { return }
+        // La ficha puede incluir campos que solo conoce Calibre. Al deshacer un lote
+        // se recuperan sus bytes exactos y se respeta cualquier edición posterior.
+        var written: [(url: URL, previous: Data?, digest: SHA256.Digest)] = []
+        do {
+            for (_, edited) in edits {
+                guard let folder = edited.folderPath else { continue }
+                let url = root.appendingPathComponent(folder).appendingPathComponent(CalibreLayout.opfFileName)
+                guard CloudFiles.isDownloaded(url) else {
+                    try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                    throw LocationError.downloadingLibrary
+                }
+                let data = Data(CalibreOPF.write(edited, hasCover: hasCover(edited)).utf8)
+                let previous = try SideFile.replaceMetadata(at: url, with: data)
+                written.append((url, previous, SHA256.hash(data: data)))
+            }
+            // Un solo lote en el registro y una sola reconstrucción de la biblioteca.
+            try recordNow(edits.flatMap { $0.1.changes(from: $0.0, clock: clock) })
+            books = state.books()
+        } catch {
+            var failed = false
+            for entry in written.reversed() {
+                do {
+                    try SideFile.replaceMetadata(at: entry.url, with: entry.previous) { latest in
+                        guard let latest, SHA256.hash(data: latest) == entry.digest else { throw ShelfFailure.restore }
+                    }
+                } catch { failed = true }
+            }
+            if failed { throw ShelfFailure.restore }
+            throw error
+        }
+    }
+
+    private enum ShelfFailure: LocalizedError {
+        case restore
+        var errorDescription: String? {
+            "No pude restaurar todas las fichas de Calibre. Revisa el espacio y vuelve a intentarlo."
+        }
+    }
+
+    /// Guarda un estante nuevo o los cambios de uno que ya existe.
+    @discardableResult
+    func saveShelf(_ shelf: SavedShelf) -> Bool {
+        if let old = self.shelf(id: shelf.id), old.name != shelf.name {
+            do { try changeMembership(books.filter(old.hasByHand).map(\.id), removing: old, adding: shelf) }
+            catch { explain("No pude cambiar el estante", error.localizedDescription); return false }
         }
         var table = Self.shelfTable(shelves)
         table[shelf.id] = shelf
         shelves = Self.ordered(table)
         persistShelves([shelf.id])
+        return true
     }
 
     /// Pone o quita un libro de un estante a mano (CO1): una etiqueta en el libro (CG1).
@@ -42,31 +96,26 @@ extension LibraryStore {
     func newShelf(named name: String, with bookIDs: [UUID]) throws {
         let shelf = SavedShelf(name: name, query: "")
         guard !shelf.name.isEmpty else { return }
-        saveShelf(shelf)
         try put(bookIDs, in: shelf)
+        saveShelf(shelf)
     }
 
     /// Pone varios libros a la vez en un estante (los que ya estaban se quedan).
     func put(_ bookIDs: [UUID], in shelf: SavedShelf) throws {
-        for id in bookIDs {
-            guard let book = book(id: id), !shelf.hasByHand(book) else { continue }
-            try toggle(id, in: shelf)
-        }
+        try changeMembership(bookIDs, removing: nil, adding: shelf)
     }
 
-    func removeShelf(id: UUID) {
-        // Sin estante no queda su etiqueta suelta en los libros que pusiste a mano.
+    @discardableResult
+    func removeShelf(id: UUID) -> Bool {
         if let gone = shelf(id: id) {
-            for book in books where gone.hasByHand(book) {
-                var edited = book
-                edited.tags.removeAll { LibraryQuery.fold($0) == LibraryQuery.fold(gone.handTag) }
-                _ = try? update(edited)
-            }
+            do { try changeMembership(books.filter(gone.hasByHand).map(\.id), removing: gone, adding: nil) }
+            catch { explain("No pude quitar el estante", error.localizedDescription); return false }
         }
         var table = Self.shelfTable(shelves)
         table[id] = nil
         shelves = Self.ordered(table)
         persistShelves([id])
+        return true
     }
 
     func persistShelves(_ changed: [UUID]) {

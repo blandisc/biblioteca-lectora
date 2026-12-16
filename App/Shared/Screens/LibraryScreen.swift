@@ -212,10 +212,19 @@ struct LibraryScreen: View {
             }
             .screen()
             .onAppear(perform: openScreenForScreenshots)
+            #if DEBUG
+            // La lista de duplicados llega después de montar la Biblioteca.
+            .onChange(of: model.shelfVersion) { _, _ in
+                if LaunchOptions.frozen { applyScreenshotFilter() }
+            }
+            #endif
             .onAppear { openRequested(model.libraryRequest) }
             .newShelfAlert($creatingShelf, empty: true) { name in
                 let before = Set(model.library.shelves.map(\.id))
-                try? model.library.newShelf(named: name, with: [])
+                do { try model.library.newShelf(named: name, with: []) } catch {
+                    model.library.explain("No pude crear el estante", error.localizedDescription)
+                    return
+                }
                 if let made = model.library.shelves.first(where: { !before.contains($0.id) }) {
                     path.append(ShelfRef(id: made.id))
                 }
@@ -310,12 +319,16 @@ struct LibraryScreen: View {
         }
     }
 
-    /// Capturas automáticas: abre la pantalla pedida al arrancar.
-    private func openScreenForScreenshots() {
+    private func applyScreenshotFilter() {
         if let wanted = LaunchOptions.filter,
            let chosen = LibraryFilter.options(for: model.shelf).first(where: { $0.title == wanted }) {
             filter = chosen
         }
+    }
+
+    /// Capturas automáticas: abre la pantalla pedida al arrancar.
+    private func openScreenForScreenshots() {
+        applyScreenshotFilter()
         guard path.isEmpty else { return }
         switch LaunchOptions.screen {
         case "review": path.append(ReviewInboxRef())

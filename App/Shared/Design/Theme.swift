@@ -775,10 +775,15 @@ enum Theme {
         static let curlWarmup = CGSize(width: 32, height: 48)
         static let curlWarmupTime: CGFloat = 0.5
         /// Margen de los controles de vidrio, igual arriba y abajo, izquierda y derecha.
+        static let selectionCell: CGFloat = 78
+        static let selectionWideWidth: CGFloat = 450
         static let selectionHeight = Size.tapTarget * 6 + Space.xs * 5 + Space.screenTop + Space.gutter
         static let chromeInset: CGFloat = 16
         /// Los botones de arriba suben esto hacia la isla, sin tocarla.
         static let chromeLift: CGFloat = 8
+        static let clockLift: CGFloat = pageMarginTop - chromeEdge
+        static let clockRowMinimum: CGFloat = chromeEdge + chromeLift + clockLift
+        static let clockGap: CGFloat = 12
         /// Donde no hay isla ni hora arriba (el iPhone Duo cerrado lleva la hora al costado),
         /// los botones de arriba no suben: quedan a esto de la orilla de la pantalla, sin
         /// salirse (`ReaderView.chromeTop`). El mismo aire que a los lados: con 4 pt casi tocaban la orilla

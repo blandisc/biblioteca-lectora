@@ -225,12 +225,30 @@ enum CloudFiles {
         }
         guard let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url), !conflicts.isEmpty,
               let current = NSFileVersion.currentVersionOfItem(at: url) else { return }
-        let newest = conflicts.max { ($0.modificationDate ?? .distantPast) < ($1.modificationDate ?? .distantPast) }
-        if let newest, (newest.modificationDate ?? .distantPast) > (current.modificationDate ?? .distantPast) {
-            _ = try? newest.replaceItem(at: url)
+        do {
+            try resolveCover(current: current.modificationDate, versions: conflicts,
+                             date: { $0.modificationDate },
+                             replace: { _ = try $0.replaceItem(at: url) },
+                             resolve: { $0.isResolved = true })
+        } catch {
+            // La portada ganadora podría seguir sin descargar. Se reintenta al volver a leerla.
+            Bitacora.archivos.error("Sigue pendiente una portada de iCloud: \(error.localizedDescription, privacy: .public)")
         }
-        for version in conflicts { version.isResolved = true }
-        try? NSFileVersion.removeOtherVersionsOfItem(at: url)
+    }
+
+    /// Si falla la sustitución, ninguna versión se da por resuelta. Una versión nueva
+    /// que llegue entre tanto queda fuera de este lote y se mira la próxima vez.
+    static func resolveCover<T>(current: Date?, versions: [T], date: (T) -> Date?,
+                                replace: (T) throws -> Void, resolve: (T) -> Void) rethrows {
+        guard let current, !versions.isEmpty else { return }
+        var winner: T?
+        var latest = current
+        for version in versions {
+            guard let stamp = date(version) else { return }
+            if stamp > latest { latest = stamp; winner = version }
+        }
+        if let winner { try replace(winner) }
+        for version in versions { resolve(version) }
     }
 
     /// ¿Está el archivo en el dispositivo? (Fuera de iCloud, siempre.)

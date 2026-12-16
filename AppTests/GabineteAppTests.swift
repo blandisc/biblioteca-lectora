@@ -18,6 +18,23 @@ final class GabineteAppTests: XCTestCase {
         return library
     }
 
+    func testFailedCoverReplacementLeavesAllVersionsUnresolved() throws {
+        let now = Date()
+        let versions = [now.addingTimeInterval(-2), now.addingTimeInterval(3)]
+        var resolved: [Date] = []
+        XCTAssertThrowsError(try CloudFiles.resolveCover(current: now, versions: versions, date: { $0 },
+            replace: { _ in throw CocoaError(.fileWriteUnknown) }, resolve: { resolved.append($0) }))
+        XCTAssertTrue(resolved.isEmpty)
+        CloudFiles.resolveCover(current: now, versions: versions, date: { _ in nil },
+            replace: { _ in XCTFail("Falta la fecha") }, resolve: { resolved.append($0) })
+        XCTAssertTrue(resolved.isEmpty)
+        var selected: Date?
+        CloudFiles.resolveCover(current: now, versions: versions, date: { $0 },
+            replace: { selected = $0 }, resolve: { resolved.append($0) })
+        XCTAssertEqual(selected, versions.last)
+        XCTAssertEqual(resolved, versions)
+    }
+
     func testTwoEditorsKeepBothVersionsAndBlankDoesNotDelete() throws {
         let root = try cabinet()
         let first = NotesStore(folder: root)
@@ -63,6 +80,38 @@ final class GabineteAppTests: XCTestCase {
         XCTAssertNil(ComicReader.place(from: "pdf:-1"))
     }
 
+    func testShelfRenameAndRemovalStopOnSecondFailedFile() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        _ = try await library.importFile(pdf("Rayuela"))
+        _ = try await library.importFile(pdf("Viaje"))
+        let ids = library.books.map(\.id)
+        XCTAssertEqual(ids.count, 2)
+        try library.newShelf(named: "Mar", with: ids)
+        let old = try XCTUnwrap(library.shelves.first)
+        let new = SavedShelf(id: old.id, name: "Arena", query: "")
+        let files = try library.books.map { book in
+            root.appendingPathComponent(try XCTUnwrap(book.folderPath)).appendingPathComponent(CalibreLayout.opfFileName)
+        }
+        let second = try XCTUnwrap(files.last)
+        var original = try Data(contentsOf: files[0])
+        original.append(Data("<!-- dato externo -->".utf8))
+        try original.write(to: files[0])
+        let fm = FileManager.default
+        try fm.removeItem(at: second)
+        try fm.createDirectory(at: second, withIntermediateDirectories: false)
+        XCTAssertFalse(library.saveShelf(new))
+        XCTAssertFalse(library.removeShelf(id: old.id))
+        XCTAssertEqual(library.shelves, [old])
+        XCTAssertTrue(library.books.allSatisfy(old.hasByHand))
+        XCTAssertEqual(try Data(contentsOf: files[0]), original)
+        try fm.removeItem(at: second)
+        XCTAssertTrue(library.saveShelf(new))
+        XCTAssertTrue(library.books.allSatisfy(new.hasByHand))
+        XCTAssertTrue(library.removeShelf(id: new.id))
+        XCTAssertFalse(library.books.contains(where: new.hasByHand))
+    }
+
     func testNewShelfCanBeCreatedWithoutBooks() throws {
         let library = store(try cabinet())
         try library.newShelf(named: "Estante de prueba", with: [])
@@ -91,6 +140,26 @@ final class GabineteAppTests: XCTestCase {
         let log = ChangeLog(directory: directory, deviceID: "otro")
         let written = try log.readAll().changes.filter { $0.entityID == book && $0.field == "cfi" }
         XCTAssertEqual(written.map(\.value), [.string("pdf:17")])
+    }
+
+    func testShelfSurvivesWhenNeitherFolderCanBeWritten() async throws {
+        let root = try cabinet()
+        let library = store(root)
+        let blocked = root.appendingPathComponent("sin-respaldo")
+        try Data().write(to: blocked)
+        library.pendingWrites = PendingWrites(directory: blocked)
+        let file = library.shelvesURL
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        try library.newShelf(named: "Viajes", with: [])
+        library.flushWrites()
+        XCTAssertThrowsError(try library.use(cabinet: root))
+        for _ in 0..<50 where library.notice == nil { await Task.yield() }
+        XCTAssertEqual(library.noticeTitle, "Cambios sin guardar")
+        try FileManager.default.removeItem(at: file)
+        library.reload()
+        library.flushWrites()
+        let saved = try JSONDecoder().decode([SavedShelf].self, from: Data(contentsOf: file))
+        XCTAssertEqual(saved.map(\.name), ["Viajes"])
     }
 
     private func store(_ root: URL) -> LibraryStore {

@@ -94,7 +94,12 @@ final class ComicReader {
     /// Al cerrar: lo que se estaba dibujando ya no escribe nada.
     func stop() {
         loadTask?.cancel(); preparing?.cancel()
-        if pages != nil, savedOnce { save(closing: true) }
+        flushPosition()
+    }
+
+    /// Al cerrar o pasar al fondo conserva el último cuadro visible, nunca la página que falló.
+    func flushPosition() {
+        if savedOnce, !pageFailed { save(closing: true) }
     }
     /// No bajó de iCloud: se ofrece volver a intentarlo ahí mismo.
     var cloudFailed = false
@@ -200,14 +205,18 @@ final class ComicReader {
             if let cached { drawn = cached } else {
                 drawn = await Task.detached(priority: .userInitiated) { pages.image(target, width: width) }.value
             }
+            guard !Task.isCancelled else { return }
             var found = known
-            if found == nil, let drawn {
-                found = await Task.detached(priority: .userInitiated) { ComicPages.panels(in: drawn) }.value
+            let cachedLook = self?.looks[target]
+            var pageLook = cachedLook
+            if let drawn, known == nil || cachedLook == nil {
+                let analysis = await Task.detached(priority: .userInitiated) {
+                    ComicPages.analyze(drawn, panels: known, look: cachedLook)
+                }.value
+                found = analysis.0
+                pageLook = analysis.1
             }
-            var pageLook = self?.looks[target]
-            if pageLook == nil, let drawn {
-                pageLook = await Task.detached(priority: .userInitiated) { ComicPages.look(of: drawn) }.value
-            }
+            guard !Task.isCancelled else { return }
             var facing = cachedFacing
             if let pair, facing == nil {
                 facing = await Task.detached(priority: .userInitiated) { pages.image(pair, width: width) }.value
@@ -222,6 +231,7 @@ final class ComicReader {
             let aspect = drawn.map { Double($0.width) / Double(max(1, $0.height)) } ?? 0
             // Cada cuadro se ve entero, aunque sea más ancho que la pantalla (13 dic 2026).
             let ordered = ComicPlan.ordered(found ?? [.wholePage], direction: direction)
+            if drawn == nil { flushPosition() }
             image = drawn
             self.facing = facing
             pageFailed = drawn == nil
@@ -246,7 +256,7 @@ final class ComicReader {
             }
             loading = false
             Perf.end("Página de cómic")
-            save()
+            if !pageFailed { save() }
             prepare(around: target)
         }
     }
@@ -277,9 +287,15 @@ final class ComicReader {
                 } onCancel: { flag.cancel() }
                 guard !Task.isCancelled, let drawn, width == readyWidth else { return }
                 ready[index] = drawn
-                if !document, plan.pages[index] == nil {
-                    plan.pages[index] = await Task.detached(priority: .utility) { ComicPages.panels(in: drawn) }.value
-                }
+                let known = document ? [ComicPanel.wholePage] : plan.panels(on: index)
+                let appearance = looks[index]
+                guard known == nil || appearance == nil else { continue }
+                let analysis = await Task.detached(priority: .utility) {
+                    ComicPages.analyze(drawn, panels: known, look: appearance)
+                }.value
+                guard !Task.isCancelled, width == readyWidth else { return }
+                if known == nil, plan.panels(on: index) == nil { plan.pages[index] = analysis.0 }
+                looks[index] = analysis.1
             }
         }
     }
@@ -385,6 +401,7 @@ final class ComicReader {
     /// Al deslizar en «Seguido», la página que ves es dónde vas.
     func scrolled(to index: Int) {
         guard index != page else { return }
+        pageFailed = false
         page = index
         panel = 0
         save()
@@ -402,25 +419,33 @@ final class ComicReader {
         let newPage = plan.page != page
         plan.page = page
         plan.panel = panel
-        // El archivo se escribe al cambiar de página y al cerrar, no en cada cuadro (antes, cada toque
-        // reescribía todo lo que se sabe del cómic).
-        if closing || newPage || !savedOnce { write() }
-        // EX7: la página y el cuadro viajan a tus otros aparatos (al cambiar de página, no en cada cuadro).
-        if closing || newPage || !savedOnce, let bookID, pageCount > 0 {
-            if closing && lastRecordedPanel == panel && !newPage { return }
-            lastRecordedPanel = panel
+        // El plan completo se guarda por página. La posición mínima se registra también
+        // al pasar de cuadro: al cerrar el proceso, la escena puede no llegar a avisar.
+        if closing || newPage || !savedOnce || bookID == nil {
+            write()
             savedOnce = true
-            library.savePosition(.init(cfi: "comic:\(page):\(panel)", fraction: Double(page + 1) / Double(pageCount)),
-                                             for: bookID)
         }
+        guard let bookID, pageCount > 0 else { return }
+        let cfi = "comic:\(page):\(panel)"
+        guard lastRecordedCFI != cfi else { return }
+        library.savePosition(.init(cfi: cfi, fraction: Double(page + 1) / Double(pageCount)), for: bookID)
+        lastRecordedCFI = cfi
     }
     private var savedOnce = false
-    private var lastRecordedPanel: Int?
+    private var lastRecordedCFI: String?
+    private var planErrorReported = false
 
     /// Escribe el plan sin borrar lo que la hoja del PDF haya anotado mientras (si tiene cuadros).
     private func write() {
         if plan.hasPanels == nil { plan.hasPanels = store.load(key).hasPanels }
-        try? store.save(plan, for: key)
+        do {
+            try store.save(plan, for: key)
+            planErrorReported = false
+        } catch {
+            guard !planErrorReported else { return }
+            planErrorReported = true
+            library.explain("No pude guardar los cuadros", "Al volver a abrir el libro, podrían faltar tus ajustes de lectura. \(error.localizedDescription)")
+        }
     }
 
     /// «comic:11:2» → página 11, cuadro 2.
@@ -497,6 +522,7 @@ struct ComicReaderView: View {
     /// TB2: un PDF pasa a la pestaña Página (el lector de documento). Un CBZ no tiene esa pestaña.
     var readAsPage: (() -> Void)? = nil
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var reader: ComicReader
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -667,6 +693,7 @@ struct ComicReaderView: View {
                     onRetry: { Task { await reader.retryDownload() } }, onBack: { dismiss() })
         .errorAlert("No pude abrir el libro", message: $reader.errorMessage, back: "Volver a la biblioteca") { dismiss() }
         .task { await reader.start() }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { reader.flushPosition() } }
         .onDisappear { reader.stop() }
         // Capturas: «Aa» abierta de una vez (`-screenshot.screen appearance`).
         .onAppear { if LaunchOptions.screen == "appearance" { coachSeen = true; showsLook = true } }

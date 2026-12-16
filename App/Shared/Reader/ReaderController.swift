@@ -112,6 +112,10 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     @Published var hasSelection = false
     /// Subrayado recién hecho al que se le está escribiendo una nota.
     @Published var noteTarget: Annotation?
+    @Published var noteDraft = ""
+    @Published var noteError: String?
+    private var failedNote: Annotation?
+    @Published var looseError: String?
     /// Subrayado que se lleva a una nota del Cuaderno.
     @Published var noteLinkTarget: Annotation?
     /// La sesión de lectura de este libro (se mide mientras lees).
@@ -400,6 +404,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         var trailing: CGFloat = 0
         var bottom: CGFloat = 0
         var toolsAbove = false
+        var clockRow = false
         var columns = 1
         /// El lomo entre las dos páginas (o el aire entre columnas): el del pliegue, `Space.fold`.
         var spine: CGFloat = Theme.Space.fold
@@ -418,7 +423,7 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         // renglón en letras. En un iPhone, una página con margen igual a los dos lados; en el Duo
         // abierto y acostado, dos páginas centradas en el pliegue.
         let box = pageBox ?? PageBox()
-        let extraTop: CGFloat = box.toolsAbove ? Theme.Space.l : 0
+        let extraTop: CGFloat = box.clockRow ? -Theme.Reader.clockLift : (box.toolsAbove ? Theme.Space.l : 0)
         let measure = ", pageGap: \(Int(box.spine)), measureEms: \(Theme.Reader.lineEms), "
             + "sideLeading: \(Int(box.leading)), sideTrailing: \(Int(box.trailing)), sideBottom: \(Int(box.bottom)), "
             + "columns: \(box.columns)"
@@ -540,33 +545,37 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
     /// Subraya la selección actual con lápiz y la guarda. Con `withNote`, abre la
     /// nota del subrayado; con `toNote`, la hoja para llevarlo a una nota del Cuaderno.
     func highlightSelection(withNote: Bool = false, toNote: Bool = false) {
+        guard let bookID else { return }
         webView?.evaluateJavaScript("window.lectora.takeSelection()") { [weak self] result, _ in
             MainActor.assumeIsolated {
-                guard let self, let bookID = self.bookID,
-                      let selection = result as? [String: Any],
-                      let cfi = selection["cfi"] as? String,
-                      let text = selection["text"] as? String
-                else { return }
-                // El mismo pasaje subrayado dos veces es un solo subrayado.
-                if let existing = self.annotations.annotations(forBook: bookID).first(where: { $0.cfi == cfi }) {
-                    if toNote { self.noteLinkTarget = existing }
-                    return
-                }
-                let annotation = Annotation(
-                    bookID: bookID, cfi: cfi, quote: text,
-                    prefix: selection["prefix"] as? String, suffix: selection["suffix"] as? String,
-                    color: "pencil"
-                )
-                do {
-                    try self.annotations.save(annotation)
-                    self.evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
-                    if withNote { self.noteTarget = annotation }
-                    if toNote { self.noteLinkTarget = annotation }
-                } catch {
-                    self.saveError = error.localizedDescription
-                }
+                guard let self, self.bookID == bookID, let selection = result as? [String: Any] else { return }
+                self.applySelection(selection, bookID: bookID, withNote: withNote, toNote: toNote)
             }
         }
+    }
+
+    /// Volver a seleccionar el mismo pasaje conserva la nota y su identidad.
+    func applySelection(_ selection: [String: Any], bookID: UUID, withNote: Bool, toNote: Bool) {
+        guard let cfi = selection["cfi"] as? String, let text = selection["text"] as? String else { return }
+        let mark: Annotation
+        if let existing = annotations.annotations(forBook: bookID).first(where: { $0.cfi == cfi }) {
+            mark = existing
+        } else {
+            mark = Annotation(
+                bookID: bookID, cfi: cfi, quote: text,
+                prefix: selection["prefix"] as? String, suffix: selection["suffix"] as? String,
+                color: "pencil"
+            )
+            do {
+                try annotations.save(mark)
+                evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
+            } catch {
+                saveError = error.localizedDescription
+                return
+            }
+        }
+        if withNote { noteDraft = mark.note ?? ""; noteTarget = mark }
+        if toNote { noteLinkTarget = mark }
     }
 
     /// Copia el texto seleccionado y suelta la selección.
@@ -602,13 +611,60 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
         evaluate("window.lectora.takeSelection()")
     }
 
-    func saveNote(_ note: String) {
-        guard var annotation = noteTarget else { return }
-        noteTarget = nil
-        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+    // El aviso se cierra incluso si falla la escritura. Conserva el pasaje y el texto
+    // hasta que la persona pueda volver a editar o descarte la nota expresamente.
+    func saveNote(for target: Annotation) {
+        // El aviso ya se encarga de cerrar su enlace. Publicar el cierre dos veces
+        // durante la actualización de SwiftUI puede interrumpir el siguiente aviso.
+        let trimmed = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { noteDraft = ""; return }
+        guard var annotation = annotations.annotations(forBook: target.bookID).first(where: { $0.id == target.id }) else {
+            failedNote = target
+            noteError = "Ya no encuentro este subrayado. Copia tu texto antes de salir."
+            return
+        }
         annotation.note = trimmed
-        try? annotations.save(annotation)
+        do {
+            try annotations.save(annotation)
+            noteDraft = ""
+        } catch {
+            failedNote = target
+            noteError = "Tu texto sigue en el editor. " + error.localizedDescription
+        }
+    }
+
+    func resumeNote() {
+        noteError = nil
+        noteTarget = failedNote
+        failedNote = nil
+    }
+
+    func changeLoose(_ annotation: Annotation, restoring: Bool) -> Bool {
+        do {
+            if restoring { try annotations.restore(annotation) }
+            else { try annotations.delete(id: annotation.id) }
+            return true
+        } catch {
+            looseError = (restoring ? "No pude recuperar el subrayado. " : "El subrayado sigue en la lista. ") + error.localizedDescription
+            return false
+        }
+    }
+
+    func saveAnchor(_ target: Annotation, cfi: String) -> Bool {
+        var annotation = target
+        annotation.cfi = cfi
+        do {
+            try annotations.save(annotation)
+            return true
+        } catch {
+            // Si el archivo vuelve a estar disponible se intenta al volver a abrir.
+            let defaults = UserDefaults.standard
+            if let tried = defaults.stringArray(forKey: Self.anchorTriedKey), tried.contains(target.id.uuidString) {
+                defaults.set(tried.filter { $0 != target.id.uuidString }, forKey: Self.anchorTriedKey)
+            }
+            saveError = "No pude guardar la ubicación del subrayado. Lo intentaré al volver a abrir el libro."
+            return false
+        }
     }
 
     /// El subrayado que tocaste, para la tarjeta con sus acciones.
@@ -826,9 +882,8 @@ final class ReaderController: NSObject, ObservableObject, WKScriptMessageHandler
             searchProgress = nil
         case "anchored":
             guard let id = (body["id"] as? String).flatMap(UUID.init(uuidString:)), let cfi = body["cfi"] as? String,
-                  var annotation = annotations.annotation(id: id), annotation.cfi == nil else { break }
-            annotation.cfi = cfi
-            try? annotations.save(annotation)
+                  let annotation = annotations.annotation(id: id), annotation.cfi == nil,
+                  saveAnchor(annotation, cfi: cfi) else { break }
             evaluate("window.lectora.addHighlight(\(Self.js(cfi)))")
         case "guide":
             if let top = body["top"] as? Double, let height = body["height"] as? Double {

@@ -62,7 +62,7 @@ struct SavedShelfScreen: View {
         .sidePanel(isPresented: $adding, closeLabel: "Listo", typing: true) { ShelfPickerScreen(shelfID: ref.id) }
         .renameShelfAlert($renaming) { model.library.saveShelf($0) }
         .deleteShelfConfirmation($deleting) { _ in
-            model.library.removeShelf(id: ref.id)
+            guard model.library.removeShelf(id: ref.id) else { return }
             dismiss()
         }
     }

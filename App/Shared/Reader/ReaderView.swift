@@ -59,7 +59,9 @@ struct ReaderView: View {
     /// La forma de la ventana (pliegue, baja, franja): de ella sale el pliego del libro.
     @Environment(\.windowLayout) private var window
     @State private var demoStarted = false
-    @State private var noteText = ""
+    // El sistema escribe nil al desmontar el aviso. Se cierra primero el estado
+    // local para no publicar en el controlador a mitad de esa actualización.
+    @State private var passageEditor: Annotation?
     @AppStorage(ReaderKeys.font) private var font: ReaderFont = .newYork
     @AppStorage(ReaderKeys.scale) private var scale = 1.0
     @AppStorage(ReaderKeys.theme) private var theme: ReaderTheme = .auto
@@ -132,10 +134,21 @@ struct ReaderView: View {
             }))))
     }
 
+    /// Controles a la izquierda cuando la hora ocupa la derecha. El margen se conserva al ocultarla.
     /// Dónde van los botones de arriba (cerrar, marcador, terminar el renglón): suben
     /// `Reader.chromeLift` hacia la isla, pero nunca más de lo que hay arriba. En una pantalla sin
     /// isla ni hora arriba (el iPhone Duo cerrado lleva la hora al costado) quedan a
     /// `Reader.chromeEdge` de la orilla: antes se salían por arriba, cortados a la mitad.
+    private var clockRow: Bool {
+        #if os(iOS)
+        window.clockInBar(phoneWidth: Theme.Window.phoneWidth)
+            && window.size.height > window.size.width
+            && pageTop >= Theme.Reader.clockRowMinimum
+        #else
+        false
+        #endif
+    }
+
     private var chromeTop: CGFloat {
         max(Theme.Reader.chromeEdge - safeTop, -Theme.Reader.chromeLift)
     }
@@ -177,7 +190,7 @@ struct ReaderView: View {
         if Duo.bookAboveFold && flow == .paged, let fold = window.fold, fold.axis == .horizontal {
             bottom = window.size.height - fold.position + window.spineHalf
         }
-        return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, toolsAbove: window.readerToolsAbove, columns: spread.pages, spine: spread.spine)
+        return .init(leading: sides.leading, trailing: sides.trailing, bottom: bottom, toolsAbove: window.readerToolsAbove, clockRow: clockRow, columns: spread.pages, spine: spread.spine)
     }
 
     /// Tus subrayados del capítulo que lees, para la página de margen: los del mismo documento del
@@ -602,12 +615,21 @@ extension ReaderView {
                 controller.notice = "Quedó en «\(saved.title.isolated)»."
             }
         }
-        .pageAlert("Tu nota sobre el pasaje", item: $controller.noteTarget) { _ in
-            TextField("Escribe tu nota", text: $noteText)
-            Button("Guardar la nota") { controller.saveNote(noteText); noteText = "" }
-            Button("Descartar la nota", role: .cancel) { noteText = "" }
+        .onChange(of: controller.noteTarget?.id, initial: true) { _, _ in
+            passageEditor = controller.noteTarget
+        }
+        .onChange(of: passageEditor?.id) { previous, current in
+            if current == nil, previous == controller.noteTarget?.id { controller.noteTarget = nil }
+        }
+        .pageAlert("Tu nota sobre el pasaje", item: $passageEditor) { target in
+            TextField("Escribe tu nota", text: $controller.noteDraft)
+            Button("Guardar la nota") { controller.saveNote(for: target) }
+            Button("Descartar la nota", role: .cancel) { controller.noteDraft = "" }
         } message: { target in
             Text("«\(target.quote.isolated)»")
+        }
+        .errorAlert("No pude guardar la nota", message: $controller.noteError, back: "Seguir editando") {
+            controller.resumeNote()
         }
         .errorAlert("No pude abrir el libro", message: $controller.errorMessage, back: "Volver a la biblioteca",
                     retry: controller.canRetry ? ReaderOpening.retry : nil, onRetry: { controller.retryOpen() },
@@ -771,6 +793,7 @@ extension ReaderView {
         // la hora, y con el Duo cerrado se quedaba con 76 pt de una franja que ya no está (ronda 4, A10:
         // una columna de 250 de 466 pt). El libro apaga la columna de iOS (`bookBars()`) y, abierto, la hora (L-3).
         .onChange(of: window) { _, _ in applyStyle() }
+        .onChange(of: clockRow) { _, _ in applyStyle() }
     }
 
     /// Controles de vidrio al tocar el centro (los dos estilos). Sin controles,
@@ -793,7 +816,7 @@ extension ReaderView {
                 // A medio abrir sobre la mesa, cerrar y el marcador van con lo demás en la mitad de abajo,
                 // la que se toca; arriba solo se lee (R2-D4-B, ronda 4, C4).
                 if showsChrome && !window.tabletop {
-                    TopControls(tools: window.readerToolsAbove ? BookTools(
+                    TopControls(clockRow: clockRow, tools: window.readerToolsAbove ? BookTools(
                         onSearch: { tools = .search }, onAppearance: { showsAppearance = true },
                         onGuideSheet: { withAnimation(Theme.Motion.sheet) { showsGuide = true } }) : nil,
                         bookmarked: currentBookmark != nil, onBookmark: toggleBookmark, onClose: { dismiss() })
@@ -816,6 +839,7 @@ extension ReaderView {
                                 .allowsHitTesting(false)
                             }
                         }
+                        .offset(y: clockRow ? -Theme.Reader.clockLift : 0)
                         .transition(.opacity)
                 }
                 Spacer(minLength: 0)
@@ -1039,7 +1063,7 @@ extension ReaderView {
         guard let cfi = annotation.cfi else { return }
         switch action {
         case .note:
-            noteText = annotation.note ?? ""
+            controller.noteDraft = annotation.note ?? ""
             controller.noteTarget = annotation
         case .toNote:
             controller.sendToNote(cfi: cfi)
@@ -1238,6 +1262,7 @@ private struct BookTools: View {
 }
 
 private struct TopControls: View {
+    var clockRow = false
     var tools: BookTools? = nil
     let bookmarked: Bool
     let onBookmark: () -> Void
@@ -1245,13 +1270,13 @@ private struct TopControls: View {
 
     var body: some View {
         // En horizontal las herramientas dejan libre la barra de avance.
-        HStack {
+        HStack(spacing: clockRow ? Theme.Reader.clockGap : nil) {
             // En la Mac el libro se cierra con el botón rojo de su ventana (o ⌘W): la flecha
             // de iOS chocaba con los botones de la ventana.
             #if os(iOS)
             CloseButton(label: "Cerrar libro", style: .glass, mark: .down, action: onClose)
             #endif
-            Spacer()
+            if !clockRow { Spacer() }
             if let tools { tools }
             Button {
                 withAnimation(Theme.Motion.standard) { onBookmark() }
@@ -1260,6 +1285,7 @@ private struct TopControls: View {
                     .glassCircle()
             }
             .accessibilityLabel(bookmarked ? "Quitar marcador" : "Añadir marcador")
+            if clockRow { Spacer() }
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
@@ -1539,14 +1565,19 @@ private struct SelectionBar: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            Grid(alignment: .leading, horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.xs) {
-                GridRow { underline; lookup }
-                Hairline().gridCellUnsizedAxes(.horizontal)
-                GridRow { note; toNote }
-                Hairline().gridCellUnsizedAxes(.horizontal)
-                GridRow { copy; bookmark }
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow { divided(underline); divided(lookup); note }
+                separator
+                GridRow { divided(toNote); divided(copy); bookmark }
             }
-            .fixedSize(horizontal: true, vertical: true)
+            .frame(minWidth: Theme.Reader.selectionWideWidth)
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow { divided(underline); lookup }
+                separator
+                GridRow { divided(note); toNote }
+                separator
+                GridRow { divided(copy); bookmark }
+            }
             // En una ventana angosta con letra grande, se conserva el nombre completo.
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -1573,21 +1604,43 @@ private struct SelectionBar: View {
     private var underline: some View { item(.underline, SelectionAction.highlight.title, SelectionAction.highlight.symbol) }
     private var lookup: some View { item(.lookUp, SelectionAction.lookup.title, SelectionAction.lookup.symbol) }
     private var note: some View { item(.note, "Anotar", SelectionAction.note.symbol) }
-    private var toNote: some View { item(.toNote, "Llevar a una nota", SelectionAction.toNote.symbol) }
+    private var toNote: some View { item(.toNote, "Citar en nota", SelectionAction.toNote.symbol) }
     private var copy: some View { item(.copy, SelectionAction.copy.title, SelectionAction.copy.symbol) }
     private var bookmark: some View { item(.bookmark, "Marcar página", "bookmark").accessibilityHint("Marcar aquí") }
 
+    private func divided(_ cell: some View) -> some View {
+        cell.overlay(alignment: .trailing) {
+            Rectangle().fill(Theme.track)
+                .frame(width: Theme.Size.hairline)
+                .padding(.vertical, Theme.Space.l)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var separator: some View {
+        Hairline().padding(.horizontal, Theme.Space.s).gridCellUnsizedAxes(.horizontal)
+    }
+
     private func item(_ kind: Action, _ title: String, _ symbol: String) -> some View {
         Button { perform(kind) } label: {
-            Label(title, systemImage: symbol)
-                .font(.subheadlineMedium)
+            VStack(spacing: Theme.Space.s) {
+                Image(systemName: symbol)
+                    .font(.largeGlyph)
+                    .frame(height: Theme.Size.iconColumn)
+                    .accessibilityHidden(true)
+                ZStack {
+                    // La etiqueta más larga da a todas las columnas el mismo ancho ideal.
+                    Text("Marcar página").hidden().accessibilityHidden(true)
+                    Text(title)
+                }
+                .font(.bodyMedium)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: true)
-                .foregroundStyle(kind == .underline ? Theme.onInk : Theme.ink)
-                .padding(.horizontal, Theme.Space.s)
-                .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget, alignment: .leading)
-                .tileSurface(fill: kind == .underline ? Theme.ink : .clear)
-                .contentShape(Rectangle())
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.Space.xs)
+            .frame(maxWidth: .infinity, minHeight: Theme.Reader.selectionCell)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
     }

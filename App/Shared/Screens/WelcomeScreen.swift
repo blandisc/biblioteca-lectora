@@ -14,8 +14,45 @@ struct WelcomeScreen: View {
         case hello, place, books, readwise
     }
 
-    enum Place {
-        case device, folder
+    enum Place: Equatable {
+        case current, device, folder(URL)
+
+        func target(current: URL) -> URL {
+            switch self {
+            case .current: current
+            case .device: CabinetLocation.local
+            case .folder(let url): url
+            }
+        }
+
+        func change(from current: URL, hasLibrary: (URL) -> Bool) -> Change? {
+            let destination = target(current: current)
+            guard current.standardizedFileURL != destination.standardizedFileURL else { return nil }
+            if CabinetLocation.isLocal(destination) { return .local }
+            return hasLibrary(destination) ? .open(destination) : .move(destination)
+        }
+    }
+
+    enum Change: Equatable {
+        case local, open(URL), move(URL)
+
+        var action: String {
+            switch self {
+            case .local: "Usar la carpeta de este dispositivo"
+            case .open: "Abrir la biblioteca que ya está ahí"
+            case .move: "Mover mi Gabinete ahí"
+            }
+        }
+
+        func explanation(fromLocal: Bool) -> String {
+            switch self {
+            case .local: "Abro la carpeta de este dispositivo. La biblioteca actual se queda donde está."
+            case .open: "Abro la biblioteca elegida. La actual se queda donde está."
+            case .move:
+                fromLocal ? "Copio tus libros y notas, compruebo la copia y luego borro la de este dispositivo."
+                    : "Copio tus libros y notas y compruebo la copia. La biblioteca anterior se queda donde está."
+            }
+        }
     }
 
     /// Las dos salidas de cada paso, con el mismo nombre en el iPhone (en la barra) y en la Mac (al pie).
@@ -37,7 +74,12 @@ struct WelcomeScreen: View {
     /// En la Mac la hoja mide lo que mide su paso, sin pasar de la ventana más chica.
     @State private var contentHeight: CGFloat = Theme.Mac.sheetMax
     #endif
-    @State private var place: Place = .device
+    @State private var place: Place = .current
+    @State private var confirming: Change?
+    private var chosen: String? {
+        let destination = place.target(current: model.library.cabinet)
+        return CabinetLocation.isLocal(destination) ? nil : CabinetLocation.displayName(destination)
+    }
     @State private var choosingFolder = false
     @State private var migratingCalibre = false
     @State private var importingBooks = false
@@ -48,6 +90,7 @@ struct WelcomeScreen: View {
     var body: some View {
         NavigationStack {
             content
+                .disabled(working)
                 // Adentro de su pila también: la pila de navegación vuelve a pedir el pie que el Duo cerrado
                 // acostado reserva sin pintar, y el pie de cada paso flotaba con 110 pt vacíos debajo
                 // (ronda 11, A3 y A4).
@@ -63,14 +106,24 @@ struct WelcomeScreen: View {
             .pushedScreen()
             #endif
             .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-                if case .success(let folder) = result { useFolder(folder) }
+                switch result {
+                case .success(let folder): place = .folder(folder)
+                case .failure(let error): errorMessage = error.localizedDescription
+                }
             }
             .sidePanel(isPresented: $migratingCalibre) { CalibreMigrationScreen(finishTitle: "Seguir con la bienvenida").environmentObject(model) }
             .sidePanel(isPresented: $connectingReadwise, closeLabel: "Volver a la bienvenida", typing: true) {
                 NavigationStack { ConnectorScreen(connector: .readwise) }
             }
+            .question("¿Cambiar la carpeta del Gabinete?", item: $confirming) { change in
+                Button(change.action) { apply(change) }
+                Button("Volver a elegir", role: .cancel) {}
+            } message: { change in
+                Text(change.explanation(fromLocal: model.library.isLocal))
+            }
             .errorAlert("No pude usar esa carpeta", message: $errorMessage, back: "Elegir otra carpeta")
         }
+        .interactiveDismissDisabled(working)
     }
 
     /// Cada paso en dos partes: la pregunta (el paso, su título y qué es) y la respuesta (las opciones
@@ -141,7 +194,7 @@ struct WelcomeScreen: View {
             switch step {
             case .hello: HelloStep(part: part)
             case .place:
-                PlaceStep(part: part, place: $place, chosen: model.library.isLocal ? nil : CabinetLocation.displayName(model.library.cabinet),
+                PlaceStep(part: part, place: $place, chosen: chosen,
                           working: working, inAppCloud: !model.library.isLocal && CabinetLocation.isAppCloud(model.library.cabinet),
                           chooseFolder: { choosingFolder = true })
             case .books:
@@ -168,7 +221,7 @@ struct WelcomeScreen: View {
     private var main: WelcomeMain? {
         switch step {
         case .hello: WelcomeMain(title: "Preparar mi Gabinete", action: { step = .place })
-        case .place: WelcomeMain(title: "Usar esta carpeta", disabled: working, action: { step = .books })
+        case .place: WelcomeMain(title: "Usar esta carpeta", disabled: working, action: confirmPlace)
         case .books: model.library.books.isEmpty ? nil : WelcomeMain(title: "Seguir con mis libros", action: { step = .readwise })
         case .readwise: connectors.isConnected(.readwise) ? WelcomeMain(title: "Ir a mi Gabinete", action: { finish() }) : nil
         }
@@ -184,22 +237,28 @@ struct WelcomeScreen: View {
 
     private func goBack() { step = Step(rawValue: step.rawValue - 1) ?? .hello }
 
-    /// La carpeta elegida: si ya tiene un Gabinete (el de tu Mac), se usa; si no, se crea ahí.
-    private func useFolder(_ folder: URL) {
+    private func confirmPlace() {
+        guard !working else { return }
+        confirming = place.change(from: model.library.cabinet, hasLibrary: CabinetLocation.hasLibrary(in:))
+        if confirming == nil { step = .books }
+    }
+
+    private func apply(_ change: Change) {
+        guard !working else { return }
         working = true
         Task {
+            defer { working = false }
             do {
-                if CabinetLocation.hasLibrary(in: folder) {
-                    try model.library.use(cabinet: folder)
-                } else {
-                    try await model.library.move(toCabinet: folder)
+                switch change {
+                case .local: try model.library.useLocalCabinet()
+                case .open(let folder): try model.library.use(cabinet: folder)
+                case .move(let folder): try await model.library.move(toCabinet: folder)
                 }
-                place = .folder
+                place = .current
+                step = .books
             } catch {
                 errorMessage = error.localizedDescription
-                place = .device
             }
-            working = false
         }
     }
 }
@@ -282,7 +341,7 @@ private struct PlaceStep: View {
         Button { place = .device } label: {
             OptionRow(systemImage: device.symbol, title: device.here,
                       detail: "\(device.localFolder). Puedes moverlo a iCloud Drive después.",
-                      selected: place == .device && chosen == nil)
+                      selected: chosen == nil)
         }
         .buttonStyle(.plain)
         Button(action: chooseFolder) {

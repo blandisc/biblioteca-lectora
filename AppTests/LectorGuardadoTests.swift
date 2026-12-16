@@ -1,0 +1,90 @@
+import LectoraCore
+import XCTest
+@testable import Gabinete
+
+@MainActor
+final class LectorGuardadoTests: XCTestCase {
+    /// Simula que la carpeta deja de aceptar escrituras cuando el pasaje ya está abierto.
+    private func withBlockedFolder(_ check: (ReaderController, Annotation, () throws -> Void) throws -> Void) throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let folder = root.appendingPathComponent("subrayados")
+        let backup = root.appendingPathComponent("respaldo")
+        let controller = ReaderController()
+        controller.annotations = AnnotationStore(directory: folder)
+        let mark = Annotation(bookID: UUID(), cfi: nil, quote: "En un lugar")
+        try controller.annotations.save(mark)
+        try files.moveItem(at: folder, to: backup)
+        try Data().write(to: folder)
+        try check(controller, mark) {
+            try files.removeItem(at: folder)
+            try files.moveItem(at: backup, to: folder)
+        }
+    }
+
+    func testSelectingHighlightedPassageReopensItsNote() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reader = ReaderController()
+        reader.annotations = AnnotationStore(directory: root)
+        let book = UUID()
+        let passage = ["cfi": "epubcfi(/6/4!/4/2,/1:0,/1:10)", "text": "En un lugar"]
+        reader.applySelection(passage, bookID: book, withNote: true, toNote: false)
+        let mark = try XCTUnwrap(reader.noteTarget)
+        reader.noteDraft = "El narrador"
+        reader.noteTarget = nil // El aviso se cierra antes de ejecutar su acción.
+        reader.saveNote(for: mark)
+        reader.applySelection(passage, bookID: book, withNote: true, toNote: false)
+        XCTAssertEqual(reader.noteTarget?.id, mark.id)
+        XCTAssertEqual(reader.noteDraft, "El narrador")
+        reader.applySelection(passage, bookID: book, withNote: false, toNote: true)
+        XCTAssertEqual(reader.noteLinkTarget?.id, mark.id)
+        XCTAssertEqual(reader.annotations.annotations(forBook: book).count, 1)
+    }
+
+    func testFailedPassageNoteKeepsDraftForRetry() throws {
+        try withBlockedFolder { reader, mark, recover in
+            reader.noteDraft = "  Mi idea "
+            reader.saveNote(for: mark)
+            XCTAssertNotNil(reader.noteError)
+            XCTAssertNil(reader.annotations.annotation(id: mark.id)?.note)
+            reader.resumeNote()
+            XCTAssertEqual(reader.noteTarget?.id, mark.id)
+            XCTAssertEqual(reader.noteDraft, "  Mi idea ")
+            try recover()
+            reader.saveNote(for: mark)
+            XCTAssertNil(reader.noteError)
+            XCTAssertTrue(reader.noteDraft.isEmpty)
+            XCTAssertEqual(reader.annotations.annotation(id: mark.id)?.note, "Mi idea")
+        }
+    }
+
+    func testFailedAnchorStaysLooseUntilSaved() throws {
+        try withBlockedFolder { reader, mark, recover in
+            let location = "epubcfi(/6/4!/4/2,/1:0,/1:10)"
+            XCTAssertFalse(reader.saveAnchor(mark, cfi: location))
+            XCTAssertNil(reader.annotations.annotation(id: mark.id)?.cfi)
+            XCTAssertNotNil(reader.saveError)
+            try recover()
+            XCTAssertTrue(reader.saveAnchor(mark, cfi: location))
+            XCTAssertEqual(reader.annotations.annotation(id: mark.id)?.cfi, location)
+        }
+    }
+
+    func testLooseHighlightFailuresAreVisible() throws {
+        try withBlockedFolder { reader, mark, recover in
+            XCTAssertFalse(reader.changeLoose(mark, restoring: false))
+            XCTAssertNotNil(reader.looseError)
+            XCTAssertEqual(reader.annotations.annotations(forBook: mark.bookID).first?.id, mark.id)
+            reader.looseError = nil
+            XCTAssertFalse(reader.changeLoose(mark, restoring: true))
+            XCTAssertNotNil(reader.looseError)
+            try recover()
+            XCTAssertTrue(reader.changeLoose(mark, restoring: false))
+            XCTAssertTrue(reader.annotations.annotations(forBook: mark.bookID).isEmpty)
+            XCTAssertTrue(reader.changeLoose(mark, restoring: true))
+            XCTAssertEqual(reader.annotations.annotations(forBook: mark.bookID).first?.id, mark.id)
+        }
+    }
+}

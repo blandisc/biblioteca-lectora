@@ -123,7 +123,8 @@ final class ComicPages: @unchecked Sendable {
 
     struct PaperTone: Sendable, Equatable { var redShare, greenShare, blueShare: Double }
 
-    static func look(of image: CGImage) -> Look {
+    /// Los cuadros y los márgenes se calculan sobre la misma muestra.
+    private static func sample(_ image: CGImage) -> GrayPage? {
         let width = Int(ComicPanelFinder.sampleWidth)
         let height = max(1, Int((CGFloat(image.height) * CGFloat(width) / CGFloat(image.width)).rounded()))
         var gray = [UInt8](repeating: .max, count: width * height)
@@ -135,8 +136,16 @@ final class ComicPages: @unchecked Sendable {
             context.draw(image, in: CGRect(origin: .zero, size: CGSize(width: width, height: height)))
             return true
         }
-        let content = drawn ? ComicPanelFinder.content(in: GrayPage(width: width, height: height, pixels: gray)) : .wholePage
-        return Look(content: content, paper: paperTone(of: image))
+        return drawn ? GrayPage(width: width, height: height, pixels: gray) : nil
+    }
+
+    static func analyze(_ image: CGImage, panels: [ComicPanel]?, look: Look?) -> ([ComicPanel], Look) {
+        if let panels, let look { return (panels, look) }
+        let page = sample(image)
+        let found = panels ?? page.map(ComicPanelFinder.panels(in:)) ?? [.wholePage]
+        let appearance = look ?? Look(content: page.map(ComicPanelFinder.content(in:)) ?? .wholePage,
+                                      paper: paperTone(of: image))
+        return (found, appearance)
     }
 
     /// El color promedio de la orilla, si es parejo (en una copia de 120 × 120: más chica, la orilla ya tomaba el dibujo).
@@ -164,19 +173,7 @@ final class ComicPages: @unchecked Sendable {
     }
 
     static func panels(in image: CGImage) -> [ComicPanel] {
-        let width = Int(ComicPanelFinder.sampleWidth)
-        let height = max(1, Int((CGFloat(image.height) * CGFloat(width) / CGFloat(image.width)).rounded()))
-        var pixels = [UInt8](repeating: .max, count: width * height)
-        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                                          bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
-                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            context.interpolationQuality = .low
-            context.draw(image, in: CGRect(origin: .zero, size: CGSize(width: width, height: height)))
-            return true
-        }
-        guard drawn else { return [.wholePage] }
-        return ComicPanelFinder.panels(in: GrayPage(width: width, height: height, pixels: pixels))
+        sample(image).map(ComicPanelFinder.panels(in:)) ?? [.wholePage]
     }
 }
 

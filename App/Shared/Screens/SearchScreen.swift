@@ -8,6 +8,11 @@ import SwiftUI
 struct SearchScreen: View {
     @EnvironmentObject private var model: AppModel
     @State private var query = ""
+    @State private var completed: SearchTask?
+    private var request: SearchTask {
+        SearchTask(term: term, online: online, shelf: model.shelfVersion,
+                   highlights: model.annotations.revision, notes: model.notes.revision)
+    }
     /// Lo encontrado para `term`; nil mientras se busca. Se calcula una vez por búsqueda: antes se
     /// recorrían libros, subrayados y notas en cada dibujo, con cada letra (revisión 4 dic 2026).
     @State private var found: (books: [ShelfBook], highlights: [Annotation], notes: [Note])?
@@ -177,20 +182,22 @@ struct SearchScreen: View {
                 if LaunchOptions.demo == "saveShelf" { savingShelf = query }
                 #endif
             }
-            .task(id: SearchTask(term: term, online: online)) {
-                found = nil
-                guard !term.isEmpty, !online else { return }
+            .task(id: request) {
+                let current = request
+                guard !Task.isCancelled else { return }
+                if completed?.term != current.term || current.online { found = nil }
+                guard !current.term.isEmpty, !current.online else { completed = nil; return }
+                let deadline = ContinuousClock.now.advanced(by: .seconds(Theme.Reader.searchRemember))
                 try? await Task.sleep(for: .seconds(Theme.Reader.searchSettle))
                 guard !Task.isCancelled else { return }
-                let term = term, corpus = corpus
+                let term = current.term, corpus = corpus
                 let result = await Task.detached(priority: .userInitiated) { Self.search(term, in: corpus) }.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, current == request else { return }
                 found = result
-            }
-            // Lo que buscaste queda entre tus recientes al dejar de escribir.
-            .task(id: SearchTask(term: term, online: online)) {
-                guard term.count >= 2, !online else { return }
-                try? await Task.sleep(for: .seconds(Theme.Reader.searchRemember))
+                completed = current
+                // Una búsqueda lenta también se guarda una vez que llega el resultado.
+                guard term.count >= 2 else { return }
+                try? await Task.sleep(until: deadline, clock: .continuous)
                 guard !Task.isCancelled else { return }
                 remember()
             }
@@ -203,7 +210,7 @@ struct SearchScreen: View {
         guard term.count >= 2 else { return }
         // Con lo ya encontrado; si aún se busca, la guarda la espera de `searchRemember` en vez de buscar otra vez
         // aquí, en el hilo de la pantalla (el Intro de la primera búsqueda trababa el teclado, 13 dic 2026).
-        guard let found else { return }
+        guard completed == request, let found else { return }
         recents = RecentSearches.add(term, count: found.books.count + found.highlights.count + found.notes.count, for: nil)
     }
 
@@ -349,8 +356,11 @@ struct SearchScreen: View {
     }
 }
 
-/// Lo que vuelve a lanzar la búsqueda de tu Gabinete: el texto y dónde se busca.
-private struct SearchTask: Hashable {
+/// Cada cambio del catálogo, los subrayados o las notas actualiza la misma consulta.
+struct SearchTask: Equatable {
     let term: String
     let online: Bool
+    let shelf: Int
+    let highlights: Int
+    let notes: Int
 }

@@ -104,7 +104,17 @@ struct MesaScreen: View {
                                     withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { model.togglePinOnDesk(item.id) }
                                 }
                             }
-                            .accessibilityAddTraits(pinned ? .isSelected : [])
+                            .accessibilityValue(pinned ? "Fijado en la Mesa" : "")
+                            .accessibilityActions {
+                                if let index = model.desk.firstIndex(where: { $0.id == item.id }) {
+                                    if index > 0 {
+                                        Button("Mover un lugar hacia el inicio") { move(item, forward: false) }
+                                    }
+                                    if index + 1 < model.desk.count {
+                                        Button("Mover un lugar hacia el final") { move(item, forward: true) }
+                                    }
+                                }
+                            }
                         }
                         .reorderableItems()
                     }
@@ -112,6 +122,15 @@ struct MesaScreen: View {
                 }
             }
         }
+    }
+
+    /// Recalcula el destino al ejecutar la acción por si la Mesa cambió mientras tenía el foco.
+    private func move(_ item: ShelfBook, forward: Bool) {
+        let books = model.desk
+        guard let index = books.firstIndex(where: { $0.id == item.id }),
+              books.indices.contains(index + (forward ? 1 : -1)) else { return }
+        let target = index + (forward ? 2 : -1)
+        model.moveOnDesk([item.id], before: books.indices.contains(target) ? books[target].id : nil)
     }
 
     /// El libro que lees en su forma corta (la portada junto a su título): en una ventana baja y con el
@@ -335,6 +354,6 @@ private struct DeskPin: View {
             .frame(width: Theme.Size.pullRing, height: Theme.Size.pullRing)
             .glassCircle()
             .padding(Theme.Space.xs)
-            .accessibilityLabel("Fijado")
+            .accessibilityHidden(true)
     }
 }

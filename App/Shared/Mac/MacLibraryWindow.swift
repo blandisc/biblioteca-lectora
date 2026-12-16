@@ -282,12 +282,12 @@ private struct MacSidebar: View {
         #endif
         .renameShelfAlert($renamingShelf) { shelf in
             let wasSelected = selection.map { if case .shelf(let old) = $0 { old.id == shelf.id } else { false } } ?? false
-            library.saveShelf(shelf)
+            guard library.saveShelf(shelf) else { return }
             if wasSelected { selection = .shelf(shelf) }
         }
         .deleteShelfConfirmation($deletingShelf) { shelf in
+            guard library.removeShelf(id: shelf.id) else { return }
             if case .shelf(shelf) = selection { selection = .all }
-            library.removeShelf(id: shelf.id)
         }
         .sheet(item: $renaming) { target in
             MacCatalogSheet(target: target, values: values(for: target.field, rows), library: library) { final in

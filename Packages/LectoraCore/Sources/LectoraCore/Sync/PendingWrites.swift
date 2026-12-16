@@ -138,7 +138,8 @@ public struct PendingWrites: Sendable {
         return (Set(entries.map(\.key)), values)
     }
 
-    public func setTable<K: Codable & Hashable, V: Codable>(_ name: String, keys: Set<K>, values: [K: V]) {
+    @discardableResult
+    public func setTable<K: Codable & Hashable, V: Codable>(_ name: String, keys: Set<K>, values: [K: V]) -> Bool {
         set(keys.isEmpty ? nil : keys.map { Entry(key: $0, value: values[$0]) }, name)
     }
 }
@@ -150,7 +151,7 @@ extension SideFile {
     public static func persist<K: Codable & Hashable, V: Codable>(
         _ mine: [K: V], keys: some Sequence<K>, at url: URL, pending: PendingWrites,
         decode: (Data) -> [K: V]?, encode: ([K: V]) -> Data?
-    ) -> (table: [K: V], written: Bool, aside: URL?) {
+    ) -> (table: [K: V], written: Bool, aside: URL?, backed: Bool) {
         let name = url.lastPathComponent
         let changed = Set(keys)
         let waiting = pending.table(name, as: [K: V].self)
@@ -162,13 +163,13 @@ extension SideFile {
         switch persist(current, keys: all, at: url, decode: decode, encode: encode) {
         case .written(let merged):
             pending.set(String?.none, name)
-            return (merged, true, nil)
+            return (merged, true, nil, true)
         case .recovered(let merged, let aside):
             pending.set(String?.none, name)
-            return (merged, true, aside)
+            return (merged, true, aside, true)
         case .postponed:
-            pending.setTable(name, keys: all, values: current)
-            return (current, false, nil)
+            let backed = pending.setTable(name, keys: all, values: current)
+            return (current, false, nil, backed)
         }
     }
 }

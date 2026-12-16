@@ -72,6 +72,27 @@ public enum CloudFile {
 /// escribe de nuevo con lo que tiene este dispositivo (P1, 7 dic 2026; antes el cambio
 /// esperaba para siempre).
 public enum SideFile {
+    /// Lee y sustituye una ficha bajo la misma coordinación. El cierre puede rechazar
+    /// una reversión si la ficha cambió en otro dispositivo después del primer guardado.
+    @discardableResult
+    public static func replaceMetadata(at url: URL, with data: Data?,
+                                       validating check: (Data?) throws -> Void = { _ in }) throws -> Data? {
+        var previous: Data?
+        try LineFile.coordinated(url, replacing: true) { file in
+            guard !CloudFile.isPlaceholder(file) else {
+                CloudFile.requestDownload(file)
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            do { previous = try Data(contentsOf: file) }
+            catch let error as CocoaError where error.code == .fileReadNoSuchFile { previous = nil }
+            try check(previous)
+            if let data { try data.write(to: file, options: .atomic) }
+            else if previous != nil { try FileManager.default.removeItem(at: file) }
+        }
+        WriteJournal.shared.note(url)
+        return previous
+    }
+
     public enum Outcome<K: Hashable, V> {
         /// Se escribió: lo del disco junto con lo de este dispositivo.
         case written([K: V])

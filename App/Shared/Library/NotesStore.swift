@@ -7,7 +7,11 @@ import LectoraCore
 final class NotesStore: ObservableObject {
     static let shared = NotesStore()
 
-    @Published private(set) var notes: [Note] = []
+    /// Buscar solo necesita saber si cambió la colección, sin retener todos los textos anteriores.
+    private(set) var revision = 0
+    @Published private(set) var notes: [Note] = [] {
+        didSet { revision &+= 1 }
+    }
     private(set) var folder: NoteFolder
 
     init(folder: URL? = nil) {

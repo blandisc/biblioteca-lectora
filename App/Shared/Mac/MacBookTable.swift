@@ -44,10 +44,16 @@ struct MacBookTable: View {
     /// Las filas filtradas y ordenadas: se vuelven a calcular solo si cambia lo que las arma.
     @State private var cache = RowCache()
 
+    /// La ficha y las acciones solo abarcan libros incluidos por el filtro actual.
+    static func visibleSelection(_ ids: Set<UUID>, in rows: some Sequence<UUID>) -> Set<UUID> {
+        ids.isEmpty ? [] : ids.intersection(rows)
+    }
+
     var body: some View {
         let parsed = LibraryQuery(query)
         let rows = currentRows()
-        table(rows)
+        let selected = Self.visibleSelection(selection, in: rows.lazy.map(\.id))
+        table(rows, selected: selected)
             .overlay {
                 if rows.isEmpty {
                     if searchTerm.isEmpty {
@@ -78,7 +84,7 @@ struct MacBookTable: View {
                 searchTerm = query
             }
             .inspector(isPresented: $showsInspector) {
-                MacBookInspector(library: library, ids: selection.intersection(rows.map(\.id)))
+                MacBookInspector(library: library, ids: selected)
                     .inspectorColumnWidth(min: Theme.Mac.inspectorMin, ideal: Theme.Mac.inspector)
             }
             .toolbar {
@@ -100,8 +106,8 @@ struct MacBookTable: View {
                     Button { savingShelf = query } label: { Label("Guardar como estante", systemImage: "rectangle.stack.badge.plus") }
                         .disabled(LibraryQuery(query).isEmpty)
                         .help("Guardar esta búsqueda como un estante que se llena solo")
-                    Button { lookUp(selection) } label: { Label(LibraryAction.findData(count: selection.count), systemImage: LibraryAction.findData.symbol) }
-                        .disabled(selection.isEmpty)
+                    Button { lookUp(selected) } label: { Label(LibraryAction.findData(count: selected.count), systemImage: LibraryAction.findData.symbol) }
+                        .disabled(selected.isEmpty)
                         .help("Buscar portada y datos en internet para lo elegido")
                     Button { showsInspector.toggle() } label: { Label("Ficha", systemImage: "sidebar.right") }
                         .keyboardShortcut("i", modifiers: [.command, .option])
@@ -202,7 +208,7 @@ struct MacBookTable: View {
     }
 
     @ViewBuilder
-    private func table(_ rows: [MacBookRow]) -> some View {
+    private func table(_ rows: [MacBookRow], selected: Set<UUID>) -> some View {
         ScrollViewReader { scroller in
             Group {
                 if tableLayout.inspector {
@@ -270,7 +276,8 @@ struct MacBookTable: View {
         }
         // De papel (MX-B): la tabla sobre el papel de Gabinete, sin franjas.
         .macPaper()
-        .contextMenu(forSelectionType: UUID.self) { ids in
+        .contextMenu(forSelectionType: UUID.self) { proposed in
+            let ids = Self.visibleSelection(proposed, in: rows.lazy.map(\.id))
             Button("Abrir el libro") { open(ids) }
                 .disabled(ids.count != 1)
             Button(LibraryAction.findData(count: ids.count)) { lookUp(ids) }
@@ -289,10 +296,10 @@ struct MacBookTable: View {
                 deleting = Array(ids)
             }
         } primaryAction: { ids in
-            open(ids)
+            open(Self.visibleSelection(ids, in: rows.lazy.map(\.id)))
         }
         // La tecla Borrar (y Edición › Eliminar) pregunta antes de borrar los libros elegidos, como en el Finder.
-        .onDeleteCommand { if !selection.isEmpty { deleting = Array(selection) } }
+        .onDeleteCommand { if !selected.isEmpty { deleting = Array(selected) } }
         .deleteBooksQuestion($deleting, in: library) { selection = [] }
         .newShelfAlert(Binding(get: { newShelfFor != nil }, set: { if !$0 { newShelfFor = nil } })) { name in
             let ids = newShelfFor ?? []

@@ -165,6 +165,24 @@ final class LibraryStore: ObservableObject {
     /// Los JSON de `.lectora/` se escriben aparte y juntando ráfagas (AU-2): ver `persist`.
     let sideWriter = CoalescingWriter(label: "gabinete.lectora", delay: Theme.Motion.sideFileSettle)
     /// Las claves que esperan su escritura, por archivo: el siguiente trabajo las lleva todas.
+    // El escritor termina antes de que llegue su aviso al hilo principal. Al cambiar de carpeta
+    // importa el resultado real de la escritura, incluso si la pantalla aún no lo ha recibido.
+    private final class WriteFailures: @unchecked Sendable {
+        private let lock = NSLock()
+        private var files: Set<String> = []
+        func record(_ file: String, backed: Bool) {
+            lock.lock()
+            defer { lock.unlock() }
+            if backed { files.remove(file) } else { files.insert(file) }
+        }
+        var names: Set<String> {
+            lock.lock()
+            defer { lock.unlock() }
+            return files
+        }
+    }
+    private let writeFailures = WriteFailures()
+    private var notifiedFailures: Set<String> = []
     private var waitingKeys: [String: Set<AnyHashable>] = [:]
     /// Cuántas veces se pidió escribir cada archivo: solo el último adopta lo del disco.
     private var writeGeneration: [String: Int] = [:]
@@ -536,6 +554,7 @@ final class LibraryStore: ObservableObject {
                     guard FileManager.default.fileExists(atPath: from.path) else { continue }
                     try FolderCatchUp.copy(late, from: from, to: to, copied: &mine[folder, default: []])
                 }
+                flushWrites()
                 guard !hasWaitingFiles else { throw LocationError.pendingChanges }
                 try CabinetLocation.remember(destination)
             } catch {
@@ -1131,21 +1150,28 @@ final class LibraryStore: ObservableObject {
         let generation = (writeGeneration[name] ?? 0) &+ 1
         writeGeneration[name] = generation
         let pendingWrites = pendingWrites, folder = root
+        let failures = writeFailures
         sideWriter.schedule(name) { [weak self] in
             let result = SideFile.persist(mine, keys: changed, at: url, pending: pendingWrites, decode: read, encode: write)
+            failures.record(name, backed: result.backed)
             Task { @MainActor [self] in
                 self?.finishWrite(name, folder: folder, generation: generation, written: result.written,
-                                  aside: result.aside, adopt: { adopt(result.table) })
+                                  aside: result.aside, backed: result.backed, adopt: { adopt(result.table) })
             }
         }
     }
 
     /// Lo que vuelve del escritor, ya en el hilo de la pantalla.
-    private func finishWrite(_ name: String, folder: URL, generation: Int, written: Bool, aside: URL?, adopt: () -> Void) {
+    private func finishWrite(_ name: String, folder: URL, generation: Int, written: Bool, aside: URL?, backed: Bool, adopt: () -> Void) {
         // De otro Gabinete (lo cambiaste mientras se escribía): ya no es de aquí.
         guard folder == root else { return }
         if writeGeneration[name] == generation {
-            waitingKeys[name] = nil
+            if backed {
+                waitingKeys[name] = nil
+                notifiedFailures.remove(name)
+            } else if notifiedFailures.insert(name).inserted {
+                explain("Cambios sin guardar", "No pude guardar estos cambios ni su respaldo. Mantén la app abierta y revisa el espacio disponible mientras vuelvo a intentarlo.")
+            }
             adopt()
         }
         if !written { keepRetrying() }
@@ -1183,7 +1209,7 @@ final class LibraryStore: ObservableObject {
     /// Vuelve a intentar lo que esperaba a iCloud (también lo de antes de cerrar la app).
     private func retryWaitingFiles() {
         let retries = sideFileRetries
-        var names = Set(pendingWrites.names)
+        var names = Set(pendingWrites.names).union(writeFailures.names)
         if !unbacked.isEmpty { names.insert(Self.pendingChangesName) }
         for name in names { retries[name]?() }
     }
@@ -1191,7 +1217,7 @@ final class LibraryStore: ObservableObject {
     /// Queda algo de la biblioteca esperando a iCloud (las sesiones esperan aparte).
     private var hasWaitingFiles: Bool {
         let retries = sideFileRetries
-        return !unbacked.isEmpty || pendingWrites.names.contains { retries[$0] != nil }
+        return !unbacked.isEmpty || !writeFailures.names.isEmpty || pendingWrites.names.contains { retries[$0] != nil }
     }
 
     /// Mientras quede algo pendiente, reintenta cada poco (iCloud suele bajarlo en segundos).
@@ -1211,6 +1237,7 @@ final class LibraryStore: ObservableObject {
     /// Lo del disco, salvo que aquí haya cambios que todavía no se pudieron escribir: esos mandan.
     private func settled(_ url: URL) -> Data? {
         // Un archivo de iCloud que aún no baja no se espera aquí: llega después y se vuelve a leer.
+        guard waitingKeys[url.lastPathComponent] == nil else { return nil }
         guard !pendingWrites.has(url.lastPathComponent) else { return nil }
         guard CloudFiles.isDownloaded(url) else {
             try? FileManager.default.startDownloadingUbiquitousItem(at: url)
@@ -1277,7 +1304,8 @@ final class LibraryStore: ObservableObject {
 
     private func protectUnsaved() throws {
         if !unbacked.isEmpty { writePendingChanges() }
-        guard unbacked.isEmpty else { throw LocationError.pendingChanges }
+        flushWrites()
+        guard unbacked.isEmpty, writeFailures.names.isEmpty else { throw LocationError.pendingChanges }
     }
 
     /// Agrega al registro. Si no se puede (tu registro sigue en iCloud sin bajar), los cambios
