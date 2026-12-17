@@ -437,11 +437,18 @@ struct FoldingText: View {
     let text: String
     let lines: Int
     let open: Bool
+    var trailingFade = false
+    var overflow: Binding<Bool>?
     @State private var closedHeight: CGFloat?
     @State private var fullHeight: CGFloat?
 
     /// Solo se desvanece si de verdad queda texto escondido.
-    private var fades: Bool { !open && (closedHeight ?? 0) < (fullHeight ?? 0) }
+    private var truncated: Bool {
+        guard let closedHeight, let fullHeight else { return false }
+        return closedHeight < fullHeight
+    }
+
+    private var fades: Bool { !open && truncated }
 
     var body: some View {
         Text(text)
@@ -454,12 +461,28 @@ struct FoldingText: View {
             // Lo recortado no recibe toques: si no, tapaba el «Ver más» de abajo.
             .contentShape(Rectangle())
             .mask {
-                VStack(spacing: 0) {
+                if trailingFade && fades, let closedHeight {
+                    // Mantén el contraste en todo salvo el final del último renglón.
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        HStack(spacing: 0) {
+                            Rectangle()
+                            LinearGradient(colors: [Theme.ink, .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: Theme.Size.synopsisFade)
+                        }
+                        .frame(height: closedHeight / CGFloat(lines))
+                    }
+                } else if trailingFade {
                     Rectangle()
-                    LinearGradient(colors: [Theme.ink, fades ? .clear : Theme.ink], startPoint: .top, endPoint: .bottom)
-                        .frame(height: Theme.Space.xl)
+                } else {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [Theme.ink, fades ? .clear : Theme.ink], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Theme.Space.xl)
+                    }
                 }
             }
+            .onChange(of: truncated, initial: true) { _, value in overflow?.wrappedValue = value }
             // La medida de los renglones cerrados, sin verse: con la misma letra que el texto.
             .background(alignment: .top) {
                 Text(text).lineLimit(lines).hidden()

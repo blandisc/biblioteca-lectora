@@ -161,7 +161,7 @@ enum EmptyCopy {
     static let tidyWhileDownloading = "Estoy bajando tu biblioteca de iCloud. No ordené nada: vuelve a intentarlo cuando termine."
     /// Traer de Calibre cuando iCloud no bajó todo (auditoría 9, B10): se puede, pero aviso antes.
     static let calibreWhileCloudIncomplete = "Parte de tu biblioteca no ha bajado de iCloud; podría traer libros que ya tienes. Luego los juntas en Duplicados."
-    static let addWhileDownloading = "Estoy bajando tu biblioteca de iCloud. Espera a que termine para añadir libros o traer los de Calibre."
+    static let addWhileDownloading = "Sincronizando tu biblioteca con iCloud. Espera a que termine para añadir libros."
     /// Por qué no muevo tu Gabinete ni cambio de carpeta mientras bajo tu biblioteca (auditoría 8):
     /// la copia saldría a medias. Lo dicen Ajustes y el aviso si algo lo pide.
     static let cabinetWhileDownloading = "Estoy bajando tu biblioteca de iCloud. Espera a que termine para mover tu Gabinete, cambiar de carpeta, ordenar la biblioteca o traer los libros de Calibre."
@@ -285,30 +285,46 @@ struct FormatList: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(options) { option in
-                Button { choose(option.fileName) } label: {
-                    TitleDetailRow(title: option.name, detail: detail(option)) {
-                        ChoiceMark(selected: option.opensWhenReading)
+                let selected = option.opensWhenReading
+                let name = options.filter { $0.name == option.name }.count > 1 ? option.fileName : option.name
+                Button {
+                    if !selected { choose(option.fileName) }
+                } label: {
+                    HStack(spacing: Theme.Space.rowGap) {
+                        AdaptiveStack(spacing: Theme.Space.s) {
+                            WholeWordsText(name)
+                                .font(selected ? .rowTitleStrong : .rowTitle)
+                                .foregroundStyle(selected ? Theme.accent : Theme.secondaryInk)
+                            if let size = size(of: option.fileName) {
+                                Text(size).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if option.canOpen {
+                            ChoiceMark(selected: selected)
+                        } else {
+                            Text(BookFormat.cannotOpen).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                        }
                     }
-                    .frame(minHeight: Theme.Size.row)
+                    .frame(minHeight: Theme.Size.tapTarget)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!option.canOpen || option.opensWhenReading)
-                .accessibilityAddTraits(option.opensWhenReading ? .isSelected : [])
+                .disabled(!option.canOpen)
+                .accessibilityLabel(name)
+                .accessibilityValue(selected ? "Con este lees" : option.canOpen ? "Disponible" : BookFormat.cannotOpen)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .contextMenu {
-                    if let remove, !option.opensWhenReading {
+                    if let remove, !selected {
                         Button(role: .destructive) { remove(option.fileName) } label: {
                             Label("Quitar el \(option.name)", systemImage: "trash")
                         }
                     }
                 }
+                if option.id != options.last?.id { Hairline() }
             }
         }
-    }
-
-    private func detail(_ option: BookFormatOption) -> String {
-        let what = option.opensWhenReading ? "Con este lees"
-            : option.canOpen ? "Leer en \(option.name)" : BookFormat.cannotOpen
-        return ([size(of: option.fileName), what].compactMap { $0 }).joined(separator: " · ")
+        .transaction { $0.animation = nil }
     }
 
     /// «1,2 MB»; nada si el archivo sigue en iCloud sin bajar.

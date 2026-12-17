@@ -70,7 +70,10 @@ struct ShelfBook: Identifiable, Hashable {
     static let unknownAuthor = "Autor desconocido"
 
     var caption: String {
-        if isReading { return "\(progress.percentText) · \(author.isolated)" }
+        if isReading {
+            let percent = progress.percentNumber == 100 ? "Más del 99 %" : progress.percentText
+            return "\(percent) · \(author.isolated)"
+        }
         if isFinished { return "Leído · \(author.isolated)" }
         if isNew { return "Nuevo · \(author.isolated)" }
         return author

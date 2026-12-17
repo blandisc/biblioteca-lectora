@@ -172,20 +172,17 @@ struct MesaScreen: View {
                     cover(book)
                     VStack(alignment: .leading, spacing: 0) {
                         titleBlock(book, top: 0)
-                        quote(book)
                         progressAndActions(book)
                     }
                 }
                 #else
                 cover(book)
                 titleBlock(book, top: Theme.Space.xl)
-                quote(book)
                 #endif
             }
 
             if !macCard { progressAndActions(book) }
 
-            if compact || typeSize.isAccessibilitySize { quote(book) }
             if largeAlone {
                 // La portada sigue aquí, más chica: de ella sale el libro al abrirse.
                 cover(book).padding(.top, Theme.Space.xl)
@@ -205,22 +202,19 @@ struct MesaScreen: View {
     /// El avance, su nota y el botón: bajo el libro, o en la tarjeta de la Mac a un lado de la portada.
     @ViewBuilder
     private func progressAndActions(_ book: ShelfBook) -> some View {
-        ThinProgress(value: book.progress, height: Theme.Space.xs)
-            .padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
-        // Con la letra más grande, el avance y la nota uno bajo otro.
-        // Sin empezar y sin cálculo, no hay avance que decir: el renglón vacío se estiraba
-        // y apretaba la nota en una columna de cuatro renglones.
-        AdaptiveStack(spacing: Theme.Space.xs) {
-            let line = progressLine(book)
-            if !line.isEmpty {
-                Text(line).font(.subheadlineMedium).foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if let note = book.note { Text(note) }
+        let remaining = book.bookID.flatMap { sessions.remaining(forBook: $0, progress: book.progress) }
+        if book.progress > 0 && book.state == .reading {
+            ReadingPlace(book: book, remaining: remaining)
+                .padding(.top, Theme.Space.l)
+        } else if let remaining, book.progress == 0 {
+            Text("≈ \(ReadingFormat.duration(remaining)) de lectura")
+                .font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                .padding(.top, Theme.Space.s)
         }
-        .font(.footnote)
-        .foregroundStyle(Theme.secondaryInk)
-        .padding(.top, Theme.Space.s)
+        if let note = book.note {
+            Text(note).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                .padding(.top, Theme.Space.s)
+        }
 
         if !typeSize.isAccessibilitySize && !window.tabletop {
             actions(book).padding(.top, compact ? Theme.Space.l : Theme.Space.xl)
@@ -231,9 +225,9 @@ struct MesaScreen: View {
     private var largeAlone: Bool { !compact && typeSize.isAccessibilitySize }
 
     private func actions(_ book: ShelfBook) -> some View {
-        HStack(spacing: Theme.Space.l) {
-            PrimaryButton(title: book.state.openAction, action: model.continueReading)
-            if let file = book.file { DownloadButton(file: file) }
+        HStack(spacing: Theme.Space.s) {
+            PrimaryButton(title: book.state.openAction, fillsWidth: true, action: model.continueReading)
+            if let file = book.file { DownloadButton(file: file).id(file) }
             if Features.audiobook {
                 RoundIconButton(systemImage: "headphones", label: "Escuchar como audiolibro") {
                     withAnimation(Theme.Motion.unlessReduced(Theme.Motion.standard, reduceMotion)) { model.listening = model.listening == nil ? book : nil }
@@ -263,24 +257,6 @@ struct MesaScreen: View {
                 .padding(.top, Theme.Space.xs)
         }
         .padding(.top, top)
-    }
-
-    @ViewBuilder
-    private func quote(_ book: ShelfBook) -> some View {
-        if let sentence = book.lastSentence {
-            QuoteBlock(label: "Donde lo dejaste", text: sentence, hanging: true)
-                .padding(.top, compact ? Theme.Space.xl : Theme.Space.l)
-        }
-    }
-
-    /// «57 % leído · te faltan ~3 h»; sin empezar, solo lo que dura («~15 h de lectura»):
-    /// «0 % leído» junto a «Listo para leer» y «Seguir leyendo» se contradecía.
-    private func progressLine(_ book: ShelfBook) -> String {
-        let remaining = book.bookID.flatMap { sessions.remaining(forBook: $0, progress: book.progress) }
-        guard book.progress > 0 else { return remaining.map { "~\(ReadingFormat.duration($0)) de lectura" } ?? "" }
-        let percent = "\(book.progress.percentText) leído"
-        guard let remaining else { return percent }
-        return "\(percent) · te faltan ~\(ReadingFormat.duration(remaining))"
     }
 
     /// La entrada a tu Diario, a la orilla de «Esta semana».

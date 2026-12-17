@@ -69,7 +69,7 @@ extension Bookseller {
             }
             guard best.1 >= 2 || shared.count > 1 || rare >= 2 else { return nil }
             let topic = shared.prefix(2).map(\.0).joined(separator: " y ")
-            return (min(5, 2 + shared.count + rare), "En ambas fichas aparecen temas de \(topic).")
+            return (min(5, 2 + shared.count + rare), topic)
         }
 
         func tables(_ ids: [String], day: Int) -> [Table] {

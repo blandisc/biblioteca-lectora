@@ -83,7 +83,7 @@ struct BookDetailScreen: View {
                 PrimaryButton(title: live.state.openAction, fillsWidth: true) {
                     model.open(live)
                 }
-                DownloadButton(file: file)
+                DownloadButton(file: file).id(file)
             }
         } else {
             Text("Aún no está en este dispositivo")
@@ -98,6 +98,7 @@ struct BookDetailScreen: View {
         let notes = model.notes.notes(linking: live.title).count
         let marks = live.bookID.map { model.annotations.annotations(forBook: $0).count } ?? 0
         return VStack(alignment: .leading, spacing: 0) {
+            if let record { Synopsis(book: record).id(record.id) }
             readingSection
             let counts = [notes > 0 ? notes.counted("nota", "notas") : nil,
                           marks > 0 ? marks.counted("subrayado", "subrayados") : nil].compactMap { $0 }
@@ -106,21 +107,9 @@ struct BookDetailScreen: View {
                 highlightsSection
             }
             if let record {
-                Divider()
-                HStack {
-                    Text("Datos del libro").mediumWeight()
-                    Spacer()
-                    TextAction(title: "Editar", tone: Theme.highlight) { editing = true }
-                        .frame(minHeight: Theme.Size.tapTarget)
-                }
-                .frame(minHeight: Theme.Size.row)
-                BookFacts(book: record)
-                if let number = record.calibreID {
-                    SectionLabel(text: "Ficha Nº \(number)")
-                        .padding(.vertical, Theme.Space.l)
-                }
-                formatsSection
+                BookFacts(book: record).padding(.top, Theme.Space.l)
                 duplicateSection
+                formatsSection
             }
         }
     }
@@ -128,13 +117,12 @@ struct BookDetailScreen: View {
     private func detailRow<Content: View>(_ title: String, value: String,
                                           @ViewBuilder content: @escaping () -> Content) -> some View {
         VStack(spacing: 0) {
-            Divider()
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: Theme.Space.l) { content() }
                     .padding(.bottom, Theme.Space.l)
             } label: {
                 AdaptiveStack {
-                    Text(title).mediumWeight().layoutPriority(1)
+                    CapsText(text: title).layoutPriority(1)
                     Spacer()
                     if !value.isEmpty {
                         Text(value).font(.subheadline).foregroundStyle(Theme.secondaryInk)
@@ -142,7 +130,11 @@ struct BookDetailScreen: View {
                     }
                 }
                 .frame(minHeight: Theme.Size.row)
+                .contentShape(Rectangle())
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("detail." + title)
+            Hairline()
         }
     }
 
@@ -174,6 +166,7 @@ struct BookDetailScreen: View {
             if record != nil {
                 ScreenAction {
                     BarMenu(title: "Más acciones", systemImage: "ellipsis") {
+                        Button { editing = true } label: { Label("Editar ficha", systemImage: "pencil") }
                         Button { searching = true } label: { Label(LibraryAction.findData.title, systemImage: LibraryAction.findData.symbol) }
                         Button { choosingCover = true } label: { Label("Elegir portada de internet", systemImage: "photo.on.rectangle") }
                         // Estantes a mano (CO1), aparte de los datos: marcados los que ya lo tienen.
@@ -268,19 +261,8 @@ extension BookDetailScreen {
             let remaining = live.bookID.flatMap { sessionStore.remaining(forBook: $0, progress: live.progress) }
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if live.isReading && live.state == .reading {
-                    VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        AdaptiveStack {
-                            Text(remaining.map { "≈ \(ReadingFormat.duration($0)) para terminar" } ?? "Donde lo dejaste")
-                                .font(.subheadline).foregroundStyle(Theme.secondaryInk)
-                            Spacer()
-                            Text(live.progress.percentNumber == 100 ? "Más del 99 %" : live.progress.percentText)
-                                .mediumWeight().foregroundStyle(Theme.highlight).layoutPriority(1)
-                        }
-                        ThinProgress(value: live.progress, height: Theme.Space.xs)
-                    }
-                    if let sentence = live.lastSentence, !sentence.isEmpty {
-                        QuoteBlock(text: sentence, hanging: true)
-                    }
+                    ReadingPlace(book: live, remaining: remaining)
+                        .padding(.top, Theme.Space.l)
                 }
                 if let first = sessions.first {
                     detailRow("Tu lectura", value: ReadingFormat.duration(period.readingSeconds)) {
@@ -310,7 +292,7 @@ extension BookDetailScreen {
                     }
                 }
             }
-            .padding(.bottom, sessions.isEmpty ? Theme.Space.l : 0)
+            .padding(.bottom, sessions.isEmpty ? Theme.Space.s : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -474,12 +456,36 @@ struct CoverPickerSheet: View {
     }
 }
 
-/// Sinopsis y datos del libro en filas, sin ruido.
+private struct Synopsis: View {
+    let book: Book
+    @State private var fullSummary = false
+    @State private var overflows = false
+
+    @ViewBuilder var body: some View {
+        if let summary = book.summary.map(MetadataCleaner.readableSummary), !summary.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                SectionHeader(title: "Resumen") {
+                    if overflows {
+                        TextAction(title: fullSummary ? "Leer menos" : "Leer más", tone: Theme.highlight) {
+                            fullSummary.toggle()
+                        }
+                        .accessibilityHint(fullSummary ? "Contrae el resumen" : "Muestra el resumen completo")
+                    }
+                }
+                FoldingText(text: summary, lines: Theme.Size.synopsisLines, open: fullSummary,
+                            trailingFade: true, overflow: $overflows)
+                    .font(.prose)
+                    .lineSpacing(Theme.Space.xs)
+                    .foregroundStyle(Theme.ink)
+            }
+            .padding(.vertical, Theme.Space.s)
+            .transaction { $0.animation = nil }
+        }
+    }
+}
+
 private struct BookFacts: View {
     let book: Book
-    /// La sinopsis entera (con «Ver más»); vuelve a cerrarse al cambiar de libro.
-    @State private var fullSummary = false
-
     private var rows: [(String, String)] {
         var rows: [(String, String)] = []
         if let published = book.published { rows.append(("Publicado", published)) }
@@ -498,20 +504,12 @@ private struct BookFacts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            if let summary = book.summary.map(MetadataCleaner.readableSummary), !summary.isEmpty {
-                let folds = summary.count > Theme.Size.synopsisFoldChars
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    FoldingText(text: summary, lines: Theme.Size.synopsisLines, open: !folds || fullSummary)
-                        .font(.prose)
-                        .lineSpacing(Theme.Space.xs)
-                        .foregroundStyle(Theme.ink)
-                    if folds {
-                        TextAction(title: fullSummary ? "Ver menos" : "Ver más") {
-                            withAnimation(Theme.Motion.sheet) { fullSummary.toggle() }
-                        }
+            if !rows.isEmpty || book.calibreID != nil {
+                SectionHeader(title: "Edición") {
+                    if let number = book.calibreID {
+                        SectionLabel(text: "Ficha Nº \(number)")
                     }
                 }
-                .onChange(of: book.id) { _, _ in fullSummary = false }
             }
             VStack(spacing: 0) {
                 ForEach(rows, id: \.0) { label, value in

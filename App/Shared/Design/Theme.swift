@@ -379,9 +379,9 @@ enum Theme {
         static let titleLinesShort = 3
         /// La sinopsis en la ficha, cerrada: estos renglones y «Ver más». Entera, una de tres párrafos
         /// llenaba la página del Duo y escondía los datos (1 dic 2026).
+        static let readingPlaceLines = 3
         static let synopsisLines = 4
-        /// Desde cuántas letras la sinopsis se cierra: una corta se lee entera, sin botón.
-        static let synopsisFoldChars = 200
+        static let synopsisFade: CGFloat = 76
         /// Lo que el editor de texto del sistema deja antes de la primera letra (su `lineFragmentPadding`):
         /// se le devuelve para que lo escrito empiece en el margen, con la fecha de arriba (ronda 6, A28).
         static let editorInset: CGFloat = 5
@@ -519,11 +519,10 @@ enum Theme {
         /// más grande, cuatro. Los mosaicos de una fila igual miden lo mismo: la cuadrícula toma el más alto.
         static let coverCaptionLines = 2
         static let coverCaptionLinesLarge = 3
-        /// «Para hoy» (EX-B): la portada del mismo ancho que las repisas, y su título hasta 3 renglones.
+        /// «Para hoy» (EX-B): la portada del mismo ancho que las repisas, y su título hasta 5 renglones.
         static let todayCover: CGFloat = shelfStripCover
-        /// El alto de la portada mantiene centrados título y autor.
-        static let todayCoverHeight: CGFloat = todayCover * 3 / 2
-        static let todayTitleLines = 3
+        static let todayShortTitle = 36
+        static let todayTitleLines = 5
         /// Columnas de las letras en «Aa» (una sola con la letra más grande).
         static let fontColumns = 2
         /// La línea finísima que separa secciones; el grueso de la barra de avance y de la raya de una cita.
@@ -588,9 +587,6 @@ enum Theme {
         /// CL1: portadas grises mientras baja la biblioteca, y lo que ocupa el tramo que recorre la línea.
         static let sweepShare: CGFloat = 0.3
         static let sweepTravel: CGFloat = 0.7
-        static let ringMinimum: Double = 0.03
-        /// Hasta dónde avanza solo el anillo de bajada mientras iCloud no avisa.
-        static let downloadCreepTo: Double = 0.9
         /// El anillo de bajada sobre una portada.
         static let coverRing: CGFloat = 16
         /// El anillo de «Siguiente capítulo» que se llena al jalar en continuo.
@@ -1199,8 +1195,6 @@ enum Theme {
         static let select = Animation.spring(response: 0.35, dampingFraction: 0.7)
         /// El anillo se llena sin saltos entre un aviso de iCloud y el siguiente.
         static let ringFill = Animation.smooth(duration: 0.3)
-        /// El anillo de bajada avanza solo: rápido al principio, cada vez más lento.
-        static let downloadCreep = Animation.timingCurve(0.1, 0.7, 0.3, 1, duration: 12)
         /// RM-B: el fundido que toma el lugar de todo movimiento del lector con Reducir movimiento.
         static let fadeInPlace = Animation.easeInOut(duration: 0.2)
         /// Lo que una portada espera a bajar de iCloud antes de quedarse tipográfica.
@@ -1286,7 +1280,7 @@ extension Font {
     static let bookTitleShort = Font.system(.title2, design: .serif, weight: .medium)
     /// Título en filas y citas.
     static let rowTitle = Font.system(.body, design: .serif)
-    /// Citas y «Donde lo dejaste».
+    /// Citas del Cuaderno.
     static let quote = Font.system(.body, design: .serif).italic()
     /// Sinopsis y textos largos del libro.
     static let prose = Font.system(.callout, design: .serif)

@@ -38,7 +38,7 @@ struct ShelfCover: View {
                     .frame(width: Theme.Size.coverRing, height: Theme.Size.coverRing)
                     .padding(Theme.Space.xs)
                     .coverBadge(in: Circle())
-                    .accessibilityLabel("Bajando, \(done.percentNumber) por ciento")
+                    .accessibilityLabel(done > 0 ? "Bajando, \(done.percentNumber) por ciento" : "Esperando a iCloud")
                 } else if showsDownload, book.inCloudOnly {
                     // AL1: la nube dice cuánto bajaría al abrirlo.
                     HStack(spacing: Theme.Space.xxs) {
@@ -129,6 +129,7 @@ struct CoverCell: View {
                 }
             }
         }
+        .contentShape(Rectangle())
     }
 }
 
@@ -152,3 +153,35 @@ struct DuplicateMark: View {
 }
 
 /// Cuadrícula de portadas con el espaciado del sistema.
+
+/// Un mismo punto de lectura en Mesa y ficha. La frase es texto del libro, como el resumen.
+struct ReadingPlace: View {
+    let book: ShelfBook
+    let remaining: TimeInterval?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionHeader(title: "Donde lo dejaste") {
+                Text(book.progress.percentNumber == 100 ? "Más del 99 %" : "\(book.progress.percentText) leído")
+                    .font(.subheadlineMedium)
+                    .foregroundStyle(Theme.highlight)
+                    .monospacedDigit()
+            }
+            if let sentence = book.lastSentence?.trimmingCharacters(in: .whitespacesAndNewlines), !sentence.isEmpty {
+                WordTailText(sentence, lines: Theme.Size.readingPlaceLines)
+                    .font(.prose)
+                    .lineSpacing(Theme.Space.xs)
+                    .foregroundStyle(Theme.ink)
+                    .padding(.bottom, Theme.Space.xs)
+            }
+            ThinProgress(value: book.progress, height: Theme.Space.xs)
+                .accessibilityHidden(true)
+            if let remaining {
+                Text("≈ \(ReadingFormat.duration(remaining)) para terminar")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryInk)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

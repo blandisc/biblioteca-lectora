@@ -56,7 +56,7 @@ final class AuditoriaSeisTests: XCTestCase {
         let calibre = source("CalibreMigrationScreen.swift")
         XCTAssertTrue(calibre.contains("ChooseStep(blocked: model.addBooksBlocked)"))
         XCTAssertTrue(calibre.contains("busyReason: model.library.busyReason ?? model.addBooksBlocked"), "El plan saldría de una lista a medias")
-        XCTAssertTrue(source("Components.swift").contains("para añadir libros o traer los de Calibre."))
+        XCTAssertTrue(source("Components.swift").contains("Sincronizando tu biblioteca con iCloud. Espera a que termine para añadir libros."))
     }
 
     // MARK: M5 · Ningún «Añadir» se queda callado

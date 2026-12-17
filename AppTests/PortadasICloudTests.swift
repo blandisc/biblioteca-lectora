@@ -83,6 +83,28 @@ final class PortadasICloudTests: XCTestCase {
         XCTAssertEqual(center.state(of: file), .inCloud)
     }
 
+    func testMiniaturasDisponiblesSinOriginalYConReemplazo() async throws {
+        let url = try archivo()
+        defer { CoverImaging.forget(url) }
+        try portada(60).write(to: url)
+        await CoverImaging.populate([url])
+        try FileManager.default.removeItem(at: url)
+        XCTAssertNil(CoverImaging.cached(url))
+        XCTAssertEqual(CoverImaging.localPreview(url)?.width, 60)
+        try portada(130).write(to: url)
+        await CoverImaging.populate([url])
+        XCTAssertEqual(CoverImaging.localPreview(url)?.width, 130)
+        CoverImaging.forget(url)
+        XCTAssertNil(CoverImaging.localPreview(url))
+    }
+
+    func testProgresoSoloConDatosDeICloud() {
+        XCTAssertEqual(DownloadCenter.fraction(nil), 0)
+        XCTAssertEqual(DownloadCenter.fraction(.nan), 0)
+        XCTAssertEqual(DownloadCenter.fraction(46), 0.46)
+        XCTAssertEqual(DownloadCenter.fraction(115), 1)
+    }
+
     private func portada(_ width: Int) throws -> Data {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 90,
             bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB,

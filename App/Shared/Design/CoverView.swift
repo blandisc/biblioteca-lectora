@@ -90,9 +90,13 @@ struct CoverView: View {
                     illustration(width: width)
                     if style.illustration != .windmill, knownAuthor {
                         HStack(alignment: .lastTextBaseline, spacing: width * Theme.CoverArt.gap) {
-                            WordTailText(author.uppercased())
-                                .font(.system(size: width * Theme.CoverArt.author)) // ds-exception: portada dibujada
-                                .spaced(Theme.CoverArt.authorTracking, author)
+                            ViewThatFits(in: .horizontal) {
+                                Text(author.uppercased())
+                                    .font(.system(size: width * Theme.CoverArt.author)) // ds-exception: portada dibujada
+                                    .spaced(Theme.CoverArt.authorTracking, author)
+                                    .lineLimit(1)
+                                Color.clear.frame(height: Theme.Size.collapsed)
+                            }
                             if comingFromCloud(width) { Spacer(minLength: 0); cloudMark(width) }
                         }
                     } else if comingFromCloud(width) {
@@ -149,6 +153,13 @@ struct CoverView: View {
             // Otra portada: se suelta la de antes. Solo otro tamaño: se queda mientras llega la nueva.
             if loadedFor != source { loaded = nil; fromCloud = false }
             guard height > 0, let image = source, phase != .background else { return }
+            if loaded == nil, let preview = await Task.detached(priority: .userInitiated, operation: {
+                CoverImaging.localPreview(image)
+            }).value {
+                guard !Task.isCancelled else { return }
+                loadedFor = image
+                loaded = preview
+            }
             if pendingImage != nil {
                 guard await CoverImaging.waitForArrival(image), !Task.isCancelled else { return }
             }
@@ -163,8 +174,6 @@ struct CoverView: View {
                 let here = await Task.detached(priority: .userInitiated) { CloudFiles.isDownloaded(image) }.value
                 guard !Task.isCancelled else { return }
                 if !here {
-                    CoverImaging.forget(image)
-                    loaded = nil
                     fromCloud = true
                     guard await CloudFiles.ensureDownloaded(image, timeout: Theme.Motion.coverWait) else { continue }
                 }
@@ -176,6 +185,7 @@ struct CoverView: View {
                     loaded = picture
                     loadedFor = image
                     unreadable = nil
+                    CoverImaging.schedulePreview(image)
                     return
                 }
                 // Un JPEG parcial de iCloud no equivale a una portada ausente para siempre.

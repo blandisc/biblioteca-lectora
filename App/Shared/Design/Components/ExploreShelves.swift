@@ -34,71 +34,69 @@ struct TodayPick: View {
     let canSkip: Bool
     let prefer: () -> Void
     let skip: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader(title: "Para hoy") {
                 TextAction(title: "Más como este", systemImage: "heart", action: prefer)
             }
-            HStack(alignment: .center, spacing: Theme.Space.l) {
-                FoldLink(value: book) {
+            FoldLink(value: book) {
+                HStack(alignment: .center, spacing: Theme.Space.l) {
                     ShelfCover(book: book)
                         .frame(width: Theme.Size.todayCover)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-                .buttonStyle(PressableStyle())
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    FoldLink(value: book) {
-                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                            WholeWordsText(book.title)
-                                .font(.bookTitleShort)
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(Theme.Size.todayTitleLines)
-                                .multilineTextAlignment(.leading)
-                            Text(book.author)
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.secondaryInk)
-                                .lineLimit(Theme.Size.labelLines)
-                            DotLine(parts: facts)
-                                .font(.footnote)
-                                .foregroundStyle(Theme.tertiaryInk)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        WholeWordsText(book.title)
+                            .font(book.title.count > Theme.Size.todayShortTitle ? .rowTitleStrong : .bookTitleShort)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(Theme.Size.todayTitleLines)
+                        Text(book.author)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .lineLimit(Theme.Size.labelLines)
                     }
-                    .buttonStyle(.plain)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(minHeight: Theme.Size.todayCoverHeight, alignment: .center)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(PressableStyle())
+            .padding(.vertical, Theme.Space.s)
             Text(recommendation)
-                .lineLimit(nil)
-                .font(.quote)
-                .foregroundStyle(Theme.ink)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
-            AdaptiveStack(spacing: Theme.Space.s) {
-                if book.bookID != nil {
-                    PrimaryButton(title: "Para después", fillsWidth: true, action: save)
-                        .accessibilityHint("Añade el libro al estante Para después")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.s) {
+                    saveAction
+                    skipAction.fixedSize(horizontal: true, vertical: false)
                 }
-                if canSkip {
-                    SecondaryButton(title: "Hoy no", action: skip)
-                        .accessibilityHint("Muestra otro libro sin cambiar tus preferencias")
+                VStack(spacing: Theme.Space.s) {
+                    saveAction
+                    skipAction
                 }
             }
             .padding(.top, Theme.Space.s)
         }
         .id(book.id)
-        .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: Theme.Space.l)),
-                                                                  removal: .opacity))
+        .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("explore.today")
     }
 
-    /// «1963 · Inglés · Saga de la Fundación». Lo que no se sabe no sale.
-    private var facts: [String] {
-        let language = book.language.flatMap(BookLanguage.code(for:)).map(BookLanguage.label(for:))
-        return [book.year.map(String.init), language, book.series].compactMap { $0 }
+    @ViewBuilder private var saveAction: some View {
+        if book.bookID != nil {
+            PrimaryButton(title: "Para después", systemImage: "bookmark", fillsWidth: true, action: save)
+                .accessibilityHint("Añade el libro al estante Para después")
+        }
+    }
+
+    @ViewBuilder private var skipAction: some View {
+        if canSkip {
+            SecondaryButton(title: "Hoy no", systemImage: "arrow.right", action: skip)
+                .labelStyle(TrailingIconLabelStyle())
+                .accessibilityHint("Muestra otro libro sin cambiar tus preferencias")
+        }
     }
 }
 
@@ -112,6 +110,7 @@ final class DailyExplore {
     @ObservationIgnored private var version: Int?
     @ObservationIgnored private var day = Discovery.day(Date())
     @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var thumbnails: Task<Void, Never>?
     @ObservationIgnored private var coverWork: Task<Void, Never>?
     @ObservationIgnored private var currentCover: URL?
     @ObservationIgnored private var currentWork: Task<Void, Never>?
@@ -205,6 +204,11 @@ final class DailyExplore {
         if books.count != shelf.count || zip(books, shelf).contains(where: {
             $0.id != $1.id || $0.title != $1.title || $0.discoverySummary != $1.discoverySummary
         }) { cached = nil }
+        let urls = shelf.compactMap(\.coverImage)
+        if urls != books.compactMap(\.coverImage) {
+            thumbnails?.cancel()
+            thumbnails = Task.detached(priority: .background) { await CoverImaging.populate(urls) }
+        }
         books = shelf
         syncDate()
         rebuild()

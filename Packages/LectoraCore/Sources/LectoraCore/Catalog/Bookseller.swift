@@ -121,21 +121,38 @@ public enum Bookseller {
             if let note = profile.note { reason = note }
             for (position, anchor) in (Array(favorites) + anchors).enumerated() {
                 guard anchor.record.item.id != item.id else { continue }
-                let title = anchor.record.item.title.components(separatedBy: ": ").first ?? anchor.record.item.title
+                let reference = anchor.record.item.title.components(separatedBy: ": ").first ?? anchor.record.item.title
                 let favorite = preferred.contains(anchor.record.item.id)
+                let title = reference.clipped(to: 42)
                 let origin = favorite ? "Pediste más como «\(title)»." : anchor.record.saved ? "Guardaste «\(title)»." : "Abriste «\(title)»."
+                var linkReason: String?
                 let match: (Int, String)
                 if !profile.authors.isDisjoint(with: anchor.authors) {
-                    match = (5, "Aquí puedes seguir con el mismo autor.")
+                    match = (5, "Del mismo autor.")
                 } else if let i = profile.topics.intersection(anchor.topics).min() {
                     match = (4, profile.note ?? themes[i].1)
                 } else if let connection = index.link(item.id, anchor.record.item.id) {
-                    match = connection
+                    match = (connection.0, "Otra mirada sobre \(connection.1).")
+                    linkReason = "Como «\(title)», explora \(connection.1)."
                 } else if let genre = record.genres.first(where: { anchor.genres.contains(LibraryQuery.fold($0)) }) {
-                    match = (2, "Ambos comparten la categoría «\(genre)».")
+                    match = (2, "Otra lectura de \(genre).")
                 } else { continue }
                 let value = match.0 * 2 + (favorite ? 12 : anchor.record.saved ? 5 : max(0, 8 - position * 2))
-                if value > score { score = value; source = anchor.record.item.id; reason = origin + " " + match.1 }
+                if value > score {
+                    score = value
+                    source = anchor.record.item.id
+                    if favorite || anchor.record.saved {
+                        reason = origin + " " + match.1
+                    } else if !profile.authors.isDisjoint(with: anchor.authors) {
+                        reason = reference.count > 42
+                            ? "Para seguir con el mismo autor."
+                            : "Del mismo autor que «\(title)»."
+                    } else if let linkReason {
+                        reason = linkReason
+                    } else {
+                        reason = origin + " " + match.1
+                    }
+                }
             }
             ranked.append((order, score, source, Choice(id: item.id, reason: reason)))
         }

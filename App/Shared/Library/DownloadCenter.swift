@@ -25,6 +25,14 @@ final class DownloadCenter {
     /// Sube al quitar un libro de este aparato: iCloud no avisa y el botón debe pasar a la nube al momento.
     private(set) var revision = 0
 
+    private(set) var failures = Set<URL>()
+    @ObservationIgnored private var watchers: [URL: Task<Void, Never>] = [:]
+
+    static func fraction(_ percent: Double?) -> Double {
+        guard let percent, percent.isFinite else { return 0 }
+        return max(0, min(1, percent / 100))
+    }
+
     private let query = NSMetadataQuery()
     private var observers: [NSObjectProtocol] = []
 
@@ -46,6 +54,7 @@ final class DownloadCenter {
     enum State: Equatable {
         /// No vive en iCloud: no hay nada que bajar ni quitar.
         case local
+        case failed
         case inCloud
         case downloading(Double)
         case here
@@ -93,6 +102,7 @@ final class DownloadCenter {
         let status = CloudFiles.status(file)
         guard status.inCloud else { return .local }
         if status.downloaded { return .here }
+        if failures.contains(Self.key(file)) { return .failed }
         return requested.contains(Self.key(file)) ? .downloading(0) : .inCloud
     }
 
@@ -112,12 +122,42 @@ final class DownloadCenter {
     }
 
     func download(_ file: URL) {
-        requested.insert(Self.key(file))
-        CloudFiles.keepOnDevice(file)
+        let key = Self.key(file)
+        failures.remove(key)
+        requested.insert(key)
+        watchers[key]?.cancel()
+        watchers[key] = Task {
+            let started = await OffMain.run(priority: .userInitiated) {
+                do {
+                    try FileManager.default.startDownloadingUbiquitousItem(at: file)
+                    return true
+                } catch { return false }
+            }
+            guard !Task.isCancelled else { return }
+            var finished = false
+            while started && requested.contains(key) {
+                do { try await Task.sleep(for: CloudFiles.poll) } catch { return }
+                let result = await OffMain.run(priority: .utility) {
+                    let status = CloudFiles.status(file)
+                    let error = CloudFiles.freshValues(file, keys: [.ubiquitousItemDownloadingErrorKey])?.ubiquitousItemDownloadingError
+                    return (status.downloaded && FileManager.default.fileExists(atPath: file.path), error != nil)
+                }
+                guard !Task.isCancelled else { return }
+                finished = result.0
+                if finished || result.1 { break }
+            }
+            watchers[key] = nil
+            guard requested.remove(key) != nil else { return }
+            progress[key] = nil
+            if !finished { failures.insert(key) }
+            revision += 1
+            NotificationCenter.default.post(name: Self.changed, object: nil)
+        }
     }
 
     /// Para la bajada: lo bajado se suelta y el libro sigue en iCloud.
     func stop(_ file: URL) {
+        watchers.removeValue(forKey: Self.key(file))?.cancel()
         requested.remove(Self.key(file))
         progress[Self.key(file)] = nil
         try? CloudFiles.removeFromDevice(file)
@@ -152,8 +192,8 @@ final class DownloadCenter {
         var now: [URL: Double] = [:]
         for case let item as NSMetadataItem in query.results {
             guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL, Self.isBook(url) else { continue }
-            let percent = (item.value(forAttribute: NSMetadataUbiquitousItemPercentDownloadedKey) as? Double) ?? 0
-            now[Self.key(url)] = percent / 100
+            let percent = (item.value(forAttribute: NSMetadataUbiquitousItemPercentDownloadedKey) as? Double)
+            now[Self.key(url)] = Self.fraction(percent)
         }
         // Cambia la lista solo si un libro empezó o terminó; si no, solo avanza el de cada uno.
         if Set(now.keys) != Set(progress.keys) {
@@ -202,7 +242,7 @@ struct DownloadButton: View {
         init(_ state: DownloadCenter.State) {
             switch state {
             case .local: self = .local
-            case .inCloud: self = .inCloud
+            case .inCloud, .failed: self = .inCloud
             case .downloading: self = .downloading
             case .here: self = .here
             }
@@ -215,14 +255,14 @@ struct DownloadButton: View {
         case .local:
             if CabinetLocation.isAppCloud(file) {
                 // Reserva el lugar desde el primer dibujo sin habilitar una acción no confirmada.
-                Color.clear
+                Image(systemName: "ellipsis").foregroundStyle(Theme.secondaryInk)
                     .frame(width: Theme.Size.control, height: Theme.Size.control)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .task(id: file) { await center.waitForMetadata(file) }
             }
-        case .inCloud:
-            RoundIconButton(systemImage: "icloud.and.arrow.down", label: downloadLabel) { start() }
+        case .inCloud, .failed:
+            RoundIconButton(systemImage: state == .failed ? "arrow.clockwise" : "icloud.and.arrow.down", label: state == .failed ? "Reintentar descarga" : downloadLabel) { start() }
                 .transition(.scale.combined(with: .opacity))
                 .question("Este libro pesa \(heavyAsk.map(CloudFiles.sizeText) ?? "")", item: $heavyAsk) { _ in
                     Button("Bajarlo ahora") { center.download(file) }
@@ -240,7 +280,7 @@ struct DownloadButton: View {
             }
             .buttonStyle(.plain)
             .transition(.scale.combined(with: .opacity))
-            .accessibilityLabel("Bajando, \(done.percentNumber) por ciento. Toca para parar")
+            .accessibilityLabel(done > 0 ? "Bajando, \(done.percentNumber) por ciento. Toca para parar" : "Esperando a iCloud. Toca para parar")
         case .here:
             Menu {
                 Button(role: .destructive) { remove() } label: {
@@ -284,25 +324,21 @@ struct DownloadButton: View {
     }
 }
 
-/// DS1 · El anillo de lo que baja, en el botón y en la portada: se llena con lo que lleva, sin girar.
-/// Mientras iCloud aún no dice cuánto, queda una pizca quieta; girar parecía atorado (Fernando, 5 dic 2026).
+/// Solo se rellena con la fracción comunicada por iCloud.
 struct DownloadRing: View {
     let done: Double
     let lineWidth: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// iCloud casi no avisa cuánto lleva: el anillo se quedaba pasmado y de golpe decía «bajado»
-    /// (Fernando, 6 dic 2026). Mientras, avanza solo, cada vez más lento, sin llegar al final; lo que
-    /// avise iCloud manda si va más adelante.
-    @State private var creep = 0.0
 
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.track, lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(done, creep, Theme.Size.ringMinimum))
-                .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(Theme.Size.ringStart)
-                .animation(Theme.Motion.unlessReduced(Theme.Motion.ringFill, reduceMotion), value: done)
+            if done > 0 {
+                Circle().stroke(Theme.track, lineWidth: lineWidth)
+                Circle().trim(from: 0, to: min(done, 1))
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(Theme.Size.ringStart)
+            } else {
+                Circle().stroke(Theme.secondaryInk, style: StrokeStyle(lineWidth: lineWidth, dash: [lineWidth, lineWidth]))
+            }
         }
-        .onAppear { if !reduceMotion { withAnimation(Theme.Motion.downloadCreep) { creep = Theme.Size.downloadCreepTo } } }
     }
 }

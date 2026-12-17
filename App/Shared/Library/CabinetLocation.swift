@@ -392,15 +392,23 @@ enum CloudFiles {
         guard !covers.isEmpty else { return }
         Task.detached(priority: .background) {
             try? await Task.sleep(for: coversLater)
-            // Sin volver a preguntar si ya bajó: pedir una que ya está aquí no hace nada.
-            for cover in covers where !Task.isCancelled {
-                try? FileManager.default.startDownloadingUbiquitousItem(at: cover)
+            // Lotes pequeños para no tapar las descargas que pide la persona.
+            let batch = 8
+            for start in stride(from: 0, to: covers.count, by: batch) {
+                guard !Task.isCancelled else { return }
+                await withTaskGroup(of: Void.self) { group in
+                    for cover in covers[start...].prefix(batch) {
+                        group.addTask {
+                            if await ensureDownloaded(cover, timeout: 8) { CoverImaging.refreshPreview(cover) }
+                        }
+                    }
+                }
             }
         }
     }
 
     /// Cuánto se espera para pedir las portadas que no estás viendo.
-    static let coversLater: Duration = .seconds(20)
+    static let coversLater: Duration = .seconds(1)
 
     private static func isSmall(_ name: String) -> Bool {
         name.hasSuffix(".jsonl") || name.hasSuffix(".json") || name == "cover.jpg" || name == "metadata.opf" || name.lowercased().hasSuffix(".md")

@@ -51,7 +51,10 @@ extension Book {
         guard let filePath, !extraFiles.isEmpty else { return [] }
         let main = (filePath as NSString).lastPathComponent
         let reading = readingPath.map { ($0 as NSString).lastPathComponent }
-        return ([main] + extraFiles).map { file in
+        return ([main] + extraFiles).sorted {
+            let left = BookFormat.name(of: $0), right = BookFormat.name(of: $1)
+            return left == right ? $0 < $1 : left < right
+        }.map { file in
             BookFormatOption(fileName: file, name: BookFormat.name(of: file), isMain: file == main,
                              opensWhenReading: file == reading, canOpen: BookFormat.canOpen(file))
         }

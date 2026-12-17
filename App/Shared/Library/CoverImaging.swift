@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import ImageIO
 import LectoraCore
@@ -52,7 +53,7 @@ enum CoverImaging {
     }
 
     /// iCloud puede sustituir cover.jpg en la misma ruta sin una edición local.
-    private struct Stamp: Equatable {
+    private struct Stamp: Equatable, Codable {
         let modified: Date?
         let bytes: Int?
 
@@ -60,6 +61,63 @@ enum CoverImaging {
             guard url.isFileURL, let values = CloudFiles.freshValues(url, keys: [.contentModificationDateKey, .fileSizeKey]) else { return nil }
             modified = values.contentModificationDate
             bytes = values.fileSize
+        }
+    }
+
+    /// Una miniatura por ruta de la biblioteca, independiente de la versión temporal #v.
+    /// Se lee antes de consultar iCloud. La copia se sustituye de forma atómica.
+    private struct Preview: Codable {
+        let stamp: Stamp
+        let jpeg: Data
+    }
+
+    private static let directory: URL = {
+        var local = URL.applicationSupportDirectory.appendingPathComponent("Gabinete/Miniaturas", isDirectory: true)
+        try? FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? local.setResourceValues(values)
+        return local
+    }()
+
+    private static func destination(_ url: URL) -> URL {
+        // iOS cambia el nombre del contenedor al instalar una actualización.
+        let home = NSHomeDirectory() + "/"
+        let path = url.standardizedFileURL.path
+        let identity = path.hasPrefix(home) ? "local/" + String(path.dropFirst(home.count)) : path
+        let key = SHA256.hash(data: Data(identity.precomposedStringWithCanonicalMapping.utf8)).map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent(key)
+    }
+
+    private static func preview(_ url: URL) -> Preview? {
+        guard let bytes = try? Data(contentsOf: destination(url)) else { return nil }
+        return try? PropertyListDecoder().decode(Preview.self, from: bytes)
+    }
+
+    static func localPreview(_ url: URL) -> CGImage? {
+        guard url.isFileURL, let saved = preview(url) else { return nil }
+        return thumbnail(of: saved.jpeg)
+    }
+
+    static func schedulePreview(_ url: URL) {
+        Task.detached(priority: .utility) { refreshPreview(url) }
+    }
+
+    static func refreshPreview(_ url: URL) {
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path),
+              CloudFiles.isDownloaded(url), let stamp = Stamp(url),
+              preview(url)?.stamp != stamp, let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+              let jpeg = jpeg(from: data, maxPixel: defaultPixels), Stamp(url) == stamp,
+              let payload = try? PropertyListEncoder().encode(Preview(stamp: stamp, jpeg: jpeg)) else { return }
+        try? payload.write(to: destination(url), options: .atomic)
+    }
+
+    /// Un solo recorrido, en segundo plano. Las celdas visibles no esperan su turno.
+    static func populate(_ urls: [URL]) async {
+        for url in urls {
+            guard !Task.isCancelled else { return }
+            autoreleasepool { refreshPreview(url) }
+            await Task.yield()
         }
     }
 
@@ -104,7 +162,7 @@ enum CoverImaging {
     static func image(at url: URL, pixels: Int = defaultPixels) -> CGImage? {
         let stamp = Stamp(url)
         if let entry = cache.object(forKey: url as NSURL) {
-            if entry.stamp != stamp { forget(url) }
+            if entry.stamp != stamp { cache.removeObject(forKey: url as NSURL) }
             else if entry.pixels >= pixels { return entry.image }
         }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
@@ -136,6 +194,7 @@ enum CoverImaging {
 
     static func forget(_ url: URL) {
         cache.removeObject(forKey: url as NSURL)
+        if url.isFileURL { try? FileManager.default.removeItem(at: destination(url)) }
     }
 
     /// Portadas de internet que ya bajó la cuadrícula para elegir (auditoría 9, B2): se dibujan y se

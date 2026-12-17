@@ -17,7 +17,7 @@ final class FormatosTests: XCTestCase {
         guard let chosen = book.choosingFormat("Rayuela - Julio Cortázar.pdf") else { return XCTFail("El PDF se puede elegir") }
         XCTAssertEqual(chosen.filePath, "\(folder)/Rayuela - Julio Cortázar.pdf")
         XCTAssertTrue(chosen.extraFiles.contains("Rayuela - Julio Cortázar.epub"))
-        XCTAssertEqual(chosen.formatOptions.count, book.formatOptions.count)
+        XCTAssertEqual(chosen.formatOptions.map(\.id), book.formatOptions.map(\.id))
         // El otro aparato tenía el libro como estaba; recibe solo lo que cambió.
         let clock = HybridLogicalClock(node: "iphone")
         var other = LibraryState()

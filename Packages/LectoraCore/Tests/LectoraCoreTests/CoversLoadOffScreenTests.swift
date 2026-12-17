@@ -46,3 +46,24 @@ final class CoversLoadOffScreenTests: XCTestCase {
         XCTAssertTrue(coverView.contains("La portada viene de iCloud"), "También para VoiceOver")
     }
 }
+
+extension CoversLoadOffScreenTests {
+    func testFichaYMesaCompartenElPuntoDeLectura() {
+        let files = DesignRulesTests.sources("App/Shared")
+        func code(_ name: String) -> String {
+            files.first { $0.path.hasSuffix("/" + name + ".swift") }?.lines.joined(separator: "\n") ?? ""
+        }
+        for screen in ["MesaScreen", "BookDetailScreen"] {
+            XCTAssertTrue(code(screen).contains("ReadingPlace(book:"), screen)
+            XCTAssertFalse(code(screen).contains(".lastSentence"), screen)
+        }
+        let component = DesignRulesTests.piece("ReadingPlace")
+        for token in ["SectionHeader(", ".font(.prose)", ".font(.subheadlineMedium)", "ThinProgress(", "Theme.Space."] {
+            XCTAssertTrue(component.contains(token), token)
+        }
+        XCTAssertFalse(component.contains("Font.custom"))
+        XCTAssertFalse(component.contains(".font(.system"))
+        XCTAssertTrue(code("BookDetailScreen").contains("SectionHeader(title: \"Resumen\")"))
+        XCTAssertFalse(code("DownloadCenter").contains("creep"))
+    }
+}
